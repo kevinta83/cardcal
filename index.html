@@ -23,6 +23,8 @@ body{font:400 15px/1.45 Inter,"Noto Sans JP",system-ui,sans-serif;color:var(--in
 .hero .bgp i{position:absolute;right:-70px;top:-30px;width:250px;height:200px;border-radius:60px;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.04));transform:rotate(-18deg);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
 .hero .bgp i+i{right:60px;top:70px;width:170px;height:120px;border-radius:44px;transform:rotate(14deg);opacity:.7}
 .hero .in{position:relative;z-index:1}
+.hero:before{content:"";position:absolute;left:0;right:0;top:-120px;height:120px;background:#C8211A;z-index:0}
+html{background:#C8211A}
 .top{display:flex;align-items:center;gap:8px;min-height:54px}
 .t{flex:1;font-size:28px;font-weight:700;letter-spacing:-.3px;text-shadow:0 1px 8px rgba(90,0,0,.25)}
 .b{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(110,0,8,.28);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.28);border:0;color:#fff;cursor:pointer}
@@ -56,7 +58,6 @@ body{font:400 15px/1.45 Inter,"Noto Sans JP",system-ui,sans-serif;color:var(--in
         <button class="b" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
         <button class="b" aria-label="Tải chứng từ"><svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="m15 13-3 3-3-3"/></svg></button>
       </div>
-      <div class="sub" id="sub">Xin chào, Kevin</div>
       <div class="g2">
         <div class="glass"><div class="k">Tổng danh thiếp</div><div class="v">248</div></div>
         <div class="glass"><div class="k">Quét tuần này</div><div class="v">12</div></div>
