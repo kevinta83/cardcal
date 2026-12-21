@@ -93,6 +93,13 @@
     return { data: data, files: files, counts: counts, createdAt: obj.createdAt || null };
   }
 
-  var api = { FORMAT: FORMAT, VERSION: VERSION, pack: pack, unpack: unpack, buildPlain: buildPlain, stripSecrets: stripSecrets };
+  // Tên file gói khi xuất, ví dụ SalesHub_2026-12-21.cardcal
+  function suggestedFileName(date) {
+    var d = date || new Date();
+    var z = function (n) { return (n < 10 ? '0' : '') + n; };
+    return 'SalesHub_' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '.cardcal';
+  }
+
+  var api = { suggestedFileName: suggestedFileName, FORMAT: FORMAT, VERSION: VERSION, pack: pack, unpack: unpack, buildPlain: buildPlain, stripSecrets: stripSecrets };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else window.CardCalPkg = api;
 })();

@@ -72,3 +72,5 @@ let n = 0; const t = (name, f) => f().then(() => { n++; console.log('ok -', name
   });
   console.log(`\n${n} test đạt`);
 })();
+const N = require('../js/pkg.js').suggestedFileName;
+console.log(N(new Date(2026, 11, 21)) === 'SalesHub_2026-12-21.cardcal' ? 'ok - tên file SalesHub' : 'FAIL - tên file');
