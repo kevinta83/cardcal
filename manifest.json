@@ -1,6 +1,6 @@
 {
-  "name": "CardCal",
-  "short_name": "CardCal",
+  "name": "SalesHub",
+  "short_name": "SalesHub",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#DA251D",
