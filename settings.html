@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SalesHub · Cài đặt</title>
+<style>
+:root{--brand:#DA251D;--brand-t:#FDE9E7;--ink:#1A1212;--ink3:#8A7F7F;--line2:#F3EFEF;--bg:#F4F2F2;--in:#139A4E}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:400 15px/1.5 Inter,"Noto Sans JP",sans-serif;color:var(--ink)}
+.hero{background:var(--brand);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:8px;min-height:52px}
+.hero h1{flex:1;margin:0;font-size:24px;font-weight:600}
+.lang{border:0;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;font-size:13.5px;font-weight:700;padding:7px 11px}
+.lang-menu{position:absolute;right:14px;top:64px;background:#fff;border-radius:14px;box-shadow:0 12px 30px rgba(40,12,12,.22);width:170px;overflow:hidden;display:none}
+.lang-menu.open{display:block}
+.lang-menu button{display:flex;width:100%;justify-content:space-between;background:none;border:0;border-top:1px solid var(--line2);padding:11px 14px;font:500 15px Inter,sans-serif;text-align:left}
+.lang-menu button:first-child{border-top:0}
+.lang-menu .ck{color:var(--brand);font-weight:800}
+main{padding:0 14px 40px}
+.sec{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin:16px 4px 6px}
+.grp{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(40,12,12,.07)}
+.row{display:grid;grid-template-columns:32px 1fr auto;gap:12px;align-items:center;padding:0 14px;min-height:46px;border-top:1px solid var(--line2);width:100%;background:none;border-left:0;border-right:0;border-bottom:0;font:inherit;text-align:left;color:inherit}
+.row:first-child{border-top:0}
+.row .v{color:var(--ink3);font-size:14px}
+.ib{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;font-size:16px}
+.g-r{background:linear-gradient(180deg,#FF8A80,#D32F2F)}.g-b{background:linear-gradient(180deg,#5AB2F5,#1565C0)}.g-g{background:linear-gradient(180deg,#7BD88F,#1E9E4A)}.g-o{background:linear-gradient(180deg,#FFCA4F,#F57C00)}.g-p{background:linear-gradient(180deg,#B39DDB,#5E35B1)}
+.tg{width:51px;height:31px;border-radius:999px;background:#E3DADA;position:relative;border:0;padding:0}
+.tg::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:left .15s}
+.tg[aria-checked=true]{background:#34C759}.tg[aria-checked=true]::after{left:22px}
+.ok{color:var(--in);font-weight:700}
+.msg{margin:12px 4px;font-size:14px;min-height:20px}
+.msg.err{color:var(--brand)}
+input[type=password]{width:100%;height:40px;border:1px solid #E6DEDE;border-radius:10px;padding:0 10px;font:15px Inter,sans-serif;margin-top:8px}
+.btn{height:48px;border-radius:12px;background:var(--brand);color:#fff;border:0;font:700 15px Inter,sans-serif;width:100%;margin-top:14px}
+.btn.sec2{background:#fff;color:var(--brand);border:1px solid #E6DEDE}
+</style>
+</head>
+<body>
+<header class="hero">
+  <h1>Cài đặt</h1>
+  <button class="lang" id="langBtn" aria-haspopup="listbox" aria-expanded="false">VI ▾</button>
+</header>
+<div class="lang-menu" id="langMenu" role="listbox">
+  <button role="option" data-lang="en">English <span class="ck" hidden>✓</span></button>
+  <button role="option" data-lang="ja">日本語 <span class="ck" hidden>✓</span></button>
+  <button role="option" data-lang="vi" aria-selected="true">Tiếng Việt <span class="ck">✓</span></button>
+</div>
+
+<main>
+  <div class="sec">Liên kết dữ liệu và AI</div>
+  <div class="grp">
+    <button class="row" id="googleRow"><span class="ib g-b">G</span><span>Google</span><span class="v" id="googleState">Chưa đăng nhập ›</span></button>
+    <button class="row" id="geminiRow"><span class="ib g-p">✨</span><span>Gemini API Key</span><span class="v" id="geminiState">Chưa nhập ›</span></button>
+    <button class="row" id="syncRow"><span class="ib g-g">⟳</span><span>Đồng bộ Google</span><span class="v" id="syncState">—</span></button>
+  </div>
+
+  <div class="sec">Bảo mật</div>
+  <div class="grp">
+    <div class="row"><span class="ib g-g">☺</span><span>Face ID</span><button class="tg" id="faceToggle" role="switch" aria-checked="false" aria-label="Face ID"></button></div>
+    <button class="row" id="pinRow"><span class="ib g-r">#</span><span>Mã PIN</span><span class="v" id="pinState">Chưa đặt ›</span></button>
+    <button class="row" id="lockRow"><span class="ib g-o">◷</span><span>Tự khóa sau</span><span class="v" id="lockState">1 phút ›</span></button>
+  </div>
+
+  <div class="sec">Hiển thị</div>
+  <div class="grp">
+    <button class="row" id="calRow"><span class="ib g-o">▦</span><span>Hiển thị lịch</span><span class="v" id="calState">4/6 lớp ›</span></button>
+  </div>
+
+  <div class="sec">Chuyển đổi thiết bị</div>
+  <div class="grp">
+    <button class="row" id="exportRow"><span class="ib g-r">↑</span><span>Xuất gói dữ liệu</span><span class="v">›</span></button>
+    <button class="row" id="importRow"><span class="ib g-b">↓</span><span>Nhập gói dữ liệu</span><span class="v">›</span></button>
+  </div>
+
+  <div id="exportBox" hidden>
+    <label class="v" style="display:block;margin:14px 4px 0">Mật khẩu cho gói (không bắt buộc)</label>
+    <input type="password" id="exportPass" autocomplete="new-password">
+    <button class="btn" id="exportGo">Tạo gói &amp; chia sẻ</button>
+  </div>
+
+  <div id="importBox" hidden>
+    <input type="file" id="importFile" accept=".cardcal,application/json" style="margin-top:14px">
+    <label class="v" style="display:block;margin:10px 4px 0">Mật khẩu (nếu gói có)</label>
+    <input type="password" id="importPass" autocomplete="off">
+    <button class="btn" id="importGo">Khôi phục tất cả</button>
+  </div>
+
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
+</main>
+
+<script src="js/pkg.js"></script>
+<script>
+(function () {
+  'use strict';
+  var KEY = 'salesHub.settings';
+  var DEFAULTS = { lang: 'vi', faceId: false, lockSec: 60, calLayers: [
+    { id: 'co', on: true }, { id: 'lv', on: true }, { id: 'tr', on: true }, { id: 'ev', on: true }, { id: 'jp', on: false }, { id: 'lu', on: false }] };
+  var T = {
+    vi: { saved: 'Đã lưu', exported: 'Đã tạo gói', imported: 'Đã khôi phục', badfile: 'Chưa chọn file', fail: 'Lỗi: ' },
+    en: { saved: 'Saved', exported: 'Package created', imported: 'Restored', badfile: 'No file selected', fail: 'Error: ' },
+    ja: { saved: '保存しました', exported: 'パッケージを作成しました', imported: '復元しました', badfile: 'ファイルが選択されていません', fail: 'エラー: ' }
+  };
+  var settings = load();
+  function load() {
+    try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return Object.assign({}, DEFAULTS); }
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(settings)); }
+  function say(text, isErr) { var m = document.getElementById('msg'); m.textContent = text; m.className = 'msg' + (isErr ? ' err' : ''); }
+  function tr(k) { return (T[settings.lang] || T.vi)[k]; }
+
+  // Ngôn ngữ: chỉ ở góc trên bên phải
+  var langBtn = document.getElementById('langBtn'), langMenu = document.getElementById('langMenu');
+  function markLang() {
+    langBtn.textContent = settings.lang.toUpperCase() + ' ▾';
+    langMenu.querySelectorAll('button').forEach(function (b) {
+      var on = b.dataset.lang === settings.lang;
+      b.setAttribute('aria-selected', on);
+      b.querySelector('.ck').hidden = !on;
+    });
+  }
+  langBtn.addEventListener('click', function () {
+    var open = langMenu.classList.toggle('open');
+    langBtn.setAttribute('aria-expanded', open);
+  });
+  langMenu.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    settings.lang = b.dataset.lang; save(); markLang();
+    langMenu.classList.remove('open'); langBtn.setAttribute('aria-expanded', 'false');
+  });
+
+  // Face ID / PIN / khóa tự động
+  var face = document.getElementById('faceToggle');
+  face.setAttribute('aria-checked', String(!!settings.faceId));
+  face.addEventListener('click', function () {
+    settings.faceId = !settings.faceId; save();
+    face.setAttribute('aria-checked', String(settings.faceId));
+  });
+  document.getElementById('lockState').textContent = (settings.lockSec / 60) + ' phút ›';
+  document.getElementById('calState').textContent = settings.calLayers.filter(function (l) { return l.on; }).length + '/6 lớp ›';
+
+  // Xuất / nhập
+  var exportBox = document.getElementById('exportBox'), importBox = document.getElementById('importBox');
+  document.getElementById('exportRow').addEventListener('click', function () { exportBox.hidden = !exportBox.hidden; importBox.hidden = true; });
+  document.getElementById('importRow').addEventListener('click', function () { importBox.hidden = !importBox.hidden; exportBox.hidden = true; });
+
+  // Dữ liệu thật chưa có: lấy từ localStorage các khóa salesHub.* (sẽ thay bằng kho dữ liệu khi các thread khác xong)
+  function gatherData() {
+    var d = { contacts: [], cards: [], events: [], leaves: [], trips: [], expenses: [], settings: settings };
+    var files = {};
+    try { var raw = localStorage.getItem('salesHub.data'); if (raw) Object.assign(d, JSON.parse(raw)); } catch (e) {}
+    d.settings = Object.assign({}, settings);
+    return { data: d, files: files };
+  }
+
+  document.getElementById('exportGo').addEventListener('click', async function () {
+    try {
+      var g = gatherData();
+      var pass = document.getElementById('exportPass').value || null;
+      var text = await CardCalPkg.pack(g.data, g.files, pass);
+      var name = CardCalPkg.suggestedFileName();
+      var file = new File([text], name, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: name });
+      } else {
+        var a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      }
+      say(tr('exported'));
+    } catch (e) { if (e && e.name !== 'AbortError') say(tr('fail') + e.message, true); }
+  });
+
+  document.getElementById('importGo').addEventListener('click', async function () {
+    var f = document.getElementById('importFile').files[0];
+    if (!f) { say(tr('badfile'), true); return; }
+    try {
+      var r = await CardCalPkg.unpack(await f.text(), document.getElementById('importPass').value || null);
+      // Ghi vào localStorage; chỉ ghi sau khi kiểm tra xong, nên file lỗi không làm mất dữ liệu cũ
+      localStorage.setItem('salesHub.data', JSON.stringify({ contacts: r.data.contacts, cards: r.data.cards, events: r.data.events, leaves: r.data.leaves, trips: r.data.trips, expenses: r.data.expenses }));
+      settings = Object.assign({}, DEFAULTS, r.data.settings); save(); markLang();
+      say(tr('imported'));
+    } catch (e) { say(tr('fail') + e.message, true); }
+  });
+
+  markLang();
+})();
+</script>
+</body>
+</html>
