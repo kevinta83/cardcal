@@ -43,6 +43,7 @@ body{font:400 15px/1.45 Inter,"Noto Sans JP",system-ui,sans-serif;color:var(--in
 .camb svg{width:34px;height:34px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .spacer{height:110px}
 </style>
+<link rel="stylesheet" href="trips/trips.css">
 </head>
 <body>
 <div class="app">
@@ -87,5 +88,6 @@ document.querySelectorAll('#tabs .tab').forEach(b=>b.addEventListener('click',()
   document.getElementById('title').textContent=titles[b.dataset.view]||'';
 }));
 </script>
+<script src="trips/trips.js" defer></script>
 </body>
 </html>
