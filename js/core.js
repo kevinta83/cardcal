@@ -88,7 +88,7 @@
     var c = jget(K.model, null);
     if (c && c.at > Date.now() - 7 * 864e5) return Promise.resolve(c.name);
     return fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } })
-      .then(function (r) { if (!r.ok) throw new Error('Khóa Gemini không dùng được (mã ' + r.status + ')'); return r.json(); })
+      .then(function (r) { if (!r.ok) { var e = new Error('Khóa Gemini không dùng được (mã ' + r.status + ')'); e.busy = isBusy(r.status); throw e; } return r.json(); })
       .then(function (j) {
         var ms = (j.models || []).filter(function (m) {
           return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0 && /flash/.test(m.name) && !/lite|tts|image|live|audio|embed|thinking|exp/.test(m.name);
@@ -108,6 +108,55 @@
   var FAST = ['models/gemini-3.5-flash-lite', 'models/gemini-2.5-flash-lite', 'models/gemini-2.5-flash'];
   var WAIT = [1500, 4000, 8000];
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function isBusy(status) { return status === 429 || status === 500 || status === 502 || status === 503 || status === 504; }
+
+  /* ---------- Groq: AI dự phòng khi Gemini quá tải (anh Kevin xác nhận IT chấp nhận, 23/12) ---------- */
+  var GROQ_MODEL = 'qwen/qwen3.8-27b', GROQ_MAX = 3;
+  SH.groqKey = function () { return localStorage.getItem('saleshub.groqKey') || ''; };
+  // Thu ảnh về tối đa 1600px để gói gửi đi không quá lớn
+  function smallB64(file) {
+    if (!window.createImageBitmap) return fileB64(file).then(function (d) { return { t: file.type || 'image/jpeg', d: d }; });
+    return createImageBitmap(file).then(function (bm) {
+      var k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), c = document.createElement('canvas');
+      c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+      c.getContext('2d').drawImage(bm, 0, 0, c.width, c.height);
+      return { t: 'image/jpeg', d: c.toDataURL('image/jpeg', 0.85).split(',')[1] };
+    }).catch(function () { return fileB64(file).then(function (d) { return { t: file.type || 'image/jpeg', d: d }; }); });
+  }
+  function parseJSON(txt) {
+    txt = String(txt || '').replace(/<think>[\s\S]*?<\/think>/g, '');
+    var a = txt.search(/[\[{]/), b = Math.max(txt.lastIndexOf('}'), txt.lastIndexOf(']'));
+    return JSON.parse(txt.slice(a, b + 1));
+  }
+  function groqCall(prompt, files) {
+    return Promise.all(files.map(smallB64)).then(function (imgs) {
+      var content = [{ type: 'text', text: prompt }].concat(imgs.map(function (x) { return { type: 'image_url', image_url: { url: 'data:' + x.t + ';base64,' + x.d } }; }));
+      return fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + SH.groqKey() },
+        body: JSON.stringify({ model: GROQ_MODEL, temperature: 0.1, reasoning_effort: 'none', max_completion_tokens: 4096, messages: [{ role: 'user', content: content }] })
+      });
+    }).then(function (r) {
+      if (!r.ok) throw new Error('Groq ' + r.status);
+      return r.json();
+    }).then(function (j) { return parseJSON(j.choices[0].message.content); });
+  }
+  // Groq nhận tối đa 3 ảnh mỗi lần: nhiều hơn thì chia nhóm rồi ghép kết quả {cards:[{photos,card}]}
+  function groq(prompt, files, opts) {
+    if (files.length <= GROQ_MAX) return groqCall(prompt, files);
+    if (!opts.chunkPrompt) return Promise.reject(new Error('Groq: quá nhiều ảnh'));
+    var cards = [], p = Promise.resolve();
+    function add(start) {
+      var part = files.slice(start, start + GROQ_MAX);
+      p = p.then(function () { return groqCall(opts.chunkPrompt(part.length), part); }).then(function (r) {
+        if (part.length === 1) { cards.push({ photos: [start + 1], card: r && r.cards ? r.cards[0].card : Array.isArray(r) ? r[0] : r }); return; }
+        ((r && r.cards) || (Array.isArray(r) ? r : [])).forEach(function (x) {
+          cards.push({ card: x.card || x, photos: (x.photos || []).map(function (n) { return parseInt(n, 10); }).filter(function (n) { return n >= 1 && n <= part.length; }).map(function (n) { return n + start; }) });
+        });
+      });
+    }
+    for (var i = 0; i < files.length; i += GROQ_MAX) add(i);
+    return p.then(function () { return { cards: cards }; });
+  }
   SH.gemini = function (prompt, file, opts) {
     opts = opts || {};
     var key = SH.geminiKey();
@@ -133,7 +182,7 @@
       function attempt(n, mi) {
         return call(models[mi]).then(function (r) {
           if (r.ok) return r.json();
-          var busy = r.status === 429 || r.status === 500 || r.status === 503 || r.status === 504;
+          var busy = isBusy(r.status);
           if (r.status === 404 && mi === 0) localStorage.removeItem(K.model);
           if ((busy || r.status === 404) && n < WAIT.length) {
             if (opts.onRetry) opts.onRetry(n + 1);
@@ -141,7 +190,7 @@
             var next = Math.min(models.length - 1, r.status === 404 ? mi + 1 : (n >= 1 ? mi + 1 : mi));
             return sleep(WAIT[n]).then(function () { return attempt(n + 1, next); });
           }
-          throw new Error(busy ? 'Gemini đang quá tải (mã ' + r.status + '). Thử lại sau ít phút.' : 'Gemini báo lỗi (mã ' + r.status + ')');
+          var e = new Error(busy ? 'Gemini đang quá tải (mã ' + r.status + '). Thử lại sau ít phút.' : 'Gemini báo lỗi (mã ' + r.status + ')'); e.busy = busy; throw e;
         }, function () {
           if (n < WAIT.length) { if (opts.onRetry) opts.onRetry(n + 1); return sleep(WAIT[n]).then(function () { return attempt(n + 1, mi); }); }
           throw new Error('Không kết nối được Gemini, kiểm tra mạng');
@@ -151,6 +200,11 @@
     }).then(function (j) {
       var txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(function (p) { return p.text || ''; }).join('');
       return JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim());
+    }).catch(function (err) {
+      // Chỉ chuyển sang Groq khi Gemini quá tải (429/5xx) sau các lần thử lại và đã có khóa Groq
+      if (!err.busy || !SH.groqKey()) throw err;
+      if (SH.toast) SH.toast('Gemini đang bận, chuyển sang Groq…');
+      return groq(prompt, files, opts).catch(function (g) { throw new Error('Gemini quá tải, Groq cũng chưa đọc được (' + g.message + '). Thử lại sau.'); });
     });
   };
 
