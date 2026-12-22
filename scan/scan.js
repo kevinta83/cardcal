@@ -229,7 +229,32 @@
   function defaultPts(src) { var mx = src.width * .08, my = src.height * .2; return [[mx, my], [src.width - mx, my], [src.width - mx, src.height - my], [mx, src.height - my]]; }
 
   /* ---------- 3. xem lại các ảnh đã chụp ---------- */
-  function flatOf(sh) { if (!sh.flat) sh.flat = warp(sh.src, sh.pts || [[0, 0], [sh.src.width, 0], [sh.src.width, sh.src.height], [0, sh.src.height]]); return sh.flat; }
+  function flatOf(sh) { if (!sh.flat) sh.flat = uprightFlat(warp(sh.src, sh.pts || [[0, 0], [sh.src.width, 0], [sh.src.width, sh.src.height], [0, sh.src.height]])); return sh.flat; }
+  // Thu nhỏ ảnh (để xem nhanh và gửi Gemini nhanh hơn)
+  function shrink(c, max) {
+    var k = Math.min(1, max / Math.max(c.width, c.height)); if (k >= 1) return c;
+    var o = document.createElement('canvas'); o.width = Math.round(c.width * k); o.height = Math.round(c.height * k);
+    o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o;
+  }
+  // Xoay thẻ sao cho dòng chữ nằm ngang đúng hướng đọc (chữ dọc trong ảnh chụp ngang thì xoay lại)
+  function textScore(c) {
+    var s = shrink(c, 160), w = s.width, h = s.height, d = s.getContext('2d').getImageData(0, 0, w, h).data, g = [], i, sum = 0;
+    for (i = 0; i < w * h; i++) { var v = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3; g.push(v); sum += v; }
+    var t = sum / (w * h), rows = [], cols = [], x, y;
+    for (y = 0; y < h; y++) rows.push(0); for (x = 0; x < w; x++) cols.push(0);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) if (g[y * w + x] < t) { rows[y]++; cols[x]++; }
+    function vr(a) { var m = 0, v = 0, i2; for (i2 = 0; i2 < a.length; i2++) m += a[i2]; m /= a.length; for (i2 = 0; i2 < a.length; i2++) v += (a[i2] - m) * (a[i2] - m); return v / a.length / (m + 1); }
+    return { rows: vr(rows), cols: vr(cols) };
+  }
+  function rot90(c) {
+    var o = document.createElement('canvas'); o.width = c.height; o.height = c.width;
+    var g = o.getContext('2d'); g.translate(o.width, 0); g.rotate(Math.PI / 2); g.drawImage(c, 0, 0); return o;
+  }
+  function uprightFlat(f) {
+    if (!f) return f;
+    var sc = textScore(f);
+    return sc.rows >= sc.cols ? f : rot90(f);
+  }
   function review() {
     if (!shots.length) return start();
     page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
@@ -308,7 +333,7 @@
     root.querySelector('[data-a=ok]').onclick = function () {
       var f = warp(src, pts);
       if (!f) return SH.toast(T('4 góc chưa hợp lệ, kéo lại giúp', 'Invalid corners, please adjust', '四隅を調整してください'));
-      S.pts = pts; S.auto = false; S.flat = f; adjust(n);
+      S.pts = pts; S.auto = false; S.flat = uprightFlat(f); adjust(n);
     };
   }
 
@@ -481,7 +506,7 @@
     root.querySelector('[data-a=skip]').onclick = function () { busy++; startQueue(finals.map(function (f) { return { c: blank(), finals: [f] }; })); };
     var msg = root.querySelector('.sc-msg');
     function onRetry(n) { if (job === busy && msg) msg.textContent = T('Gemini đang bận, đang thử lại lần ' + n + '…', 'Gemini is busy, retrying (' + n + ')…', 'Geminiが混雑中。再試行 ' + n + '…'); }
-    Promise.all(finals.map(toBlob)).then(function (bs) { return SH.gemini(prompt(finals.length), bs, { onRetry: onRetry }); }).then(function (r) {
+    Promise.all(finals.map(function (f) { return toBlob(shrink(f, 1300)); })).then(function (bs) { return SH.gemini(prompt(finals.length), bs, { onRetry: onRetry, fast: true }); }).then(function (r) {
       if (job !== busy || !root) return;
       startQueue(groupCards(r, finals));
     }).catch(function (e) {
@@ -708,6 +733,6 @@
   SH.scan = {
     open: start,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(JSON.parse(JSON.stringify(c)), null, true); } },
-    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();

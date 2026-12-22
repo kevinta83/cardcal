@@ -104,6 +104,8 @@
   /* Gemini: file có thể là 1 ảnh hoặc mảng ảnh. Máy chủ quá tải (429/500/503) thì tự thử lại,
    * lần cuối đổi sang model Flash dự phòng. opts.onRetry(n) để báo người dùng. */
   var FALLBACK = ['models/gemini-2.5-flash', 'models/gemini-flash-latest', 'models/gemini-2.0-flash'];
+  // Đọc danh thiếp: model nhanh nhất, tắt suy nghĩ (Gemini 3 dùng thinkingLevel minimal, 2.5 dùng thinkingBudget 0)
+  var FAST = ['models/gemini-3.5-flash-lite', 'models/gemini-2.5-flash-lite', 'models/gemini-2.5-flash'];
   var WAIT = [1500, 4000, 8000];
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   SH.gemini = function (prompt, file, opts) {
@@ -114,11 +116,18 @@
     return Promise.all([pickModel(key), Promise.all(files.map(fileB64))]).then(function (a) {
       var parts = [{ text: prompt }];
       a[1].forEach(function (d, i) { parts.push({ inline_data: { mime_type: files[i].type || 'image/jpeg', data: d } }); });
-      var body = JSON.stringify({ contents: [{ parts: parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } });
-      var models = [a[0]].concat(FALLBACK.filter(function (m) { return m !== a[0]; }));
+      var models = opts.fast ? FAST : [a[0]].concat(FALLBACK.filter(function (m) { return m !== a[0]; }));
+      function bodyFor(model) {
+        var g = { responseMimeType: 'application/json', temperature: 0.1 };
+        if (opts.fast) {
+          if (/gemini-3/.test(model)) g.thinkingConfig = { thinkingLevel: 'minimal' };
+          else if (/gemini-2\.5/.test(model)) g.thinkingConfig = { thinkingBudget: 0 };
+        }
+        return JSON.stringify({ contents: [{ parts: parts }], generationConfig: g });
+      }
       function call(model) {
         return fetch('https://generativelanguage.googleapis.com/v1beta/' + model + ':generateContent', {
-          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: body
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: bodyFor(model)
         });
       }
       function attempt(n, mi) {
