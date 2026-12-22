@@ -119,15 +119,25 @@
   }
 
   function vEsc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([;,])/g, '\\$1'); }
+  // Tên trong danh bạ iPhone: có tiếng Nhật thì Nhật là chính, Anh (hoặc Việt) là phụ đề; không có Nhật thì Việt là chính, Anh là phụ đề
+  function vnames(c) {
+    var nm = c.name || {}, p, sub = '';
+    if (nm.ja) { p = nm.ja; sub = nm.en || nm.vi || ''; }
+    else if (nm.vi) { p = nm.vi; sub = nm.en || ''; }
+    else p = nm.en || first(c.company) || T('(Chưa có tên)', '(No name)', '(名前なし)');
+    return { p: p, s: sub, rest: LG.map(function (l) { return nm[l]; }).filter(function (v) { return v && v !== p && v !== sub; }) };
+  }
   function vcard(c) {
-    var n = dispName(c), L = ['BEGIN:VCARD', 'VERSION:3.0', 'N:;' + vEsc(n) + ';;;', 'FN:' + vEsc(n)];
+    var vn = vnames(c), n = vn.p, jp = c.name && c.name.ja === n, sp = jp ? n.split(/[\s\u3000]+/) : [];
+    var L = ['BEGIN:VCARD', 'VERSION:3.0', (sp.length === 2 ? 'N:' + vEsc(sp[0]) + ';' + vEsc(sp[1]) + ';;;' : 'N:;' + vEsc(n) + ';;;'), 'FN:' + vEsc(n)];
+    if (vn.s) { L.push('NICKNAME:' + vEsc(vn.s)); L.push('X-PHONETIC-FIRST-NAME:' + vEsc(vn.s)); }  // phụ đề dưới tên
     if (first(c.company)) L.push('ORG:' + vEsc(first(c.company)));
     if (first(c.title)) L.push('TITLE:' + vEsc(first(c.title)));
     (c.phones || []).forEach(function (p, i) { L.push('TEL;TYPE=' + (i ? 'WORK' : 'CELL') + ':' + vEsc(p)); });
     (c.emails || []).forEach(function (e) { L.push('EMAIL;TYPE=WORK:' + vEsc(e)); });
     (c.addresses || []).forEach(function (a) { var v = first(a); if (v) L.push('ADR;TYPE=WORK:;;' + vEsc(v) + ';;;;'); if (a.tel) L.push('TEL;TYPE=WORK,VOICE:' + vEsc(a.tel)); });
     if (c.website) L.push('URL:' + vEsc(c.website));
-    var extra = others(c.name).concat(others(c.company)).concat(others(c.title)).concat(LG.map(function (l) { return c.cert && c.cert[l]; }).filter(Boolean));
+    var extra = vn.rest.concat(others(c.company)).concat(others(c.title)).concat(LG.map(function (l) { return c.cert && c.cert[l]; }).filter(Boolean));
     (c.addresses || []).forEach(function (a) { extra = extra.concat(others(a)); });
     if (c.tax) extra.push('MST ' + c.tax);
     if (extra.length) L.push('NOTE:' + vEsc(extra.join('\n')));   // ghi chú riêng KHÔNG đưa vào
@@ -148,7 +158,7 @@
   function toPhone(c) {
     if (iOS && !noSafari) return toSafari(c);
     noSafari = false;
-    var name = dispName(c).normalize('NFC').replace(/[^\w\u00C0-\u024F\u1E00-\u1EFF\u3040-\u9fff]+/g, '_') + '.vcf';
+    var name = vnames(c).p.normalize('NFC').replace(/[^\w\u00C0-\u024F\u1E00-\u1EFF\u3040-\u9fff]+/g, '_') + '.vcf';
     var file = new File([vcard(c)], name, { type: 'text/vcard' });
     var dl = function () { var u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); };
     if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(function (e) { if (e.name !== 'AbortError' && !navigator.standalone) dl(); });
