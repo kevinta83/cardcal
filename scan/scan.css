@@ -143,3 +143,25 @@ textarea.sc-in{padding:10px}
 .sc-sl{position:absolute;left:8px;right:8px;top:8px;z-index:3;background:rgba(20,16,16,.72);border-radius:10px;padding:8px 10px;color:#fff;cursor:default}
 .sc-sl label{display:grid;grid-template-columns:74px 1fr;align-items:center;gap:6px;font:600 11px Inter,system-ui,sans-serif;margin:3px 0}
 .sc-sl input{width:100%;accent-color:#FF6B57}
+/* Đọc nền: trạng thái từng thẻ trên màn chụp, và banner tải dữ liệu tiếng Nhật */
+.sc-chips{position:absolute;left:10px;right:10px;bottom:10px;display:flex;gap:6px;overflow-x:auto;z-index:2;scrollbar-width:none}
+.sc-chips::-webkit-scrollbar{display:none}
+.chip{font:700 11px Inter,system-ui,sans-serif;border-radius:999px;padding:4px 9px;color:#fff;white-space:nowrap;flex:none;display:inline-flex;align-items:center}
+.chip.ok{background:rgba(61,220,132,.92);color:#0b3b22}
+.chip.rd{background:rgba(255,255,255,.22)}
+.chip.wt{background:rgba(255,214,77,.95);color:#4a3600}
+.sc-sp{width:10px;height:10px;border-radius:50%;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;display:inline-block;margin-right:5px;animation:scs .9s linear infinite}
+.sc-dl{position:fixed;left:10px;right:10px;top:calc(10px + env(safe-area-inset-top,0px));max-width:410px;margin:0 auto;background:#fff;border-radius:16px;padding:12px 14px;box-shadow:0 8px 22px rgba(0,0,0,.22);z-index:30}
+.sc-dl-t{display:flex;align-items:center;gap:10px;position:relative}
+.sc-dl-ic{width:34px;height:34px;border-radius:9px;background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;flex:none}
+.sc-dl b{font-size:14px;color:#222}
+.sc-dl small{display:block;font-size:11px;color:#8A7F7F;margin-top:1px}
+.sc-dl em{position:absolute;right:0;top:0;font:800 12px Inter,system-ui,sans-serif;color:#A8150F;font-style:normal}
+.sc-dl-tr{height:8px;border-radius:8px;background:#EFE9E9;margin-top:10px;overflow:hidden}
+.sc-dl-tr i{display:block;height:100%;width:0;border-radius:8px;background:linear-gradient(90deg,#FF6B57,#DA251D);transition:width .3s}
+/* Ảnh đã chụp: thu khoảng cách giữa các thẻ */
+.sc-grp{margin-top:6px;padding-top:6px;border-top:1px solid #E6DEDE}
+.sc-grp:first-of-type{margin-top:0;padding-top:0;border-top:0}
+.sc-glab{margin:0 2px 4px}
+.sc-grid{gap:6px;align-items:start;grid-auto-rows:min-content}
+.sc-cell{min-height:0}

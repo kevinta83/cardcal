@@ -26,7 +26,7 @@
     var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
   }
-  function addShot(c) { var sh = { src: c, adj: { c: 0, b: 0, s: 0 } }; sh.pts = detect(c); sh.auto = !!sh.pts; shots.push(sh); return sh; }
+  function addShot(c) { var sh = { src: c, adj: { c: 0, b: 0, s: 0 } }; sh.pts = detect(c); sh.auto = !!sh.pts; shots.push(sh); ocrShot(sh); return sh; }
 
   /* ---------- 1a. chọn ảnh có sẵn (chọn được nhiều ảnh) hoặc camera hệ thống ---------- */
   function pick(camera, done) {
@@ -54,7 +54,7 @@
   function camera() {
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return fallbackStart();
     page(SH.t('scan'),
-      '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div>' +
+      '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div><div class="sc-chips"></div>' +
       '<p class="sc-tip">' + T('Chụp liên tiếp: mặt trước, mặt sau, thẻ khác… App tự chia thành từng thẻ.', 'Shoot one after another: front, back, other cards… The app sorts them into cards.', '表・裏・別の名刺を続けて撮影できます。自動で名刺ごとに分けます。') + '</p></div>',
       '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Thư viện', 'Library', '写真') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="Chụp"><i></i></button>' +
@@ -64,6 +64,7 @@
     var shut = root.querySelector('[data-a=shut]'), done = root.querySelector('[data-a=done]');
     var mine = root, timer = 0, small = document.createElement('canvas');
     function count() {
+      chips();
       done.disabled = !shots.length; done.querySelector('b').textContent = shots.length;
       var st = done.querySelector('.sc-stack'); st.innerHTML = '';
       var last = shots[shots.length - 1]; if (!last) return;
@@ -383,7 +384,7 @@
       if (sc2) { sc2.scrollTop = st; if (b2) sc2.scrollTop += b2.getBoundingClientRect().top - top; }
     }
     root.querySelectorAll('[data-brk]').forEach(function (b) { b.onclick = function () { keepPos('[data-brk="' + b.dataset.brk + '"]', function () { var sh = shots[+b.dataset.brk]; sh.brk = !sh.brk; }); }; });
-    root.querySelectorAll('[data-rot]').forEach(function (b) { b.onclick = function () { keepPos('[data-rot="' + b.dataset.rot + '"]', function () { var sh = shots[+b.dataset.rot]; sh.quarter = ((sh.quarter || 0) + 1) % 4; sh.flat = null; }); }; });
+    root.querySelectorAll('[data-rot]').forEach(function (b) { b.onclick = function () { keepPos('[data-rot="' + b.dataset.rot + '"]', function () { var sh = shots[+b.dataset.rot]; sh.quarter = ((sh.quarter || 0) + 1) % 4; sh.flat = null; ocrShot(sh); }); }; });
     root.querySelectorAll('[data-enh]').forEach(function (b) {
       var timer = null, long = false;
       b.onpointerdown = function () { long = false; timer = setTimeout(function () { long = true; sliderFor = +b.dataset.enh; keepPos('[data-enh="' + b.dataset.enh + '"]', function () {}); }, 450); };
@@ -683,28 +684,93 @@
     return out;
   }
   var busy = 0;
+  /* ---------- Đọc chữ trên máy (nền, ngay khi chụp) ---------- */
+  var ocrP = null, dl = null, dlLangs = 0, CJK = /[\u3040-\u30ff\u3400-\u9fff]/g;
+  function showDl(p) {
+    if (!dl) {
+      dl = document.createElement('div'); dl.className = 'sc-dl';
+      dl.innerHTML = '<div class="sc-dl-t"><div class="sc-dl-ic">↓</div><div><b></b><small></small></div><em></em></div><div class="sc-dl-tr"><i></i></div>';
+      document.body.appendChild(dl);
+      dl.querySelector('b').textContent = T('Đang tải dữ liệu tiếng Nhật', 'Downloading Japanese data', '日本語データをダウンロード中');
+      dl.querySelector('small').textContent = T('Chỉ lần đầu. Anh/chị vẫn quét thẻ được.', 'First time only. You can keep scanning.', '初回のみ。スキャンを続けられます。');
+    }
+    var v = Math.max(0, Math.min(100, Math.round(p)));
+    dl.querySelector('em').textContent = v + '%'; dl.querySelector('i').style.width = v + '%';
+  }
+  function hideDl() { if (dl) { dl.remove(); dl = null; } }
+  function ocrWorker() {
+    if (ocrP) return ocrP;
+    dlLangs = 0;
+    ocrP = loadTess().then(function (Ts) {
+      return Ts.createWorker(['jpn', 'eng', 'vie'], 1, { logger: function (m) {
+        if (!m || !m.status) return;
+        if (/loaded language/i.test(m.status)) { dlLangs++; showDl(dlLangs / 3 * 100); }
+        else if (/loading language/i.test(m.status) && typeof m.progress === 'number') showDl((dlLangs + m.progress) / 3 * 100);
+      } });
+    }).then(function (w) { hideDl(); return w; }).catch(function (e) { hideDl(); ocrP = null; throw e; });
+    return ocrP;
+  }
+  function finalOf(sh) { return enhance(flatOf(sh) || sh.src, sh.adj); }
+  function hasText(sh) { return sh.text != null && sh.textFor === flatOf(sh); }
+  // Đọc chữ một ảnh: kết quả lưu trong ảnh; có chữ Nhật thì mới cần Gemini
+  function ocrShot(sh) {
+    if (sh.ocrBusy) return sh.ocrBusy;
+    var f = flatOf(sh);
+    sh.ocrBusy = ocrWorker().then(function (w) { return w.recognize(f); }).then(function (r) {
+      var t = (r && r.data && r.data.text) || '';
+      sh.text = t; sh.textFor = f; sh.ja = (t.match(CJK) || []).length >= 3; return t;
+    }).catch(function () { return null; }).then(function (t) { sh.ocrBusy = null; chips(); return t; });
+    chips();
+    return sh.ocrBusy;
+  }
+  // Thanh trạng thái trên màn chụp: mỗi thẻ đang ở trạng thái nào
+  function chips() {
+    var box = root && root.querySelector('.sc-chips'); if (!box) return;
+    box.innerHTML = shotGroups().map(function (g, gi) {
+      var label = T('Thẻ ' + (gi + 1) + ' · ' + g.length + ' ảnh', 'Card ' + (gi + 1) + ' · ' + g.length + ' photo(s)', '名刺 ' + (gi + 1) + ' · ' + g.length + '枚');
+      if (g.every(function (i) { return hasText(shots[i]); })) return '<span class="chip ok">' + label + ' ✓</span>';
+      if (g.some(function (i) { return shots[i].ocrBusy; })) return '<span class="chip rd"><i class="sc-sp"></i>' + label + ' · ' + T('đang đọc', 'reading', '読み取り中') + '</span>';
+      return '<span class="chip wt">' + label + ' · ' + T('chờ đọc', 'waiting', '待機') + '</span>';
+    }).join('');
+  }
   function read() {
-    var finals = shots.map(function (s) { return enhance(flatOf(s) || s.src, s.adj); });
     var job = ++busy;
-    page(T('Đang đọc thẻ…', 'Reading card…', '読み取り中…'), '<div class="sc-start"><div class="sc-spin"></div><p class="sc-msg">' + T('Gemini đang đọc chữ' + (finals.length > 1 ? ' và chia ' + finals.length + ' ảnh thành từng thẻ' : '') + '. Thường mất vài giây.', 'Gemini is reading the text.', 'Geminiが読み取っています。') + '</p></div>',
+    page(T('Đang đọc thẻ…', 'Reading card…', '読み取り中…'), '<div class="sc-start"><div class="sc-spin"></div><p class="sc-msg">' + T('Đang đọc chữ trên máy…', 'Reading text on the phone…', '端末で読み取り中…') + '</p></div>',
       '<button class="sc-ghost" data-a="skip">⌨️ ' + T('Không chờ, nhập tay', 'Skip, type manually', '手入力する') + '</button>', function () { busy++; review(); });
-    root.querySelector('[data-a=skip]').onclick = function () { busy++; startQueue(finals.map(function (f) { return { c: blank(), finals: [f] }; })); };
+    root.querySelector('[data-a=skip]').onclick = function () { busy++; startQueue(shots.map(function (s) { return { c: blank(), finals: [finalOf(s)] }; })); };
     var msg = root.querySelector('.sc-msg');
-    function onRetry(n) { if (job === busy && msg) msg.textContent = T('Gemini đang bận, đang thử lại lần ' + n + '…', 'Gemini is busy, retrying (' + n + ')…', 'Geminiが混雑中。再試行 ' + n + '…'); }
-    Promise.all(finals.map(function (f) { return toBlob(shrink(f, 1300)); })).then(function (bs) { return SH.gemini(prompt(finals.length, groupsHint()), bs, { onRetry: onRetry, fast: true }); }).then(function (r) {
+    var groups = shotGroups();
+    Promise.all(shots.map(function (sh) { return hasText(sh) ? null : ocrShot(sh); })).then(function () {
       if (job !== busy || !root) return;
-      startQueue(groupCards(r, finals));
-    }).catch(function (e) {
-      if (job !== busy || !root) return;
-      page(T('Gemini chưa đọc được', 'Gemini could not read', 'Geminiで読み取れません'), '<div class="sc-start"><div class="sc-big">⚠️</div><p>' + esc(e.message || String(e)) + '</p><p>' +
-        T('Anh/chị có thể thử lại, hoặc để điện thoại tự đọc (không cần AI, tiếng Nhật có thể kém chính xác).', 'Try again, or let the phone read it (no AI; Japanese may be less accurate).', '再試行するか、端末で読み取れます（AI不要、日本語は精度が下がる場合あり）。') + '</p></div>',
-        '<button class="btnp" data-a="retry">' + T('Thử lại Gemini', 'Try Gemini again', 'Geminiで再試行') + '</button><button class="sc-ghost" data-a="dev">📱 ' + T('Đọc bằng điện thoại', 'Read on this phone', '端末で読み取る') + '</button><button class="sc-ghost" data-a="manual">⌨️ ' + T('Nhập tay (vẫn giữ ảnh)', 'Type manually (keep photo)', '手入力（画像は保持）') + '</button>', review);
-      root.querySelector('[data-a=retry]').onclick = read;
-      root.querySelector('[data-a=dev]').onclick = function () { deviceRead(finals); };
-      root.querySelector('[data-a=manual]').onclick = function () { startQueue(finals.map(function (f) { return { c: blank(), finals: [f] }; })); };
+      var out = [], gem = [], gemIdx = [];
+      groups.forEach(function (g) {
+        var local = g.every(function (i) { return hasText(shots[i]); }) && !g.some(function (i) { return shots[i].ja; });
+        if (local) out.push({ local: true, c: parseText(g.map(function (i) { return shots[i].text; }).join('\n')), finals: g.map(function (i) { return finalOf(shots[i]); }) });
+        else { out.push({ gem: true }); gem = gem.concat(g); }
+      });
+      function build(cardsFromGem) {
+        var res = [], placed = false;
+        out.forEach(function (o) {
+          if (o.local) res.push({ c: o.c, finals: o.finals });
+          else if (!placed) { placed = true; res = res.concat(cardsFromGem || gem.map(function (i) { return { c: parseText(shots[i].text || ''), finals: [finalOf(shots[i])] }; })); }
+        });
+        return res;
+      }
+      if (!gem.length) return startQueue(build(null));
+      var gemFinals = gem.map(function (i) { return finalOf(shots[i]); });
+      if (msg) msg.textContent = T('Gemini đang đọc ' + gem.length + ' ảnh có chữ Nhật…', 'Gemini is reading ' + gem.length + ' Japanese photo(s)…', 'Geminiが日本語の写真 ' + gem.length + ' 枚を読み取り中…');
+      function onRetry(n) { if (job === busy && msg) msg.textContent = T('Gemini đang bận, đang thử lại lần ' + n + '…', 'Gemini is busy, retrying (' + n + ')…', 'Geminiが混雑中。再試行 ' + n + '…'); }
+      Promise.all(gemFinals.map(function (f) { return toBlob(shrink(f, 1300)); })).then(function (bs) { return SH.gemini(prompt(gemFinals.length, ''), bs, { onRetry: onRetry, fast: true }); }).then(function (r) {
+        if (job !== busy || !root) return;
+        var cards = groupCards(r, gemFinals);
+        startQueue(build(cards));
+      }).catch(function (e) {
+        if (job !== busy || !root) return;
+        SH.toast(T('Gemini chưa đọc được, dùng kết quả trên máy', 'Gemini failed, using on-phone text', 'Gemini失敗。端末の結果を使います'), 4000);
+        startQueue(build(null));
+      });
     });
   }
-
   /* Đọc chữ trên máy bằng Tesseract (tải 1 lần, sau đó dùng cả khi không có AI) */
   var TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', tessP = null;
   function loadTess() {
