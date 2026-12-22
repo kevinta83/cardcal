@@ -168,3 +168,6 @@ textarea.sc-in{padding:10px}
 .sc-cell{min-height:0}
 
 textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;resize:none;overflow:hidden;overflow-wrap:anywhere}
+
+.sc-ov{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.sc-ov input,.sc-ov textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
