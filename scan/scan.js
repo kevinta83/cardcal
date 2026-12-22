@@ -337,11 +337,19 @@
     document.addEventListener('pointercancel', up);
     document.addEventListener('touchmove', tm, { passive: false });
   }
+  var sliderFor = null;
+  var ENH_STEP = function (k) { return k === 0 ? { c: 0, b: 0, s: 0 } : { c: 12 * Math.pow(2, k), b: 8 * Math.pow(1.2, k), s: 0 }; };
+  function sliderHtml(sh) {
+    var rows = [['c', 'Tương phản'], ['b', 'Độ sáng'], ['s', 'Màu']];
+    return '<div class="sc-sl">' + rows.map(function (x) {
+      return '<label><span>' + x[1] + '</span><input type="range" min="-40" max="60" step="1" data-sl="' + x[0] + '" value="' + Math.round(sh.adj[x[0]] || 0) + '"></label>';
+    }).join('') + '</div>';
+  }
   function review() {
     if (!shots.length) return start();
     var cell = function (sh, n) {
       return '<div class="sc-cell" data-n="' + n + '"><div class="sc-img"><canvas></canvas><span class="sc-no">#' + (n + 1) + '</span>' +
-        '<span class="sc-auto' + (sh.auto ? '' : ' man') + '">' + (sh.auto ? 'Auto' : 'Manual') + '</span></div>' +
+        '<span class="sc-auto' + (sh.auto ? '' : ' man') + '">' + (sh.auto ? 'Auto' : 'Manual') + '</span>' + (sliderFor === n ? sliderHtml(sh) : '') + '</div>' +
         '<div class="sc-tools">' + (n > 0 ? '<button class="sc-t' + (sh.brk ? ' on' : '') + '" data-brk="' + n + '" aria-label="Tách thẻ">✂️</button>' : '<span class="sc-t0"></span>') +
         '<button class="sc-t sc-rot" data-rot="' + n + '" aria-label="Xoay"><svg viewBox="0 0 24 24"><defs><linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A85"/><stop offset="1" stop-color="#D8281E"/></linearGradient></defs><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="#7A7A7A" stroke-width="3.6" stroke-linecap="round" transform="translate(.4 .6)" opacity=".5"/><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="url(#gA)" stroke-width="3.2" stroke-linecap="round"/><polyline points="20.6 3.5 20.6 7.6 16.5 7.6" fill="none" stroke="#C81E16" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
         '<button class="sc-t' + (sh.enh ? ' on' : '') + '" data-enh="' + n + '" aria-label="Làm đẹp ảnh"><svg viewBox="0 0 24 24"><defs><linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE4FF"/><stop offset="1" stop-color="#6EC1FF"/></linearGradient><linearGradient id="gG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE27A"/><stop offset="1" stop-color="#FF9F0A"/></linearGradient></defs><rect x="2.5" y="5" width="17" height="14" rx="2.4" fill="url(#gS)" stroke="#2B7DE9" stroke-width="1.4"/><circle cx="8" cy="10" r="1.7" fill="#fff"/><path d="M3.5 17.5l4.6-4.6 3.4 3.4 2.6-2.6 5 5" fill="none" stroke="#2B7DE9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.2 0.5L20.6 4.6L24.4 6L20.6 7.4L19.2 11.5L17.8 7.4L14 6L17.8 4.6Z" fill="url(#gG)" stroke="#E08600" stroke-width=".6" stroke-linejoin="round"/></svg></button>' +
@@ -376,7 +384,35 @@
     }
     root.querySelectorAll('[data-brk]').forEach(function (b) { b.onclick = function () { keepPos('[data-brk="' + b.dataset.brk + '"]', function () { var sh = shots[+b.dataset.brk]; sh.brk = !sh.brk; }); }; });
     root.querySelectorAll('[data-rot]').forEach(function (b) { b.onclick = function () { keepPos('[data-rot="' + b.dataset.rot + '"]', function () { var sh = shots[+b.dataset.rot]; sh.quarter = ((sh.quarter || 0) + 1) % 4; sh.flat = null; }); }; });
-    root.querySelectorAll('[data-enh]').forEach(function (b) { b.onclick = function () { keepPos('[data-enh="' + b.dataset.enh + '"]', function () { var sh = shots[+b.dataset.enh]; sh.enh = !sh.enh; sh.adj = sh.enh ? { c: 12, b: 8, s: 0 } : { c: 0, b: 0, s: 0 }; }); }; });
+    root.querySelectorAll('[data-enh]').forEach(function (b) {
+      var timer = null, long = false;
+      b.onpointerdown = function () { long = false; timer = setTimeout(function () { long = true; sliderFor = +b.dataset.enh; keepPos('[data-enh="' + b.dataset.enh + '"]', function () {}); }, 450); };
+      b.onpointerup = b.onpointerleave = b.onpointercancel = function () { clearTimeout(timer); };
+      b.onclick = function () {
+        if (long) { long = false; return; }
+        keepPos('[data-enh="' + b.dataset.enh + '"]', function () {
+          var sh = shots[+b.dataset.enh], k = ((sh.lvl || 0) + 1) % 3;
+          sh.lvl = k; sh.enh = k > 0; sh.adj = ENH_STEP(k);
+        });
+      };
+    });
+    root.querySelectorAll('.sc-sl').forEach(function (box) {
+      box.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      box.addEventListener('click', function (e) { e.stopPropagation(); });
+      var cellEl = box.closest('.sc-cell'), n = +cellEl.dataset.n, sh = shots[n];
+      box.querySelectorAll('input[data-sl]').forEach(function (r) {
+        r.oninput = function () {
+          sh.adj[r.dataset.sl] = +r.value; sh.lvl = undefined; sh.enh = true;
+          var f = flatOf(sh); if (!f) return;
+          var t = cellEl.querySelector('canvas'), e = enhance(shrink(f, 360), sh.adj);
+          t.width = e.width; t.height = e.height; t.getContext('2d').drawImage(e, 0, 0);
+        };
+      });
+    });
+    root.querySelector('.sc-bd').addEventListener('pointerdown', function (e) {
+      if (sliderFor == null || e.target.closest('.sc-sl') || e.target.closest('[data-enh]')) return;
+      sliderFor = null; var o = root.querySelector('.sc-sl'); if (o) o.remove();
+    });
     root.querySelector('[data-a=more]').onclick = camera;
     root.querySelector('[data-a=read]').onclick = read;
   }
