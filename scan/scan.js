@@ -273,13 +273,12 @@
     var cell = function (sh, n) {
       return '<div class="sc-cell" data-n="' + n + '"><div class="sc-img"><canvas></canvas><span class="sc-no">#' + (n + 1) + '</span>' +
         '<span class="sc-auto' + (sh.auto ? '' : ' man') + '">' + (sh.auto ? 'Auto' : 'Manual') + '</span></div>' +
-        '<div class="sc-tools"><button class="sc-t' + (sh.brk ? ' on' : '') + '" data-brk="' + n + '" aria-label="Tách thẻ">✂</button>' +
-        '<button class="sc-t" data-rot="' + n + '" aria-label="Xoay">⟳</button>' +
-        '<button class="sc-t' + (sh.enh ? ' on' : '') + '" data-enh="' + n + '" aria-label="Làm đẹp ảnh">✦</button>' +
-        '<button class="sc-t x" data-del="' + n + '" aria-label="Xóa">✕</button></div></div>';
+        '<div class="sc-tools">' + (n > 0 ? '<button class="sc-t' + (sh.brk ? ' on' : '') + '" data-brk="' + n + '" aria-label="Tách thẻ">✂</button>' : '') +
+        '<button class="sc-t" data-rot="' + n + '" aria-label="Xoay"><svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><polyline points="20 4 20 9 15 9"/><rect x="8.5" y="9" width="7" height="6" rx="1.2"/></svg></button>' +
+        '<button class="sc-t' + (sh.enh ? ' on' : '') + '" data-enh="' + n + '" aria-label="Làm đẹp ảnh"><svg viewBox="0 0 24 24"><path d="M12 3L13.8 10.2L21 12L13.8 13.8L12 21L10.2 13.8L3 12L10.2 10.2Z" fill="#DA251D"/><path d="M19 1.5L19.6 3.9L22 4.5L19.6 5.1L19 7.5L18.4 5.1L16 4.5L18.4 3.9Z" fill="#DA251D"/></svg></button>' +
+        '<button class="sc-t x" data-del="' + n + '" aria-label="Hủy"><svg viewBox="0 0 24 24" fill="none" stroke="#8A7F7F" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></svg></button></div></div>';
     };
     page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
-      '<p class="sc-note">' + T('Chạm ảnh để chỉnh góc. ✂ tách thẻ, chạm lại ✂ để gộp với ảnh trước.', 'Tap a photo to adjust corners. ✂ splits cards; tap ✂ again to merge with the previous photo.', '写真をタップして調整。✂で区切り、もう一度✂で前の写真と合わせます。') + '</p>' +
       shotGroups().map(function (g, gi) {
         return '<div class="sc-grp"><div class="sc-glab">' + T('Thẻ ' + (gi + 1) + ' · ' + g.length + ' ảnh', 'Card ' + (gi + 1) + ' · ' + g.length + ' photo(s)', '名刺 ' + (gi + 1) + ' · ' + g.length + '枚') + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
       }).join('') +
