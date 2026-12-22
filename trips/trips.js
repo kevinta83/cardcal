@@ -338,10 +338,14 @@
       (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">Lưu</button></div><button class="tr-del" id="tdl">Xoá chuyến này</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tman" style="height:50px">Tạo chuyến thủ công</button><button class="tr-btn ghost" id="tai" style="height:50px">📷 Tạo chuyến từ ảnh (AI)</button></div>'));
     function create(next) {
       var n = $('#tn', s).value.trim(), a = $('#ts', s).value, b = $('#te', s).value;
-      if (!n) { toast('Nhập tên chuyến'); return; }
-      if (!a || !b || b < a) { toast('Ngày về phải sau ngày đi'); return; }
-      if (t) { t.name = n; t.start = a; t.end = b; save(); closeSheet(); render(); return; }
-      var nt = { id: uid(), name: n, start: a, end: b }; S.trips.push(nt); save(); closeSheet();
+      var fromAI = next === 'ai';
+      if (fromAI) { if (!a) a = today(); if (!b || b < a) b = a; }
+      else {
+        if (!n) { toast('Nhập tên chuyến'); return; }
+        if (!a || !b || b < a) { toast('Ngày về phải sau ngày đi'); return; }
+      }
+      if (t) { t.name = n || t.name; t.start = a || t.start; t.end = b || t.end; save(); closeSheet(); render(); return; }
+      var nt = { id: uid(), name: n || 'Chuyến công tác mới', start: a, end: b, autoName: !n && fromAI }; S.trips.push(nt); save(); closeSheet();
       R.trip = nt.id; R.mode = 'sch'; R.near = false; render();
       if (next === 'ai') itemSheet(nt, null, 'ai'); else if (next === 'man') itemSheet(nt, null);
     }
@@ -422,7 +426,14 @@
         if (!c.checked) return; var x = list[+c.dataset.i];
         S.items.push({ id: uid(), tripId: t.id, kind: x.kind || 'other', title: x.title || 'Lịch trình', date: clampDate(x.date || t.start, t), start: x.start || '', end: x.end || '', loc: x.loc || '', gcal: false }); n++;
       });
-      save(); closeSheet(); render(); toast('Đã thêm ' + n + ' mục');
+      if (t.autoName) {
+        var ds = list.map(function (x) { return x.date; }).filter(Boolean).sort();
+        if (ds.length) { t.start = ds[0]; t.end = ds[ds.length - 1]; }
+        var place = (list.filter(function (x) { return x.loc; })[0] || {}).loc || '';
+        t.name = (list[0] && list[0].tripName) || ((place ? place + ' · ' : '') + dm(t.start) + (t.end !== t.start ? ' – ' + dm(t.end) : ''));
+        t.autoName = false;
+      }
+      save(); closeSheet(); R.trip = t.id; render(); toast('Đã thêm ' + n + ' mục');
     };
   }
 
