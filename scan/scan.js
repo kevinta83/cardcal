@@ -8,15 +8,14 @@
   var esc = function (s) { return SH.esc(s); };
   var T = function (vi, en, ja) { return SH.t('', vi, en, ja); };
   var LG = ['en', 'ja', 'vi'];
-  var MAXSHOTS = 12;
+  var MAXSHOTS = 10;
   var root = null, shots = [], stream = null, queue = null;
 
   function el(html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
   function stopCam() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
-  function close() { stopCam(); if (root) { root.remove(); root = null; } shots = []; queue = null; document.body.style.overflow = ''; }
+  function close() { stopCam(); if (root) { root.remove(); root = null; } shots = []; queue = null; prefilled = false; document.body.style.overflow = ''; }
   function page(title, body, foot, back, cls) {
     if (!root) { root = el('<div class="sc-ov"></div>'); document.body.appendChild(root); document.body.style.overflow = 'hidden'; }
-    stopCam();
     root.className = 'sc-ov' + (cls ? ' ' + cls : '');
     root.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + (back ? '‹' : '✕') + '</button><b>' + esc(title) + '</b><span></span></div><div class="sc-bd">' + body + '</div>' + (foot ? '<div class="sc-ft">' + foot + '</div>' : '');
     root.querySelector('.sc-x').onclick = back || close;
@@ -74,10 +73,12 @@
     count();
     root.querySelector('[data-a=lib]').onclick = function () { stopCam(); clearInterval(timer); fromLibrary(); };
     done.onclick = function () { clearInterval(timer); review(); };
-    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } }).then(function (s) {
-      if (root !== mine || !root.contains(v)) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
-      stream = s; v.srcObject = s; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { });
-      timer = setInterval(live, 300);
+    function attach(s) { v.srcObject = s; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { }); timer = setInterval(live, 300); }
+    if (stream && stream.active) attach(stream); // đã mở camera trong đợt này: hiện ngay, không xin lại
+    else navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } }).then(function (s) {
+      stream = s;
+      if (root === mine && root.contains(v)) attach(s);
+      else s.getTracks().forEach(function (t) { t.stop(); }), stream = null;
     }).catch(function () {
       clearInterval(timer);
       if (root === mine) fallbackStart(true);
@@ -666,6 +667,21 @@
   function any(o) { return LG.map(function (l) { return SH.norm(o && o[l]).replace(/\s+/g, ''); }).filter(Boolean); }
   function share(a, b) { return a.some(function (x) { return b.indexOf(x) >= 0; }); }
   function digits(s) { return String(s).replace(/\D/g, '').slice(-9); }
+  var prefilled = false;
+  function hostOf(u) { return String(u || '').toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split(/[\/?#]/)[0]; }
+  function companyMatch(c, x) {
+    if (share(any(c.company), any(x.company))) return true;
+    if (c.website && x.website && hostOf(c.website) === hostOf(x.website)) return true;
+    if (c.tax && x.tax && String(c.tax).replace(/\D/g, '') === String(x.tax).replace(/\D/g, '')) return true;
+    return false;
+  }
+  // Điền sẵn các ô công ty còn trống từ danh bạ cũ; không ghi đè ô đã có
+  function prefillCompany(c, x) {
+    LG.forEach(function (l) { if (!c.company[l] && x.company && x.company[l]) c.company[l] = x.company[l]; });
+    if (!c.website && x.website) c.website = x.website;
+    if (!c.tax && x.tax) c.tax = x.tax;
+    return c;
+  }
   function findDup(c) {
     var mails = c.emails.map(function (e) { return e.toLowerCase(); }), tels = c.phones.map(digits).filter(function (d) { return d.length >= 8; });
     return SH.contactStore.all().filter(function (x) {
@@ -722,6 +738,14 @@
     var x = clean(JSON.parse(JSON.stringify(c)));
     if (!any(x.name).length && !any(x.company).length) return SH.toast(T('Cần ít nhất tên hoặc công ty', 'Enter a name or company', '氏名か会社名を入力してください'));
     var dup = existing ? null : findDup(x);
+    if (!dup && !existing && !prefilled) {
+      var cm = SH.contactStore.all().filter(function (y) { return y.id !== x.id && companyMatch(x, y); })[0];
+      if (cm) {
+        prefilled = true; prefillCompany(c, cm);
+        SH.toast(T('Đã điền sẵn công ty từ danh bạ. Anh kiểm tra rồi bấm Lưu.', 'Company filled from contacts. Please check, then Save.', '会社情報を連絡先から入力しました。確認して保存してください。'), 4000);
+        return form(c, finals, existing);
+      }
+    }
     if (!dup) return write(x, finals);
     var f = function (o) { return o.en || o.vi || o.ja || ''; };
     var s = SH.sheet('<h2>⚠️ ' + T('Có thể trùng khách đã lưu', 'Possible duplicate', '重複の可能性') + '</h2><p class="sc-dup"><b>' + esc(SH.contactName(dup)) + '</b><br>' + esc([f(dup.company), f(dup.title || {})].filter(Boolean).join(' · ')) + '</p>' +
@@ -733,6 +757,6 @@
   SH.scan = {
     open: start,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(JSON.parse(JSON.stringify(c)), null, true); } },
-    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();
