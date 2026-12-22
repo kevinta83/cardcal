@@ -141,7 +141,6 @@
   function openInfo(s) {
     var p = s.split('-'), dt = dayOf(s), L = LUNAR(dt.getDate(), dt.getMonth() + 1, dt.getFullYear());
     var rows = [];
-    rows.push(['📅', WD[dt.getDay()] + ', ' + p[2] + '/' + p[1] + '/' + p[0] + (isWE(dt) ? ' · cuối tuần' : '')]);
     rows.push(['☾', 'Âm lịch: ' + L.d + '/' + L.m + (L.leap ? ' (nhuận)' : '') + (L.d === 1 ? ' · mùng 1' : L.d === 15 ? ' · rằm' : '')]);
     if (COMPANY[s]) rows.push(['🏢', 'Ngày nghỉ công ty: ' + COMPANY[s]]);
     if (JP[s]) rows.push(['🇯🇵', 'Lễ Nhật: ' + JP[s]]);
@@ -154,11 +153,11 @@
     });
     var t = inTrip(s);
     if (t) rows.push(['✈', 'Công tác: ' + esc(t.name)]);
-    if (rows.length === 2 && !t) rows.push(['·', 'Chưa có sự kiện nào. Nhấn giữ ngày để thêm.']);
+    if (rows.length === 1 && !t) rows.push(['·', 'Chưa có sự kiện nào. Nhấn giữ ngày để thêm.']);
     var el = document.getElementById('info');
     el.className = 'dlg pop';
     state.sel = s; render();
-    el.innerHTML = '<h2>' + p[2] + '/' + p[1] + '/' + p[0] + '</h2>' +
+    el.innerHTML = '<h2>' + WD[dt.getDay()] + ', ' + p[2] + '/' + p[1] + '/' + p[0] + '</h2>' +
       rows.map(function (r) { return '<div class="ir"><span>' + r[0] + '</span><div>' + r[1] + '</div></div>'; }).join('') +
       '<button class="save pop-add" id="infoAdd">＋ Thêm vào ngày này</button>';
     document.getElementById('infoAdd').onclick = function () { el.hidden = true; openDlg(s); };
