@@ -120,3 +120,8 @@ textarea.sc-in{padding:10px}
 .sc-b2{flex:1;height:48px;border-radius:14px;font-weight:700;font-size:15px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .sc-b2.sec{background:linear-gradient(180deg,#FBFBFB,#E2E2E2);color:#444;border:1px solid #CFC8C8;box-shadow:0 3px 0 #B9B2B2,0 5px 8px rgba(0,0,0,.12)}
 .sc-b2.pri{background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;border:0;box-shadow:0 3px 0 #A8150F}
+/* Chạm ảnh = xem thành phẩm; chạm nhãn Auto/Manual = chỉnh góc */
+.sc-lightbox{position:fixed;inset:0;background:rgba(0,0,0,.9);display:flex;align-items:center;justify-content:center;padding:24px;z-index:9998}
+.sc-lightbox canvas{max-width:100%;max-height:100%;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.sc-prev-x{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:18px;cursor:pointer}
+.sc-auto{cursor:pointer}

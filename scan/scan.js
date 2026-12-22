@@ -283,6 +283,17 @@
     shots.splice(L2 + 1, 0, sh);
     review();
   }
+  // Chạm ảnh: xem thành phẩm đã chỉnh góc và màu, phóng to
+  function preview(n) {
+    var sh = shots[n], f = flatOf(sh);
+    if (!f) return corners(n);
+    var ov = el('<div class="sc-lightbox"><button class="sc-prev-x" aria-label="Đóng">✕</button><canvas></canvas></div>');
+    document.body.appendChild(ov);
+    var c = ov.querySelector('canvas'), e = enhance(shrink(f, 1000), sh.adj);
+    c.width = e.width; c.height = e.height; c.getContext('2d').drawImage(e, 0, 0);
+    ov.querySelector('.sc-prev-x').onclick = function () { ov.remove(); };
+    ov.onclick = function (ev) { if (ev.target === ov) ov.remove(); };
+  }
   function startDrag(e, n, cellEl) {
     var sx = e.clientX, sy = e.clientY, drag = false, ghost = null, over = null, timer = null;
     function tm(ev) { if (drag) ev.preventDefault(); }
@@ -349,7 +360,9 @@
         t.width = e.width; t.height = e.height; t.getContext('2d').drawImage(e, 0, 0);
       }
       var imgEl = cellEl.querySelector('.sc-img');
-      imgEl.onclick = function () { if (suppressClick) return; corners(n); };
+      imgEl.onclick = function () { if (suppressClick) return; preview(n); };
+      var autoEl = cellEl.querySelector('.sc-auto');
+      autoEl.onclick = function (ev) { ev.stopPropagation(); if (suppressClick) return; corners(n); };
       imgEl.addEventListener('pointerdown', function (e) { startDrag(e, n, cellEl); });
     });
     root.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { shots.splice(+b.dataset.del, 1); review(); }; });
