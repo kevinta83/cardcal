@@ -204,9 +204,11 @@
 
   /* ---------- itinerary ---------- */
   function nextItem(its, now) { for (var i = 0; i < its.length; i++) if (!isDone(its[i], now)) return its[i]; return null; }
+  // Bề rộng thật của khung nội dung (dọc hay ngang đều đúng)
+  function boxW() { var cs = getComputedStyle(view); return Math.max(280, view.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 28); }
   function tlHTML(t, its, live) {
     var ds = days(t), n = ds.length, near = R.near, now = new Date();
-    var W = Math.max(280, Math.min(430, window.innerWidth) - 28), cw = near ? W / 2 : W / n, tot = cw * n;
+    var W = boxW(), cw = near ? W / (W > 520 ? 3 : 2) : W / n, tot = cw * n;
     var tw = near ? Math.min(120, cw * .62) : Math.max(54, Math.min(96, cw * .94));
     var rt = live && S.rt, nx = live ? nextItem(its, now) : (its[0] || null);
     var lanes = [], tags = '', bars = '', stems = '';
@@ -258,7 +260,7 @@
   /* ---------- expenses ---------- */
   function filtered(t) { return expsOf(t.id).filter(function (e) { return R.flt[e.payer]; }); }
   function exHTML(t, list) {
-    var ds = days(t), CW = 92, L = 8, tot = ds.length * CW + L, maxv = 0, more = false, parts = '', sel = '';
+    var ds = days(t), L = 8, CW = Math.max(92, Math.floor((boxW() - L) / ds.length)), tot = ds.length * CW + L, maxv = 0, more = false, parts = '', sel = '';
     var H0 = 74;
     ds.forEach(function (d) {
       var a = list.filter(function (e) { return e.date === d; }).sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
@@ -653,6 +655,7 @@
     view = $('#view'); if (!view) return;
     active = true; saved = view.innerHTML; document.body.classList.add('view-trips');
     if (!$('#trFilter')) { var fb = document.createElement('button'); fb.className = 'b'; fb.id = 'trFilter'; fb.setAttribute('aria-label', 'Lọc thời gian'); fb.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M9 15h6M12 13v4"/></svg>'; fb.onclick = openPicker; var first = $('.hero .top .b'); if (first) first.parentNode.insertBefore(fb, first); else $('.hero .top').appendChild(fb); }
+    if (!R.rot) { R.rot = true; document.addEventListener('sh:rotate', function () { if (active) { R.scroll = null; render(); } }); }
     if (!$('#trMode')) { var m = document.createElement('div'); m.className = 'tr-mode'; m.id = 'trMode'; $('.hero .in').appendChild(m); m.addEventListener('click', onMode); }
     render();
   }

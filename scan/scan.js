@@ -12,12 +12,15 @@
   var root = null, shots = [], stream = null, queue = null;
 
   function el(html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
+  var relay = null; // màn đang mở tự tính kích thước: gọi lại khi xoay máy
+  document.addEventListener('sh:rotate', function () { if (root && relay) relay(); });
   function stopCam() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
   function close() { stopCam(); if (root) { root.remove(); root = null; } shots = []; queue = null; prefilled = false; document.body.style.overflow = ''; }
   function page(title, body, foot, back, cls) {
     if (!root) { root = el('<div class="sc-ov"></div>'); document.body.appendChild(root);
       ['selectstart', 'contextmenu'].forEach(function (k) { root.addEventListener(k, function (e) { if (!/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) e.preventDefault(); }); }); // giữ ngón tay trên màn: không bôi đen/hiện menu Copy của iOS
       document.body.style.overflow = 'hidden'; }
+    relay = null;
     root.className = 'sc-ov' + (cls ? ' ' + cls : '');
     root.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + (back ? '‹' : '✕') + '</button><b>' + esc(title) + '</b><span></span></div><div class="sc-bd">' + body + '</div>' + (foot ? '<div class="sc-ft">' + foot + '</div>' : '');
     root.querySelector('.sc-x').onclick = back || close;
@@ -439,13 +442,17 @@
       foot,
       review, 'dark');
     var stage = root.querySelector('.sc-stage'), cv = root.querySelector('.sc-src'), ov = root.querySelector('.sc-ovl'), hs = root.querySelectorAll('.sc-h'), loupe = root.querySelector('.sc-loupe');
-    var SW = stage.clientWidth, SHh = stage.clientHeight, dpr = window.devicePixelRatio || 1;
-    var k = Math.min((SW - 36) / src.width, (SHh - 36) / src.height);
-    var w = src.width * k, h = src.height * k, ox = (SW - w) / 2, oy = (SHh - h) / 2;
+    var SW, SHh, k, w, h, ox, oy, og = ov.getContext('2d');
     cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0);
-    cv.style.cssText = 'left:' + ox + 'px;top:' + oy + 'px;width:' + w + 'px;height:' + h + 'px';
-    ov.width = Math.round(SW * dpr); ov.height = Math.round(SHh * dpr); ov.style.width = SW + 'px'; ov.style.height = SHh + 'px';
-    var og = ov.getContext('2d'); og.setTransform(dpr, 0, 0, dpr, 0, 0);
+    function lay() {
+      var dpr = window.devicePixelRatio || 1;
+      SW = stage.clientWidth; SHh = stage.clientHeight;
+      k = Math.min((SW - 36) / src.width, (SHh - 36) / src.height);
+      w = src.width * k; h = src.height * k; ox = (SW - w) / 2; oy = (SHh - h) / 2;
+      cv.style.cssText = 'left:' + ox + 'px;top:' + oy + 'px;width:' + w + 'px;height:' + h + 'px';
+      ov.width = Math.round(SW * dpr); ov.height = Math.round(SHh * dpr); ov.style.width = SW + 'px'; ov.style.height = SHh + 'px';
+      og.setTransform(dpr, 0, 0, dpr, 0, 0); draw();
+    }
     function draw() {
       og.clearRect(0, 0, SW, SHh);
       og.beginPath(); og.rect(ox, oy, w, h);
@@ -455,7 +462,7 @@
       og.closePath(); og.lineWidth = 3; og.strokeStyle = '#FFD54F'; og.stroke();
       hs.forEach(function (d, m) { d.style.left = (ox + pts[m][0] * k) + 'px'; d.style.top = (oy + pts[m][1] * k) + 'px'; });
     }
-    draw();
+    lay(); relay = lay;
     hs.forEach(function (d) {
       var m = +d.dataset.n;
       d.addEventListener('pointerdown', function (e) {
@@ -1033,8 +1040,9 @@
       existing ? close : (shots.length ? review : close));
     var bd = root.querySelector('.sc-bd');
     var sk = root.querySelector('[data-a=skipc]'); if (sk) sk.onclick = function () { if (!nextInQueue()) done(); };
-    if (finals && finals.length) { bd.insertAdjacentHTML('beforebegin', '<div class="sc-hw"><div class="sc-bl"></div><div class="sc-hero"></div></div>'); buildHero(finals); }
+    if (finals && finals.length) { bd.insertAdjacentHTML('beforebegin', '<div class="sc-hw"><div class="sc-bl"></div><div class="sc-hf"><div class="sc-hero"></div></div></div>'); buildHero(finals); }
     function grow() { bd.querySelectorAll('.sc-au').forEach(fit); }
+    relay = function () { if (finals && finals.length) { fui.x = fui.y = 0; fui.z = 1; buildHero(finals); } grow(); };
     grow(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(grow);
     bd.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.target.classList.contains('sc-au')) { e.preventDefault(); e.target.blur(); } });
     bd.addEventListener('input', function (e) {

@@ -122,6 +122,17 @@
       if (b && h !== cur) b.click();
     });
     applyLang();
+    // Xoay máy: báo cho các màn tự tính kích thước (khung ảnh thẻ, 4 góc, dòng thời gian) vẽ lại.
+    // Chỉ xét chiều rộng, vì bàn phím mở ra chỉ làm đổi chiều cao.
+    var w = document.documentElement.clientWidth, rt = 0;
+    window.addEventListener('resize', function () {
+      clearTimeout(rt);
+      rt = setTimeout(function () {
+        var n = document.documentElement.clientWidth; if (n === w) return;
+        w = n; var m = $('.sh-langm'); if (m) m.remove();
+        document.dispatchEvent(new CustomEvent('sh:rotate'));
+      }, 120);
+    });
   }
   /* iOS chỉ đọc kiểu thanh trạng thái (black-translucent) lúc "Thêm vào MH chính".
      Icon thêm trước khi có thẻ meta này sẽ giữ dải màu phẳng ở vùng giờ/sóng.

@@ -22,3 +22,11 @@
 .ct-prow .ct-tx b{display:block;font-size:14px;color:#222}
 .ct-prow .ct-tx small{font-size:11px;color:#8A7F7F}
 .ct-imp{display:inline-flex;align-items:center;gap:4px;margin:0 0 8px;padding:8px 12px;border-radius:999px;border:1px solid #E6DEDE;background:#fff;color:#C01D16;font:700 13px Inter,system-ui,sans-serif;cursor:pointer}
+/* đang chọn nhiều: thêm cột ô tích */
+.ct-row:has(>.ct-cb){grid-template-columns:auto 62px minmax(0,1fr)}
+.ct-row>.ct-cb{margin-right:0}
+/* nút trong bảng dọc giữ đủ chiều cao */
+.ct-qrsheet>.ct-b{flex:none}
+.ct-prow{font:inherit;flex:none}
+.ct-selbar>.ct-b{flex:none}
+.ct-imp{align-self:flex-start}
