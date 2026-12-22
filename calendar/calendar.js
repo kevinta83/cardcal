@@ -156,11 +156,13 @@
     if (t) rows.push(['✈', 'Công tác: ' + esc(t.name)]);
     if (rows.length === 2 && !t) rows.push(['·', 'Chưa có sự kiện nào. Nhấn giữ ngày để thêm.']);
     var el = document.getElementById('info');
-    el.innerHTML = '<div class="grab"></div><h2>' + p[2] + '/' + p[1] + '/' + p[0] + '</h2>' +
+    el.className = 'dlg pop';
+    state.sel = s; render();
+    el.innerHTML = '<h2>' + p[2] + '/' + p[1] + '/' + p[0] + '</h2>' +
       rows.map(function (r) { return '<div class="ir"><span>' + r[0] + '</span><div>' + r[1] + '</div></div>'; }).join('') +
-      '<button class="save" id="infoAdd">＋ Thêm vào ngày này</button>';
+      '<button class="save pop-add" id="infoAdd">＋ Thêm vào ngày này</button>';
     document.getElementById('infoAdd').onclick = function () { el.hidden = true; openDlg(s); };
-    document.getElementById('ov').hidden = false; el.hidden = false;
+    var ov = document.getElementById('ov'); ov.className = 'ov light'; ov.hidden = false; el.hidden = false;
   }
 
   // ---- dialog ----
@@ -168,7 +170,7 @@
     state.sel = s; var p = s.split('-');
     document.getElementById('dlgTitle').textContent = 'Ngày ' + p[2] + '/' + p[1] + '/' + p[0];
     document.getElementById('evDate').value = s; document.getElementById('trStart').value = s; document.getElementById('trEnd').value = s;
-    setTab('leave'); document.getElementById('ov').hidden = false; document.getElementById('dlg').hidden = false;
+    setTab('leave'); document.getElementById('ov').className = 'ov'; document.getElementById('ov').hidden = false; document.getElementById('dlg').hidden = false;
     render();
   }
   function closeDlg() { document.getElementById('ov').hidden = true; document.getElementById('dlg').hidden = true; var inf = document.getElementById('info'); if (inf) inf.hidden = true; state.sel = null; render(); }
