@@ -365,7 +365,7 @@
   }
   function importHTML() {
     return '<label class="sx-pk" style="margin-top:0;cursor:pointer"><span class="sx-pkic">' + svg('box') + '</span><span><b id="sxName">' + L('Chọn file .cardcal', 'Choose a .cardcal file', '.cardcalファイルを選択') + '</b><small id="sxWhen"></small></span><input type="file" id="sxFile" accept=".cardcal,application/json" hidden></label>' +
-      '<div id="sxPwBox" hidden><input class="sx-inp" id="sxPw" type="password" autocomplete="off" placeholder="' + L('Mật khẩu của gói', 'Package password', 'パスワード') + '"><button class="sx-btn btn3d ghost" id="sxOpen">' + L('Mở gói', 'Open', '開く') + '</button></div>' +
+      '<div id="sxPwBox" hidden><input class="sx-inp" id="sxPw" type="password" autocomplete="off" placeholder="' + L('Mật khẩu của gói', 'Package password', 'パスワード') + '"><button class="sx-btn btn3d" id="sxOpen">' + L('Mở gói', 'Open', '開く') + '</button></div>' +
       '<div id="sxPrev" style="margin-top:12px"></div><div class="sx-msg" id="sxMsg"></div>';
   }
   function wireImport() {
