@@ -1,0 +1,23 @@
+/* Chọn nhiều liên hệ, Mã QR, chọn cho chuyến đi */
+.ct-selbar{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 86px);max-width:410px;margin:0 auto;background:#fff;border-radius:18px;padding:12px;box-shadow:0 10px 26px rgba(0,0,0,.22);z-index:40;display:flex;flex-direction:column;gap:8px}
+.ct-selhd{display:flex;justify-content:space-between;align-items:center;font:700 14px Inter,system-ui,sans-serif;color:#222}
+.ct-selhd button{border:0;background:none;color:#C01D16;font:700 14px Inter,system-ui,sans-serif;padding:6px}
+.ct-selrow{display:flex;gap:8px}
+.ct-b{flex:1;height:48px;border-radius:14px;font:700 15px Inter,system-ui,sans-serif;cursor:pointer;border:0}
+.ct-b.sec{background:linear-gradient(180deg,#FBFBFB,#E2E2E2);color:#444;border:1px solid #CFC8C8;box-shadow:0 3px 0 #B9B2B2}
+.ct-b.pri{background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;box-shadow:0 3px 0 #A8150F}
+.ct-b:disabled{opacity:.45}
+.ct-cb{width:24px;height:24px;border-radius:7px;border:2px solid #DA251D;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:800;flex:none;margin-right:8px}
+.ct-cb.on{background:#DA251D}
+.ct-row.sel{background:#FDE9E7}
+.ct-qrov{position:fixed;inset:0;background:rgba(20,16,16,.45);z-index:60;display:flex;align-items:flex-end;justify-content:center}
+.ct-qrsheet{width:100%;max-width:430px;background:#fff;border-radius:18px 18px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center;display:flex;flex-direction:column;gap:10px}
+.ct-grab{width:40px;height:5px;border-radius:5px;background:#D6D0D0;margin:0 auto}
+.ct-qrsheet h3{margin:0;font:700 16px Inter,system-ui,sans-serif;color:#222}
+.ct-qrbox{display:flex;justify-content:center}
+.ct-qrbox canvas{border-radius:12px;border:1px solid #E6DEDE}
+.ct-qrnote{font-size:12px;color:#8A7F7F;margin:0}
+.ct-pl{max-height:50vh;overflow-y:auto;text-align:left;display:flex;flex-direction:column;gap:6px}
+.ct-prow{display:flex;align-items:center;background:#fff;border:1px solid #EFE9E9;border-radius:12px;padding:10px;text-align:left;cursor:pointer}
+.ct-prow .ct-tx b{display:block;font-size:14px;color:#222}
+.ct-prow .ct-tx small{font-size:11px;color:#8A7F7F}

@@ -34,15 +34,24 @@
     }).catch(function () { });
   }
   function row(c, sub) {
-    var b = document.createElement('button'); b.className = 'ct-row';
-    b.innerHTML = '<span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="ct-tx"><b>' + esc(dispName(c)) + '</b><small>' + esc(sub) + '</small></span>';
-    b.onclick = function () { detail(c.id); };
+    var b = document.createElement('button'); var on = !!(selSet && selSet.has(c.id));
+    b.className = 'ct-row' + (on ? ' sel' : '');
+    b.innerHTML = (selSet ? '<span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' : '') + '<span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="ct-tx"><b>' + esc(dispName(c)) + '</b><small>' + esc(sub) + '</small></span>';
+    var timer = 0, long = false;
+    b.onpointerdown = function () { long = false; timer = setTimeout(function () { long = true; if (!selSet) selSet = new Set(); selSet.add(c.id); render(curView); }, 500); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = function () { clearTimeout(timer); };
+    b.onclick = function () {
+      if (long) { long = false; return; }
+      if (selSet) { if (selSet.has(c.id)) selSet.delete(c.id); else selSet.add(c.id); render(curView); }
+      else detail(c.id);
+    };
     thumb(c, b.firstChild);
     return b;
   }
   function head(t, n) { var d = document.createElement('div'); d.className = 'ct-h'; d.innerHTML = '<span>' + esc(t) + '</span>' + (n ? '<em>' + n + '</em>' : ''); return d; }
 
   function render(view) {
+    curView = view; setTimeout(function () { selBar(view); }, 0);
     var list = SH.contactStore.all();
     if (!list.length) {
       view.innerHTML = '<div class="empty"><b>' + T('Chưa có danh thiếp nào', 'No business cards yet', 'まだ名刺がありません') + '</b><p>' +
@@ -169,5 +178,107 @@
       [c.name, c.company, c.title].concat(c.addresses || []).forEach(function (o) { if (o) LG.forEach(function (l) { f.push(o[l]); }); });
       return SH.match(q, f);
     }).map(function (c) { return { ic: '👤', title: dispName(c), sub: [first(c.company), first(c.title)].filter(Boolean).join(' · '), go: function () { detail(c.id); } }; });
+  };
+
+  /* ---------- Chọn nhiều liên hệ: Mã QR, gói dữ liệu, chọn cho chuyến đi ---------- */
+  var selSet = null, curView = null, qrLib = null;
+  var cmp2 = function (a, b) { return a.localeCompare(b, 'vi'); };
+  function clean(c) { var o = JSON.parse(JSON.stringify(c)); delete o.note; return o; }   // ghi chú riêng không đi kèm khi chia sẻ
+  function selList() { return SH.contactStore.all().filter(function (c) { return selSet && selSet.has(c.id); }); }
+  function dlBlob(b, name) {
+    var u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+  }
+  function selBar(view) {
+    var bar = document.getElementById('ctSelBar');
+    if (!selSet) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'ctSelBar'; bar.className = 'ct-selbar'; document.body.appendChild(bar); }
+    var n = selSet.size, dis = n ? '' : ' disabled';
+    bar.innerHTML = '<div class="ct-selhd"><span>' + T('Đã chọn ' + n, n + ' selected', n + ' 件選択') + '</span><button data-x="cancel">' + T('Hủy', 'Cancel', '取消') + '</button></div>' +
+      '<div class="ct-selrow"><button class="ct-b sec" data-x="qr"' + dis + '>' + T('Mã QR', 'QR code', 'QRコード') + '</button>' +
+      '<button class="ct-b sec" data-x="pkg"' + dis + '>' + T('Gói dữ liệu', 'Data package', 'データパック') + '</button></div>' +
+      '<button class="ct-b pri" data-x="send"' + dis + '>' + T('Gửi ' + n + ' liên hệ đã chọn', 'Send ' + n + ' selected', n + ' 件を送る') + '</button>';
+    bar.querySelector('[data-x=cancel]').onclick = function () { selSet = null; render(curView || view); };
+    bar.querySelector('[data-x=qr]').onclick = function () { qrSheet(selList()); };
+    bar.querySelector('[data-x=pkg]').onclick = function () { packSel(selList()); };
+    bar.querySelector('[data-x=send]').onclick = function () { packSel(selList()); };
+  }
+  function loadQr() {
+    if (window.qrcode) return Promise.resolve(window.qrcode);
+    if (!qrLib) qrLib = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; s.async = true;
+      s.onload = function () { res(window.qrcode); };
+      s.onerror = function () { qrLib = null; rej(new Error(T('Không tải được mã QR, kiểm tra mạng', 'Could not load QR code, check network', 'QRを読み込めません'))); };
+      document.head.appendChild(s);
+    });
+    return qrLib;
+  }
+  function qrSheet(list) {
+    var payload = JSON.stringify({ app: 'saleshub', v: 1, contacts: list.map(clean) });
+    if (payload.length > 2300) return SH.toast(T('Quá nhiều liên hệ cho một mã QR. Hãy dùng Gói dữ liệu.', 'Too many contacts for one QR. Use the data package.', '1つのQRには多すぎます。データパックを使ってください。'), 4500);
+    var ov = document.createElement('div'); ov.className = 'ct-qrov';
+    ov.innerHTML = '<div class="ct-qrsheet"><div class="ct-grab"></div><h3>' + T('Mã QR ' + list.length + ' liên hệ', 'QR for ' + list.length + ' contact(s)', 'QR ' + list.length + ' 件') + '</h3><div class="ct-qrbox"></div>' +
+      '<p class="ct-qrnote">' + T('Người nhận quét bằng camera iPhone để nhập liên hệ.', 'The receiver scans it with the iPhone camera.', '受け取る人がiPhoneのカメラで読み取ります。') + '</p>' +
+      '<button class="ct-b pri" data-q="album">' + T('Lưu ảnh QR vào Album', 'Save QR to Photos', 'QRを写真に保存') + '</button>' +
+      '<button class="ct-b sec" data-q="close">' + T('Đóng', 'Close', '閉じる') + '</button></div>';
+    document.body.appendChild(ov);
+    var png = null;
+    loadQr().then(function (qrcode) {
+      var q = qrcode(0, 'M'); q.addData(payload); q.make();
+      var n = q.getModuleCount(), S = 8, M = 4, size = (n + 2 * M) * S;
+      var cv = document.createElement('canvas'); cv.width = size; cv.height = size;
+      var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#111';
+      for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect((c + M) * S, (r + M) * S, S, S);
+      cv.style.width = '220px'; cv.style.height = '220px';
+      var box = ov.querySelector('.ct-qrbox'); if (box) box.appendChild(cv);
+      cv.toBlob(function (b) { png = b; }, 'image/png');
+    }).catch(function (e) { SH.toast(e.message || String(e), 4000); });
+    ov.querySelector('[data-q=close]').onclick = function () { ov.remove(); };
+    ov.querySelector('[data-q=album]').onclick = function () {
+      if (!png) return SH.toast(T('Mã QR chưa sẵn sàng', 'QR is not ready yet', 'QRの準備中です'));
+      var f = new File([png], 'SalesHub-QR.png', { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') dlBlob(png, f.name); });
+      else dlBlob(png, f.name);
+    };
+  }
+  function blobB64(b) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = rej; r.readAsDataURL(b); }); }
+  function packSel(list) {
+    if (!list.length || !window.CardCalPkg) return;
+    var files = {}, keys = [];
+    list.forEach(function (c) { (c.images || []).forEach(function (k) { keys.push(k); }); });
+    Promise.all(keys.map(function (k) {
+      return SH.cardFiles.get(k).then(function (b) { if (b) return blobB64(b).then(function (s) { files['img/' + k] = s; }); });
+    })).then(function () {
+      var contacts = list.map(function (c) { var o = clean(c); o.images = (o.images || []).map(function (k) { return 'img/' + k; }); return o; });
+      return CardCalPkg.pack({ contacts: contacts }, files, null);
+    }).then(function (text) {
+      var name = 'SalesHub-' + list.length + '-lien-he.cardcal';
+      var f = new File([text], name, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') dlBlob(f, name); });
+      dlBlob(f, name);
+    }).catch(function (e) { SH.toast(e.message || String(e), 4000); });
+  }
+  // Chọn liên hệ cho chuyến đi (hoặc chỗ khác): trả về mảng id, hoặc null nếu hủy
+  SH.contacts = {
+    pick: function (opts) {
+      opts = opts || {};
+      return new Promise(function (resolve) {
+        var pre = new Set(opts.selected || []), ov = document.createElement('div'); ov.className = 'ct-qrov';
+        function draw() {
+          var list = SH.contactStore.all().slice().sort(function (a, b) { return cmp2(dispName(a), dispName(b)); });
+          ov.innerHTML = '<div class="ct-qrsheet ct-pick"><div class="ct-grab"></div><h3>' + esc(opts.title || T('Chọn liên hệ', 'Choose contacts', '連絡先を選択')) + '</h3><div class="ct-pl">' +
+            list.map(function (c) {
+              var on = pre.has(c.id);
+              return '<button class="ct-prow' + (on ? ' on' : '') + '" data-id="' + esc(c.id) + '"><span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span><span class="ct-tx"><b>' + esc(dispName(c)) + '</b><small>' + esc([first(c.company), first(c.title)].filter(Boolean).join(' · ')) + '</small></span></button>';
+            }).join('') + '</div>' +
+            '<button class="ct-b pri" data-p="ok">' + T('Xong (' + pre.size + ')', 'Done (' + pre.size + ')', '完了 (' + pre.size + ')') + '</button>' +
+            '<button class="ct-b sec" data-p="cancel">' + T('Hủy', 'Cancel', '取消') + '</button></div>';
+          ov.querySelectorAll('[data-id]').forEach(function (b) { b.onclick = function () { var id = b.dataset.id; if (pre.has(id)) pre.delete(id); else pre.add(id); draw(); }; });
+          ov.querySelector('[data-p=ok]').onclick = function () { ov.remove(); resolve(Array.from(pre)); };
+          ov.querySelector('[data-p=cancel]').onclick = function () { ov.remove(); resolve(null); };
+        }
+        document.body.appendChild(ov); draw();
+      });
+    }
   };
 })();
