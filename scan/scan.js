@@ -268,6 +268,64 @@
     shots.forEach(function (sh, i) { cur.push(i); if (sh.brk || i === shots.length - 1) { out.push(cur); cur = []; } });
     return out;
   }
+  var suppressClick = false;
+  // Kéo gộp ảnh: giữ ~0,25 s rồi kéo sang một thẻ khác để gộp vào thẻ đó
+  function moveShot(x, t) {
+    var groups = shotGroups(), tg = groups[t];
+    if (!tg || tg.indexOf(x) >= 0) return review();
+    var L = Math.max.apply(null, tg), sh = shots[x];
+    if (x > 0 && sh.brk) shots[x - 1].brk = true;   // ảnh trước thành cuối thẻ cũ
+    var tEnd = shots[L].brk;
+    shots.splice(x, 1);
+    var L2 = L > x ? L - 1 : L;
+    shots[L2].brk = false;                           // thẻ đích kéo dài thêm ảnh mới
+    sh.brk = !!tEnd;
+    shots.splice(L2 + 1, 0, sh);
+    review();
+  }
+  function startDrag(e, n, cellEl) {
+    var sx = e.clientX, sy = e.clientY, drag = false, ghost = null, over = null, timer = null;
+    function tm(ev) { if (drag) ev.preventDefault(); }
+    function cleanup() {
+      clearTimeout(timer);
+      document.removeEventListener('pointermove', mv);
+      document.removeEventListener('pointerup', up);
+      document.removeEventListener('pointercancel', up);
+      document.removeEventListener('touchmove', tm);
+    }
+    function mv(ev) {
+      if (!drag) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 10) cleanup(); return; }
+      ev.preventDefault();
+      ghost.style.left = (ev.clientX - 45) + 'px'; ghost.style.top = (ev.clientY - 30) + 'px';
+      var el = document.elementFromPoint(ev.clientX, ev.clientY);
+      var g = el && el.closest ? el.closest('.sc-grp') : null;
+      if (over && over !== g) over.classList.remove('sc-drop');
+      if (g) g.classList.add('sc-drop');
+      over = g;
+    }
+    function up() {
+      var was = drag, target = over;
+      cleanup();
+      if (!was) return;
+      suppressClick = true; setTimeout(function () { suppressClick = false; }, 400);
+      if (ghost) ghost.remove();
+      cellEl.classList.remove('sc-src');
+      if (over) over.classList.remove('sc-drop');
+      if (target && target.dataset.gi !== undefined) moveShot(n, +target.dataset.gi); else review();
+    }
+    timer = setTimeout(function () {
+      drag = true;
+      cellEl.classList.add('sc-src');
+      var cv = cellEl.querySelector('canvas'), c2 = document.createElement('canvas');
+      c2.width = cv.width; c2.height = cv.height; c2.getContext('2d').drawImage(cv, 0, 0);
+      ghost = document.createElement('div'); ghost.className = 'sc-ghost-drag'; ghost.appendChild(c2);
+      document.body.appendChild(ghost);
+    }, 250);
+    document.addEventListener('pointermove', mv, { passive: false });
+    document.addEventListener('pointerup', up);
+    document.addEventListener('pointercancel', up);
+    document.addEventListener('touchmove', tm, { passive: false });
+  }
   function review() {
     if (!shots.length) return start();
     var cell = function (sh, n) {
@@ -280,10 +338,9 @@
     };
     page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
       shotGroups().map(function (g, gi) {
-        return '<div class="sc-grp"><div class="sc-glab">' + T('Thẻ ' + (gi + 1) + ' · ' + g.length + ' ảnh', 'Card ' + (gi + 1) + ' · ' + g.length + ' photo(s)', '名刺 ' + (gi + 1) + ' · ' + g.length + '枚') + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
+        return '<div class="sc-grp" data-gi="' + gi + '"><div class="sc-glab">' + T('Thẻ ' + (gi + 1) + ' · ' + g.length + ' ảnh', 'Card ' + (gi + 1) + ' · ' + g.length + ' photo(s)', '名刺 ' + (gi + 1) + ' · ' + g.length + '枚') + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
       }).join('') +
-      '<button class="sc-ghost sc-dash" data-a="more">＋ ' + T('Chụp thêm (mặt sau hoặc thẻ khác)', 'Add more (back side or other cards)', '追加撮影（裏面・別の名刺）') + '</button>' +
-      '<button class="btnp" data-a="read">✓ ' + (shots.length > 1 ? T('Đọc ' + shots.length + ' ảnh', 'Read ' + shots.length + ' photos', shots.length + '枚を読み取る') : T('Đọc thẻ', 'Read card', '読み取る')) + '</button>',
+      '<div class="sc-bar2"><button class="sc-b2 sec" data-a="more">＋ ' + T('Chụp thêm', 'Add more', '追加撮影') + '</button><button class="sc-b2 pri" data-a="read">' + T('Tạo danh thiếp', 'Create card', '名刺を作成') + '</button></div>',
       '', function () { close(); });
     root.querySelectorAll('.sc-cell').forEach(function (cellEl) {
       var n = +cellEl.dataset.n, sh = shots[n], t = cellEl.querySelector('canvas'), f = flatOf(sh);
@@ -291,7 +348,9 @@
         var sm = shrink(f, 360), e = enhance(sm, sh.adj);
         t.width = e.width; t.height = e.height; t.getContext('2d').drawImage(e, 0, 0);
       }
-      cellEl.querySelector('.sc-img').onclick = function () { corners(n); };
+      var imgEl = cellEl.querySelector('.sc-img');
+      imgEl.onclick = function () { if (suppressClick) return; corners(n); };
+      imgEl.addEventListener('pointerdown', function (e) { startDrag(e, n, cellEl); });
     });
     root.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { shots.splice(+b.dataset.del, 1); review(); }; });
     /* Vẽ lại danh sách nhưng giữ nút vừa bấm đúng chỗ cũ trên màn hình (ảnh đổi chiều cao thì không bị trượt) */
