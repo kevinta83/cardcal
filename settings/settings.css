@@ -1,10 +1,63 @@
-/* Ô nhập tối thiểu 16px để iOS không tự phóng to */
+/* Màn Cài đặt theo mockup đã duyệt. Mọi class đều có tiền tố sx- để không đụng tab khác. */
 input,select,textarea{font-size:16px}
-.st{display:flex;flex-direction:column;gap:12px;padding-bottom:24px}
-.sth{margin:6px 4px 0;font-size:13px;font-weight:700;color:#A8150F;text-transform:uppercase;letter-spacing:.3px}
-.sc{background:#fff;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;color:var(--ink2);box-shadow:0 6px 18px rgba(40,12,12,.06)}
-.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.hint{font-size:12.5px;color:var(--ink3);line-height:1.4}
-.lbl{font-size:14px;font-weight:600;color:var(--ink)}
-.inp{height:46px;border-radius:12px;border:1px solid #E6DEDE;padding:0 12px;font:inherit;font-size:16px;background:#F7F4F4;color:var(--ink)}
-.pill{height:36px;padding:0 14px;border-radius:999px;border:1px solid #E6DEDE;background:#fff;color:var(--brand);font:inherit;font-weight:600;font-size:14px;white-space:nowrap;cursor:pointer}
+.sx{display:flex;flex-direction:column;padding-bottom:12px}
+.sx-sec{font-size:12px;font-weight:700;color:var(--ink3);text-transform:uppercase;letter-spacing:.5px;margin:14px 4px 6px}
+.sx-sec:first-child{margin-top:0}
+.sx-g{background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(40,12,12,.07)}
+.sx-g.sx-gap{margin-top:12px}
+.sx-row{display:grid;grid-template-columns:32px 1fr auto;gap:12px;align-items:center;width:100%;min-height:50px;padding:0 14px;border:0;border-top:1px solid #F3EFEF;background:#fff;font:500 15px/1.3 Inter,system-ui,sans-serif;color:var(--ink);text-align:left;position:relative;cursor:pointer}
+.sx-g>.sx-row:first-child{border-top:0}
+.sx-v{display:flex;align-items:center;gap:6px;color:var(--ink3);font-size:14px;font-weight:400;white-space:nowrap}
+.sx-chev{color:#C9BFBF;font-size:20px;line-height:1}
+.sx-ib{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 4px rgba(0,0,0,.12)}
+.sx-ib svg,.sx-pkic svg,.sx-btn svg,.sx-face svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.sx-green{background:linear-gradient(180deg,#7BD88F,#1E9E4A)}.sx-blue{background:linear-gradient(180deg,#5AB2F5,#1565C0)}.sx-orange{background:linear-gradient(180deg,#FFCA4F,#F57C00)}.sx-red{background:linear-gradient(180deg,#FF8A80,#D32F2F)}.sx-purple{background:linear-gradient(180deg,#B39DDB,#5E35B1)}.sx-grey{background:linear-gradient(180deg,#9E9E9E,#555)}
+.sx-acc{display:grid;grid-template-columns:48px 1fr auto;gap:12px;align-items:center;width:100%;padding:12px 14px;border:0;background:#fff;font-family:inherit;color:var(--ink);text-align:left;cursor:pointer}
+.sx-av{width:48px;height:48px;border-radius:50%;background:linear-gradient(180deg,#FF8A7A,#C01D16);color:#fff;display:grid;place-items:center;font-weight:800;font-size:19px;overflow:hidden}
+.sx-av img{width:100%;height:100%;object-fit:cover}
+.sx-acc b{display:block;font-size:16px;font-weight:600}
+.sx-acc small{display:block;font-size:13px;color:var(--ink3);word-break:break-all}
+.sx-chips{display:flex;gap:6px;padding:0 14px 12px 74px;flex-wrap:wrap}
+.sx-chips span{height:26px;border-radius:999px;background:#E1F5E8;color:#139A4E;font-size:12.5px;font-weight:700;display:inline-flex;align-items:center;padding:0 10px}
+.sx-dot{width:8px;height:8px;border-radius:50%;background:#34C759}
+.sx-tg{width:51px;height:31px;border-radius:999px;background:#E3DADA;position:relative;display:block;flex:none}
+.sx-tg::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:left .15s}
+[aria-checked="true"] .sx-tg,.sx-tg.on{background:#34C759}
+[aria-checked="true"] .sx-tg::after,.sx-tg.on::after{left:22px}
+.sx-row select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+/* Hiển thị lịch */
+.sx-layer{grid-template-columns:32px 1fr auto 28px;cursor:default}
+.sx-layer .sx-sw{border:0;background:none;padding:6px 0;cursor:pointer}
+.sx-grip{touch-action:none;cursor:grab;color:#B9AEAE;font-size:22px;text-align:center;align-self:stretch;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+.sx-layer.drag{background:#FFF6F5;box-shadow:0 6px 16px rgba(40,12,12,.15);z-index:2}
+/* Gói dữ liệu */
+.sx-check{width:24px;height:24px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:800}
+.sx-item{grid-template-columns:32px 1fr auto 26px;cursor:default}
+.sx-item .sx-ok{color:#139A4E;font-weight:800;text-align:center}
+.sx-pk{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:center;width:100%;background:#fff;border:0;border-radius:16px;box-shadow:0 8px 24px rgba(40,12,12,.07);padding:14px;margin-top:12px;font-family:inherit;text-align:left;color:var(--ink)}
+.sx-pkic{width:56px;height:56px;border-radius:14px;background:linear-gradient(160deg,#FF7A6B,#C01D16);color:#fff;display:grid;place-items:center;box-shadow:0 6px 14px rgba(160,20,15,.3)}
+.sx-pkic svg{width:30px;height:30px}
+.sx-pk b{display:block;font-size:15px;word-break:break-all}
+.sx-pk small{font-size:13px;color:var(--ink3)}
+.sx-inp{width:100%;height:46px;border-radius:12px;border:1px solid #E6DEDE;padding:0 12px;font:400 16px Inter,system-ui,sans-serif;background:#fff;color:var(--ink);margin-top:10px}
+.sx-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;margin-top:16px;border-radius:12px;font:700 15px Inter,system-ui,sans-serif;text-transform:uppercase;cursor:pointer}
+.sx-btn:disabled{opacity:.5}
+.sx-msg{font-size:13.5px;color:var(--brand);text-align:center;margin-top:10px;min-height:18px}
+.sx-prog{height:8px;border-radius:4px;background:#EADFDF;overflow:hidden;margin-top:8px}.sx-prog i{display:block;height:100%;width:0;background:var(--brand);border-radius:4px;transition:width .4s}
+.sx-pline{display:flex;justify-content:space-between;font-size:14px;font-weight:600;margin-top:16px}
+/* Nút quay lại, bảng trượt, thông báo */
+#sxBack{width:36px;height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:24px;line-height:1;cursor:pointer}
+.sx-ov{position:fixed;inset:0;background:rgba(20,8,8,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sx-sheet{width:100%;max-width:430px;background:#F4F2F2;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:80vh;overflow:auto}
+.sx-sheet h3{margin:0 0 4px;font-size:18px}
+.sx-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:120px;background:#1A1212;color:#fff;border-radius:999px;padding:9px 16px;font-size:13.5px;z-index:1100;max-width:90vw;text-align:center}
+/* Khóa app */
+.sx-lock{position:fixed;inset:0;z-index:1000;background:linear-gradient(170deg,#E8473F 0%,#DA251D 40%,#8F120C 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation}
+.sx-face{color:#fff;width:72px;height:72px}.sx-face svg{width:72px;height:72px;stroke-width:1.4}
+.sx-lock h2{font-size:20px;font-weight:600;margin:14px 0 0;text-align:center;padding:0 24px}
+.sx-dots{display:flex;gap:16px;margin:22px 0 8px}.sx-dots i{width:14px;height:14px;border-radius:50%;border:2px solid #fff}.sx-dots i.f{background:#fff}
+.sx-err{height:22px;font-size:14px;margin-bottom:8px}
+.sx-pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px 26px}
+.sx-pad button{width:76px;height:76px;border-radius:50%;border:0;background:rgba(255,255,255,.17);color:#fff;font:400 31px/1 Inter,system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+.sx-pad button small{font-size:10px;letter-spacing:2px;font-weight:600;opacity:.8}
+.sx-pad button.txt{background:transparent;font-size:15px;font-weight:600}
