@@ -178,6 +178,7 @@
           var nx = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
           ev.start = { date: it.date }; ev.end = { date: nx };
         }
+        if (it.remind) ev.reminders = { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] };
         var url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events' + (it.gcalId ? '/' + encodeURIComponent(it.gcalId) : '');
         return fetch(url, { method: it.gcalId ? 'PATCH' : 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(ev) })
           .then(function (r) {
@@ -187,6 +188,11 @@
             return r.json().then(function (j) { return j.id; });
           });
       });
+    },
+    remove: function (id) {
+      return SH.token().then(function (tok) {
+        return fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/' + encodeURIComponent(id), { method: 'DELETE', headers: { Authorization: 'Bearer ' + tok } });
+      }).then(function (r) { if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error('mã ' + r.status); });
     }
   };
 

@@ -832,6 +832,7 @@
     if (full || c.tax) body += '<div class="sc-g"><h4>' + T('Mã số thuế', 'Tax code', '税番号') + '</h4>' + inp('tax', c.tax || '', '—') + '</div>';
     if (full || c.website) body += '<div class="sc-g"><h4>Website</h4>' + inp('website', c.website || '', '—') + '</div>';
     if (full || c.note) body += '<div class="sc-g"><h4>📝 ' + T('Ghi chú riêng', 'Private note', 'メモ') + '</h4><textarea class="sc-in" data-p="note" rows="3">' + esc(c.note || '') + '</textarea></div>';
+    if (!existing) body += linkHTML(c);
     body += '<div class="sc-more"><button class="sc-ghost" data-a="expand">' + (full ? '－ ' + T('Thu gọn', 'Collapse', '折りたたむ') : '＋ ' + T('Mở rộng thủ công', 'Add manually', '手動で追加')) + '</button></div>';
     var multi = !existing && queue && queue.list.length > 1;
     var title = existing ? T('Sửa liên hệ', 'Edit contact', '編集') : multi ? T('Thẻ ' + (queue.i + 1) + '/' + queue.list.length, 'Card ' + (queue.i + 1) + '/' + queue.list.length, '名刺 ' + (queue.i + 1) + '/' + queue.list.length) : T('Thẻ mới', 'New card', '新しい名刺');
@@ -846,6 +847,8 @@
       o[parts[parts.length - 1]] = e.target.value;
     });
     bd.addEventListener('click', function (e) {
+      var lk = e.target.closest('[data-lk],.sc-lk [data-ev]');
+      if (lk) return linkClick(c, lk);
       var y = bd.scrollTop, a = e.target.closest('[data-add]'), t = e.target.closest('[data-tog]');
       if (a) { var k = a.dataset.add; c[k].push(k === 'addresses' ? { label: '', en: '', ja: '', vi: '', tel: '' } : ''); }
       else if (t) { open[t.dataset.tog] = !open[t.dataset.tog]; }
@@ -854,6 +857,27 @@
     });
     root.querySelector('[data-a=expand]').onclick = function () { var y = bd.scrollTop; fui.full = !fui.full; form(c, finals, existing); root.querySelector('.sc-bd').scrollTop = y; };
     root.querySelector('[data-a=save]').onclick = function () { confirmSave(c, finals, existing); };
+  }
+
+  /* Gắn thẻ vào sự kiện đã tạo: mặc định chưa gắn; bấm vòng tròn thì gợi ý sự kiện gần nhất, "Đổi" mở danh sách ngay bên dưới */
+  var links = new Map();
+  function linkInner(c) {
+    var k = links.get(c), l = SH.meet.nearest(), e = k && k.on && SH.meet.find(k.id);
+    var h = '<button type="button" class="lkh" data-lk="on" aria-pressed="' + !!e + '">' + T('Gắn vào sự kiện đã tạo', 'Link to an event', '予定に紐付ける') + '<span class="mt-ck' + (e ? ' on' : '') + '"></span></button>';
+    if (!e) return h;
+    function row(x, tail) { return SH.meet.dateBox(x.date) + '<span class="mt-tx"><b>' + esc(x.title) + '</b><small>' + esc([x.start, x.loc].filter(Boolean).join(' · ')) + '</small></span>' + tail; }
+    h += k.list ? '<div class="mt-list">' + l.map(function (x) { return '<button type="button" class="mt-row" data-ev="' + esc(x.id) + '">' + row(x, '<span class="mt-ck' + (x === e ? ' on' : '') + '"></span>') + '</button>'; }).join('') + '</div>'
+      : '<div class="mt-row">' + row(e, l.length > 1 ? '<button type="button" class="mt-sm" data-lk="list">' + T('Đổi', 'Change', '変更') + '</button>' : '') + '</div>';
+    return h + '<button type="button" class="mt-row" data-lk="first" role="switch" aria-checked="' + !!k.first + '"><span class="mt-tx"><b>' + T('Lần gặp đầu', 'First meeting', '初回面談') + '</b></span><span class="mt-sw' + (k.first ? ' on' : '') + '"></span></button>';
+  }
+  function linkHTML(c) { return SH.meet.nearest().length ? '<div class="sc-lk">' + linkInner(c) + '</div>' : ''; }
+  function linkClick(c, b) {
+    var k = links.get(c) || { on: false, id: '', first: false, list: false }, a = b.dataset.lk;
+    if (a === 'on') { k.on = !k.on; k.list = false; if (k.on && !k.id) k.id = SH.meet.nearest()[0].id; }
+    else if (a === 'list') k.list = true;
+    else if (a === 'first') k.first = !k.first;
+    else { k.id = b.dataset.ev; k.list = false; }
+    links.set(c, k); root.querySelector('.sc-lk').innerHTML = linkInner(c);
   }
 
   // Khung ảnh cố định trên cùng: ảnh ngang vừa khung, ảnh dọc rộng full và kéo xem; chạm đúp để phóng to
@@ -956,7 +980,7 @@
     else if (id && SH.contacts) SH.contacts.open(id);
     if (SH.contacts && SH.contacts.refresh) SH.contacts.refresh();
   }
-  function write(c, finals) {
+  function write(c, finals, link) {
     if (saving) return; saving = true;
     if (!c.id) { c.id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); c.createdAt = Date.now(); }
     c.updatedAt = Date.now();
@@ -971,6 +995,7 @@
     }
     p.then(function () {
       SH.contactStore.save(c);
+      if (link && link.on) SH.meet.attach(link.id, c.id, link.first);
       if (finals && finals.length && oldImgs.length) SH.cardFiles.del(oldImgs).catch(function () { });
       saved++;
       SH.toast(T('Đã lưu vào danh bạ', 'Saved to contacts', '連絡先に保存しました'));
@@ -992,17 +1017,18 @@
         return form(c, finals, existing);
       }
     }
-    if (!dup) return write(x, finals);
+    var link = links.get(c);
+    if (!dup) return write(x, finals, link);
     var f = function (o) { return o.en || o.vi || o.ja || ''; };
     var s = SH.sheet('<h2>⚠️ ' + T('Có thể trùng khách đã lưu', 'Possible duplicate', '重複の可能性') + '</h2><p class="sc-dup"><b>' + esc(SH.contactName(dup)) + '</b><br>' + esc([f(dup.company), f(dup.title || {})].filter(Boolean).join(' · ')) + '</p>' +
       '<div class="sc-ft in"><button class="btnp" data-a="up">' + T('Cập nhật liên hệ cũ', 'Update existing', '既存を更新') + '</button><button class="sc-ghost" data-a="new">' + T('Lưu thành liên hệ mới', 'Save as new', '新規保存') + '</button><button class="sc-ghost" data-close>' + T('Quay lại', 'Back', '戻る') + '</button></div>');
-    s.querySelector('[data-a=up]').onclick = function () { s.close(); write(merge(dup, x), finals); };
-    s.querySelector('[data-a=new]').onclick = function () { s.close(); write(x, finals); };
+    s.querySelector('[data-a=up]').onclick = function () { s.close(); write(merge(dup, x), finals, link); };
+    s.querySelector('[data-a=new]').onclick = function () { s.close(); write(x, finals, link); };
   }
 
   SH.scan = {
     open: start,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(JSON.parse(JSON.stringify(c)), null, true); } },
-    _test: { moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, groupsHint: groupsHint, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, groupsHint: groupsHint, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();

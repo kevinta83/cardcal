@@ -116,17 +116,29 @@
 
   function detail(id) {
     var c = SH.contactStore.byId(id); if (!c) return;
-    var h = '<h2>' + esc(dispName(c)) + '</h2><div class="ct-imgs"></div>' +
+    var ph = (c.phones || [])[0];
+    var h = '<h2>' + esc(dispName(c)) + '</h2>' +
+      '<div class="ct-sum" role="button" tabindex="0" data-a="more"><span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="mt-tx"><b>' + esc(first(c.company)) + '</b><small>' + esc([first(c.title)].concat(others(c.title)).filter(Boolean).join(' · ')) + '</small>' +
+      (ph ? '<a href="tel:' + esc(ph.replace(/[^\d+]/g, '')) + '">📞 ' + esc(ph) + '</a>' : '') + '</span><span class="mt-ch">›</span></div>' +
+      '<div class="ct-more" hidden><div class="ct-imgs"></div>' +
       '<button class="btnp ct-wide" data-a="vcf">👤 ' + T('Lưu danh bạ iPhone', 'Save to iPhone Contacts', 'iPhoneの連絡先に保存') + '</button>' +
       multi(T('Tên', 'Name', '氏名'), c.name) + multi(T('Chức danh', 'Title', '役職'), c.title) + multi(T('Công ty', 'Company', '会社'), c.company) +
       (c.phones || []).map(function (p) { return field(T('Điện thoại', 'Phone', '電話'), p, '<a class="ct-ic" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞</a>'); }).join('') +
       (c.emails || []).map(function (e) { return field('Email', e, '<a class="ct-ic" href="mailto:' + esc(e) + '">✉️</a>'); }).join('') +
       (c.addresses || []).map(function (a) { return multi(a.label || T('Địa chỉ', 'Address', '住所'), a); }).join('') +
-      field(T('Mã số thuế', 'Tax code', '税番号'), c.tax) + field('Website', c.website) +
-      '<div class="ct-note"><b>📝 ' + T('Ghi chú riêng', 'Private note', 'メモ') + '</b><textarea id="ctNote" rows="4" placeholder="' + T('Gõ ghi chú…', 'Write a note…', 'メモを入力…') + '">' + esc(c.note || '') + '</textarea></div>' +
+      field(T('Mã số thuế', 'Tax code', '税番号'), c.tax) + field('Website', c.website) + '</div>' +
+      '<div class="ct-note"><b>📝 ' + T('Ghi chú chung', 'General note', 'メモ') + '</b><textarea id="ctNote" rows="3" aria-label="' + T('Ghi chú chung', 'General note', 'メモ') + '">' + esc(c.note || '') + '</textarea></div>' +
+      '<div class="ct-meet"></div>' +
+      '<button class="ct-ghost ct-wide" data-a="addev">＋ ' + T('Thêm buổi gặp', 'Add meeting', '面談を追加') + '</button>' +
       '<div class="ct-two"><button class="ct-ghost" data-a="edit">' + T('Sửa', 'Edit', '編集') + '</button><button class="ct-ghost" data-a="del">' + T('Xóa', 'Delete', '削除') + '</button></div>' +
       '<button class="ct-ghost ct-wide" data-close>' + T('Đóng', 'Close', '閉じる') + '</button>';
-    var s = SH.sheet(h, { full: true, onClose: refresh });
+    var s = SH.sheet(h, { full: true, onClose: function () { document.removeEventListener('sh:meet', meets); refresh(); } });
+    thumb(c, s.querySelector('.ct-sum .ct-th'));
+    function meets() {
+      var l = SH.meet.forContact(id), el = s.querySelector('.ct-meet'); el.hidden = !l.length;
+      el.innerHTML = '<div class="mt-hd"><b>🤝 ' + T('Buổi gặp', 'Meetings', '面談') + '</b><em>' + l.length + '</em></div>' + l.map(function (e) { return SH.meet.rowHTML(e, { cid: id }); }).join('');
+    }
+    meets(); document.addEventListener('sh:meet', meets);
     var box = s.querySelector('.ct-imgs');
     (c.images || []).forEach(function (k) {
       var img = new Image(); img.alt = ''; box.appendChild(img);
@@ -135,7 +147,10 @@
     s.querySelector('#ctNote').addEventListener('input', function (e) { var cur = SH.contactStore.byId(id); if (cur) { cur.note = e.target.value; SH.contactStore.save(cur); } });
     s.addEventListener('click', function (e) {
       var cp = e.target.closest('[data-copy]'); if (cp) return copy(cp.dataset.copy);
-      var a = e.target.closest('[data-a]'); if (!a) return;
+      var ev = e.target.closest('[data-ev]'); if (ev) return SH.meet.open(ev.dataset.ev);
+      var a = e.target.closest('[data-a]'); if (!a || e.target.closest('.ct-sum a')) return;
+      if (a.dataset.a === 'more') { var m = s.querySelector('.ct-more'); m.hidden = !m.hidden; a.classList.toggle('open', !m.hidden); }
+      if (a.dataset.a === 'addev') SH.meet.edit({ date: SH.meet.today(), contactIds: [id] });
       if (a.dataset.a === 'vcf') toPhone(SH.contactStore.byId(id));
       if (a.dataset.a === 'edit') { s.close(); SH.scan.edit(id); }
       if (a.dataset.a === 'del') {

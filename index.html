@@ -56,7 +56,7 @@ body{font:400 15px/1.45 Inter,"Noto Sans JP",system-ui,sans-serif;color:var(--in
   window.__BUILD = b;
   var q = '?b=' + (b ? b.toString(36) : Date.now().toString(36));
   window.__ASSET = function (h) { return h + q; };
-  ["trips/trips.css", "settings/settings.css", "calendar/calendar.css", "css/ui.css", "scan/scan.css"].forEach(function (h) { document.write('<link rel="stylesheet" href="' + h + q + '">'); });
+  ["trips/trips.css", "settings/settings.css", "calendar/calendar.css", "css/ui.css", "scan/scan.css", "meetings/meetings.css"].forEach(function (h) { document.write('<link rel="stylesheet" href="' + h + q + '">'); });
 })();
 </script>
 <style>/* iOS tự phóng to khi ô nhập có cỡ chữ dưới 16px: mọi ô nhập tối thiểu 16px */
@@ -122,6 +122,6 @@ body{background:#E9E4E4}
     <button class="tab" data-view="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg><span data-t="more">Thêm</span></button>
   </nav>
 </div>
-<script>["js/version.js", "js/core.js", "js/shell.js", "calendar/lunar.js", "calendar/calendar.js", "js/pkg.js", "settings/settings.js", "trips/trips.js", "contacts/store.js", "contacts/contacts.js", "scan/scan.js", "js/update.js"].forEach(function (h) { document.write('<script src="' + window.__ASSET(h) + '"><\/script>'); });</script>
+<script>["js/version.js", "js/core.js", "js/shell.js", "calendar/lunar.js", "calendar/calendar.js", "js/pkg.js", "settings/settings.js", "trips/trips.js", "contacts/store.js", "contacts/contacts.js", "meetings/meetings.js", "scan/scan.js", "js/update.js"].forEach(function (h) { document.write('<script src="' + window.__ASSET(h) + '"><\/script>'); });</script>
 </body>
 </html>

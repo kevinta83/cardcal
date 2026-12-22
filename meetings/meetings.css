@@ -1,0 +1,81 @@
+/* SalesHub — sự kiện có gắn khách, MOM, follow-up (.mt-*) */
+.mt-in{display:block;width:100%;min-width:0;min-height:44px;border:1px solid #E6DEDE;border-radius:12px;background:#fff;padding:10px 12px;margin:0 0 8px;font:400 16px/1.4 Inter,"Noto Sans JP",system-ui,sans-serif;color:#1A1212;-webkit-appearance:none;appearance:none;box-sizing:border-box;text-align:left}
+textarea.mt-in{resize:vertical;margin-top:4px}
+.mt-in::placeholder{color:#B0A6A6}
+.mt-when{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.mt-when .mt-in{padding:10px 8px}
+.mt-form,#formEvent{padding-top:10px}
+.mt-lb{display:block;font-size:12px;font-weight:700;color:#8A7F7F;margin:4px 2px}
+.mt-lb .mt-in{margin-left:-2px;margin-right:-2px;width:calc(100% + 4px)}
+.mt-mom{position:relative;display:block}.mt-mom textarea{padding-bottom:46px}.mt-mom .mt-sm{position:absolute;right:8px;bottom:8px}
+.mt-sm{height:34px;border-radius:999px;border:1px solid #E6DEDE;background:linear-gradient(180deg,#fff,#F1EDED);color:#C01D16;font:700 13px Inter,system-ui,sans-serif;padding:0 13px;box-shadow:inset 0 1px 0 #fff,0 3px 8px rgba(40,12,12,.1);white-space:nowrap;cursor:pointer;flex:none}
+.mt-fu{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:700;color:#4A3F3F;margin:6px 2px}.mt-fu .mt-in{width:170px;margin:0}
+.mt-g{display:flex;align-items:center;gap:10px;margin:10px 2px;font-size:14.5px;color:#4A3F3F}.mt-g input{width:20px;height:20px;accent-color:#DA251D}
+.mt-save{width:100%;height:50px;margin-top:6px}
+.mt-del{display:block;width:100%;min-height:44px;margin-top:8px;border:0;background:none;color:#C01D16;font:600 14px Inter,system-ui,sans-serif}
+.mt-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.mt-chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;max-width:100%;border-radius:999px;background:#FDE9E7;color:#A8150F;font:600 13.5px Inter,"Noto Sans JP",system-ui,sans-serif;padding:0 12px 0 5px;border:0;cursor:pointer}
+.mt-chip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt-chip i{width:25px;height:25px;border-radius:50%;background:#DA251D;color:#fff;font-style:normal;font-size:12px;font-weight:800;display:grid;place-items:center;flex:none}
+.mt-chip button{border:0;background:none;color:#B4605A;font-size:14px;width:30px;height:32px;margin-right:-10px;padding:0;flex:none}
+.mt-chip.add{background:#fff;border:1.5px dashed #E0A8A3;color:#C01D16;padding:0 14px}
+.mt-chip.trip{background:#F1ECFF;color:#6B4FBB;padding:0 12px}
+.mt-sug{display:flex;align-items:center;gap:10px;background:#FFF6E5;border:1px solid #F3D9A6;border-radius:14px;padding:8px 10px;margin-bottom:8px}
+.mt-sug>i{width:34px;height:34px;border-radius:10px;background:linear-gradient(180deg,#FFB547,#F08A00);color:#fff;font-style:normal;font-size:17px;display:grid;place-items:center;flex:none}
+.mt-sug>span{flex:1;min-width:0}.mt-sug b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mt-sug small{font-size:12px;color:#8A6A3A}
+.mt-sug .btn3d.sm{font:700 12.5px Inter,system-ui,sans-serif;padding:0 11px;flex:none;cursor:pointer}
+.mt-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 0;border:0;border-top:1px solid #F0EAEA;background:none;text-align:left;font:inherit;color:#1A1212;cursor:pointer}
+.mt-row:first-child,.mt-hd+.mt-row{border-top:0}
+.mt-dt{width:46px;flex:none;border-radius:12px;background:#FDE9E7;color:#A8150F;padding:5px 0;text-align:center}
+.mt-dt b{display:block;font-size:18px;line-height:1.1}.mt-dt small{font-size:10.5px;font-weight:700}
+.mt-dt.fu{background:#FFF0DC;color:#A85F00}.mt-dt.late{background:#DA251D;color:#fff}
+.mt-tx{flex:1;min-width:0}.mt-tx b,.mt-tx small{display:block;overflow-wrap:anywhere}.mt-tx b{font-size:15px;font-weight:600}.mt-tx small{font-size:12.5px;color:#8A7F7F}
+.mt-ch{color:#C9C0C0;font-size:20px}.mt-ic{font-size:18px}
+.mt-bs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.mt-b{display:inline-block;border-radius:6px;padding:2px 6px;font-size:11px;font-weight:700;line-height:1.35}
+.mt-b.mom{background:#EAF2FF;color:#1A5FBF}.mt-b.fu{background:#FFF0DC;color:#A85F00}.mt-b.first{background:#E6F6EC;color:#1B7A43}.mt-b.trip{background:#F1ECFF;color:#6B4FBB}
+.mt-ck{width:26px;height:26px;border-radius:50%;border:2px solid #D5CECE;flex:none;display:grid;place-items:center;background:#fff}
+.mt-ck.on{background:#DA251D;border-color:#DA251D}.mt-ck.on:after{content:"✓";color:#fff;font:800 14px Inter,system-ui,sans-serif}
+.mt-list{background:#fff;border:1px solid #F0EAEA;border-radius:16px;padding:0 12px;margin-bottom:12px}
+.mt-foot{position:sticky;bottom:0;padding:8px 0 0;background:linear-gradient(180deg,rgba(255,255,255,0),#fff 30%)}.mt-foot .btnp{width:100%;height:50px}
+.mt-none{text-align:center;color:#8A7F7F;padding:26px 10px}
+.sh-sheet h2.mt-h{text-align:left;font-size:20px;font-weight:700;margin:6px 2px 2px;overflow-wrap:anywhere}
+.mt-sub{font-size:14px;color:#6E6464;margin:0 2px 10px}.mt-sub.c{text-align:center}
+.mt-card{background:#F8F5F5;border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.mt-card>.mt-lb{margin:0 0 4px}
+.mt-hd{display:flex;align-items:center;justify-content:space-between;gap:10px}.mt-hd b{font-size:15px}.mt-hd em{font-style:normal;font-weight:700;color:#DA251D}
+.mt-txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5;-webkit-user-select:text;user-select:text}
+.mt-due{color:#A85F00}
+.mt-two{display:flex;gap:10px;margin-top:4px}.mt-two button{flex:1}
+.mt-fbox{background:#FFF9EE;border:1.5px solid #F3D9A6;border-radius:18px;padding:10px 14px 4px;margin-top:12px}.mt-fbox .mt-hd em{color:#A85F00}
+.mt-gc{display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:12px 14px;margin-top:10px;box-shadow:0 8px 24px rgba(40,12,12,.07)}.mt-gc>span{font-size:20px}.mt-gc div{flex:1}.mt-gc b,.mt-gc small{display:block}.mt-gc b{font-size:14.5px}.mt-gc small{font-size:12px;color:#8A7F7F}
+.mt-sw{width:50px;height:30px;border-radius:15px;border:0;background:#DDD6D6;position:relative;flex:none;padding:0;cursor:pointer}
+.mt-sw:after{content:"";position:absolute;left:2px;top:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.mt-sw.on{background:#34C759}.mt-sw.on:after{left:22px}
+/* hồ sơ khách */
+.ct-sum{display:flex;align-items:center;gap:12px;width:100%;background:#fff;border:1px solid #F0EAEA;border-radius:16px;padding:12px;text-align:left;font:inherit;color:#1A1212;cursor:pointer}
+.ct-sum .ct-th{width:92px;height:56px;border-radius:8px;flex:none}.ct-sum .mt-ch{transition:transform .15s}.ct-sum.open .mt-ch{transform:rotate(90deg)}
+.ct-sum a{color:#A8150F;text-decoration:none;font-weight:600;font-size:13.5px}
+.ct-more{padding:10px 2px 0}
+.ct-meet{border:1px solid #F0EAEA;border-radius:16px;padding:12px 14px 4px;margin-top:10px}
+/* xác nhận thẻ: gắn vào sự kiện */
+.sc-lk{background:#fff;border-radius:14px;padding:0 14px;margin-top:12px}
+.sc-lk .mt-list{border:0;padding:0;margin:0;max-height:260px;overflow-y:auto}
+.sc-lk .lkh{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:50px;border:0;background:none;padding:0;font:700 15px Inter,"Noto Sans JP",system-ui,sans-serif;color:#1A1212;text-align:left;cursor:pointer}
+.sc-lk .mt-row{border-top:1px solid #F0EAEA}
+/* trong chuyến: chi phí nằm cùng ngày với lịch trình */
+.tr-ex{display:flex;align-items:center;gap:8px;background:#FBFAFA;border-top:1px dashed #EEE6E6;padding:8px 12px 8px 64px;font-size:13px;color:#6E6464;cursor:pointer;min-height:38px}
+.tr-ex:first-child{border-top:0}.tr-ex b{margin-left:auto;font-size:14px;color:#1A1212;white-space:nowrap}
+.tr-it .mt-bs{margin:0;justify-content:flex-end;max-width:110px}
+.tr-duo{display:flex;gap:10px;margin-top:14px}.tr-duo .tr-btn{flex:1;padding:0 8px;margin:0}
+/* chuông follow-up trên ô ngày */
+#calRoot .d u{position:absolute;right:2px;top:2px;font-size:9px;text-decoration:none;z-index:1}
+#calRoot .ir[data-ev]{cursor:pointer}
+/* calendar.css đặt font:inherit cho mọi ô trong #calRoot: trả lại kiểu chữ của form */
+#calRoot .mt-in{font:400 16px/1.4 Inter,"Noto Sans JP",system-ui,sans-serif}
+#calRoot .mt-sm{font:700 13px Inter,system-ui,sans-serif}
+#calRoot .mt-chip.add{font:600 13.5px Inter,system-ui,sans-serif}
+#calRoot .mt-sug .btn3d.sm{font:700 12.5px Inter,system-ui,sans-serif}
+.tr-it .mt-bs{flex-direction:column;align-items:flex-end}
+/* 3 ô ngày/giờ trong form lịch trình không tràn khỏi màn hình */
+.tr-3{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr)}.tr-3 .tr-in{min-width:0;padding:0 8px;-webkit-appearance:none;appearance:none}
