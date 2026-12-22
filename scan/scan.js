@@ -359,9 +359,9 @@
         '<button class="sc-t" data-del="' + n + '" aria-label="Hủy"><svg viewBox="0 0 24 24"><defs><linearGradient id="gR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6B57"/><stop offset="1" stop-color="#DA251D"/></linearGradient></defs><circle cx="12.5" cy="12.8" r="9" fill="#8E120C"/><circle cx="12" cy="12" r="9" fill="url(#gR)"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></button></div></div>';
     };
     page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
-      shotGroups().map(function (g, gi) {
-        return '<div class="sc-grp" data-gi="' + gi + '"><div class="sc-glab">' + T('Thẻ ' + (gi + 1) + ' · ' + g.length + ' ảnh', 'Card ' + (gi + 1) + ' · ' + g.length + ' photo(s)', '名刺 ' + (gi + 1) + ' · ' + g.length + '枚') + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
-      }).join('') +
+      '<div class="sc-gs">' + shotGroups().map(function (g, gi) {
+        return '<div class="sc-grp' + (g.length > 1 ? ' wide' : '') + '" data-gi="' + gi + '"><div class="sc-glab">' + T('Thẻ ' + (gi + 1) + ' · ' + g.length + ' ảnh', 'Card ' + (gi + 1) + ' · ' + g.length + ' photo(s)', '名刺 ' + (gi + 1) + ' · ' + g.length + '枚') + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
+      }).join('') + '</div>' +
       '<div class="sc-bar2"><button class="sc-b2 sec" data-a="more">＋ ' + T('Chụp thêm', 'Add more', '追加撮影') + '</button><button class="sc-b2 pri" data-a="read">' + T('Tạo danh thiếp', 'Create card', '名刺を作成') + '</button></div>',
       '', function () { close(); });
     root.querySelectorAll('.sc-cell').forEach(function (cellEl) {
