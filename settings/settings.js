@@ -2,6 +2,7 @@
 // xuất / nhập gói dữ liệu. Không có khóa hay dữ liệu cá nhân trong file này.
 (function () {
   'use strict';
+  var CLIENT_ID = '1018332426359-c38vsknch0hc3ps224uf0c4rfhe30kl7.apps.googleusercontent.com';
   var KEY_STORE = 'saleshub.geminiKey', SET_KEY = 'salesHub.settings', SEC_KEY = 'salesHub.secrets', DONE = 'sx.restored';
   var LAYERS = {
     co: ['#E5484D', 'building', 'Ngày nghỉ công ty', 'Company holidays', '会社の休日', true],
@@ -84,8 +85,25 @@
     var name = a.name || (email ? email.split('@')[0] : 'Google');
     // Lần đăng nhập cũ không lưu được email: mời chạm để đăng nhập lại, chưa đánh dấu quyền nào
     return '<button class="sx-acc" data-a="google"><span class="sx-av">' + (a.picture && /^https:/.test(a.picture) ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(a.picture) + '">' : esc(name.charAt(0).toUpperCase())) + '</span><span><b>' + esc(name) + '</b><small>' + esc(email || L('Chạm để hiện email', 'Tap to show your email', 'タップしてメールを表示')) + '</small></span>' + CHEV + '</button>' +
-      (email ? '<div class="sx-chips"><span>✓ Sheets</span><span>✓ Drive</span><span>✓ Calendar</span></div>' : '');
+      (email ? '<div class="sx-chips"><span>✓ Sheets</span><span>✓ Drive</span><span>✓ Calendar</span></div>' : '') +
+      '<div id="sxSync">' + syncHTML() + '</div>';
   }
+  // Dòng trạng thái tự đồng bộ (không có nút)
+  function syncHTML() {
+    if (!sh().sync) return '';
+    var x = sh().sync.status(), d = x.at ? new Date(x.at) : null;
+    function z(n) { return (n < 10 ? '0' : '') + n; }
+    var when = d ? (d.toDateString() === new Date().toDateString() ? '' : d.getDate() + '/' + (d.getMonth() + 1) + ' ') + z(d.getHours()) + ':' + z(d.getMinutes()) : '';
+    var text = x.state === 'busy' ? L('Đang đồng bộ…', 'Syncing…', '同期中…')
+      : x.state === 'ok' ? L('Tự đồng bộ · ', 'Auto sync · ', '自動同期 · ') + when
+      : x.state === 'wait' ? L('Chờ đồng bộ', 'Waiting to sync', '同期待ち')
+      : x.state === 'err' ? (x.err === 'perm' ? L('Google chưa cho ghi Sheet (403)', 'Google refused Sheet access (403)', 'シートの権限がありません (403)') : L('Chưa đồng bộ được (', 'Sync failed (', '同期できません (') + esc(x.err) + ')')
+      : L('Tự đồng bộ', 'Auto sync', '自動同期');
+    var body = '<span><b>Google Sheet</b><small' + (x.state === 'err' ? ' class="bad"' : '') + '>' + text + '</small></span>' +
+      (x.state === 'ok' ? '<span class="sx-dot"></span>' : '<span></span>') + (x.url ? CHEV : '<span></span>');
+    return x.url ? '<a class="sx-sync" target="_blank" rel="noopener" href="' + x.url + '">' + body + '</a>' : '<div class="sx-sync">' + body + '</div>';
+  }
+  document.addEventListener('sh:sync', function () { var el = document.getElementById('sxSync'); if (el) el.innerHTML = syncHTML(); });
   function lockLabel(s) { return s === 0 ? L('Ngay', 'Immediately', 'すぐ') : L((s / 60) + ' phút', (s / 60) + ' min', (s / 60) + '分'); }
   function mainHTML() {
     var sec = jget(SEC_KEY), key = localStorage.getItem(KEY_STORE) || '', on = layers().filter(function (l) { return l.on; }).length;
@@ -114,6 +132,7 @@
   function doSignIn() {
     if (!sh().signIn) { toast(L('Chưa tải xong, thử lại', 'Still loading, try again', '読み込み中です')); return; }
     sh().signIn(true).then(function () {
+      if (sh().sync) sh().sync.tick();
       var a = sh().account() || {};
       if (!(a.email && a.email.indexOf('@') > 0)) toast(L('Google chưa trả về email, thử lại', 'Google did not return an email, try again', 'メールを取得できませんでした'));
       render(host);
@@ -239,6 +258,42 @@
     faceEnroll().then(function () { render(host); }, function () { toast(L('Chưa bật được Face ID', 'Could not turn on Face ID', 'Face IDを有効にできません')); });
   }
 
+  /* ---------- Quên PIN: xác nhận đúng tài khoản Google đã đăng nhập trên máy, rồi đặt PIN mới ---------- */
+  function savedEmail() { var a = sh().account ? sh().account() : null; var m = (a && a.email) || localStorage.getItem('saleshub.account') || ''; return m.indexOf('@') > 0 ? m : ''; }
+  function verifyGoogle() {
+    return new Promise(function (res, rej) {
+      if (!(window.google && google.accounts && google.accounts.oauth2)) { preloadGoogle(); return rej(new Error('loading')); }
+      // Phiên riêng, chỉ để biết email. Không lưu, không đổi tài khoản đang dùng.
+      google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID, scope: 'openid email', hint: savedEmail(),
+        callback: function (r) {
+          if (r.error) return rej(new Error(r.error));
+          fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + r.access_token } })
+            .then(function (x) { return x.json(); }).then(function (u) {
+              if (u.email && u.email.toLowerCase() === savedEmail().toLowerCase()) res(); else rej(new Error('other'));
+            }).catch(rej);
+        },
+        error_callback: function (e) { rej(new Error((e && e.type) || 'popup')); }
+      }).requestAccessToken({ prompt: 'select_account' });
+    });
+  }
+  function forgotPin(open) {
+    var o = sheet('<h3>' + L('Quên mã PIN', 'Forgot PIN', 'PINを忘れた') + '</h3><p class="sx-note">' + L('Xác nhận bằng ', 'Confirm with ', '') + esc(savedEmail()) + L(' để đặt PIN mới. Dữ liệu được giữ nguyên.', ' to set a new PIN. Your data is kept.', ' で確認して新しいPINを設定します。データは残ります。') + '</p><button class="sx-btn btn3d" data-x="ok">' + L('Xác nhận bằng Google', 'Confirm with Google', 'Googleで確認') + '</button><button class="sx-btn btn3d ghost" data-close>' + L('Hủy', 'Cancel', '取消') + '</button><div class="sx-msg"></div>');
+    o.style.zIndex = 1100;
+    var msg = o.querySelector('.sx-msg');
+    o.querySelector('[data-x=ok]').onclick = function () {
+      msg.textContent = '';
+      verifyGoogle().then(function () {
+        upd(SEC_KEY, function (s) { delete s.pin; delete s.faceCred; });
+        o.remove(); open(); setPin();
+      }, function (e) {
+        msg.textContent = e.message === 'other' ? L('Không đúng tài khoản đã đăng nhập', 'That is a different account', 'アカウントが違います')
+          : e.message === 'loading' ? L('Đang tải Google, bấm lại', 'Loading Google, tap again', '読み込み中です')
+          : L('Chưa xác nhận được, cần có mạng', 'Could not confirm, check your network', '確認できません');
+      });
+    };
+  }
+
   /* ---------- khóa app ---------- */
   function lock() {
     var s = jget(SEC_KEY); if (!s.pin || lockEl) return;
@@ -247,6 +302,11 @@
       return checkPin(v).then(function (ok) { if (!ok) return wrong(); open(); return null; });
     } });
     lockEl.face = function () { faceCheck().then(open, function () { }); };
+    if (savedEmail()) {
+      preloadGoogle();
+      var f = document.createElement('button'); f.className = 'sx-forgot'; f.textContent = L('Quên PIN?', 'Forgot PIN?', 'PINを忘れた？');
+      f.onclick = function () { forgotPin(open); }; lockEl.el.appendChild(f);
+    }
     if (s.faceCred) lockEl.face();
   }
   document.addEventListener('visibilitychange', function () {
