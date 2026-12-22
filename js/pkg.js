@@ -7,7 +7,7 @@
   var VERSION = 1;
   var ITER = 250000;
   var SECRET_KEYS = ['geminiKey', 'pin', 'pinHash', 'passkey', 'passkeyId', 'googleToken', 'accessToken', 'refreshToken'];
-  var LISTS = ['contacts', 'cards', 'events', 'leaves', 'trips', 'expenses'];
+  var LISTS = ['contacts', 'cards', 'events', 'leaves', 'trips', 'tripItems', 'expenses'];
   var subtle = (typeof crypto !== 'undefined' && crypto.subtle) ? crypto.subtle : null;
   var rnd = function (n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return a; };
   var b64 = function (u8) {

@@ -1,0 +1,222 @@
+/* SalesHub — phần dùng chung cho mọi tab: thông báo nhỏ, bảng trượt, ngôn ngữ,
+ * đăng nhập Google (token), gọi Gemini, Google Calendar, sao lưu/khôi phục toàn bộ dữ liệu.
+ * Không chứa khóa hay dữ liệu cá nhân. Khóa Gemini và token chỉ nằm trên máy người dùng. */
+(function () {
+  'use strict';
+  var SH = window.SalesHub = window.SalesHub || {};
+  var CLIENT_ID = '1018332426359-c38vsknch0hc3ps224uf0c4rfhe30kl7.apps.googleusercontent.com';
+  var SCOPES = 'openid email profile https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events';
+  var K = { key: 'saleshub.geminiKey', acct: 'saleshub.account', tok: 'saleshub.tok', lang: 'saleshub.lang', model: 'saleshub.geminiModel' };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+  function jset(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
+  SH.esc = esc; SH.jget = jget; SH.jset = jset;
+
+  /* ---------- thông báo nhỏ + bảng trượt từ dưới lên ---------- */
+  SH.toast = function (m, ms) {
+    var t = document.createElement('div'); t.className = 'sh-toast'; t.textContent = m;
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms || 2800);
+  };
+  SH.sheet = function (html, opts) {
+    var o = document.createElement('div'); o.className = 'sh-ov';
+    o.innerHTML = '<div class="sh-sheet' + (opts && opts.full ? ' full' : '') + '"><div class="sh-grab"></div>' + html + '</div>';
+    function close() { o.remove(); if (opts && opts.onClose) opts.onClose(); }
+    o.addEventListener('click', function (e) { if (e.target === o || e.target.closest('[data-close]')) close(); });
+    document.body.appendChild(o);
+    var s = o.querySelector('.sh-sheet'); s.close = close; return s;
+  };
+
+  /* ---------- ngôn ngữ (VI / EN / JA) ---------- */
+  var DICT = {
+    vi: { contacts: 'Danh bạ', calendar: 'Lịch', trips: 'Công tác', more: 'Thêm', settings: 'Cài đặt', scan: 'Quét thẻ', search: 'Tìm kiếm' },
+    en: { contacts: 'Contacts', calendar: 'Calendar', trips: 'Trips', more: 'More', settings: 'Settings', scan: 'Scan card', search: 'Search' },
+    ja: { contacts: '連絡先', calendar: 'カレンダー', trips: '出張', more: 'その他', settings: '設定', scan: '名刺スキャン', search: '検索' }
+  };
+  SH.lang = function () { return localStorage.getItem(K.lang) || 'vi'; };
+  SH.setLang = function (l) { localStorage.setItem(K.lang, l); document.documentElement.lang = l; document.dispatchEvent(new CustomEvent('sh:lang')); };
+  SH.t = function (k, vi, en, ja) {
+    var l = SH.lang();
+    if (vi !== undefined) return l === 'en' && en ? en : l === 'ja' && ja ? ja : vi;
+    return (DICT[l] && DICT[l][k]) || DICT.vi[k] || k;
+  };
+
+  /* ---------- Google: đăng nhập một lần, token dùng lại trong 55 phút ---------- */
+  function loadGIS() {
+    return new Promise(function (res, rej) {
+      if (window.google && google.accounts && google.accounts.oauth2) return res();
+      var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+      s.onload = function () { res(); }; s.onerror = function () { rej(new Error('Không tải được Google, kiểm tra mạng')); };
+      document.head.appendChild(s);
+    });
+  }
+  SH.account = function () { return jget(K.acct + '.v2', null) || (localStorage.getItem(K.acct) ? { email: localStorage.getItem(K.acct) } : null); };
+  function tokenValid() { var t = jget(K.tok, null); return t && t.exp > Date.now() + 60000 ? t.v : null; }
+  SH.signIn = function (consent) {
+    return loadGIS().then(function () {
+      return new Promise(function (res, rej) {
+        var acct = SH.account();
+        var tc = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID, scope: SCOPES, hint: acct && acct.email && acct.email.indexOf('@') > 0 ? acct.email : undefined,
+          callback: function (r) {
+            if (r.error) return rej(new Error(r.error));
+            jset(K.tok, { v: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 });
+            fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + r.access_token } })
+              .then(function (x) { return x.json(); }).catch(function () { return {}; })
+              .then(function (u) {
+                var a = { email: u.email || (acct && acct.email) || '', name: u.name || '', picture: u.picture || '' };
+                jset(K.acct + '.v2', a); if (a.email) localStorage.setItem(K.acct, a.email);
+                res(r.access_token);
+              });
+          },
+          error_callback: function (e) { rej(new Error((e && e.type) || 'popup')); }
+        });
+        tc.requestAccessToken({ prompt: consent ? 'consent' : '' });
+      });
+    });
+  };
+  SH.signOut = function () {
+    var t = tokenValid();
+    localStorage.removeItem(K.tok); localStorage.removeItem(K.acct + '.v2'); localStorage.removeItem(K.acct);
+    try { if (t && window.google && google.accounts) google.accounts.oauth2.revoke(t, function () { }); } catch (e) { }
+  };
+  SH.token = function () { var t = tokenValid(); return t ? Promise.resolve(t) : SH.signIn(false); };
+
+  /* ---------- Gemini: tự chọn model Flash mới nhất mà khóa dùng được ---------- */
+  SH.geminiKey = function () { return localStorage.getItem(K.key) || ''; };
+  function pickModel(key) {
+    var c = jget(K.model, null);
+    if (c && c.at > Date.now() - 7 * 864e5) return Promise.resolve(c.name);
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } })
+      .then(function (r) { if (!r.ok) throw new Error('Khóa Gemini không dùng được (mã ' + r.status + ')'); return r.json(); })
+      .then(function (j) {
+        var ms = (j.models || []).filter(function (m) {
+          return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0 && /flash/.test(m.name) && !/lite|tts|image|live|audio|embed|thinking|exp/.test(m.name);
+        }).map(function (m) { var v = parseFloat((m.name.match(/gemini-(\d+(\.\d+)?)/) || [])[1] || 0); return { n: m.name, v: v, p: /preview/.test(m.name) ? 1 : 0 }; });
+        ms.sort(function (a, b) { return a.p - b.p || b.v - a.v; });
+        var name = ms.length ? ms[0].n : 'models/gemini-2.5-flash';
+        jset(K.model, { name: name, at: Date.now() }); return name;
+      });
+  }
+  function fileB64(file) {
+    return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = rej; r.readAsDataURL(file); });
+  }
+  SH.gemini = function (prompt, file) {
+    var key = SH.geminiKey();
+    if (!key) return Promise.reject(new Error('Chưa có khóa Gemini. Vào tab Thêm để dán khóa.'));
+    return Promise.all([pickModel(key), file ? fileB64(file) : null]).then(function (a) {
+      var parts = [{ text: prompt }];
+      if (a[1]) parts.push({ inline_data: { mime_type: file.type || 'image/jpeg', data: a[1] } });
+      return fetch('https://generativelanguage.googleapis.com/v1beta/' + a[0] + ':generateContent', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ parts: parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } })
+      });
+    }).then(function (r) {
+      if (!r.ok) { if (r.status === 404) localStorage.removeItem(K.model); throw new Error('Gemini báo lỗi (mã ' + r.status + ')'); }
+      return r.json();
+    }).then(function (j) {
+      var txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(function (p) { return p.text || ''; }).join('');
+      return JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim());
+    });
+  };
+
+  /* AI đọc ảnh lịch trình -> các mục lịch trình của chuyến */
+  SH.ai = {
+    extractItinerary: function (file, trip) {
+      var p = 'Đây là ảnh lịch trình công tác' + (trip ? ' từ ' + trip.start + ' đến ' + trip.end : '') + '. ' +
+        'Trả về JSON dạng mảng, mỗi phần tử {"date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM","kind":"flight|move|hotel|meet|meal|other","title":"...","loc":"..."}. ' +
+        'Giữ nguyên ngôn ngữ trong ảnh cho title và loc. Nếu không rõ năm, dùng năm của chuyến. Nếu không có giờ thì để chuỗi rỗng. Chỉ trả JSON.';
+      return SH.gemini(p, file).then(function (r) { return Array.isArray(r) ? r : (r.items || []); });
+    }
+  };
+
+  /* Google Calendar: thêm hoặc cập nhật một lịch hẹn */
+  SH.gcal = {
+    upsertEvent: function (it, trip) {
+      return SH.token().then(function (tok) {
+        var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh';
+        var ev = { summary: it.title || 'Lịch hẹn', location: it.loc || '', description: trip ? 'Công tác: ' + trip.name + ' (SalesHub)' : 'SalesHub' };
+        if (it.start) {
+          ev.start = { dateTime: it.date + 'T' + it.start + ':00', timeZone: tz };
+          ev.end = { dateTime: it.date + 'T' + (it.end && it.end > it.start ? it.end : it.start) + ':00', timeZone: tz };
+        } else {
+          var d = new Date(it.date + 'T00:00:00'); d.setDate(d.getDate() + 1);
+          var nx = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+          ev.start = { date: it.date }; ev.end = { date: nx };
+        }
+        var url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events' + (it.gcalId ? '/' + encodeURIComponent(it.gcalId) : '');
+        return fetch(url, { method: it.gcalId ? 'PATCH' : 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(ev) })
+          .then(function (r) {
+            if (r.status === 404 && it.gcalId) { it.gcalId = null; return SH.gcal.upsertEvent(it, trip); }
+            if (r.status === 401) { localStorage.removeItem(K.tok); throw new Error('Phiên Google hết hạn, thử lại'); }
+            if (!r.ok) throw new Error('Google Calendar báo lỗi ' + r.status);
+            return r.json().then(function (j) { return j.id; });
+          });
+      });
+    }
+  };
+
+  /* ---------- sao lưu / khôi phục: gom dữ liệu của mọi tab ---------- */
+  function idbAll(dbName, store) {
+    return new Promise(function (res) {
+      var q = indexedDB.open(dbName); q.onerror = function () { res({}); };
+      q.onsuccess = function () {
+        var db = q.result; if (!db.objectStoreNames.contains(store)) return res({});
+        var out = {}, tx = db.transaction(store), st = tx.objectStore(store), c = st.openCursor();
+        c.onsuccess = function () { var cur = c.result; if (cur) { out[cur.key] = cur.value; cur.continue(); } };
+        tx.oncomplete = function () { res(out); }; tx.onerror = function () { res(out); };
+      };
+    });
+  }
+  function idbPut(dbName, store, map) {
+    return new Promise(function (res) {
+      var q = indexedDB.open(dbName, 1);
+      q.onupgradeneeded = function () { if (!q.result.objectStoreNames.contains(store)) q.result.createObjectStore(store); };
+      q.onerror = function () { res(); };
+      q.onsuccess = function () { var tx = q.result.transaction(store, 'readwrite'); Object.keys(map).forEach(function (k) { tx.objectStore(store).put(map[k], k); }); tx.oncomplete = res; tx.onerror = res; };
+    });
+  }
+  function blobB64(b) { return fileB64(b); }
+  function b64Blob(s, type) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: type || '' }); }
+  SH.backup = {
+    // Trả về {data, files, counts} theo định dạng gói .cardcal
+    collect: function () {
+      var cal = jget('calData', { leaves: [], events: [], trips: [] });
+      var tr = jget('sh.trips.v1', { trips: [], items: [], exps: [], icons: null });
+      var set = jget('salesHub.settings', {});
+      var contacts = jget('saleshub.contacts', []);
+      var data = {
+        contacts: contacts, cards: [], leaves: cal.leaves || [], events: cal.events || [],
+        trips: tr.trips || [], tripItems: tr.items || [], expenses: tr.exps || [],
+        settings: { app: set, tripIcons: tr.icons || null, lang: SH.lang() }
+      };
+      var types = {};
+      (tr.exps || []).forEach(function (e) { (e.att || []).forEach(function (f) { types[f.id] = f.type; }); });
+      return idbAll('sh-trips', 'f').then(function (blobs) {
+        var ids = Object.keys(blobs), files = {};
+        return ids.reduce(function (p, id) {
+          return p.then(function () { if (blobs[id] instanceof Blob) return blobB64(blobs[id]).then(function (b) { files['trip/' + id] = { t: types[id] || blobs[id].type || '', d: b }; }); });
+        }, Promise.resolve()).then(function () {
+          return { data: data, files: files, counts: { contacts: contacts.length, leaves: data.leaves.length, events: data.events.length, trips: data.trips.length, tripItems: data.tripItems.length, expenses: data.expenses.length, files: Object.keys(files).length } };
+        });
+      });
+    },
+    restore: function (r) {
+      var d = r.data || {};
+      var cal = jget('calData', { leaves: [], events: [], trips: [] });
+      cal.leaves = d.leaves || []; cal.events = d.events || []; cal.trips = [];
+      jset('calData', cal);
+      var st = d.settings || {};
+      jset('sh.trips.v1', { trips: d.trips || [], items: d.tripItems || [], exps: d.expenses || [], icons: st.tripIcons || null, rt: false });
+      if (d.contacts) jset('saleshub.contacts', d.contacts);
+      if (st.app) { var cur = jget('salesHub.settings', {}); jset('salesHub.settings', Object.assign(cur, st.app)); }
+      if (st.lang) localStorage.setItem(K.lang, st.lang);
+      var map = {};
+      Object.keys(r.files || {}).forEach(function (k) {
+        var f = r.files[k]; if (k.indexOf('trip/') !== 0) return;
+        map[k.slice(5)] = typeof f === 'string' ? b64Blob(f) : b64Blob(f.d, f.t);
+      });
+      return idbPut('sh-trips', 'f', map);
+    }
+  };
+})();
