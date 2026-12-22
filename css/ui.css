@@ -1,23 +1,23 @@
-/* SalesHub — kiểu nút và tiêu đề dùng chung cho mọi tab (22/12: anh Kevin muốn bớt màu đỏ).
- * Nút chính = nút nổi 3D xám nhạt, chữ đậm màu tối. Đỏ chỉ giữ cho đầu trang lớn, nút máy ảnh,
+/* SalesHub — kiểu nút và tiêu đề dùng chung cho mọi tab.
+ * 22/12: nút chính = nút đỏ nổi 3D (giống nút máy ảnh), chữ trắng; anh Kevin thấy xám nhạt quá mờ. Đỏ chỉ giữ cho đầu trang lớn, nút máy ảnh,
  * ngày hôm nay và các điểm nhấn nhỏ. Tab nào cần nút mới: dùng class .btn3d (hoặc .btn3d.sm). */
 :root{
-  --b3-bg:linear-gradient(180deg,#FFFFFF 0%,#F3F0F0 55%,#E7E2E2 100%);
-  --b3-bd:#DDD6D6;
-  --b3-ink:#2A1F1F;
-  --b3-sh:inset 0 1px 0 #fff,inset 0 -2px 0 rgba(60,30,30,.07),0 1px 1px rgba(40,12,12,.08),0 4px 10px rgba(40,12,12,.10);
-  --b3-sh-down:inset 0 2px 4px rgba(60,30,30,.12),0 1px 1px rgba(40,12,12,.06);
+  --b3-bg:linear-gradient(180deg,#FF7A6B 0%,#E0301F 52%,#B3170F 100%);
+  --b3-bd:#B3170F;
+  --b3-ink:#FFFFFF;
+  --b3-sh:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 5px rgba(90,0,0,.30),0 2px 2px rgba(120,10,5,.18),0 6px 14px rgba(160,20,15,.30);
+  --b3-sh-down:inset 0 2px 5px rgba(90,0,0,.40),0 1px 2px rgba(120,10,5,.20);
 }
 .btn3d,#calRoot .save,.btnp,.tr-btn,.tr-fab,.sh-sheet .btnp{
   background:var(--b3-bg)!important;color:var(--b3-ink)!important;border:1px solid var(--b3-bd)!important;
-  box-shadow:var(--b3-sh)!important;font-weight:700;letter-spacing:.2px;text-shadow:0 1px 0 #fff;
+  box-shadow:var(--b3-sh)!important;font-weight:700;letter-spacing:.2px;text-shadow:0 1px 1px rgba(90,0,0,.35);
   -webkit-tap-highlight-color:transparent;transition:transform .06s,box-shadow .06s
 }
 .btn3d:active,#calRoot .save:active,.btnp:active,.tr-btn:active,.tr-fab:active{transform:translateY(1px);box-shadow:var(--b3-sh-down)!important}
 .btn3d:disabled,.tr-btn:disabled{opacity:.55}
 .btn3d.sm{height:36px;padding:0 14px;border-radius:999px;font-size:14px}
 /* nút phụ dạng viền (ghost) giữ nhẹ, không đỏ đặc */
-#calRoot .save.ghost,.tr-btn.ghost{background:#fff!important;color:var(--b3-ink)!important}
+#calRoot .save.ghost,.tr-btn.ghost{background:linear-gradient(180deg,#FFFFFF,#F1EDED)!important;color:#C01D16!important;border-color:#E6DEDE!important;text-shadow:none;box-shadow:inset 0 1px 0 #fff,0 1px 1px rgba(40,12,12,.08),0 4px 10px rgba(40,12,12,.10)!important}
 /* nút + nổi ở tab Công tác: dấu + đỏ nhỏ làm điểm nhấn */
 .tr-fab{border-radius:24px!important}
 /* thanh tiêu đề nhỏ: bỏ nền đỏ đặc, dùng nền trắng + vạch đỏ mảnh bên trái */
@@ -29,4 +29,4 @@
 /* chữ tiêu đề nhóm (VD: LIÊN KẾT DỮ LIỆU VÀ AI) màu xám như iOS */
 .sth,.sx-h{color:#8A7F7F}
 /* hộp chọn trong lịch (Sự kiện / Công tác / Ngày nghỉ): mục đang chọn chữ tối */
-#calRoot .seg span.on{color:var(--b3-ink)}
+#calRoot .seg span.on{color:#C01D16}
