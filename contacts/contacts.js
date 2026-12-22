@@ -127,7 +127,10 @@
   function detail(id) {
     var c = SH.contactStore.byId(id); if (!c) return;
     var ph = (c.phones || [])[0];
-    var h = '<h2>' + esc(dispName(c)) + '</h2>' +
+    var X_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+      PEN_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/></svg>',
+      BIN_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
+    var h = '<div class="ct-top"><button type="button" class="ct-x" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + X_SVG + '</button></div><h2 class="ct-nm">' + esc(dispName(c)) + '</h2>' +
       '<div class="ct-sum" role="button" tabindex="0" data-a="more"><span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="mt-tx"><b>' + esc(first(c.company)) + '</b><small>' + esc([first(c.title)].concat(others(c.title)).filter(Boolean).join(' · ')) + '</small>' +
       (ph ? '<a href="tel:' + esc(ph.replace(/[^\d+]/g, '')) + '">📞 ' + esc(ph) + '</a>' : '') + '</span><span class="mt-ch">›</span></div>' +
       '<div class="ct-more" hidden><div class="ct-imgs"></div>' +
@@ -135,13 +138,15 @@
       multi(T('Tên', 'Name', '氏名'), c.name) + multi(T('Chức danh', 'Title', '役職'), c.title) + multi(T('Công ty', 'Company', '会社'), c.company) +
       (c.phones || []).map(function (p) { return field(T('Điện thoại', 'Phone', '電話'), p, '<a class="ct-ic" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞</a>'); }).join('') +
       (c.emails || []).map(function (e) { return field('Email', e, '<a class="ct-ic" href="mailto:' + esc(e) + '">✉️</a>'); }).join('') +
-      (c.addresses || []).map(function (a) { return multi(a.label || T('Địa chỉ', 'Address', '住所'), a); }).join('') +
+      (c.addresses || []).map(function (a) {
+        return multi(a.label || T('Địa chỉ', 'Address', '住所'), a) +
+          (a.tel ? field((a.label ? a.label + ' · ' : '') + T('Điện thoại', 'Phone', '電話'), a.tel, '<a class="ct-ic" href="tel:' + esc(a.tel.replace(/[^\d+]/g, '')) + '">📞</a>') : '');
+      }).join('') +
       field(T('Mã số thuế', 'Tax code', '税番号'), c.tax) + field('Website', c.website) + '</div>' +
       '<div class="ct-note"><b>📝 ' + T('Ghi chú chung', 'General note', 'メモ') + '</b><textarea id="ctNote" rows="3" aria-label="' + T('Ghi chú chung', 'General note', 'メモ') + '">' + esc(c.note || '') + '</textarea></div>' +
       '<div class="ct-meet"></div>' +
-      '<button class="ct-ghost ct-wide" data-a="addev">＋ ' + T('Thêm buổi gặp', 'Add meeting', '面談を追加') + '</button>' +
-      '<div class="ct-two"><button class="ct-ghost" data-a="edit">' + T('Sửa', 'Edit', '編集') + '</button><button class="ct-ghost" data-a="del">' + T('Xóa', 'Delete', '削除') + '</button></div>' +
-      '<button class="ct-ghost ct-wide" data-close>' + T('Đóng', 'Close', '閉じる') + '</button>';
+      '<button class="ct-ghost ct-wide" data-a="addev">＋ ' + T('Gắn vào sự kiện đã có', 'Link to an existing event', '既存の予定に紐付ける') + '</button>' +
+      '<div class="ct-dock"><button type="button" class="ct-round" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + PEN_SVG + '</button><button type="button" class="ct-round del" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + BIN_SVG + '</button></div>';
     var s = SH.sheet(h, { full: true, onClose: function () { document.removeEventListener('sh:meet', meets); refresh(); } });
     thumb(c, s.querySelector('.ct-sum .ct-th'));
     function meets() {
@@ -160,14 +165,27 @@
       var ev = e.target.closest('[data-ev]'); if (ev) return SH.meet.open(ev.dataset.ev);
       var a = e.target.closest('[data-a]'); if (!a || e.target.closest('.ct-sum a')) return;
       if (a.dataset.a === 'more') { var m = s.querySelector('.ct-more'); m.hidden = !m.hidden; a.classList.toggle('open', !m.hidden); }
-      if (a.dataset.a === 'addev') SH.meet.edit({ date: SH.meet.today(), contactIds: [id] });
+      if (a.dataset.a === 'addev') linkExisting(id);
       if (a.dataset.a === 'vcf') toPhone(SH.contactStore.byId(id));
       if (a.dataset.a === 'edit') { s.close(); SH.scan.edit(id); }
-      if (a.dataset.a === 'del') {
-        if (a.dataset.sure) { SH.contactStore.remove(id); s.close(); }
-        else { a.dataset.sure = '1'; a.textContent = T('Bấm lần nữa để xóa', 'Tap again to delete', 'もう一度押して削除'); }
-      }
+      if (a.dataset.a === 'del') confirmDel(c, function () { SH.contactStore.remove(id); s.close(); });
     });
+  }
+  // Gắn khách này vào một sự kiện đã tạo: chạm vào sự kiện là gắn ngay
+  function linkExisting(id) {
+    var has = SH.meet.forContact(id).map(function (e) { return e.id; }), l = SH.meet.nearest().filter(function (e) { return has.indexOf(e.id) < 0; });
+    var s = SH.sheet('<h2>' + T('Gắn vào sự kiện', 'Link to an event', '予定に紐付ける') + '</h2>' + (l.length ? '<div class="mt-list">' + l.map(function (e) {
+      return '<button type="button" class="mt-row" data-ev="' + esc(e.id) + '">' + SH.meet.dateBox(e.date) + '<span class="mt-tx"><b>' + esc(e.title) + '</b><small>' + esc([e.start, e.loc].filter(Boolean).join(' · ')) + '</small></span></button>';
+    }).join('') + '</div>' : '<div class="mt-none">' + T('Chưa có sự kiện nào để gắn', 'No events to link', '紐付ける予定がありません') + '</div>'));
+    s.addEventListener('click', function (e) {
+      var r = e.target.closest('[data-ev]'); if (!r) return;
+      SH.meet.attach(r.dataset.ev, id, false); s.close(); SH.toast(T('Đã gắn vào sự kiện', 'Linked to the event', '予定に紐付けました'));
+    });
+  }
+  function confirmDel(c, ok) {
+    var s = SH.sheet('<h2>' + T('Xóa liên hệ này?', 'Delete this contact?', 'この連絡先を削除しますか？') + '</h2><p class="ct-cd">' + esc(dispName(c)) + '</p>' +
+      '<div class="ct-two"><button type="button" class="ct-ghost" data-close>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ct-ghost ct-danger" data-yes>' + T('Xóa', 'Delete', '削除') + '</button></div>');
+    s.querySelector('[data-yes]').onclick = function () { s.close(); ok(); };
   }
   function refresh() { if (SH.currentView && SH.currentView() === 'contacts') SH.show('contacts', { keepScroll: true }); }
 
