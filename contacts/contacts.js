@@ -60,7 +60,7 @@
       view.querySelector('#emptyScan').onclick = function () { SH.scan.open(); };
       return;
     }
-    view.innerHTML = '<label class="ct-imp">📥 ' + T('Nhận gói', 'Receive package', 'パックを受け取る') + '<input type="file" accept=".cardcal,application/json" hidden></label><div class="ct-seg"><button data-m="az">' + T('Tên A–Z', 'Name A–Z', '名前順') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
+    view.innerHTML = '<label class="ct-imp">📥 ' + T('Add từ Data', 'Add from Data', 'データから追加') + '<input type="file" accept=".cardcal,application/json" hidden></label><div class="ct-seg"><button data-m="az">' + T('Tên khách hàng', 'Customer name', '顧客名') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
     var inp = view.querySelector('.ct-imp input'); if (inp) inp.onchange = function () { if (inp.files && inp.files[0]) importPkg(inp.files[0]); inp.value = ''; };
     view.querySelectorAll('.ct-seg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.m === mode);
@@ -148,6 +148,7 @@
       (ph ? '<a href="tel:' + esc(ph.replace(/[^\d+]/g, '')) + '">📞 ' + esc(ph) + '</a>' : '') + '</span><span class="mt-ch">›</span></div>' +
       '<div class="ct-more" hidden><div class="ct-imgs"></div>' +
       '<button class="btnp ct-wide" data-a="vcf">👤 ' + T('Lưu danh bạ iPhone', 'Save to iPhone Contacts', 'iPhoneの連絡先に保存') + '</button>' +
+      '<button class="ct-ghost ct-wide" data-a="pkg" style="margin-top:8px">📤 ' + T('Xuất ra Data', 'Export Data', 'データ書き出し') + '</button>' +
       multi(T('Tên', 'Name', '氏名'), c.name) + multi(T('Chức danh', 'Title', '役職'), c.title) + multi(T('Công ty', 'Company', '会社'), c.company) +
       (c.phones || []).map(function (p) { return field(T('Điện thoại', 'Phone', '電話'), p, '<a class="ct-ic" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞</a>'); }).join('') +
       (c.emails || []).map(function (e) { return field('Email', e, '<a class="ct-ic" href="mailto:' + esc(e) + '">✉️</a>'); }).join('') +
@@ -180,6 +181,7 @@
       if (a.dataset.a === 'more') { var m = s.querySelector('.ct-more'); m.hidden = !m.hidden; a.classList.toggle('open', !m.hidden); }
       if (a.dataset.a === 'addev') linkExisting(id);
       if (a.dataset.a === 'vcf') toPhone(SH.contactStore.byId(id));
+      if (a.dataset.a === 'pkg') packSel([SH.contactStore.byId(id)]);
       if (a.dataset.a === 'edit') { s.close(); SH.scan.edit(id); }
       if (a.dataset.a === 'del') confirmDel(c, function () { SH.contactStore.remove(id); s.close(); });
     });
@@ -228,7 +230,7 @@
     var n = selSet.size, dis = n ? '' : ' disabled';
     bar.innerHTML = '<div class="ct-selhd"><span>' + T('Đã chọn ' + n, n + ' selected', n + ' 件選択') + '</span><button data-x="cancel">' + T('Hủy', 'Cancel', '取消') + '</button></div>' +
       '<div class="ct-selrow"><button class="ct-b sec" data-x="qr"' + dis + '>' + T('Mã QR', 'QR code', 'QRコード') + '</button>' +
-      '<button class="ct-b sec" data-x="pkg"' + dis + '>' + T('Gói dữ liệu', 'Data package', 'データパック') + '</button></div>' +
+      '<button class="ct-b sec" data-x="pkg"' + dis + '>' + T('Xuất ra Data', 'Export Data', 'データ書き出し') + '</button></div>' +
       '<button class="ct-b pri" data-x="send"' + dis + '>' + T('Gửi ' + n + ' liên hệ đã chọn', 'Send ' + n + ' selected', n + ' 件を送る') + '</button>';
     bar.querySelector('[data-x=cancel]').onclick = function () { selSet = null; render(curView || view); };
     bar.querySelector('[data-x=qr]').onclick = function () { qrSheet(selList()); };
@@ -284,7 +286,7 @@
       var contacts = list.map(function (c) { return clean(c); });
       return CardCalPkg.pack({ contacts: contacts }, files, null);
     }).then(function (text) {
-      var name = 'SalesHub-' + list.length + '-lien-he.cardcal';
+      var name = list.length === 1 ? dispName(list[0]).normalize('NFC').replace(/[^\w\u00C0-\u024F\u1E00-\u1EFF\u3040-\u9fff]+/g, '_') + '.cardcal' : 'SalesHub-' + list.length + '-lien-he.cardcal';
       var f = new File([text], name, { type: 'application/json' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') dlBlob(f, name); });
       dlBlob(f, name);

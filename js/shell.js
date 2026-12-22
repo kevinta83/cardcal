@@ -21,12 +21,18 @@
   function setTiles(view) {
     var tiles = $('#hTiles');
     if (view !== 'contacts') { tiles.hidden = true; return; }
-    var list = contacts(), wk = Date.now() - 7 * 864e5;
+    var list = contacts();
     tiles.hidden = false;
     $('#tile1k').textContent = SH.t('', 'Danh thiếp', 'Cards', '名刺');
     $('#tile1v').textContent = list.length;
-    $('#tile2k').textContent = SH.t('', 'Quét tuần này', 'Scanned this week', '今週スキャン');
-    $('#tile2v').textContent = list.filter(function (c) { return (c.createdAt || 0) > wk || (typeof c.createdAt === 'string' && Date.parse(c.createdAt) > wk); }).length;
+    $('#tile2k').textContent = SH.t('', 'Công ty', 'Companies', '会社');
+    var seen = {}, n = 0; // cùng một công ty ghi bằng ngôn ngữ khác nhau vẫn tính là một
+    list.forEach(function (c) {
+      var o = c.company || {}, ks = ['en', 'vi', 'ja'].map(function (l) { return SH.norm(o[l]).replace(/\s+/g, ''); }).filter(Boolean);
+      if (!ks.length || ks.some(function (k) { return seen[k]; })) { ks.forEach(function (k) { seen[k] = 1; }); return; }
+      ks.forEach(function (k) { seen[k] = 1; }); n++;
+    });
+    $('#tile2v').textContent = n;
   }
 
   function show(view, opts) {
