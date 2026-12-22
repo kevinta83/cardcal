@@ -37,7 +37,7 @@
   function days(t) { var n = Math.min(31, diff(t.start, t.end) + 1), a = []; for (var i = 0; i < n; i++) a.push(addD(t.start, i)); return a; }
   function tmin(s) { if (!s) return null; var a = s.split(':'); return +a[0] * 60 + +a[1]; }
   function frac(s) { var m = tmin(s); if (m == null) m = 540; return Math.max(0, Math.min(1, (m / 60 - 6) / 16)); }
-  function toast(m) { var t = document.createElement('div'); t.className = 'tr-toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
+  function toast(m, ms) { var t = document.createElement('div'); t.className = 'tr-toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms || 2600); }
   function fmt(a, c) {
     a = +a || 0;
     if (c === 'JPY') return '¥' + Math.round(a).toLocaleString('ja-JP');
@@ -390,7 +390,7 @@
     function draw() {
       var s = sheet('<h2>' + (ed ? 'Sửa lịch trình' : 'Thêm lịch trình') + '</h2>' +
         (ed ? '' : '<div class="tr-seg"><button data-tab="ai" class="' + (tab === 'ai' ? 'on' : '') + '">Từ ảnh (AI)</button><button data-tab="man" class="' + (tab === 'man' ? 'on' : '') + '">Thủ công</button></div>') +
-        (tab === 'ai' ? '<div class="tr-note">Chọn ảnh vé máy bay, lịch họp hoặc email lịch trình. AI đọc và tạo nhiều mục một lần, bạn chọn mục muốn thêm.</div><button class="tr-btn block" id="aip">📷 Chọn ảnh lịch trình</button><input type="file" id="aif" accept="image/*" hidden>' :
+        (tab === 'ai' ? '<div class="tr-note">Chọn ảnh vé máy bay, lịch họp hoặc email lịch trình. AI đọc và tạo nhiều mục một lần, bạn chọn mục muốn thêm.</div>' + (t.aiPending ? '<div class="tr-note" style="color:#B3261E">AI đang bận nên ảnh vừa chọn đang được giữ lại.</div><button class="tr-btn block" id="air">↻ Thử lại với ảnh đã giữ</button>' : '') + '<button class="tr-btn ' + (t.aiPending ? 'ghost ' : '') + 'block" id="aip" style="margin-top:8px">📷 Chọn ảnh lịch trình' + (t.aiPending ? ' khác' : '') + '</button><input type="file" id="aif" accept="image/*" hidden>' :
           '<div class="tr-f"><label>Loại</label><div class="tr-ty">' + kinds().map(function (k) { return '<button data-k="' + k.k + '" class="' + (e.kind === k.k ? 'on' : '') + '"><i>' + esc(k.e) + '</i>' + esc(k.n) + '</button>'; }).join('') + '</div></div>' +
           '<div class="tr-f"><label>Nội dung</label><input class="tr-in" id="it_t" value="' + esc(e.title) + '" placeholder="VD: Họp với Packaging Co."></div>' +
           '<div class="tr-f tr-3"><div><label>Ngày</label><input class="tr-in" type="date" id="it_d" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></div><div><label>Bắt đầu</label><input class="tr-in" type="time" id="it_s" value="' + esc(e.start) + '"></div><div><label>Kết thúc</label><input class="tr-in" type="time" id="it_e" value="' + esc(e.end) + '"></div></div>' +
@@ -408,13 +408,23 @@
         $('#aip', s).onclick = function () {
           var ai = window.SalesHub && window.SalesHub.ai;
           if (!ai || !ai.extractItinerary) { toast('Chưa kết nối AI. Cài đặt ở mục Thêm.'); return; }
-          if (window.SalesHub.geminiKey && !window.SalesHub.geminiKey()) { toast('Chưa có khóa Gemini. Vào tab Thêm để dán khóa.'); return; }
+          var hk = window.SalesHub; if (hk.geminiKey && !hk.geminiKey() && !(hk.groqKey && hk.groqKey())) { toast('Chưa có khóa AI. Vào tab Thêm để dán khóa Gemini hoặc Groq.'); return; }
           $('#aif', s).click();
         };
-        $('#aif', s).onchange = function (ev) {
-          var f = ev.target.files[0]; if (!f) return; toast('Đang đọc ảnh...');
-          Promise.resolve(window.SalesHub.ai.extractItinerary(f, t.autoName ? null : t)).then(function (list) { if (!list || !list.length) { toast('AI không tìm thấy mục lịch trình nào trong ảnh'); return; } aiPick(t, list); }).catch(function (err) { toast('Không đọc được ảnh: ' + ((err && err.message) || 'lỗi')); });
-        };
+        function readIt(f) {
+          toast('Đang đọc ảnh...');
+          t.aiPending = true; save(); fput('aipend:' + t.id, f);
+          Promise.resolve(window.SalesHub.ai.extractItinerary(f, t.autoName ? null : t)).then(function (list) {
+            t.aiPending = false; save(); fdel('aipend:' + t.id);
+            if (!list || !list.length) { toast('AI không tìm thấy mục lịch trình nào trong ảnh'); draw(); return; }
+            aiPick(t, list);
+          }).catch(function (err) {
+            if (err && err.busy) { toast('AI đang bận. Ảnh đã được giữ lại, bấm Thử lại hoặc quay lại sau.', 5000); draw(); return; }
+            t.aiPending = false; save(); fdel('aipend:' + t.id); toast('Không đọc được ảnh: ' + ((err && err.message) || 'lỗi')); draw();
+          });
+        }
+        $('#aif', s).onchange = function (ev) { var f = ev.target.files[0]; if (f) readIt(f); };
+        var rb = $('#air', s); if (rb) rb.onclick = function () { fget('aipend:' + t.id).then(function (f) { if (!f) { t.aiPending = false; save(); toast('Không còn ảnh đã giữ, hãy chọn lại ảnh'); draw(); return; } readIt(f); }); };
         return;
       }
       X = window.SalesHub.meet.extra($('#it_x', s), e);
