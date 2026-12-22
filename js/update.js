@@ -77,7 +77,7 @@
     var x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', 'Để sau');
     x.style.cssText = 'width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:14px;flex:none';
     x.addEventListener('click', function () { b.remove(); });
-    b.appendChild(t); b.appendChild(btn); b.appendChild(x); document.body.appendChild(b);
+    b.appendChild(x); b.appendChild(t); b.appendChild(btn); document.body.appendChild(b);
   }
 
   async function check(opts) {
