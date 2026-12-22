@@ -123,10 +123,49 @@
     });
     applyLang();
   }
+  /* iOS chỉ đọc kiểu thanh trạng thái (black-translucent) lúc "Thêm vào MH chính".
+     Icon thêm trước khi có thẻ meta này sẽ giữ dải màu phẳng ở vùng giờ/sóng.
+     Nhận biết: chạy từ MH chính, iPhone có tai thỏ/Dynamic Island, nhưng vùng an toàn trên = 0. */
+  function safeTop() {
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;top:0;left:0;height:env(safe-area-inset-top);width:1px;visibility:hidden';
+    document.body.appendChild(d);
+    var h = d.getBoundingClientRect().height;
+    d.remove();
+    return h;
+  }
+  function checkStatusBar() {
+    var standalone = window.navigator.standalone === true;
+    var iphone = /iPhone/.test(navigator.userAgent);
+    var notch = Math.max(screen.width, screen.height) >= 812;
+    if (!standalone || !iphone || !notch || safeTop() > 0) return;
+    if (localStorage.getItem('saleshub.sbHint') === '2') return;
+    localStorage.setItem('saleshub.sbHint', '2');
+    var t = SH.t;
+    SH.sheet(
+      '<h3 style="margin:4px 4px 10px;font-size:18px">' + t('', 'Cần thêm lại icon một lần', 'Re-add the icon once', 'アイコンを一度追加し直してください') + '</h3>' +
+      '<p style="margin:0 4px 10px;font-size:14px;line-height:1.5;color:var(--ink2)">' +
+        t('', 'Icon SalesHub trên màn hình chính được thêm từ bản cũ, nên iPhone vẫn giữ dải màu phẳng ở vùng giờ và sóng. iPhone chỉ nhận kiểu hiển thị mới khi thêm lại icon.',
+          'The home-screen icon was added from an old version, so iPhone keeps a flat band behind the clock. iPhone only picks up the new style when the icon is added again.',
+          'ホーム画面のアイコンは旧版から追加されたため、時計の部分が単色のままです。アイコンを追加し直すと新しい表示になります。') + '</p>' +
+      '<p style="margin:0 4px 10px;font-size:13.5px;line-height:1.5;color:#A8150F"><b>' +
+        t('', 'Lưu ý: xoá icon sẽ xoá dữ liệu lưu trong app.', 'Note: removing the icon deletes the app data.', '注意：アイコンを削除するとアプリのデータも消えます。') + '</b></p>' +
+      '<ol style="margin:0 4px 16px;padding-left:20px;font-size:14px;line-height:1.6">' +
+        '<li>' + t('', 'Tab Thêm → <b>Xuất gói dữ liệu</b>, lưu vào app Tệp.', 'More tab → <b>Export data package</b>, save to Files.', '「その他」→<b>データを書き出し</b>、ファイルに保存。') + '</li>' +
+        '<li>' + t('', 'Giữ icon SalesHub → Xoá ứng dụng.', 'Hold the SalesHub icon → Remove app.', 'SalesHub アイコンを長押し → 削除。') + '</li>' +
+        '<li>' + t('', 'Mở Safari, vào kevinta83.github.io/cardcal → nút Chia sẻ → <b>Thêm vào MH chính</b>.', 'Open Safari at kevinta83.github.io/cardcal → Share → <b>Add to Home Screen</b>.', 'Safari で kevinta83.github.io/cardcal を開き → 共有 → <b>ホーム画面に追加</b>。') + '</li>' +
+        '<li>' + t('', 'Mở app mới: <b>Nhập gói dữ liệu</b>, đăng nhập Google, dán lại khóa Gemini.', 'Open the new app: <b>Import the package</b>, sign in to Google, paste the Gemini key.', '新しいアプリで<b>データを読み込み</b>、Google にログインし Gemini キーを再入力。') + '</li>' +
+      '</ol>' +
+      '<button class="btnp btn3d" data-close style="width:100%">OK</button>'
+    );
+  }
+  SH.checkStatusBar = function (force) { if (force) localStorage.removeItem('saleshub.sbHint'); checkStatusBar(); };
+
   // Chạy sau khi mọi module đã nạp (các module đăng ký SH.calendar, SH.search…)
   function start() {
     var h = (location.hash || '').slice(1).split('/')[0];
     show(h || 'contacts');
+    setTimeout(checkStatusBar, 800);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(); start(); });
   else { init(); start(); }
