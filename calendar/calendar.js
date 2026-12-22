@@ -26,10 +26,10 @@
     '2027-08-11':'山の日','2027-09-20':'敬老の日','2027-09-23':'秋分の日','2027-10-11':'スポーツの日','2027-11-03':'文化の日','2027-11-23':'勤労感謝の日'
   };
   // Ngày đặc biệt (dự kiến/ghi chú trong lịch công ty): hiện như sự kiện, không tô ô
-  // Màu theo chú thích: tím = ngày thành lập SNES/SESV, xanh lá = ngày thành lập SHARP
+  // Màu theo chú thích: tím = ngày thành lập SNES/SESV, xanh lá = ngày thành lập SHARP, xanh dương = trở thành công ty 100% vốn Sharp
   var SPECIAL = {
     '2026-03-12':{t:'Thành lập SNES',c:'#D9CCF0',k:'#5B3E96'},'2026-09-15':{t:'Thành lập SHARP',c:'#D4EDA0',k:'#4F7A12'},
-    '2027-03-12':{t:'Thành lập SESV',c:'#D9CCF0',k:'#5B3E96'},'2027-05-28':{t:'Sharp 100% sở hữu',c:'#D4EDA0',k:'#4F7A12'},'2027-09-15':{t:'Thành lập SHARP',c:'#D4EDA0',k:'#4F7A12'}
+    '2027-03-12':{t:'Thành lập SESV',c:'#D9CCF0',k:'#5B3E96'},'2027-05-28':{t:'Kỷ niệm 100% vốn Sharp',c:'#A9CCEB',k:'#1F4E79'},'2027-09-15':{t:'Thành lập SHARP',c:'#D4EDA0',k:'#4F7A12'}
   };
   var DEFAULT_LAYERS = { co: true, lv: true, jp: false, lu: false, tr: true, ev: true };
   var COLOR = { co: '#FCDCDC', lv: '#E3E0E0', jp: '#D3EFDC' };
