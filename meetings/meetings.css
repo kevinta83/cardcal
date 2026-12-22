@@ -7,7 +7,7 @@ textarea.mt-in{resize:vertical;margin-top:4px}
 .mt-form,#formEvent{padding-top:10px}
 .mt-lb{display:block;font-size:12px;font-weight:700;color:#8A7F7F;margin:4px 2px}
 .mt-lb .mt-in{margin-left:-2px;margin-right:-2px;width:calc(100% + 4px)}
-.mt-mom{position:relative;display:block}.mt-mom textarea{padding-bottom:46px}.mt-mom .mt-sm{position:absolute;right:8px;bottom:8px}
+.mt-hd2{display:flex;align-items:center;justify-content:space-between;gap:8px}.mt-hd2 .mt-sm{height:30px;font-size:12px}textarea.mt-grow{overflow:hidden;min-height:0;resize:none}
 .mt-sm{height:34px;border-radius:999px;border:1px solid #E6DEDE;background:linear-gradient(180deg,#fff,#F1EDED);color:#C01D16;font:700 13px Inter,system-ui,sans-serif;padding:0 13px;box-shadow:inset 0 1px 0 #fff,0 3px 8px rgba(40,12,12,.1);white-space:nowrap;cursor:pointer;flex:none}
 .mt-fu{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:700;color:#4A3F3F;margin:6px 2px}.mt-fu .mt-in{width:170px;margin:0}
 .mt-g{display:flex;align-items:center;gap:10px;margin:10px 2px;font-size:14.5px;color:#4A3F3F}.mt-g input{width:20px;height:20px;accent-color:#DA251D}

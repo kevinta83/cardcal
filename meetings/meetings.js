@@ -103,8 +103,8 @@
     opt = opt || {};
     var ids = (e.contactIds || []).slice();
     el.innerHTML = '<div class="mt-chips"></div><div class="mt-slot"></div>' +
-      '<label class="mt-lb">Ghi chú riêng<textarea class="mt-in" data-f="note" rows="2">' + esc(e.note || '') + '</textarea></label>' +
-      '<div class="mt-lb">MOM<span class="mt-mom"><textarea class="mt-in" data-f="mom" rows="5" aria-label="MOM">' + esc(e.mom || '') + '</textarea><button type="button" class="mt-sm" data-paste>📋 Dán</button></span></div>' +
+      '<label class="mt-lb">Ghi chú riêng<textarea class="mt-in mt-grow" data-f="note" rows="1">' + esc(e.note || '') + '</textarea></label>' +
+      '<div class="mt-lb mt-hd2"><span>MOM</span><button type="button" class="mt-sm" data-paste>📋 Dán</button></div><textarea class="mt-in mt-grow" data-f="mom" rows="2" aria-label="MOM">' + esc(e.mom || '') + '</textarea>' +
       '<label class="mt-fu"><span>🔔 Follow-up</span><input class="mt-in" type="date" data-f="followUp" value="' + esc(e.followUp || '') + '"></label>';
     var chips = el.querySelector('.mt-chips');
     function drawChips() {
@@ -122,6 +122,10 @@
         .catch(function () { m.focus(); SH.toast('Chưa dán được, giữ vào ô MOM rồi chọn Dán'); });
     };
     drawChips();
+    function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+    function fit() { el.querySelectorAll('textarea.mt-grow').forEach(grow); }
+    el.querySelectorAll('textarea.mt-grow').forEach(function (t) { t.addEventListener('input', function () { grow(t); }); });
+    requestAnimationFrame(fit); setTimeout(fit, 300);
     return {
       slot: el.querySelector('.mt-slot'),
       write: function (o) {
