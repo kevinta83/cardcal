@@ -114,3 +114,7 @@ textarea.sc-in{padding:10px}
 .sc-b.pri .sc-ic{background:linear-gradient(180deg,#FF6B57,#DA251D);box-shadow:0 3px 0 #A8150F}
 .sc-lb{font-size:11px;font-weight:600;color:#fff;white-space:nowrap}
 .sc-t svg{width:24px;height:24px;display:block;margin:auto}
+/* Phương án G (mockup-14): icon to 150% (24px -> 36px), nút giữ nguyên kích thước; icon xoay thu còn 90% */
+.sc-t svg{width:36px;height:36px}
+.sc-t.sc-rot svg{width:32px;height:32px}
+.sc-t.x{border-color:#DA251D}
