@@ -101,19 +101,44 @@
   function fileB64(file) {
     return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = rej; r.readAsDataURL(file); });
   }
-  SH.gemini = function (prompt, file) {
+  /* Gemini: file có thể là 1 ảnh hoặc mảng ảnh. Máy chủ quá tải (429/500/503) thì tự thử lại,
+   * lần cuối đổi sang model Flash dự phòng. opts.onRetry(n) để báo người dùng. */
+  var FALLBACK = ['models/gemini-2.5-flash', 'models/gemini-flash-latest', 'models/gemini-2.0-flash'];
+  var WAIT = [1500, 4000, 8000];
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  SH.gemini = function (prompt, file, opts) {
+    opts = opts || {};
     var key = SH.geminiKey();
     if (!key) return Promise.reject(new Error('Chưa có khóa Gemini. Vào tab Thêm để dán khóa.'));
-    return Promise.all([pickModel(key), file ? fileB64(file) : null]).then(function (a) {
+    var files = !file ? [] : Array.isArray(file) ? file : [file];
+    return Promise.all([pickModel(key), Promise.all(files.map(fileB64))]).then(function (a) {
       var parts = [{ text: prompt }];
-      if (a[1]) parts.push({ inline_data: { mime_type: file.type || 'image/jpeg', data: a[1] } });
-      return fetch('https://generativelanguage.googleapis.com/v1beta/' + a[0] + ':generateContent', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ contents: [{ parts: parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } })
-      });
-    }).then(function (r) {
-      if (!r.ok) { if (r.status === 404) localStorage.removeItem(K.model); throw new Error('Gemini báo lỗi (mã ' + r.status + ')'); }
-      return r.json();
+      a[1].forEach(function (d, i) { parts.push({ inline_data: { mime_type: files[i].type || 'image/jpeg', data: d } }); });
+      var body = JSON.stringify({ contents: [{ parts: parts }], generationConfig: { responseMimeType: 'application/json', temperature: 0.1 } });
+      var models = [a[0]].concat(FALLBACK.filter(function (m) { return m !== a[0]; }));
+      function call(model) {
+        return fetch('https://generativelanguage.googleapis.com/v1beta/' + model + ':generateContent', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: body
+        });
+      }
+      function attempt(n, mi) {
+        return call(models[mi]).then(function (r) {
+          if (r.ok) return r.json();
+          var busy = r.status === 429 || r.status === 500 || r.status === 503 || r.status === 504;
+          if (r.status === 404 && mi === 0) localStorage.removeItem(K.model);
+          if ((busy || r.status === 404) && n < WAIT.length) {
+            if (opts.onRetry) opts.onRetry(n + 1);
+            // lần thử thứ 2 trở đi dùng model dự phòng
+            var next = Math.min(models.length - 1, r.status === 404 ? mi + 1 : (n >= 1 ? mi + 1 : mi));
+            return sleep(WAIT[n]).then(function () { return attempt(n + 1, next); });
+          }
+          throw new Error(busy ? 'Gemini đang quá tải (mã ' + r.status + '). Thử lại sau ít phút.' : 'Gemini báo lỗi (mã ' + r.status + ')');
+        }, function () {
+          if (n < WAIT.length) { if (opts.onRetry) opts.onRetry(n + 1); return sleep(WAIT[n]).then(function () { return attempt(n + 1, mi); }); }
+          throw new Error('Không kết nối được Gemini, kiểm tra mạng');
+        });
+      }
+      return attempt(0, 0);
     }).then(function (j) {
       var txt = (((j.candidates || [])[0] || {}).content || { parts: [] }).parts.map(function (p) { return p.text || ''; }).join('');
       return JSON.parse(txt.replace(/^```(json)?|```$/g, '').trim());

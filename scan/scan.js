@@ -1,104 +1,316 @@
-/* SalesHub — quét danh thiếp: chụp, chỉnh 4 góc, nắn thẳng, chỉnh ảnh, Gemini đọc chữ, xác nhận, lưu.
- * Mặc định 1 mặt; mặt sau là tùy chọn. Ảnh chỉ gửi tới Gemini bằng khóa của người dùng. */
+/* SalesHub — quét danh thiếp.
+ * Camera trong app chụp liên tiếp nhiều ảnh (mặt trước, mặt sau, nhiều thẻ), app tự tìm 4 góc thẻ,
+ * nắn thẳng, chỉnh ảnh; Gemini đọc chữ và tự chia ảnh thành từng thẻ. Gemini lỗi thì đọc bằng máy (Tesseract).
+ * Ảnh chỉ gửi tới Gemini bằng khóa của người dùng. */
 (function () {
   'use strict';
   var SH = window.SalesHub = window.SalesHub || {};
   var esc = function (s) { return SH.esc(s); };
   var T = function (vi, en, ja) { return SH.t('', vi, en, ja); };
   var LG = ['en', 'ja', 'vi'];
-  var root = null, sides = [], side = 0;
+  var MAXSHOTS = 12;
+  var root = null, shots = [], stream = null, queue = null;
 
   function el(html) { var d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
-  function close() { if (root) { root.remove(); root = null; } sides = []; side = 0; document.body.style.overflow = ''; }
-  function page(title, body, foot, back) {
+  function stopCam() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
+  function close() { stopCam(); if (root) { root.remove(); root = null; } shots = []; queue = null; document.body.style.overflow = ''; }
+  function page(title, body, foot, back, cls) {
     if (!root) { root = el('<div class="sc-ov"></div>'); document.body.appendChild(root); document.body.style.overflow = 'hidden'; }
+    stopCam();
+    root.className = 'sc-ov' + (cls ? ' ' + cls : '');
     root.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + (back ? '‹' : '✕') + '</button><b>' + esc(title) + '</b><span></span></div><div class="sc-bd">' + body + '</div>' + (foot ? '<div class="sc-ft">' + foot + '</div>' : '');
     root.querySelector('.sc-x').onclick = back || close;
     return root;
   }
+  function scaled(img, w, h) {
+    var k = Math.min(1, 2000 / Math.max(w, h));
+    var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
+  }
+  function addShot(c) { var sh = { src: c, adj: { c: 0, b: 0, s: 0 } }; sh.pts = detect(c); sh.auto = !!sh.pts; shots.push(sh); return sh; }
 
-  /* ---------- 1. chụp / chọn ảnh ---------- */
+  /* ---------- 1a. chọn ảnh có sẵn (chọn được nhiều ảnh) hoặc camera hệ thống ---------- */
   function pick(camera, done) {
     var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
-    if (camera) i.setAttribute('capture', 'environment');
+    if (camera) i.setAttribute('capture', 'environment'); else i.multiple = true;
     i.style.display = 'none'; document.body.appendChild(i);
     i.onchange = function () {
-      var f = i.files && i.files[0]; i.remove(); if (!f) return;
-      var u = URL.createObjectURL(f), img = new Image();
-      img.onload = function () {
-        var k = Math.min(1, 2000 / Math.max(img.naturalWidth, img.naturalHeight));
-        var c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(u); done(c);
-      };
-      img.onerror = function () { URL.revokeObjectURL(u); SH.toast(T('Không mở được ảnh này', 'Cannot open this image', '画像を開けません')); };
-      img.src = u;
+      var fs = Array.prototype.slice.call(i.files || []).slice(0, MAXSHOTS); i.remove(); if (!fs.length) return;
+      var out = [], n = 0;
+      fs.forEach(function (f, idx) {
+        var u = URL.createObjectURL(f), img = new Image();
+        img.onload = function () { out[idx] = scaled(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(u); fin(); };
+        img.onerror = function () { URL.revokeObjectURL(u); SH.toast(T('Không mở được ảnh này', 'Cannot open this image', '画像を開けません')); fin(); };
+        img.src = u;
+      });
+      function fin() { if (++n === fs.length) done(out.filter(Boolean)); }
     };
     i.click();
   }
-  function capture(camera) { pick(camera, function (c) { sides[side] = { src: c }; corners(); }); }
+  function fromLibrary() { pick(false, function (cs) { cs.forEach(addShot); review(); }); }
+  function fromSystemCamera() { pick(true, function (cs) { cs.forEach(addShot); review(); }); }
 
-  function start() {
-    close();
-    page(SH.t('scan'), '<div class="sc-start"><div class="sc-big">📇</div><p>' + T('Đặt thẻ trên nền tối, chụp đủ 4 góc.', 'Put the card on a dark surface and capture all 4 corners.', '暗い面に名刺を置いて四隅を撮影してください。') + '</p></div>',
-      '<button class="btnp" data-a="cam">📷 ' + T('Chụp danh thiếp', 'Take photo', '撮影する') + '</button><button class="sc-ghost" data-a="lib">🖼 ' + T('Chọn ảnh có sẵn', 'Choose from library', '写真を選ぶ') + '</button><button class="sc-ghost" data-a="manual">⌨️ ' + T('Nhập tay', 'Type manually', '手入力') + '</button>');
-    root.querySelector('[data-a=cam]').onclick = function () { capture(true); };
-    root.querySelector('[data-a=lib]').onclick = function () { capture(false); };
+  /* ---------- 1b. camera trong app: chụp liên tiếp, viền xanh khi thấy thẻ ---------- */
+  function start() { close(); camera(); }
+  function camera() {
+    if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return fallbackStart();
+    page(SH.t('scan'),
+      '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div>' +
+      '<p class="sc-tip">' + T('Chụp liên tiếp: mặt trước, mặt sau, thẻ khác… App tự chia thành từng thẻ.', 'Shoot one after another: front, back, other cards… The app sorts them into cards.', '表・裏・別の名刺を続けて撮影できます。自動で名刺ごとに分けます。') + '</p></div>',
+      '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Thư viện', 'Library', '写真') + '</button>' +
+      '<button class="sc-shut" data-a="shut" aria-label="Chụp"><i></i></button>' +
+      '<button class="sc-ghost sc-done" data-a="done" disabled><span class="sc-stack"></span>' + T('Xong', 'Done', '完了') + ' <b>0</b></button></div>',
+      function () { if (shots.length) review(); else close(); }, 'dark');
+    var v = root.querySelector('video'), ov = root.querySelector('.sc-ovl'), wrap = root.querySelector('.sc-cam');
+    var shut = root.querySelector('[data-a=shut]'), done = root.querySelector('[data-a=done]');
+    var mine = root, timer = 0, small = document.createElement('canvas');
+    function count() {
+      done.disabled = !shots.length; done.querySelector('b').textContent = shots.length;
+      var st = done.querySelector('.sc-stack'); st.innerHTML = '';
+      var last = shots[shots.length - 1]; if (!last) return;
+      var t = document.createElement('canvas'); t.width = 60; t.height = Math.round(60 * last.src.height / last.src.width);
+      t.getContext('2d').drawImage(last.src, 0, 0, t.width, t.height); st.appendChild(t);
+    }
+    count();
+    root.querySelector('[data-a=lib]').onclick = function () { stopCam(); clearInterval(timer); fromLibrary(); };
+    done.onclick = function () { clearInterval(timer); review(); };
+    navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1440 } } }).then(function (s) {
+      if (root !== mine || !root.contains(v)) { s.getTracks().forEach(function (t) { t.stop(); }); return; }
+      stream = s; v.srcObject = s; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { });
+      timer = setInterval(live, 300);
+    }).catch(function () {
+      clearInterval(timer);
+      if (root === mine) fallbackStart(true);
+    });
+    function box() {
+      var W = wrap.clientWidth, H = wrap.clientHeight, vw = v.videoWidth, vh = v.videoHeight;
+      var k = Math.min(W / vw, H / vh); return { k: k, x: (W - vw * k) / 2, y: (H - vh * k) / 2, W: W, H: H };
+    }
+    function live() {
+      if (!root || !root.contains(v)) return clearInterval(timer);
+      if (!v.videoWidth) return;
+      var b = box(), dpr = window.devicePixelRatio || 1;
+      ov.width = b.W * dpr; ov.height = b.H * dpr; ov.style.width = b.W + 'px'; ov.style.height = b.H + 'px';
+      var g = ov.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, b.W, b.H);
+      var q = Math.min(1, 200 / Math.max(v.videoWidth, v.videoHeight));
+      small.width = Math.round(v.videoWidth * q); small.height = Math.round(v.videoHeight * q);
+      small.getContext('2d').drawImage(v, 0, 0, small.width, small.height);
+      var p = detect(small, true); if (!p) return;
+      g.beginPath(); p.forEach(function (pt, n) { var x = b.x + pt[0] / q * b.k, y = b.y + pt[1] / q * b.k; if (n) g.lineTo(x, y); else g.moveTo(x, y); });
+      g.closePath(); g.fillStyle = 'rgba(46,204,113,.15)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2ECC71'; g.stroke();
+    }
+    shut.onclick = function () {
+      if (!v.videoWidth) return;
+      if (shots.length >= MAXSHOTS) return SH.toast(T('Tối đa ' + MAXSHOTS + ' ảnh mỗi lần', 'Up to ' + MAXSHOTS + ' photos at a time', '一度に' + MAXSHOTS + '枚まで'));
+      addShot(scaled(v, v.videoWidth, v.videoHeight));
+      var f = root.querySelector('.sc-flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+      if (navigator.vibrate) navigator.vibrate(30);
+      count();
+    };
+  }
+  // Máy không mở được camera trong app: dùng camera hệ thống (mỗi lần 1 ảnh) hoặc thư viện (chọn nhiều ảnh)
+  function fallbackStart(denied) {
+    page(SH.t('scan'), '<div class="sc-start"><div class="sc-big">📇</div><p>' +
+      (denied ? T('Chưa mở được camera trong app. Anh/chị có thể cho phép Camera trong Cài đặt iPhone, hoặc dùng các nút dưới.', 'Could not open the camera inside the app. Allow Camera in iPhone Settings, or use the buttons below.', 'アプリ内カメラを開けません。設定でカメラを許可するか、下のボタンを使ってください。')
+        : T('Đặt thẻ trên nền tối, chụp đủ 4 góc.', 'Put the card on a dark surface and capture all 4 corners.', '暗い面に名刺を置いて四隅を撮影してください。')) + '</p></div>',
+      '<button class="btnp" data-a="cam">📷 ' + T('Chụp danh thiếp', 'Take photo', '撮影する') + '</button><button class="sc-ghost" data-a="lib">🖼 ' + T('Chọn nhiều ảnh có sẵn', 'Choose photos', '写真を選ぶ') + '</button><button class="sc-ghost" data-a="manual">⌨️ ' + T('Nhập tay', 'Type manually', '手入力') + '</button>',
+      function () { if (shots.length) review(); else close(); });
+    root.querySelector('[data-a=cam]').onclick = fromSystemCamera;
+    root.querySelector('[data-a=lib]').onclick = fromLibrary;
     root.querySelector('[data-a=manual]').onclick = function () { form(blank()); };
-    capture(true);
   }
 
-  /* ---------- 2. chỉnh 4 góc ---------- */
-  function corners() {
-    var S = sides[side], src = S.src;
-    if (!S.pts) { var mx = src.width * .08, my = src.height * .2; S.pts = [[mx, my], [src.width - mx, my], [src.width - mx, src.height - my], [mx, src.height - my]]; }
+  /* ---------- 2. tự tìm 4 góc thẻ ----------
+   * Thu nhỏ ảnh, lấy màu nền ở viền ảnh, tách vùng khác màu nền, chọn vùng lớn nhất,
+   * lấy bao lồi rồi tìm tứ giác lớn nhất nằm trong bao lồi. Không chắc chắn thì trả null. */
+  function detect(src, fast) {
+    var M = fast ? 160 : 320, q = Math.min(1, M / Math.max(src.width, src.height));
+    var w = Math.max(8, Math.round(src.width * q)), h = Math.max(8, Math.round(src.height * q));
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var g = c.getContext('2d'); g.drawImage(src, 0, 0, w, h);
+    var d = g.getImageData(0, 0, w, h).data, N = w * h, i, x, y;
+    // màu nền = trung vị các điểm ở viền ảnh
+    var R = [], G = [], B = [];
+    function ring(x, y) { var j = (y * w + x) * 4; R.push(d[j]); G.push(d[j + 1]); B.push(d[j + 2]); }
+    for (x = 0; x < w; x++) { ring(x, 0); ring(x, 1); ring(x, h - 1); ring(x, h - 2); }
+    for (y = 2; y < h - 2; y++) { ring(0, y); ring(1, y); ring(w - 1, y); ring(w - 2, y); }
+    function med(a) { a.sort(function (m, n) { return m - n; }); return a[a.length >> 1]; }
+    var br = med(R), bgc = med(G), bb = med(B);
+    var dist = new Uint16Array(N), hist = new Uint32Array(256);
+    for (i = 0; i < N; i++) {
+      var j = i * 4, v = Math.abs(d[j] - br) + Math.abs(d[j + 1] - bgc) + Math.abs(d[j + 2] - bb);
+      dist[i] = v; hist[Math.min(255, v / 3 | 0)]++;
+    }
+    // ngưỡng Otsu
+    var sum = 0, sumB = 0, wB = 0, best = 0, thr = 0;
+    for (i = 0; i < 256; i++) sum += i * hist[i];
+    for (i = 0; i < 256; i++) {
+      wB += hist[i]; if (!wB) continue; var wF = N - wB; if (!wF) break;
+      sumB += i * hist[i]; var mB = sumB / wB, mF = (sum - sumB) / wF, bv = wB * wF * (mB - mF) * (mB - mF);
+      if (bv > best) { best = bv; thr = i; }
+    }
+    if (thr < 8) return null;
+    var m = new Uint8Array(N); for (i = 0; i < N; i++) m[i] = dist[i] > thr * 3 ? 1 : 0;
+    // mở ảnh (co rồi giãn) để bỏ đốm nhỏ trên nền
+    function morph(a, keep) {
+      var o = new Uint8Array(N);
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+        var k = y * w + x, cnt = 0;
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+          var yy = y + dy, xx = x + dx; if (yy >= 0 && yy < h && xx >= 0 && xx < w && a[yy * w + xx]) cnt++;
+        }
+        o[k] = keep ? (cnt === 9 ? 1 : 0) : (cnt ? 1 : 0);
+      }
+      return o;
+    }
+    m = morph(morph(m, true), false);
+    // vùng liền lớn nhất
+    var lab = new Int32Array(N), stack = new Int32Array(N), bestL = 0, bestA = 0, L = 0;
+    for (i = 0; i < N; i++) {
+      if (!m[i] || lab[i]) continue;
+      L++; var sp = 0, area = 0; stack[sp++] = i; lab[i] = L;
+      while (sp) {
+        var k2 = stack[--sp]; area++; var kx = k2 % w;
+        if (kx > 0 && m[k2 - 1] && !lab[k2 - 1]) { lab[k2 - 1] = L; stack[sp++] = k2 - 1; }
+        if (kx < w - 1 && m[k2 + 1] && !lab[k2 + 1]) { lab[k2 + 1] = L; stack[sp++] = k2 + 1; }
+        if (k2 >= w && m[k2 - w] && !lab[k2 - w]) { lab[k2 - w] = L; stack[sp++] = k2 - w; }
+        if (k2 < N - w && m[k2 + w] && !lab[k2 + w]) { lab[k2 + w] = L; stack[sp++] = k2 + w; }
+      }
+      if (area > bestA) { bestA = area; bestL = L; }
+    }
+    if (bestA < N * 0.05 || bestA > N * 0.97) return null;
+    // điểm trái/phải nhất mỗi hàng -> bao lồi
+    var pts = [];
+    for (y = 0; y < h; y++) {
+      var lo = -1, hi = -1;
+      for (x = 0; x < w; x++) if (lab[y * w + x] === bestL) { if (lo < 0) lo = x; hi = x; }
+      if (lo >= 0) { pts.push([lo, y]); if (hi !== lo) pts.push([hi + 1, y]); }
+    }
+    var hull = convexHull(pts); if (hull.length < 4) return null;
+    var hullA = polyArea(hull);
+    if (hull.length > 36) { var st = hull.length / 36, hs = []; for (i = 0; i < 36; i++) hs.push(hull[Math.floor(i * st)]); hull = hs; }
+    var quad = maxQuad(hull); if (!quad) return null;
+    var qa = polyArea(quad);
+    if (qa < hullA * 0.78 || bestA < hullA * 0.45) return null;
+    // không nhận nếu tứ giác méo quá (góc < 45°)
+    for (i = 0; i < 4; i++) {
+      var p0 = quad[(i + 3) % 4], p1 = quad[i], p2 = quad[(i + 1) % 4];
+      var ax = p0[0] - p1[0], ay = p0[1] - p1[1], bx = p2[0] - p1[0], by = p2[1] - p1[1];
+      var cos = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1);
+      if (Math.abs(cos) > 0.72) return null;
+    }
+    return order(quad.map(function (p) { return [Math.max(0, Math.min(src.width, p[0] / q)), Math.max(0, Math.min(src.height, p[1] / q))]; }));
+  }
+  function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+  function convexHull(p) {
+    p = p.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    if (p.length < 3) return p;
+    var lo = [], up = [], i;
+    for (i = 0; i < p.length; i++) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p[i]) <= 0) lo.pop(); lo.push(p[i]); }
+    for (i = p.length - 1; i >= 0; i--) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p[i]) <= 0) up.pop(); up.push(p[i]); }
+    lo.pop(); up.pop(); return lo.concat(up);
+  }
+  function polyArea(p) { var a = 0; for (var i = 0; i < p.length; i++) { var j = (i + 1) % p.length; a += p[i][0] * p[j][1] - p[j][0] * p[i][1]; } return Math.abs(a) / 2; }
+  function maxQuad(h) {
+    var n = h.length, best = -1, r = null;
+    for (var a = 0; a < n; a++) for (var b = a + 1; b < n; b++) for (var c = b + 1; c < n; c++) for (var d = c + 1; d < n; d++) {
+      var ar = Math.abs(cross(h[a], h[b], h[c])) + Math.abs(cross(h[a], h[c], h[d]));
+      if (ar > best) { best = ar; r = [h[a], h[b], h[c], h[d]]; }
+    }
+    return r;
+  }
+  // sắp 4 điểm: trên-trái, trên-phải, dưới-phải, dưới-trái
+  function order(p) {
+    var cx = (p[0][0] + p[1][0] + p[2][0] + p[3][0]) / 4, cy = (p[0][1] + p[1][1] + p[2][1] + p[3][1]) / 4;
+    p = p.slice().sort(function (a, b) { return Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx); });
+    var s = 0; for (var i = 1; i < 4; i++) if (p[i][0] + p[i][1] < p[s][0] + p[s][1]) s = i;
+    return p.slice(s).concat(p.slice(0, s));
+  }
+  function defaultPts(src) { var mx = src.width * .08, my = src.height * .2; return [[mx, my], [src.width - mx, my], [src.width - mx, src.height - my], [mx, src.height - my]]; }
+
+  /* ---------- 3. xem lại các ảnh đã chụp ---------- */
+  function flatOf(sh) { if (!sh.flat) sh.flat = warp(sh.src, sh.pts || [[0, 0], [sh.src.width, 0], [sh.src.width, sh.src.height], [0, sh.src.height]]); return sh.flat; }
+  function review() {
+    if (!shots.length) return start();
+    page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
+      '<p class="sc-note">' + T('Chạm vào ảnh để chỉnh 4 góc hoặc màu. Mặt trước và mặt sau của cùng một thẻ sẽ được tự ghép.', 'Tap a photo to adjust corners or colour. Front and back of one card are paired automatically.', '写真をタップして四隅や色を調整。表と裏は自動でまとめます。') + '</p>' +
+      '<div class="sc-grid">' + shots.map(function (sh, n) {
+        return '<div class="sc-cell" data-n="' + n + '"><canvas></canvas><span class="sc-tag ' + (sh.pts ? 'ok' : 'warn') + '">' + (sh.pts ? (sh.auto ? T('Tự nhận góc', 'Auto-cropped', '自動補正') : T('Đã chỉnh', 'Adjusted', '調整済み')) : T('Chạm để chỉnh góc', 'Tap to set corners', 'タップして調整')) + '</span><button class="sc-del" data-del="' + n + '" aria-label="Xóa">✕</button></div>';
+      }).join('') + '</div>',
+      '<button class="sc-ghost sc-dash" data-a="more">＋ ' + T('Chụp thêm (mặt sau hoặc thẻ khác)', 'Add more (back side or other cards)', '追加撮影（裏面・別の名刺）') + '</button>' +
+      '<button class="btnp" data-a="read">✓ ' + (shots.length > 1 ? T('Đọc ' + shots.length + ' ảnh', 'Read ' + shots.length + ' photos', shots.length + '枚を読み取る') : T('Đọc thẻ', 'Read card', '読み取る')) + '</button>',
+      function () { close(); });
+    root.querySelectorAll('.sc-cell').forEach(function (cell) {
+      var n = +cell.dataset.n, f = flatOf(shots[n]), t = cell.querySelector('canvas');
+      if (f) { t.width = 360; t.height = Math.round(360 * f.height / f.width); t.getContext('2d').drawImage(f, 0, 0, t.width, t.height); }
+      cell.onclick = function (e) { if (e.target.closest('[data-del]')) return; corners(n); };
+    });
+    root.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { shots.splice(+b.dataset.del, 1); review(); }; });
+    root.querySelector('[data-a=more]').onclick = camera;
+    root.querySelector('[data-a=read]').onclick = read;
+  }
+
+  /* ---------- 4. chỉnh 4 góc ---------- */
+  function corners(n) {
+    var S = shots[n], src = S.src;
+    var pts = (S.pts || defaultPts(src)).map(function (p) { return p.slice(); });
     page(T('Kéo 4 góc cho khớp thẻ', 'Drag the 4 corners', '四隅を合わせる'),
-      '<div class="sc-stage"><canvas class="sc-src"></canvas><svg class="sc-svg"><polygon></polygon></svg>' + [0, 1, 2, 3].map(function (n) { return '<i class="sc-h" data-n="' + n + '"></i>'; }).join('') + '<canvas class="sc-loupe" width="220" height="220" hidden></canvas></div>',
-      '<div class="sc-row"><button class="sc-ghost" data-a="again">↺ ' + T('Chụp lại', 'Retake', '撮り直し') + '</button><button class="sc-ghost" data-a="rot">⟳ ' + T('Xoay', 'Rotate', '回転') + '</button><button class="sc-ghost" data-a="full">⤢ ' + T('Cả ảnh', 'Full', '全体') + '</button></div><button class="btnp" data-a="ok">✓ ' + T('Dùng ảnh', 'Use photo', 'この画像を使う') + '</button>',
-      function () { if (side === 1) { sides.length = 1; side = 0; adjust(); } else { sides = []; start2(); } });
-    var stage = root.querySelector('.sc-stage'), cv = root.querySelector('.sc-src'), poly = root.querySelector('polygon'), hs = root.querySelectorAll('.sc-h'), loupe = root.querySelector('.sc-loupe');
-    var k = Math.min((stage.clientWidth - 24) / src.width, (stage.clientHeight - 24) / src.height);
-    var w = src.width * k, h = src.height * k, ox = (stage.clientWidth - w) / 2, oy = (stage.clientHeight - h) / 2;
+      '<div class="sc-stage"><canvas class="sc-src"></canvas><canvas class="sc-ovl"></canvas>' + [0, 1, 2, 3].map(function (m) { return '<i class="sc-h" data-n="' + m + '"></i>'; }).join('') + '<canvas class="sc-loupe" width="220" height="220" hidden></canvas></div>',
+      '<div class="sc-row"><button class="sc-ghost" data-a="rot">⟳ ' + T('Xoay', 'Rotate', '回転') + '</button><button class="sc-ghost" data-a="auto">✨ ' + T('Tự tìm góc', 'Auto', '自動') + '</button><button class="sc-ghost" data-a="full">⤢ ' + T('Cả ảnh', 'Full', '全体') + '</button></div><button class="btnp" data-a="ok">✓ ' + T('Tiếp: chỉnh màu', 'Next: colour', '次へ：色調整') + '</button>',
+      review, 'dark');
+    var stage = root.querySelector('.sc-stage'), cv = root.querySelector('.sc-src'), ov = root.querySelector('.sc-ovl'), hs = root.querySelectorAll('.sc-h'), loupe = root.querySelector('.sc-loupe');
+    var SW = stage.clientWidth, SHh = stage.clientHeight, dpr = window.devicePixelRatio || 1;
+    var k = Math.min((SW - 36) / src.width, (SHh - 36) / src.height);
+    var w = src.width * k, h = src.height * k, ox = (SW - w) / 2, oy = (SHh - h) / 2;
     cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0);
     cv.style.cssText = 'left:' + ox + 'px;top:' + oy + 'px;width:' + w + 'px;height:' + h + 'px';
+    ov.width = Math.round(SW * dpr); ov.height = Math.round(SHh * dpr); ov.style.width = SW + 'px'; ov.style.height = SHh + 'px';
+    var og = ov.getContext('2d'); og.setTransform(dpr, 0, 0, dpr, 0, 0);
     function draw() {
-      poly.setAttribute('points', S.pts.map(function (p) { return (ox + p[0] * k) + ',' + (oy + p[1] * k); }).join(' '));
-      hs.forEach(function (d, n) { d.style.left = (ox + S.pts[n][0] * k) + 'px'; d.style.top = (oy + S.pts[n][1] * k) + 'px'; });
+      og.clearRect(0, 0, SW, SHh);
+      og.beginPath(); og.rect(ox, oy, w, h);
+      pts.forEach(function (p, m) { var x = ox + p[0] * k, y = oy + p[1] * k; if (m) og.lineTo(x, y); else og.moveTo(x, y); });
+      og.closePath(); og.fillStyle = 'rgba(0,0,0,.45)'; og.fill('evenodd');
+      og.beginPath(); pts.forEach(function (p, m) { var x = ox + p[0] * k, y = oy + p[1] * k; if (m) og.lineTo(x, y); else og.moveTo(x, y); });
+      og.closePath(); og.lineWidth = 3; og.strokeStyle = '#FFD54F'; og.stroke();
+      hs.forEach(function (d, m) { d.style.left = (ox + pts[m][0] * k) + 'px'; d.style.top = (oy + pts[m][1] * k) + 'px'; });
     }
     draw();
     hs.forEach(function (d) {
-      var n = +d.dataset.n;
+      var m = +d.dataset.n;
       d.addEventListener('pointerdown', function (e) {
-        e.preventDefault(); d.setPointerCapture(e.pointerId); loupe.hidden = false;
-        var sx = e.clientX, sy = e.clientY, p0 = S.pts[n].slice();
+        e.preventDefault(); try { d.setPointerCapture(e.pointerId); } catch (er) { } loupe.hidden = false;
+        var sx = e.clientX, sy = e.clientY, p0 = pts[m].slice();
         function mv(ev) {
           var x = Math.max(0, Math.min(src.width, p0[0] + (ev.clientX - sx) / k)), y = Math.max(0, Math.min(src.height, p0[1] + (ev.clientY - sy) / k));
-          S.pts[n] = [x, y]; draw();
+          pts[m] = [x, y]; draw();
           var g = loupe.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 220, 220);
           g.drawImage(src, x - 40 / k, y - 40 / k, 80 / k, 80 / k, 0, 0, 220, 220);
           g.strokeStyle = '#FFD54F'; g.lineWidth = 3; g.beginPath(); g.moveTo(110, 70); g.lineTo(110, 150); g.moveTo(70, 110); g.lineTo(150, 110); g.stroke();
-          loupe.classList.toggle('r', n === 0 || n === 3);
+          loupe.classList.toggle('r', m === 0 || m === 3);
         }
         function up() { loupe.hidden = true; d.removeEventListener('pointermove', mv); d.removeEventListener('pointerup', up); d.removeEventListener('pointercancel', up); }
         d.addEventListener('pointermove', mv); d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up);
         mv(e);
       });
     });
-    root.querySelector('[data-a=again]').onclick = function () { capture(true); };
-    root.querySelector('[data-a=full]').onclick = function () { S.pts = [[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]]; draw(); };
+    root.querySelector('[data-a=full]').onclick = function () { pts = [[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]]; draw(); };
+    root.querySelector('[data-a=auto]').onclick = function () {
+      var p = detect(src); if (!p) return SH.toast(T('Chưa tìm thấy viền thẻ, anh/chị kéo tay giúp', 'Card edges not found, please drag the corners', '名刺の縁が見つかりません。手動で調整してください'));
+      pts = p; draw();
+    };
     root.querySelector('[data-a=rot]').onclick = function () {
       var c = document.createElement('canvas'); c.width = src.height; c.height = src.width;
       var g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(src, 0, 0);
-      var p = S.pts.map(function (q) { return [src.height - q[1], q[0]]; });
-      S.src = c; S.pts = [p[3], p[0], p[1], p[2]]; corners();
+      var p = pts.map(function (q) { return [src.height - q[1], q[0]]; });
+      S.src = c; S.pts = [p[3], p[0], p[1], p[2]]; S.flat = null; corners(n);
     };
     root.querySelector('[data-a=ok]').onclick = function () {
-      S.flat = warp(S.src, S.pts);
-      if (!S.flat) return SH.toast(T('4 góc chưa hợp lệ, kéo lại giúp', 'Invalid corners, please adjust', '四隅を調整してください'));
-      S.adj = S.adj || { c: 0, b: 0, s: 0 }; adjust();
+      var f = warp(src, pts);
+      if (!f) return SH.toast(T('4 góc chưa hợp lệ, kéo lại giúp', 'Invalid corners, please adjust', '四隅を調整してください'));
+      S.pts = pts; S.auto = false; S.flat = f; adjust(n);
     };
   }
-  function start2() { close(); start(); }
 
   /* Nắn phối cảnh: tìm ma trận đưa hình chữ nhật đích về tứ giác trên ảnh gốc rồi nội suy từng điểm */
   function solve(A, b) {
@@ -152,47 +364,36 @@
     g.putImageData(im, 0, 0); return c;
   }
 
-  /* ---------- 3. chỉnh ảnh, thêm mặt sau (tùy chọn) ---------- */
-  function adjust() {
-    var S = sides[side];
+  /* ---------- 5. chỉnh màu một ảnh ---------- */
+  function adjust(n) {
+    var S = shots[n];
     var sl = [['c', '◐', T('Tương phản', 'Contrast', 'コントラスト')], ['b', '☀️', T('Phơi sáng', 'Brightness', '明るさ')], ['s', '🎨', T('Màu sắc', 'Color', '彩度')]];
     page(T('Chỉnh ảnh', 'Adjust', '画像調整'),
       '<div class="sc-prev"></div>' +
-      (sides.length > 1 ? '<div class="sc-thumbs">' + sides.map(function (_, n) { return '<button data-side="' + n + '" class="' + (n === side ? 'on' : '') + '"><canvas></canvas><span>' + (n ? T('Mặt sau', 'Back', '裏面') : T('Mặt trước', 'Front', '表面')) + '</span></button>'; }).join('') + '<button class="sc-rm" data-a="rm">✕ ' + T('Bỏ mặt sau', 'Remove back', '裏面を削除') + '</button></div>' : '') +
       '<div class="sc-sl">' + sl.map(function (x) { return '<label><span>' + x[1] + ' ' + x[2] + '</span><input type="range" min="-40" max="60" data-k="' + x[0] + '" value="' + S.adj[x[0]] + '"></label>'; }).join('') + '</div>',
-      (sides.length < 2 ? '<button class="sc-ghost sc-dash" data-a="back">＋ ' + T('Chụp thêm mặt sau (nếu có)', 'Add back side (optional)', '裏面を追加（任意）') + '</button>' : '') +
-      '<button class="btnp" data-a="next">✓ ' + T('Tiếp tục', 'Continue', '次へ') + '</button>',
-      corners);
+      '<button class="btnp" data-a="next">✓ ' + T('Xong', 'Done', '完了') + '</button>',
+      function () { corners(n); });
     var prev = root.querySelector('.sc-prev'), cv = document.createElement('canvas');
     cv.width = S.flat.width; cv.height = S.flat.height; cv.getContext('2d').drawImage(S.flat, 0, 0); prev.appendChild(cv);
     function css() { var a = S.adj; cv.style.filter = 'brightness(' + (1 + a.b / 100) + ') contrast(' + (1 + a.c / 100) + ') saturate(' + (1 + a.s / 100) + ')'; }
     css();
     root.querySelectorAll('input[type=range]').forEach(function (r) { r.oninput = function () { S.adj[r.dataset.k] = +r.value; css(); }; });
-    root.querySelectorAll('.sc-thumbs [data-side]').forEach(function (b) {
-      var n = +b.dataset.side, t = b.querySelector('canvas'); t.width = 120; t.height = Math.round(120 * sides[n].flat.height / sides[n].flat.width);
-      t.getContext('2d').drawImage(sides[n].flat, 0, 0, t.width, t.height);
-      b.onclick = function () { side = n; adjust(); };
-    });
-    var rm = root.querySelector('[data-a=rm]'); if (rm) rm.onclick = function () { sides.length = 1; side = 0; adjust(); };
-    var bk = root.querySelector('[data-a=back]'); if (bk) bk.onclick = function () {
-      pick(true, function (c) { sides[1] = { src: c }; side = 1; corners(); });
-    };
-    root.querySelector('[data-a=next]').onclick = read;
+    root.querySelector('[data-a=next]').onclick = review;
   }
 
-  /* ---------- 4. Gemini đọc chữ ---------- */
+  /* ---------- 6. đọc chữ: Gemini (tự thử lại khi quá tải), lỗi thì đọc bằng máy ---------- */
   function toBlob(c) { return new Promise(function (res) { c.toBlob(res, 'image/jpeg', .86); }); }
-  function joined(cs) {
-    var W = Math.max.apply(null, cs.map(function (c) { return c.width; })), H = cs.reduce(function (a, c) { return a + c.height + 30; }, 0);
-    var o = document.createElement('canvas'); o.width = W; o.height = H; var g = o.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    var y = 0; cs.forEach(function (c) { g.drawImage(c, 0, y); y += c.height + 30; }); return o;
-  }
-  var PROMPT = 'This image is a business card (if there are two pictures stacked, they are the front and back of the SAME card). ' +
-    'Read it and return ONLY JSON: {"name":{"en":"","ja":"","vi":""},"title":{"en":"","ja":"","vi":""},"company":{"en":"","ja":"","vi":""},' +
-    '"addresses":[{"label":"","en":"","ja":"","vi":""}],"phones":[""],"emails":[""],"tax":"","website":""}. ' +
-    'Rules: put each text exactly as printed into the field of its own language (Japanese into ja, Vietnamese with diacritics into vi, English or romanized into en). ' +
+  var FIELDS = '{"name":{"en":"","ja":"","vi":""},"title":{"en":"","ja":"","vi":""},"company":{"en":"","ja":"","vi":""},' +
+    '"addresses":[{"label":"","en":"","ja":"","vi":""}],"phones":[""],"emails":[""],"tax":"","website":""}';
+  var RULES = 'Rules: put each text exactly as printed into the field of its own language (Japanese into ja, Vietnamese with diacritics into vi, English or romanized into en). ' +
     'NEVER translate or transliterate; leave a language empty if it is not printed. One entry per distinct office in addresses, label = office name if printed (e.g. head office, Hanoi office). ' +
-    'Mobile number first in phones; do not include fax. tax = tax code if printed.';
+    'Mobile number first in phones; do not include fax. tax = tax code if printed. website = web address if printed.';
+  function prompt(n) {
+    if (n === 1) return 'This image is a business card. Read it and return ONLY JSON: ' + FIELDS + '. ' + RULES;
+    return 'You get ' + n + ' photos of business cards, numbered 1 to ' + n + ' in the order given. Some photos may be the front and the back of the SAME card ' +
+      '(usually taken one after the other; the back often has the same person or company in another language, or only a logo). Group the photos into cards. ' +
+      'Return ONLY JSON: {"cards":[{"photos":[1,2],"card":' + FIELDS + '}]}. Every photo number must appear in exactly one card; photos[0] is the front. ' + RULES;
+  }
   function str(v) { return typeof v === 'string' ? v.trim() : ''; }
   function ml(v) { var o = {}; LG.forEach(function (l) { o[l] = str(v && v[l]); }); return o; }
   function blank() { return { name: ml(), title: ml(), company: ml(), addresses: [{ label: '', en: '', ja: '', vi: '' }], phones: [''], emails: [''], tax: '', website: '', note: '' }; }
@@ -205,23 +406,127 @@
     c.tax = str(r.tax); c.website = str(r.website);
     return c;
   }
+  // Kết quả Gemini -> danh sách thẻ, mỗi thẻ kèm các ảnh của nó; ảnh nào AI bỏ sót thành thẻ riêng
+  function groupCards(r, finals) {
+    if (finals.length === 1) return [{ c: normalize(Array.isArray(r) ? r[0] : (r && r.cards ? (r.cards[0] || {}).card : r)), finals: finals }];
+    var list = Array.isArray(r) ? r : (r && r.cards) || [], used = {}, out = [];
+    list.forEach(function (x) {
+      var ph = (Array.isArray(x.photos) ? x.photos : []).map(function (v) { return parseInt(v, 10) - 1; })
+        .filter(function (v, i, a) { return v >= 0 && v < finals.length && !used[v] && a.indexOf(v) === i; });
+      if (!ph.length) return;
+      ph.forEach(function (v) { used[v] = 1; });
+      out.push({ c: normalize(x.card || x), finals: ph.map(function (v) { return finals[v]; }) });
+    });
+    finals.forEach(function (f, i) { if (!used[i]) out.push({ c: blank(), finals: [f] }); });
+    return out;
+  }
   var busy = 0;
   function read() {
-    var finals = sides.map(function (s) { return enhance(s.flat, s.adj); });
+    var finals = shots.map(function (s) { return enhance(flatOf(s) || s.src, s.adj); });
     var job = ++busy;
-    page(T('Đang đọc thẻ…', 'Reading card…', '読み取り中…'), '<div class="sc-start"><div class="sc-spin"></div><p>' + T('Gemini đang đọc chữ trên thẻ. Thường mất vài giây.', 'Gemini is reading the card.', 'Geminiが読み取っています。') + '</p></div>',
-      '<button class="sc-ghost" data-a="skip">⌨️ ' + T('Không chờ, nhập tay', 'Skip, type manually', '手入力する') + '</button>', function () { busy++; adjust(); });
-    root.querySelector('[data-a=skip]').onclick = function () { busy++; form(blank(), finals); };
-    toBlob(joined(finals)).then(function (b) { return SH.gemini(PROMPT, b); }).then(function (r) {
+    page(T('Đang đọc thẻ…', 'Reading card…', '読み取り中…'), '<div class="sc-start"><div class="sc-spin"></div><p class="sc-msg">' + T('Gemini đang đọc chữ' + (finals.length > 1 ? ' và chia ' + finals.length + ' ảnh thành từng thẻ' : '') + '. Thường mất vài giây.', 'Gemini is reading the text.', 'Geminiが読み取っています。') + '</p></div>',
+      '<button class="sc-ghost" data-a="skip">⌨️ ' + T('Không chờ, nhập tay', 'Skip, type manually', '手入力する') + '</button>', function () { busy++; review(); });
+    root.querySelector('[data-a=skip]').onclick = function () { busy++; startQueue(finals.map(function (f) { return { c: blank(), finals: [f] }; })); };
+    var msg = root.querySelector('.sc-msg');
+    function onRetry(n) { if (job === busy && msg) msg.textContent = T('Gemini đang bận, đang thử lại lần ' + n + '…', 'Gemini is busy, retrying (' + n + ')…', 'Geminiが混雑中。再試行 ' + n + '…'); }
+    Promise.all(finals.map(toBlob)).then(function (bs) { return SH.gemini(prompt(finals.length), bs, { onRetry: onRetry }); }).then(function (r) {
       if (job !== busy || !root) return;
-      form(normalize(Array.isArray(r) ? r[0] : r), finals);
+      startQueue(groupCards(r, finals));
     }).catch(function (e) {
       if (job !== busy || !root) return;
-      page(T('Chưa đọc được', 'Could not read', '読み取れませんでした'), '<div class="sc-start"><div class="sc-big">⚠️</div><p>' + esc(e.message || String(e)) + '</p></div>',
-        '<button class="btnp" data-a="retry">' + T('Thử lại', 'Try again', '再試行') + '</button><button class="sc-ghost" data-a="manual">⌨️ ' + T('Nhập tay (vẫn giữ ảnh)', 'Type manually (keep photo)', '手入力（画像は保持）') + '</button>', adjust);
+      page(T('Gemini chưa đọc được', 'Gemini could not read', 'Geminiで読み取れません'), '<div class="sc-start"><div class="sc-big">⚠️</div><p>' + esc(e.message || String(e)) + '</p><p>' +
+        T('Anh/chị có thể thử lại, hoặc để điện thoại tự đọc (không cần AI, tiếng Nhật có thể kém chính xác).', 'Try again, or let the phone read it (no AI; Japanese may be less accurate).', '再試行するか、端末で読み取れます（AI不要、日本語は精度が下がる場合あり）。') + '</p></div>',
+        '<button class="btnp" data-a="retry">' + T('Thử lại Gemini', 'Try Gemini again', 'Geminiで再試行') + '</button><button class="sc-ghost" data-a="dev">📱 ' + T('Đọc bằng điện thoại', 'Read on this phone', '端末で読み取る') + '</button><button class="sc-ghost" data-a="manual">⌨️ ' + T('Nhập tay (vẫn giữ ảnh)', 'Type manually (keep photo)', '手入力（画像は保持）') + '</button>', review);
       root.querySelector('[data-a=retry]').onclick = read;
-      root.querySelector('[data-a=manual]').onclick = function () { form(blank(), finals); };
+      root.querySelector('[data-a=dev]').onclick = function () { deviceRead(finals); };
+      root.querySelector('[data-a=manual]').onclick = function () { startQueue(finals.map(function (f) { return { c: blank(), finals: [f] }; })); };
     });
+  }
+
+  /* Đọc chữ trên máy bằng Tesseract (tải 1 lần, sau đó dùng cả khi không có AI) */
+  var TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', tessP = null;
+  function loadTess() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (!tessP) tessP = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = TESS; s.async = true;
+      s.onload = function () { res(window.Tesseract); }; s.onerror = function () { tessP = null; rej(new Error(T('Không tải được bộ đọc chữ, kiểm tra mạng', 'Could not load the text reader, check the network', '文字認識を読み込めません'))); };
+      document.head.appendChild(s);
+    });
+    return tessP;
+  }
+  function deviceRead(finals) {
+    var job = ++busy;
+    page(T('Điện thoại đang đọc…', 'Reading on phone…', '端末で読み取り中…'), '<div class="sc-start"><div class="sc-spin"></div><p class="sc-msg">' + T('Lần đầu cần tải bộ đọc chữ (khoảng 15 MB). Lần sau nhanh hơn.', 'First time downloads the text reader (about 15 MB).', '初回は文字認識データ（約15MB）をダウンロードします。') + '</p></div>',
+      '<button class="sc-ghost" data-a="skip">⌨️ ' + T('Không chờ, nhập tay', 'Skip, type manually', '手入力する') + '</button>', function () { busy++; review(); });
+    root.querySelector('[data-a=skip]').onclick = function () { busy++; startQueue(finals.map(function (f) { return { c: blank(), finals: [f] }; })); };
+    var msg = root.querySelector('.sc-msg'), worker;
+    loadTess().then(function (Ts) {
+      return Ts.createWorker(['eng', 'vie', 'jpn'], 1, { logger: function (m) { if (job === busy && msg && m.status) msg.textContent = m.status + (m.progress ? ' ' + Math.round(m.progress * 100) + '%' : ''); } });
+    }).then(function (w) {
+      worker = w; var texts = [];
+      return finals.reduce(function (p, f) { return p.then(function () { return w.recognize(f).then(function (r) { texts.push(r.data.text || ''); }); }); }, Promise.resolve()).then(function () { return texts; });
+    }).then(function (texts) {
+      if (worker) worker.terminate();
+      if (job !== busy || !root) return;
+      startQueue(finals.map(function (f, i) { return { c: parseText(texts[i]), finals: [f] }; }));
+    }).catch(function (e) {
+      if (worker) worker.terminate();
+      if (job !== busy || !root) return;
+      SH.toast(e.message || String(e), 5000); startQueue(finals.map(function (f) { return { c: blank(), finals: [f] }; }));
+    });
+  }
+  // Tách chữ thô thành các trường bằng quy tắc đơn giản
+  var JA = /[\u3040-\u30ff\u3400-\u9fff]/, VI = /[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
+  var CO = /(co\.?,?\s*ltd|company|corporation|corp\b|\binc\b|\bjsc\b|joint stock|limited|công ty|tập đoàn|株式会社|有限会社|合同会社|\(株\))/i;
+  var TI = /(director|manager|engineer|president|ceo|cfo|coo|chief|head of|officer|leader|specialist|executive|assistant|sales|giám đốc|trưởng|phó|kỹ sư|chuyên viên|nhân viên|社長|部長|課長|係長|取締役|主任|担当|マネージャー|代表)/i;
+  var AD = /(\d.*(road|street|st\.|district|province|city|ward|commune|park|vietnam|japan|đường|quận|huyện|phường|xã|tỉnh|tp\.?)|[都道府県市区町村].*\d|\d.*[都道府県市区町村])/i;
+  function langOf(s) { return JA.test(s) ? 'ja' : VI.test(s) ? 'vi' : 'en'; }
+  function parseText(t) {
+    var c = blank(), lines = String(t || '').split(/\n+/).map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(function (s) { return s.length > 1; });
+    var all = lines.join('\n'), em = all.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || [];
+    c.emails = em.length ? em.filter(function (v, i, a) { return a.indexOf(v) === i; }) : [''];
+    var ph = (all.match(/(\+?\d[\d ().-]{7,}\d)/g) || []).map(function (s) { return s.trim(); }).filter(function (s) { return s.replace(/\D/g, '').length >= 9 && s.replace(/\D/g, '').length <= 14; });
+    var tax = all.match(/(tax\s*code|mst|mã số thuế)\s*[:：]?\s*([\d-]{9,14})/i);
+    if (tax) { c.tax = tax[2]; ph = ph.filter(function (s) { return s.replace(/\D/g, '') !== tax[2].replace(/\D/g, ''); }); }
+    var mob = ph.filter(function (s) { return /^(\+?84|0)\s*(9|8|7|5|3)/.test(s.replace(/[^\d+]/g, '')); });
+    ph = mob.concat(ph.filter(function (s) { return mob.indexOf(s) < 0; }));
+    c.phones = ph.length ? ph.filter(function (v, i, a) { return a.indexOf(v) === i; }) : [''];
+    var web = all.match(/(https?:\/\/)?(www\.)[\w.-]+\.[a-z]{2,}(\/\S*)?/i) || all.match(/\b[\w-]+\.(com|vn|jp|co\.jp|com\.vn|net|org)\b/i);
+    if (web && (!em.length || em[0].split('@')[1] !== web[0])) c.website = web[0];
+    var addr = [];
+    lines.forEach(function (s, i) {
+      if (/@|www\.|https?:/i.test(s)) return;
+      var l = langOf(s);
+      if (CO.test(s) && !c.company[l]) c.company[l] = s.replace(/^.*?(?=[A-Z0-9一-龥ぁ-ヿ])/, '');
+      else if (AD.test(s) && !/(tel|fax|mobile|điện thoại|電話)/i.test(s)) addr.push({ l: l, s: s });
+      else if (TI.test(s) && !c.title[l] && s.length < 60) {
+        c.title[l] = s;
+        var prev = lines[i - 1];
+        if (prev && !c.name[langOf(prev)] && !CO.test(prev) && !/\d/.test(prev) && prev.length < 40) c.name[langOf(prev)] = prev;
+      }
+    });
+    // tên tiếng Nhật thường là dòng ngắn 2-6 chữ Hán; tên tiếng Anh là dòng chữ in hoa 2-4 từ
+    lines.forEach(function (s) {
+      if (!c.name.ja && /^[\u3400-\u9fff]{1,4}\s?[\u3400-\u9fff]{1,4}$/.test(s) && !CO.test(s) && !TI.test(s)) c.name.ja = s;
+      if (!c.name.en && /^[A-Z][A-Za-z]+( [A-Z][A-Za-z.]+){1,3}$/.test(s) && !CO.test(s) && !TI.test(s) && s === s.toUpperCase()) c.name.en = s;
+    });
+    if (addr.length) {
+      var a = { label: '', en: '', ja: '', vi: '' }; addr.forEach(function (x) { a[x.l] = a[x.l] ? a[x.l] + ' ' + x.s : x.s; }); c.addresses = [a];
+    }
+    return c;
+  }
+
+  /* Nhiều thẻ: lần lượt xác nhận từng thẻ */
+  function startQueue(list) { queue = { list: list, i: 0 }; showQueue(); }
+  function showQueue() {
+    var q = queue, it = q.list[q.i];
+    form(it.c, it.finals, null);
+  }
+  function nextInQueue() {
+    if (!queue) return false;
+    queue.i++;
+    if (queue.i < queue.list.length) { showQueue(); return true; }
+    return false;
   }
 
   /* ---------- 5. xác nhận / sửa ---------- */
@@ -240,8 +545,11 @@
       '<div class="sc-g"><h4>Email</h4>' + c.emails.map(function (p, i) { return inp('emails.' + i, p, '—', 'email'); }).join('') + '<button class="sc-add" data-add="emails">＋ ' + T('Thêm email', 'Add email', 'メールを追加') + '</button></div>' +
       '<div class="sc-g"><h4>' + T('Mã số thuế', 'Tax code', '税番号') + '</h4>' + inp('tax', c.tax, '—') + '<h4>Website</h4>' + inp('website', c.website, '—') + '</div>' +
       '<div class="sc-g"><h4>📝 ' + T('Ghi chú riêng', 'Private note', 'メモ') + '</h4><textarea class="sc-in" data-p="note" rows="3">' + esc(c.note || '') + '</textarea></div>';
-    page(existing ? T('Sửa liên hệ', 'Edit contact', '編集') : T('Thẻ mới', 'New card', '新しい名刺'), body, '<button class="btnp" data-a="save">✓ ' + T('Lưu', 'Save', '保存') + '</button>',
-      existing ? close : (finals ? adjust : close));
+    var multi = !existing && queue && queue.list.length > 1;
+    var title = existing ? T('Sửa liên hệ', 'Edit contact', '編集') : multi ? T('Thẻ ' + (queue.i + 1) + '/' + queue.list.length, 'Card ' + (queue.i + 1) + '/' + queue.list.length, '名刺 ' + (queue.i + 1) + '/' + queue.list.length) : T('Thẻ mới', 'New card', '新しい名刺');
+    page(title, body, (multi ? '<button class="sc-ghost" data-a="skipc">' + T('Bỏ qua thẻ này', 'Skip this card', 'この名刺をスキップ') + '</button>' : '') + '<button class="btnp" data-a="save">✓ ' + T('Lưu', 'Save', '保存') + (multi && queue.i < queue.list.length - 1 ? T(' và sang thẻ tiếp', ' and next', 'して次へ') : '') + '</button>',
+      existing ? close : (shots.length ? review : close));
+    var sk = root.querySelector('[data-a=skipc]'); if (sk) sk.onclick = function () { if (!nextInQueue()) done(); };
     var imgs = root.querySelector('.sc-imgs');
     (finals || []).forEach(function (f) { var t = document.createElement('canvas'); t.width = 300; t.height = Math.round(300 * f.height / f.width); t.getContext('2d').drawImage(f, 0, 0, t.width, t.height); imgs.appendChild(t); });
     var bd = root.querySelector('.sc-bd');
@@ -288,7 +596,14 @@
     if (c.note) m.note = old.note ? old.note + '\n' + c.note : c.note;
     return m;
   }
-  var saving = false;
+  var saving = false, saved = 0;
+  function done(id) {
+    var many = queue && queue.list.length > 1, n = saved; saved = 0;
+    close(); if (SH.show) SH.show('contacts');
+    if (many) { if (n) SH.toast(T('Đã lưu ' + n + ' thẻ', n + ' cards saved', n + '枚保存しました')); }
+    else if (id && SH.contacts) SH.contacts.open(id);
+    if (SH.contacts && SH.contacts.refresh) SH.contacts.refresh();
+  }
   function write(c, finals) {
     if (saving) return; saving = true;
     if (!c.id) { c.id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); c.createdAt = Date.now(); }
@@ -305,8 +620,10 @@
     p.then(function () {
       SH.contactStore.save(c);
       if (finals && finals.length && oldImgs.length) SH.cardFiles.del(oldImgs).catch(function () { });
-      close(); SH.toast(T('Đã lưu vào danh bạ', 'Saved to contacts', '連絡先に保存しました'));
-      SH.show('contacts'); SH.contacts.open(c.id);
+      saved++;
+      SH.toast(T('Đã lưu vào danh bạ', 'Saved to contacts', '連絡先に保存しました'));
+      if (nextInQueue()) return;
+      done(c.id);
     }).catch(function () {
       SH.toast(T('Không lưu được, máy có thể đã đầy bộ nhớ', 'Save failed, storage may be full', '保存できません'), 5000);
     }).then(function () { saving = false; });
@@ -325,7 +642,7 @@
 
   SH.scan = {
     open: start,
-    edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); form(JSON.parse(JSON.stringify(c)), null, true); } },
-    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank }
+    edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(JSON.parse(JSON.stringify(c)), null, true); } },
+    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards }
   };
 })();
