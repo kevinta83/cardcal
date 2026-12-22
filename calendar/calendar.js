@@ -1,0 +1,180 @@
+// SalesHub / CardCal — tab Lịch (bản đầu: dữ liệu lưu trên máy, chưa nối Google Sheets)
+(function () {
+  'use strict';
+  var KEY = 'calLayers', DATA = 'calData';
+  // Ngày nghỉ công ty (SNES 2026, SESV 2027). Chỉ là dữ liệu đã xác nhận từ lịch PDF; ngày "est." cần kiểm tra.
+  var COMPANY = {
+    '2026-01-01':'Tết Dương lịch','2026-01-02':'Nghỉ công ty','2026-01-03':'Nghỉ công ty','2026-01-04':'Nghỉ công ty',
+    '2026-02-14':'Tết','2026-02-15':'Tết','2026-02-16':'Tết','2026-02-17':'Tết','2026-02-18':'Tết','2026-02-19':'Tết','2026-02-20':'Tết','2026-02-21':'Tết','2026-02-22':'Tết',
+    '2026-04-25':'Nghỉ công ty','2026-04-26':'Nghỉ công ty','2026-04-27':'Nghỉ công ty','2026-04-30':'Nghỉ công ty',
+    '2026-05-01':'Nghỉ công ty','2026-05-04':'Nghỉ công ty','2026-05-05':'Nghỉ công ty','2026-05-06':'Nghỉ công ty',
+    '2026-08-29':'Quốc khánh','2026-08-30':'Quốc khánh','2026-08-31':'Quốc khánh','2026-09-01':'Quốc khánh','2026-09-02':'Quốc khánh',
+    '2026-11-21':'Nghỉ công ty','2026-11-22':'Nghỉ công ty','2026-11-23':'Nghỉ công ty','2026-12-30':'Nghỉ công ty','2026-12-31':'Nghỉ công ty',
+    '2027-01-01':'Tết Dương lịch','2027-01-02':'Nghỉ công ty','2027-01-03':'Nghỉ công ty',
+    '2027-02-04':'Tết','2027-02-05':'Tết','2027-02-06':'Tết','2027-02-07':'Tết','2027-02-08':'Tết','2027-02-09':'Tết','2027-02-10':'Tết',
+    '2027-04-16':'Nghỉ công ty','2027-04-17':'Nghỉ công ty','2027-04-18':'Nghỉ công ty',
+    '2027-04-30':'Nghỉ công ty','2027-05-01':'Nghỉ công ty','2027-05-02':'Nghỉ công ty','2027-05-03':'Nghỉ công ty','2027-05-04':'Nghỉ công ty','2027-05-05':'Nghỉ công ty',
+    '2027-09-02':'Quốc khánh','2027-09-03':'Quốc khánh','2027-09-04':'Quốc khánh','2027-09-05':'Quốc khánh',
+    '2027-09-23':'Nghỉ công ty','2027-11-24':'Nghỉ công ty','2027-12-30':'Nghỉ công ty','2027-12-31':'Nghỉ công ty'
+  };
+  // Ngày lễ Nhật Bản (CẦN đối chiếu nguồn chính thức trước khi phát hành)
+  var JP = {
+    '2027-01-01':'元日','2027-01-11':'成人の日','2027-02-11':'建国記念日','2027-02-23':'天皇誕生日','2027-03-22':'春分の日',
+    '2027-04-29':'昭和の日','2027-05-03':'憲法記念日','2027-05-04':'みどりの日','2027-05-05':'こどもの日','2027-07-19':'海の日',
+    '2027-08-11':'山の日','2027-09-20':'敬老の日','2027-09-23':'秋分の日','2027-10-11':'スポーツの日','2027-11-03':'文化の日','2027-11-23':'勤労感謝の日'
+  };
+  var DEFAULT_LAYERS = { co: true, lv: true, jp: false, lu: false, tr: true, ev: true };
+  var COLOR = { co: '#FCDCDC', lv: '#E3E0E0', jp: '#D3EFDC' };
+  var state = {
+    y: 2027, m: 1, sel: null, tab: 'leave', leaveType: 'paid', leavePart: 'full',
+    layers: load(KEY, DEFAULT_LAYERS), data: load(DATA, { leaves: [], events: [], trips: [] })
+  };
+  function load(k, d) { try { return Object.assign({}, d, JSON.parse(localStorage.getItem(k)) || {}); } catch (e) { return d; } }
+  function save() { localStorage.setItem(DATA, JSON.stringify(state.data)); localStorage.setItem(KEY, JSON.stringify(state.layers)); }
+  function iso(y, m, d) { return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
+  function isWE(dt) { var w = dt.getDay(); return w === 0 || w === 6; }
+  function dayOf(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function ymd(dt) { return iso(dt.getFullYear(), dt.getMonth(), dt.getDate()); }
+  function inTrip(s) { return state.data.trips.find(function (t) { return s >= t.start && s <= t.end; }); }
+
+  function leaveOn(s) { return state.data.leaves.filter(function (l) { return l.date === s; }); }
+
+  function render() {
+    document.getElementById('monthLabel').textContent = 'Tháng ' + (state.m + 1) + '/' + state.y;
+    var first = new Date(state.y, state.m, 1), off = (first.getDay() + 6) % 7, html = '';
+    for (var w = 0; w < 6; w++) {
+      var cells = '';
+      for (var i = 0; i < 7; i++) {
+        var dt = new Date(state.y, state.m, 1 - off + w * 7 + i), s = ymd(dt), inM = dt.getMonth() === state.m;
+        var tiers = [], tag = '', cls = 'd' + (inM ? '' : ' o') + (isWE(dt) ? ' we' : '') + (state.sel === s ? ' sel' : '');
+        if (s === ymd(new Date())) cls += ' today';
+        if (state.layers.co && COMPANY[s]) tiers.push(COLOR.co);
+        var lv = leaveOn(s);
+        if (state.layers.lv && lv.length) {
+          var l = lv[0];
+          tiers.push(l.part === 'full' ? COLOR.lv : l.part === 'am'
+            ? 'linear-gradient(to bottom right,' + COLOR.lv + ' 50%,transparent 50.5%)'
+            : 'linear-gradient(to top left,' + COLOR.lv + ' 50%,transparent 50.5%)');
+        }
+        if (state.layers.jp && JP[s]) tiers.push(COLOR.jp);
+        var lu = state.layers.lu ? lunarTag(dt) : '';
+        if (state.layers.ev) {
+          var evs = state.data.events.filter(function (e) { return e.date === s; });
+          if (evs.length) tag = '<div class="tag" style="color:#8A5A00">📌 ' + esc(evs[0].title) + '</div>';
+        }
+        var tierHtml = tiers.length ? '<div class="tiers">' + tiers.map(function (b) { return '<i style="background:' + b + '"></i>'; }).join('') + '</div>' : '';
+        cells += '<div class="' + cls + '" data-s="' + s + '">' + tierHtml + '<b>' + dt.getDate() + '</b>' + lu + tag + '</div>';
+      }
+      var bar = '';
+      var tr = state.layers.tr ? tripBar(w, off) : '';
+      html += '<div class="wk">' + cells + tr + '</div>';
+    }
+    document.getElementById('grid').innerHTML = html;
+    renderStats();
+  }
+  function lunarTag(dt) {
+    var L = LUNAR(dt.getDate(), dt.getMonth() + 1, dt.getFullYear());
+    return (L.d === 1 || L.d === 15) ? '<s class="r">' + (L.d === 15 ? 'Rằm' : L.d + '/' + L.m) + '</s>' : '<s>' + L.d + '</s>';
+  }
+  function tripBar(w, off) {
+    var out = '';
+    state.data.trips.forEach(function (t) {
+      var ws = ymd(new Date(state.y, state.m, 1 - off + w * 7)), we = ymd(new Date(state.y, state.m, 1 - off + w * 7 + 6));
+      if (t.end < ws || t.start > we) return;
+      var a = t.start > ws ? dayOf(t.start) : dayOf(ws), b = t.end < we ? dayOf(t.end) : dayOf(we);
+      var c0 = (a - dayOf(ws)) / 864e5, c1 = (b - dayOf(ws)) / 864e5;
+      out += '<div class="bar" style="left:calc(100%/7*' + c0 + ' + 3px);width:calc(100%/7*' + (c1 - c0 + 1) + ' - 6px)">✈ ' + esc(t.name) + '</div>';
+    });
+    return out;
+  }
+  // Thiếu chấm công: nghỉ (ngày làm việc, không phải ngày nghỉ công ty) + ngày công tác (ngày làm việc)
+  function renderStats() {
+    var days = new Date(state.y, state.m + 1, 0).getDate(), paid = 0, unpaid = 0, paidRows = [], unpaidRows = [], tripDays = 0, tripRows = {};
+    for (var d = 1; d <= days; d++) {
+      var dt = new Date(state.y, state.m, d), s = ymd(dt);
+      if (isWE(dt) || COMPANY[s]) continue;
+      leaveOn(s).forEach(function (l) {
+        var v = l.part === 'full' ? 1 : 0.5;
+        if (l.type === 'paid') { paid += v; paidRows.push([s, l.part, v]); } else { unpaid += v; unpaidRows.push([s, l.part, v]); }
+      });
+      var t = inTrip(s);
+      if (t) { tripDays += 1; tripRows[t.id] = tripRows[t.id] || { t: t, n: 0 }; tripRows[t.id].n += 1; }
+    }
+    var total = paid + unpaid + tripDays;
+    document.getElementById('missingTotal').innerHTML = fmt(total) + '<small style="font-size:13px;opacity:.9"> ngày</small>';
+    var rows = '';
+    rows += row('🌿', '#2E9E5B', 'Nghỉ có phép', fmt(paid), paidRows.map(sub));
+    rows += row('☕', '#F08A3C', 'Nghỉ không phép', fmt(unpaid), unpaidRows.map(sub));
+    rows += row('✈', '#1E88E5', 'Công tác', fmt(tripDays), Object.keys(tripRows).map(function (k) { var r = tripRows[k]; return sub([r.t.start, r.t.name, r.n]); }));
+    document.getElementById('missingRows').innerHTML = rows;
+    var oth = '';
+    var co = [], ev = [];
+    Object.keys(COMPANY).forEach(function (k) { if (k.slice(0, 7) === iso(state.y, state.m, 1).slice(0, 7)) co.push(k); });
+    oth += row('🏢', '#E5484D', 'Nghỉ công ty', String(co.length), co.map(function (k) { return '<div class="sr sub"><span></span><span>' + k.slice(8) + '/' + (state.m + 1) + ' · ' + COMPANY[k] + '</span><em></em></div>'; }));
+    var evs = state.data.events.filter(function (e) { return e.date.slice(0, 7) === iso(state.y, state.m, 1).slice(0, 7); });
+    oth += row('📌', '#E0A100', 'Sự kiện', String(evs.length), evs.map(function (e) { return '<div class="sr sub"><span></span><span>' + e.date.slice(8) + '/' + (state.m + 1) + ' · ' + esc(e.title) + '</span><em></em></div>'; }));
+    document.getElementById('otherRows').innerHTML = oth;
+  }
+  function sub(r) { return '<div class="sr sub"><span></span><span>' + (r[1] === 'full' || r[1] === undefined ? '' : r[1] === 'am' ? 'buổi sáng · ' : 'buổi chiều · ') + r[0].slice(8) + '/' + (state.m + 1) + '</span><em>' + fmt(r[2]) + '</em></div>'; }
+  function row(ic, c, label, val, subs) {
+    return '<div class="sr"><span style="width:24px;height:24px;border-radius:7px;background:' + c + ';color:#fff;display:grid;place-items:center;font-size:13px">' + ic + '</span><div>' + label + '</div><em>' + val + '</em></div>' + subs.join('');
+  }
+  function fmt(n) { return String(n).replace('.', ','); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  // ---- dialog ----
+  function openDlg(s) {
+    state.sel = s; var p = s.split('-');
+    document.getElementById('dlgTitle').textContent = 'Ngày ' + p[2] + '/' + p[1] + '/' + p[0];
+    document.getElementById('evDate').value = s; document.getElementById('trStart').value = s; document.getElementById('trEnd').value = s;
+    setTab('leave'); document.getElementById('ov').hidden = false; document.getElementById('dlg').hidden = false;
+    render();
+  }
+  function closeDlg() { document.getElementById('ov').hidden = true; document.getElementById('dlg').hidden = true; state.sel = null; render(); }
+  function setTab(t) {
+    state.tab = t;
+    document.querySelectorAll('#tabs span').forEach(function (el) { el.classList.toggle('on', el.dataset.tab === t); });
+    document.getElementById('formLeave').hidden = t !== 'leave';
+    document.getElementById('formEvent').hidden = t !== 'event';
+    document.getElementById('formTrip').hidden = t !== 'trip';
+  }
+  function seg(id, key) {
+    document.querySelectorAll('#' + id + ' span').forEach(function (el) {
+      el.addEventListener('click', function () {
+        state[key] = el.dataset.v;
+        document.querySelectorAll('#' + id + ' span').forEach(function (x) { x.classList.toggle('on', x === el); });
+      });
+    });
+  }
+  function uid() { return Math.random().toString(36).slice(2, 10); }
+  function saveForm() {
+    var s = state.sel;
+    if (state.tab === 'leave') {
+      state.data.leaves.push({ id: uid(), date: s, type: state.leaveType, part: state.leavePart, note: document.getElementById('leaveNote').value });
+    } else if (state.tab === 'event') {
+      var title = document.getElementById('evTitle').value.trim(); if (!title) return alert('Nhập tên sự kiện');
+      state.data.events.push({ id: uid(), date: document.getElementById('evDate').value, title: title,
+        start: document.getElementById('evStart').value, end: document.getElementById('evEnd').value, loc: document.getElementById('evLoc').value });
+    } else {
+      var name = document.getElementById('trName').value.trim(), a = document.getElementById('trStart').value, b = document.getElementById('trEnd').value;
+      if (!name || !a || !b || b < a) return alert('Nhập tên và khoảng ngày hợp lệ');
+      state.data.trips.push({ id: uid(), name: name, start: a, end: b });
+    }
+    save(); closeDlg();
+  }
+
+  // ---- wiring ----
+  document.getElementById('prev').onclick = function () { state.m--; if (state.m < 0) { state.m = 11; state.y--; } render(); };
+  document.getElementById('next').onclick = function () { state.m++; if (state.m > 11) { state.m = 0; state.y++; } render(); };
+  document.getElementById('today').onclick = function () { var t = new Date(); state.y = t.getFullYear(); state.m = t.getMonth(); render(); };
+  document.getElementById('fab').onclick = function () { openDlg(ymd(new Date())); };
+  document.getElementById('ov').onclick = closeDlg;
+  document.getElementById('save').onclick = saveForm;
+  document.getElementById('tabs').addEventListener('click', function (e) { if (e.target.dataset.tab) setTab(e.target.dataset.tab); });
+  seg('leaveType', 'leaveType'); seg('leavePart', 'leavePart');
+  document.getElementById('grid').addEventListener('click', function (e) {
+    var d = e.target.closest('.d'); if (d) openDlg(d.dataset.s);
+  });
+  render();
+  window.SalesHubCalendar = { state: state, save: save, render: render };
+})();
