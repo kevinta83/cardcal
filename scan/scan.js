@@ -717,8 +717,19 @@
   function ocrShot(sh) {
     if (sh.ocrBusy) return sh.ocrBusy;
     var f = flatOf(sh);
-    sh.ocrBusy = ocrWorker().then(function (w) { return w.recognize(f); }).then(function (r) {
-      var t = layoutText(r && r.data);
+    // Mọi lượt đọc xếp hàng chung một worker, vì lượt 2 đổi chế độ quét trang
+    sh.ocrBusy = ocrQ = ocrQ.catch(function () { }).then(function () { return ocrWorker(); }).then(function (w) {
+      return w.recognize(f).then(function (r) {
+        var d = r && r.data, t = layoutText(d);
+        // Chữ to đậm đứng riêng (thường là TÊN) đôi khi bị chế độ quét thường bỏ qua: chưa thấy tên thì quét lại kiểu "chữ rời rạc" và bù dòng còn thiếu
+        if (d && d.lines && !any(parseText(t).name).length) {
+          return w.setParameters({ tessedit_pageseg_mode: '11' }).then(function () { return w.recognize(f); }).then(function (r2) {
+            return w.setParameters({ tessedit_pageseg_mode: '3' }).then(function () { return layoutText(mergeLines(d, r2 && r2.data)); });
+          }, function () { return t; });
+        }
+        return t;
+      });
+    }).then(function (t) {
       sh.text = t; sh.textFor = f; sh.ja = (t.match(CJK) || []).length >= 2; return t;
     }).catch(function () { return null; }).then(function (t) { sh.ocrBusy = null; chips(); return t; });
     chips();
@@ -816,6 +827,21 @@
       document.head.appendChild(s);
     });
     return tessP;
+  }
+  var ocrQ = Promise.resolve();
+  // Bù vào kết quả quét thường những dòng mà lượt quét "chữ rời rạc" thấy còn lượt thường bỏ sót, đặt đúng chỗ theo vị trí dọc
+  function mergeLines(a, b) {
+    var A = (a && a.lines) || [], B = (b && b.lines) || [];
+    function toks(t) { return String(t || '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(function (w) { return w.length > 1; }); }
+    var seen = {}; A.forEach(function (l) { toks(l.text).forEach(function (w) { seen[w] = 1; }); });
+    var out = A.slice();
+    B.forEach(function (l) {
+      var w = toks(l.text), hit = w.filter(function (x) { return seen[x]; }).length;
+      if (!w.length || str(l.text).replace(/[^\p{L}]/gu, '').length < 4 || hit >= w.length * 0.5 || !l.words || !l.bbox) return;
+      var h = l.bbox.y1 - l.bbox.y0, at = out.findIndex(function (x) { return x.bbox && x.bbox.y0 >= l.bbox.y0 - h / 2; });
+      out.splice(at < 0 ? out.length : at, 0, l); w.forEach(function (x) { seen[x] = 1; });
+    });
+    return { lines: out, text: out.map(function (l) { return l.text; }).join('\n') };
   }
   /* Ghép chữ máy đọc thành từng dòng theo vị trí trên thẻ: hai văn phòng in cạnh nhau (2 cột)
    * bị máy đọc dính vào một dòng, nên cắt ở khoảng trống lớn rồi đọc hết cột trái mới sang cột phải. */
@@ -972,7 +998,8 @@
     // Các dòng ngôn ngữ: chỉ hiện dòng có dữ liệu; bấm nhãn để mở đủ dòng, bấm lại để thu gọn
     function rows(key, obj) {
       var isOpen = full || open[key];
-      return LG.filter(function (l) { return isOpen || str(obj[l]); }).map(function (l) {
+      var blank = key === 'name' && !LG.some(function (l) { return str(obj[l]); }); // tên là trường quan trọng nhất: chưa đọc được thì vẫn hiện ô trống để nhập
+      return LG.filter(function (l) { return isOpen || str(obj[l]) || (blank && l === 'en'); }).map(function (l) {
         return '<div class="sc-r"><button class="sc-lg' + (isOpen ? ' on' : '') + '" data-tog="' + key + '">' + l.toUpperCase() + '</button>' + inp(key + '.' + l, obj[l] || '', '—') + '</div>';
       }).join('');
     }
@@ -1226,6 +1253,6 @@
   SH.scan = {
     open: start,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(JSON.parse(JSON.stringify(c)), null, true); } },
-    _test: { layoutText: layoutText, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, groupsHint: groupsHint, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, groupsHint: groupsHint, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();
