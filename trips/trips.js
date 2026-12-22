@@ -396,7 +396,7 @@
         };
         $('#aif', s).onchange = function (ev) {
           var f = ev.target.files[0]; if (!f) return; toast('Đang đọc ảnh...');
-          Promise.resolve(window.SalesHub.ai.extractItinerary(f, t)).then(function (list) { if (!list || !list.length) { toast('AI không tìm thấy mục lịch trình nào trong ảnh'); return; } aiPick(t, list); }).catch(function (err) { toast('Không đọc được ảnh: ' + ((err && err.message) || 'lỗi')); });
+          Promise.resolve(window.SalesHub.ai.extractItinerary(f, t.autoName ? null : t)).then(function (list) { if (!list || !list.length) { toast('AI không tìm thấy mục lịch trình nào trong ảnh'); return; } aiPick(t, list); }).catch(function (err) { toast('Không đọc được ảnh: ' + ((err && err.message) || 'lỗi')); });
         };
         return;
       }
