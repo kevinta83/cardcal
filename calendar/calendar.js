@@ -155,13 +155,12 @@
     });
     var t = inTrip(s);
     if (t) rows.push(['✈', 'Công tác: ' + esc(t.name)]);
-    if (rows.length === 1 && !t) rows.push(['·', 'Chưa có sự kiện nào. Nhấn giữ ngày để thêm.']);
     var el = document.getElementById('info');
     el.className = 'dlg pop';
     state.sel = s; render();
     el.innerHTML = '<h2>' + WD[dt.getDay()] + ', ' + p[2] + '/' + p[1] + '/' + p[0] + '</h2>' +
       rows.map(function (r) { return '<div class="ir"><span>' + r[0] + '</span><div>' + r[1] + '</div></div>'; }).join('') +
-      '<button class="save pop-add" id="infoAdd">＋ Thêm vào ngày này</button>';
+      '<button class="save pop-add" id="infoAdd">+ Thêm sự kiện</button>';
     document.getElementById('infoAdd').onclick = function () { el.hidden = true; openDlg(s); };
     var ov = document.getElementById('ov'); ov.className = 'ov light'; ov.hidden = false; el.hidden = false;
   }
