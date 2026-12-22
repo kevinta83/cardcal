@@ -1,10 +1,10 @@
-/* CardCal/SalesHub — báo có phiên bản mới và cho người dùng bấm để cập nhật.
- * Đọc version.json (không cache) trên GitHub Pages, so với APP_VERSION đang chạy. */
+/* SalesHub — tự nhận bản mới mỗi khi có lần phát hành lên GitHub Pages.
+ * Không cần nhớ tăng số phiên bản: so giờ phát hành (Last-Modified của version.json)
+ * với giờ phát hành của trang đang chạy (document.lastModified). Số phiên bản chỉ để hiển thị. */
 (function () {
   'use strict';
-  var CHECK_EVERY_MS = 30 * 60 * 1000;
+  var CHECK_EVERY_MS = 15 * 60 * 1000;
 
-  // So sánh "1.2.10" > "1.2.9" theo từng phần số. Trả về 1, 0 hoặc -1.
   function compareVersions(a, b) {
     var pa = String(a).split('.').map(Number), pb = String(b).split('.').map(Number);
     for (var i = 0; i < Math.max(pa.length, pb.length); i++) {
@@ -14,62 +14,62 @@
     }
     return 0;
   }
-
-  // Dòng phiên bản nhỏ ở cuối màn hình chính, luôn thấy app đang chạy bản nào
-  function setLine(text) {
-    if (typeof document === 'undefined') return;
-    var el = document.getElementById('verLine');
-    if (el) el.textContent = text;
-  }
-
   function isNewer(remote, local) { return compareVersions(remote, local) > 0; }
 
-  async function fetchRemoteVersion(fetchFn) {
+  // Giờ phát hành của trang đang chạy (header Last-Modified của index.html)
+  var loadedAt = (typeof document !== 'undefined' && Date.parse(document.lastModified)) || Date.now();
+
+  function stamp(ms) {
+    var d = new Date(ms), z = function (n) { return (n < 10 ? '0' : '') + n; };
+    return z(d.getDate()) + '/' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+  }
+  function setLine(html) {
+    if (typeof document === 'undefined') return;
+    var el = document.getElementById('verLine'); if (!el) return;
+    el.innerHTML = html;
+    var b = el.querySelector('button'); if (b) b.onclick = function () { b.textContent = 'Đang kiểm tra…'; check({ manual: true }); };
+  }
+
+  async function fetchRemote(fetchFn) {
     var res = await fetchFn('version.json?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     var j = await res.json();
     if (!j || typeof j.version !== 'string') throw new Error('version.json không hợp lệ');
-    return j.version;
+    var lm = res.headers && res.headers.get && Date.parse(res.headers.get('last-modified'));
+    return { version: j.version, builtAt: lm || 0 };
   }
+  async function fetchRemoteVersion(fetchFn) { return (await fetchRemote(fetchFn)).version; }
 
-  // Đăng ký service worker để luôn lấy bản mới từ máy chủ (không dùng cache cũ).
   function registerSW() {
     if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-    navigator.serviceWorker.register('sw.js').catch(function () { /* không có SW thì vẫn chạy bình thường */ });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { });
   }
 
-  // Bấm "Cập nhật": yêu cầu SW mới kích hoạt, chờ nó nhận việc rồi tải lại trang.
+  // Bấm "Cập nhật": cập nhật service worker rồi tải lại trang với tham số mới (bỏ mọi bản cũ)
   async function applyUpdate() {
-    var reloaded = false;
-    function reloadOnce() { if (reloaded) return; reloaded = true; location.reload(); }
     try {
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.addEventListener('controllerchange', reloadOnce);
         var reg = await navigator.serviceWorker.getRegistration();
-        if (reg) {
-          await reg.update();
-          if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-        }
+        if (reg) { await reg.update(); if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' }); }
       }
-    } catch (e) { /* vẫn tải lại bên dưới */ }
-    // Không có SW đang chạy thì tải lại ngay, kèm tham số để bỏ qua cache HTML
+    } catch (e) { }
     setTimeout(function () {
       var u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36));
       location.replace(u.toString());
-    }, 1500);
+    }, 600);
   }
 
-  function showBanner(remote, onUpdate) {
-    if (document.getElementById('updateBanner')) return;
-    var b = document.createElement('div');
+  function showBanner(text, onUpdate) {
+    var b = document.getElementById('updateBanner');
+    if (b) { b.querySelector('span').textContent = text; return; }
+    b = document.createElement('div');
     b.id = 'updateBanner'; b.setAttribute('role', 'status');
-    b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:#1A1212;color:#fff;border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;z-index:50;font:500 14.5px Inter,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3)';
-    var t = document.createElement('span'); t.style.flex = '1';
-    t.textContent = 'Có phiên bản mới ' + remote;
+    b.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(8px + env(safe-area-inset-top));max-width:406px;margin:0 auto;background:#1A1212;color:#fff;border-radius:14px;padding:10px 10px 10px 14px;display:flex;align-items:center;gap:10px;z-index:70;font:500 14.5px Inter,system-ui,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3)';
+    var t = document.createElement('span'); t.style.flex = '1'; t.textContent = text;
     var btn = document.createElement('button');
     btn.textContent = 'Cập nhật';
-    btn.style.cssText = 'min-height:40px;border:0;border-radius:10px;background:#DA251D;color:#fff;font:700 14.5px Inter,sans-serif;padding:0 14px';
-    btn.addEventListener('click', function () { btn.disabled = true; btn.textContent = 'Đang cập nhật…'; onUpdate(); });
+    btn.style.cssText = 'min-height:40px;border:0;border-radius:10px;background:#DA251D;color:#fff;font:700 14.5px Inter,system-ui,sans-serif;padding:0 16px';
+    btn.addEventListener('click', function () { btn.disabled = true; btn.textContent = 'Đang tải…'; onUpdate(); });
     b.appendChild(t); b.appendChild(btn); document.body.appendChild(b);
   }
 
@@ -78,22 +78,26 @@
     var local = opts.local || (typeof window !== 'undefined' && window.APP_VERSION);
     if (!local) return null;
     if (typeof location !== 'undefined' && location.protocol === 'file:') return null;
+    var base = 'Phiên bản ' + local + ' · phát hành ' + stamp(opts.loadedAt || loadedAt);
     try {
-      var remote = await fetchRemoteVersion(opts.fetch || fetch.bind(globalThis));
-      if (isNewer(remote, local)) {
-        setLine('Phiên bản ' + local + ' · có bản mới ' + remote);
-        (opts.onNew || showBanner)(remote, applyUpdate);
-        return remote;
+      var r = await fetchRemote(opts.fetch || fetch.bind(globalThis));
+      var newer = isNewer(r.version, local) || (r.builtAt && r.builtAt > (opts.loadedAt || loadedAt) + 1000);
+      if (newer) {
+        setLine(base + ' · <b style="color:#DA251D">có bản mới</b>');
+        (opts.onNew || showBanner)('Có bản cập nhật mới (' + stamp(r.builtAt || Date.now()) + ')', applyUpdate);
+        return r.version;
       }
-      setLine('Phiên bản ' + local + ' · mới nhất');
+      setLine(base + ' · mới nhất <button type="button">Kiểm tra</button>');
+      if (opts.manual && typeof window !== 'undefined' && window.SalesHub && window.SalesHub.toast) window.SalesHub.toast('Đang dùng bản mới nhất');
       return null;
-    } catch (e) { setLine('Phiên bản ' + local); return null; /* mất mạng: thử lại lần sau */ }
+    } catch (e) { setLine(base + ' <button type="button">Kiểm tra</button>'); return null; }
   }
 
   function start() {
     check();
     setInterval(function () { if (document.visibilityState === 'visible') check(); }, CHECK_EVERY_MS);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) check(); });
   }
 
   var api = { compareVersions: compareVersions, isNewer: isNewer, check: check, applyUpdate: applyUpdate, fetchRemoteVersion: fetchRemoteVersion };

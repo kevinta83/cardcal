@@ -104,7 +104,7 @@
     var t = R.trip && trip(R.trip);
     if (R.trip && !t) { R.trip = null; }
     var fbtn = $('#trFilter'); if (fbtn) fbtn.style.display = t ? 'none' : '';
-    $('#title').textContent = t ? 'Công tác' : 'Công tác';
+    var dl = $('#hDl'); if (dl) { dl.hidden = !t; dl.onclick = t ? function () { exportReceipts(t); } : null; }
     renderMode(t);
     view.innerHTML = '<div class="tr-wrap">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<button class="tr-fab" data-a="newtrip">＋ Công tác mới</button>');
     afterRender(t);
@@ -387,11 +387,12 @@
         $('#aip', s).onclick = function () {
           var ai = window.SalesHub && window.SalesHub.ai;
           if (!ai || !ai.extractItinerary) { toast('Chưa kết nối AI. Cài đặt ở mục Thêm.'); return; }
+          if (window.SalesHub.geminiKey && !window.SalesHub.geminiKey()) { toast('Chưa có khóa Gemini. Vào tab Thêm để dán khóa.'); return; }
           $('#aif', s).click();
         };
         $('#aif', s).onchange = function (ev) {
           var f = ev.target.files[0]; if (!f) return; toast('Đang đọc ảnh...');
-          Promise.resolve(window.SalesHub.ai.extractItinerary(f)).then(function (list) { aiPick(t, list || []); }).catch(function () { toast('Không đọc được ảnh'); });
+          Promise.resolve(window.SalesHub.ai.extractItinerary(f, t)).then(function (list) { if (!list || !list.length) { toast('AI không tìm thấy mục lịch trình nào trong ảnh'); return; } aiPick(t, list); }).catch(function (err) { toast('Không đọc được ảnh: ' + ((err && err.message) || 'lỗi')); });
         };
         return;
       }
@@ -403,7 +404,7 @@
         save(); closeSheet(); R.scroll = null; render();
         if (e.gcal) {
           var g = window.SalesHub && window.SalesHub.gcal;
-          if (g && g.upsertEvent) Promise.resolve(g.upsertEvent(e, t)).then(function (id) { if (id) { e.gcalId = id; save(); } toast('Đã thêm vào Google Calendar'); }).catch(function () { toast('Chưa đồng bộ được Google Calendar'); });
+          if (g && g.upsertEvent) { var tgt = S.items.filter(function (x) { return x.id === e.id; })[0] || e; Promise.resolve(g.upsertEvent(tgt, t)).then(function (id) { if (id) { tgt.gcalId = id; save(); } toast('Đã thêm vào Google Calendar'); }).catch(function (er) { toast('Chưa đồng bộ được Google Calendar: ' + ((er && er.message) || '')); }); }
           else toast('Sẽ đồng bộ Google Calendar khi kết nối Google');
         }
       };
@@ -504,6 +505,50 @@
     draw();
   }
 
+  /* ---------- tải chứng từ của chuyến: chia sẻ ảnh/PDF hóa đơn, tên file có ngày ---------- */
+  function exportReceipts(t) {
+    var list = [];
+    expsOf(t.id).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (e) {
+      (e.att || []).forEach(function (f, i) { list.push({ e: e, f: f, i: i }); });
+    });
+    if (!list.length) { toast('Chuyến này chưa có ảnh hóa đơn nào'); return; }
+    toast('Đang chuẩn bị ' + list.length + ' chứng từ...');
+    Promise.all(list.map(function (x) { return fget(x.f.id); })).then(function (blobs) {
+      var files = [], cnt = {};
+      blobs.forEach(function (b, k) {
+        if (!b) return;
+        var x = list[k], ext = ((x.f.name || '').match(/\.[a-z0-9]+$/i) || [(x.f.type || '').indexOf('pdf') >= 0 ? '.pdf' : '.jpg'])[0];
+        var base = x.e.date + '_' + catOf(x.e.cat).n.replace(/[^\wÀ-ỹ]+/g, '-') + '_' + (x.e.payer === 'co' ? 'CongTy' : 'CaNhan');
+        cnt[base] = (cnt[base] || 0) + 1;
+        files.push(new File([b], base + (cnt[base] > 1 ? '_' + cnt[base] : '') + ext, { type: x.f.type || b.type || 'application/octet-stream' }));
+      });
+      if (!files.length) { toast('Không tìm thấy file hóa đơn trên máy'); return; }
+      if (navigator.canShare && navigator.canShare({ files: files })) {
+        navigator.share({ files: files, title: 'Chứng từ ' + t.name }).catch(function () { });
+      } else {
+        files.forEach(function (f, i) { setTimeout(function () { var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); }, i * 300); });
+      }
+    });
+  }
+  // Tìm kiếm trong Công tác: tên chuyến, lịch trình, chi phí
+  function search(q) {
+    var SH = window.SalesHub, out = [];
+    S.trips.forEach(function (t) { if (SH.match(q, [t.name])) out.push({ ic: '✈️', title: t.name, sub: dm(t.start) + ' – ' + dm(t.end), go: function () { R.trip = t.id; R.mode = 'sch'; render(); } }); });
+    S.items.forEach(function (i) { var t = trip(i.tripId); if (t && SH.match(q, [i.title, i.loc])) out.push({ ic: kindOf(i.kind).e, title: i.title, sub: dl(i.date) + (i.start ? ' ' + i.start : '') + ' · ' + t.name, go: function () { R.trip = t.id; R.mode = 'sch'; render(); } }); });
+    S.exps.forEach(function (e) { var t = trip(e.tripId); if (t && SH.match(q, [e.note, catOf(e.cat).n])) out.push({ ic: catOf(e.cat).e, title: (e.note || catOf(e.cat).n) + ' · ' + fmt(e.amount, e.cur), sub: dl(e.date) + ' · ' + t.name, go: function () { R.trip = t.id; R.mode = 'exp'; R.selDay = e.date; render(); } }); });
+    return out;
+  }
+  // Chuyến tạo từ Lịch trước khi có module Công tác nằm ở calData.trips: chuyển hết sang kho chung
+  function migrateCal() {
+    if (DEMO) return;
+    try {
+      var c = JSON.parse(localStorage.getItem('calData')) || {};
+      if (!c.trips || !c.trips.length) return;
+      c.trips.forEach(function (x) { if (x && x.name && x.start && !S.trips.some(function (t) { return t.id === x.id; })) S.trips.push({ id: x.id || uid(), name: x.name, start: x.start, end: x.end || x.start }); });
+      c.trips = []; localStorage.setItem('calData', JSON.stringify(c)); save();
+    } catch (e) { }
+  }
+
   /* ---------- shell integration ---------- */
   function enter() {
     if (active) return;
@@ -526,7 +571,7 @@
     saved = null;
   }
   function init() {
-    load(); view = $('#view');
+    load(); migrateCal(); view = $('#view');
     var tabs = $('#tabs'); if (!tabs || !view) return;
     view.addEventListener('click', function (e) { if (active) onClick(e); });
     tabs.addEventListener('click', function (e) {
@@ -534,6 +579,8 @@
       if (b.dataset.view === 'trips') { enter(); } else leave();
     });
     window.SalesHub = window.SalesHub || {};
+    window.SalesHub.search = window.SalesHub.search || {};
+    window.SalesHub.search.trips = function (q) { var r = search(q); return r.map(function (x) { var g = x.go; x.go = function () { if (!active) { var b = $('#tabs .tab[data-view=trips]'); if (b) b.click(); } g(); }; return x; }); };
     window.SalesHub.trips = {
       list: function () { return S.trips.slice(); },
       items: function (id) { return itemsOf(id); },

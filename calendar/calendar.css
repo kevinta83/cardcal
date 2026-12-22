@@ -64,3 +64,13 @@
 #calRoot .save.ghost{background:#fff;color:var(--brand);box-shadow:inset 0 0 0 1.5px var(--brand)}
 /* iOS zooms the page when a field is focused below 16px: keep every field at 16px */
 #calRoot input,#calRoot textarea,#calRoot select,#calRoot .inp,#calRoot .dbox{font-size:16px}
+/* rà soát 22/12: nhãn tháng một dòng, ô giờ không tràn, nút xóa trong popup ngày, ô Google Calendar */
+#calRoot .fbtn.mid{display:inline-flex;align-items:center;justify-content:center}
+#calRoot .fbar{flex-wrap:nowrap}
+#calRoot .row2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#calRoot .row2 input,#calRoot .fl input{min-width:0;width:100%;-webkit-appearance:none;appearance:none}
+#calRoot .ir.x{grid-template-columns:28px 1fr 32px;align-items:start}
+#calRoot .ir .del{width:30px;height:30px;border:0;border-radius:50%;background:#F4EFEF;color:#8A7F7F;font-size:13px;cursor:pointer}
+#calRoot .gck{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14.5px;color:var(--ink2)}
+#calRoot .gck input{width:20px;height:20px;accent-color:var(--brand)}
+#calRoot{padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
