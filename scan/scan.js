@@ -271,13 +271,15 @@
   function review() {
     if (!shots.length) return start();
     var cell = function (sh, n) {
-      return '<div class="sc-cell" data-n="' + n + '"><span class="sc-no">#' + (n + 1) + '</span>' +
-        '<button class="sc-quick" data-rot="' + n + '" aria-label="Xoay">⟳</button><button class="sc-del" data-del="' + n + '" aria-label="Xóa">✕</button>' +
-        '<canvas></canvas><div class="sc-cellbar"><button class="sc-brk' + (sh.brk ? ' on' : '') + '" data-brk="' + n + '" aria-label="Tách thẻ">✂</button>' +
-        '<span class="sc-tag ' + (sh.pts ? 'ok' : 'warn') + '">' + (sh.pts ? (sh.auto ? T('Tự nhận góc', 'Auto-cropped', '自動補正') : T('Đã chỉnh', 'Adjusted', '調整済み')) : T('Chạm để chỉnh góc', 'Tap to set corners', 'タップして調整')) + '</span></div></div>';
+      return '<div class="sc-cell" data-n="' + n + '"><div class="sc-img"><canvas></canvas><span class="sc-no">#' + (n + 1) + '</span>' +
+        '<span class="sc-auto' + (sh.auto ? '' : ' man') + '">' + (sh.auto ? 'Auto' : 'Manual') + '</span></div>' +
+        '<div class="sc-tools"><button class="sc-t' + (sh.brk ? ' on' : '') + '" data-brk="' + n + '" aria-label="Tách thẻ">✂</button>' +
+        '<button class="sc-t" data-rot="' + n + '" aria-label="Xoay">⟳</button>' +
+        '<button class="sc-t' + (sh.enh ? ' on' : '') + '" data-enh="' + n + '" aria-label="Làm đẹp ảnh">✦</button>' +
+        '<button class="sc-t x" data-del="' + n + '" aria-label="Xóa">✕</button></div></div>';
     };
     page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
-      '<p class="sc-note">' + T('Chạm vào ảnh để chỉnh 4 góc hoặc màu. ✂ để tách thẻ: ảnh trước ✂ và các ảnh sau nó thành hai thẻ khác nhau.', 'Tap a photo to adjust corners or colour. ✂ splits cards.', '写真をタップして調整。✂で名刺を区切ります。') + '</p>' +
+      '<p class="sc-note">' + T('Chạm ảnh để chỉnh góc. ✂ tách thẻ, chạm lại ✂ để gộp với ảnh trước.', 'Tap a photo to adjust corners. ✂ splits cards; tap ✂ again to merge with the previous photo.', '写真をタップして調整。✂で区切り、もう一度✂で前の写真と合わせます。') + '</p>' +
       shotGroups().map(function (g, gi) {
         return '<div class="sc-grp"><div class="sc-glab">' + T('Thẻ ' + (gi + 1) + ' · ' + g.length + ' ảnh', 'Card ' + (gi + 1) + ' · ' + g.length + ' photo(s)', '名刺 ' + (gi + 1) + ' · ' + g.length + '枚') + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
       }).join('') +
@@ -285,13 +287,17 @@
       '<button class="btnp" data-a="read">✓ ' + (shots.length > 1 ? T('Đọc ' + shots.length + ' ảnh', 'Read ' + shots.length + ' photos', shots.length + '枚を読み取る') : T('Đọc thẻ', 'Read card', '読み取る')) + '</button>',
       '', function () { close(); });
     root.querySelectorAll('.sc-cell').forEach(function (cellEl) {
-      var n = +cellEl.dataset.n, f = flatOf(shots[n]), t = cellEl.querySelector('canvas');
-      if (f) { t.width = 360; t.height = Math.round(360 * f.height / f.width); t.getContext('2d').drawImage(f, 0, 0, t.width, t.height); }
-      cellEl.onclick = function (e) { if (e.target.closest('[data-del],[data-brk],[data-rot]')) return; corners(n); };
+      var n = +cellEl.dataset.n, sh = shots[n], t = cellEl.querySelector('canvas'), f = flatOf(sh);
+      if (f) {
+        var sm = shrink(f, 360), e = enhance(sm, sh.adj);
+        t.width = e.width; t.height = e.height; t.getContext('2d').drawImage(e, 0, 0);
+      }
+      cellEl.querySelector('.sc-img').onclick = function () { corners(n); };
     });
-    root.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); shots.splice(+b.dataset.del, 1); review(); }; });
-    root.querySelectorAll('[data-brk]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var sh = shots[+b.dataset.brk]; sh.brk = !sh.brk; review(); }; });
-    root.querySelectorAll('[data-rot]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var sh = shots[+b.dataset.rot]; sh.quarter = ((sh.quarter || 0) + 1) % 4; sh.flat = null; review(); }; });
+    root.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { shots.splice(+b.dataset.del, 1); review(); }; });
+    root.querySelectorAll('[data-brk]').forEach(function (b) { b.onclick = function () { var sh = shots[+b.dataset.brk]; sh.brk = !sh.brk; review(); }; });
+    root.querySelectorAll('[data-rot]').forEach(function (b) { b.onclick = function () { var sh = shots[+b.dataset.rot]; sh.quarter = ((sh.quarter || 0) + 1) % 4; sh.flat = null; review(); }; });
+    root.querySelectorAll('[data-enh]').forEach(function (b) { b.onclick = function () { var sh = shots[+b.dataset.enh]; sh.enh = !sh.enh; sh.adj = sh.enh ? { c: 12, b: 8, s: 0 } : { c: 0, b: 0, s: 0 }; review(); }; });
     root.querySelector('[data-a=more]').onclick = camera;
     root.querySelector('[data-a=read]').onclick = read;
   }
