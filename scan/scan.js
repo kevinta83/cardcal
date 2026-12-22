@@ -413,6 +413,8 @@
       if (!s || /^\+/.test(s)) return s;
       if (/^00/.test(s)) return '+' + s.slice(2).trim();
       if (!/\d/.test(s)) return s;
+      // ghi mã nước không có dấu: "81 90 1234 5678", "84 906 953 778" (số trong nước luôn bắt đầu bằng 0)
+      if (/^\d/.test(s) && /^(81|84)\D?\d/.test(s)) return '+' + s;
       return '+' + code + ' ' + s.replace(/^\(?0\)?[\s.-]*/, '');
     });
     return c;
