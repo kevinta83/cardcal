@@ -784,7 +784,7 @@
     if (gemC && gemC.key === key) return gemC;
     var o = gemC = { key: key, onRetry: null };
     o.p = Promise.all(pl.gem.map(function (i) { return toBlob(shrink(finalOf(shots[i]), 1300)); }))
-      .then(function (bs) { return SH.gemini(prompt(bs.length, pl.hint), bs, { onRetry: function (n) { if (o.onRetry) o.onRetry(n); }, fast: true }); });
+      .then(function (bs) { return SH.gemini(prompt(bs.length, pl.hint), bs, { onRetry: function (n) { if (o.onRetry) o.onRetry(n); }, fast: true, chunkPrompt: function (n) { return prompt(n, ''); } }); });
     o.p.catch(function () { if (gemC === o) gemC = null; });
     return o;
   }

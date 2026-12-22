@@ -105,11 +105,16 @@
   }
   document.addEventListener('sh:sync', function () { var el = document.getElementById('sxSync'); if (el) el.innerHTML = syncHTML(); });
   function lockLabel(s) { return s === 0 ? L('Ngay', 'Immediately', 'すぐ') : L((s / 60) + ' phút', (s / 60) + ' min', (s / 60) + '分'); }
+  function keyValue(store) {
+    var key = localStorage.getItem(store) || '';
+    return (key ? '<span class="sx-dot"></span>' + esc(key.slice(0, 4)) + '••••' + esc(key.slice(-3)) : L('Chưa có', 'Not set', '未設定')) + CHEV;
+  }
   function mainHTML() {
-    var sec = jget(SEC_KEY), key = localStorage.getItem(KEY_STORE) || '', on = layers().filter(function (l) { return l.on; }).length;
+    var sec = jget(SEC_KEY), on = layers().filter(function (l) { return l.on; }).length;
     return '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
       '<div class="sx-g">' + accountHTML() +
-      row('sx-purple', 'key', 'Gemini API Key', (key ? '<span class="sx-dot"></span>' + esc(key.slice(0, 4)) + '••••' + esc(key.slice(-3)) : L('Chưa có', 'Not set', '未設定')) + CHEV, 'data-a="gemini" style="border-top:1px solid #F3EFEF"') +
+      row('sx-purple', 'key', 'Gemini API Key', keyValue(KEY_STORE), 'data-a="gemini" style="border-top:1px solid #F3EFEF"') +
+      row('sx-orange', 'key', 'Groq API Key', keyValue('saleshub.groqKey'), 'data-a="groq"') +
       '</div><div class="sx-sec">' + L('Bảo mật', 'Security', 'セキュリティ') + '</div><div class="sx-g">' +
       row('sx-green', 'face', 'Face ID', '<span class="sx-tg' + (sec.faceCred ? ' on' : '') + '"></span>', 'data-a="face" role="switch" aria-checked="' + !!sec.faceCred + '"') +
       row('sx-blue', 'lock', L('Mã PIN', 'PIN code', 'PINコード'), (sec.pin ? '••••' : L('Chưa đặt', 'Not set', '未設定')) + CHEV, 'data-a="pin"') +
@@ -148,9 +153,13 @@
     };
   }
   function clean(v) { return v.replace(/[^\x21-\x7E]/g, ''); }
-  function geminiTap() {
-    var saved = localStorage.getItem(KEY_STORE) || '';
-    var o = sheet('<h3>Gemini API Key</h3><input class="sx-inp" type="password" autocomplete="off" value="' + esc(saved) + '" placeholder="' + L('Dán khóa vào đây', 'Paste key here', 'キーを貼り付け') + '"><button class="sx-btn btn3d"></button><div class="sx-msg"></div>');
+  var KEYS = {
+    gemini: { store: KEY_STORE, title: 'Gemini API Key', url: 'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', head: function (v) { return { 'x-goog-api-key': v }; } },
+    groq: { store: 'saleshub.groqKey', title: 'Groq API Key', url: 'https://api.groq.com/openai/v1/models', head: function (v) { return { Authorization: 'Bearer ' + v }; } }
+  };
+  function keyTap(k) {
+    var saved = localStorage.getItem(k.store) || '';
+    var o = sheet('<h3>' + k.title + '</h3><input class="sx-inp" type="password" autocomplete="off" value="' + esc(saved) + '" placeholder="' + L('Dán khóa vào đây', 'Paste key here', 'キーを貼り付け') + '"><button class="sx-btn btn3d"></button><div class="sx-msg"></div>');
     var inp = o.querySelector('input'), btn = o.querySelector('.sx-btn'), msg = o.querySelector('.sx-msg');
     function paint() {
       var same = !!saved && clean(inp.value) === saved;
@@ -160,11 +169,11 @@
     inp.addEventListener('input', function () { msg.textContent = ''; paint(); }); paint();
     btn.onclick = function () {
       var v = clean(inp.value);
-      if (!v) { localStorage.removeItem(KEY_STORE); saved = ''; paint(); render(host); msg.textContent = L('Đã xóa khóa', 'Key removed', '削除しました'); return; }
+      if (!v) { localStorage.removeItem(k.store); saved = ''; paint(); render(host); msg.textContent = L('Đã xóa khóa', 'Key removed', '削除しました'); return; }
       msg.textContent = L('Đang kiểm tra khóa…', 'Checking key…', '確認中…'); btn.disabled = true;
       // Khóa gửi qua header, không ghi log. Nhận mọi dạng khóa (AIza… hoặc AQ.…).
-      fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': v } }).then(function (r) {
-        if (r.ok) { localStorage.setItem(KEY_STORE, v); localStorage.removeItem('saleshub.geminiModel'); saved = v; inp.value = v; paint(); render(host); msg.textContent = L('Khóa hợp lệ, đã lưu', 'Key is valid and saved', '有効なキーを保存しました'); }
+      fetch(k.url, { headers: k.head(v) }).then(function (r) {
+        if (r.ok) { localStorage.setItem(k.store, v); if (k === KEYS.gemini) localStorage.removeItem('saleshub.geminiModel'); saved = v; inp.value = v; paint(); render(host); msg.textContent = L('Khóa hợp lệ, đã lưu', 'Key is valid and saved', '有効なキーを保存しました'); }
         else { paint(); msg.textContent = L('Khóa không dùng được (mã ', 'Key rejected (code ', 'キーが無効です (コード ') + r.status + ')'; }
       }, function () { paint(); msg.textContent = L('Không kết nối được, thử lại', 'No connection, try again', '接続できません'); });
     };
@@ -485,7 +494,7 @@
     view.querySelector('.sx').addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
-      if (a === 'google') googleTap(); else if (a === 'gemini') geminiTap(); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();
+      if (a === 'google') googleTap(); else if (a === 'gemini') keyTap(KEYS.gemini); else if (a === 'groq') keyTap(KEYS.groq); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();
       else go(a);
     });
   }
