@@ -81,3 +81,5 @@ textarea.sc-in{padding:10px}
 .sc-opt{display:block;width:100%;margin-top:8px;text-align:left}
 .sc-opt.on{border-color:#DA251D;background:#FDE9E7}
 .sc-olist{margin-top:10px;max-height:50vh;overflow:auto}
+.sc-oth{display:grid;grid-template-columns:84px 1fr;gap:6px;min-width:0}
+.sc-oth .sc-in{margin-top:0}

@@ -414,24 +414,35 @@
   }
   // Số điện thoại: có mã thì giữ (+86, 0086, 86…); không có mã thì thêm mã của quốc gia trên địa chỉ thẻ.
   // Số trong nước luôn bắt đầu bằng 0 (hoặc không có số 0 đầu với Trung Quốc), nên "81/82/84/86/49" đứng đầu là mã quốc gia.
-  var MAIN = [['84', '🇻🇳 Việt Nam'], ['81', '🇯🇵 Nhật Bản']];
-  var OTHER = [['86', '🇨🇳 Trung Quốc'], ['82', '🇰🇷 Hàn Quốc'], ['49', '🇩🇪 Đức']];
-  function dialName(code) { var f = MAIN.concat(OTHER).filter(function (x) { return x[0] === code; })[0]; return f ? f[1] + ' +' + code : '+' + code; }
-  function dialLabel(c) {
-    var k = c.dialCode || countryOf(c.addresses);
-    return k ? T('Mã quốc gia: ', 'Country code: ', '国番号: ') + dialName(k) : T('Mã quốc gia: chưa rõ, chạm để chọn', 'Country code: unknown, tap to choose', '国番号: 不明（タップして選択）');
+  // Ba ô số: Nhật (+81), Việt Nam (+84), Khác (mã + số). Số không có mã trong ô Nhật/Việt lấy mã của ô đó.
+  function phoneWith(code, s) {
+    s = str(s); if (!s || /^\+/.test(s)) return s;
+    if (/^00\d/.test(s)) return '+' + s.slice(2).trim();
+    return '+' + code + ' ' + s.replace(/^\(?0\)?[\s.-]*/, '');
+  }
+  // Tách danh sách số thành 3 ô cố định; số thừa (nếu có) nằm sau, giữ nguyên
+  function phoneSlots(c) {
+    var P = { jp: '', vn: '', oc: '', on: '' }, rest = [];
+    (c.phones || []).forEach(function (p) {
+      var s = str(p);
+      if (/^\+81/.test(s) && !P.jp) P.jp = s;
+      else if (/^\+84/.test(s) && !P.vn) P.vn = s;
+      else if (/^\+\d/.test(s) && !P.oc) { var m = s.match(/^\+(\d{1,3})\s*(.*)$/); P.oc = m[1]; P.on = m[2]; }
+      else if (s) rest.push(s);
+    });
+    c.phones = [P.jp, P.vn, P.oc ? '+' + P.oc + ' ' + P.on : (P.on || '')].concat(rest);
+    return P;
   }
   function applyPhones(c) {
     if (!Array.isArray(c.phones)) return c;
-    var code = c.dialCode || countryOf(c.addresses);
+    var code = countryOf(c.addresses);
     c.phones = c.phones.map(function (p) {
       var s = str(p);
       if (!s || /^\+/.test(s)) return s;
-      if (/^00\d/.test(s)) return '+' + s.slice(2).trim();
       if (!/\d/.test(s)) return s;
       if (/^\d/.test(s) && /^(81|82|84|86|49)\D?\d/.test(s)) return '+' + s;
-      if (!code) return s;
-      return '+' + code + ' ' + s.replace(/^\(?0\)?[\s.-]*/, '');
+      if (/^00\d/.test(s)) return phoneWith('', s);
+      return code ? phoneWith(code, s) : s;
     });
     return c;
   }
@@ -577,13 +588,17 @@
       return '<div class="sc-g"><h4>' + esc(label) + '</h4>' + LG.map(function (l) { return '<div class="sc-l"><i>' + l.toUpperCase() + '</i>' + inp(key + '.' + l, c[key][l], '—') + '</div>'; }).join('') + '</div>';
     }
     applyPhones(c);
-    if (!c.phones || !c.phones.length) c.phones = ['']; if (!c.emails || !c.emails.length) c.emails = [''];
+    var P = phoneSlots(c); if (!c.emails || !c.emails.length) c.emails = [''];
     if (!c.addresses || !c.addresses.length) c.addresses = blank().addresses;
     var body = '<div class="sc-imgs"></div>' + group('name', T('Tên khách hàng', 'Name', '氏名')) + group('title', T('Chức danh', 'Title', '役職')) + group('company', T('Công ty', 'Company', '会社')) +
       '<div class="sc-g"><h4>' + T('Địa chỉ', 'Addresses', '住所') + '</h4>' + c.addresses.map(function (a, i) {
         return '<div class="sc-addr">' + inp('addresses.' + i + '.label', a.label || '', T('Tên địa chỉ (vd: VP Hà Nội)', 'Label (e.g. Hanoi office)', '名称（例：ハノイ支店）')) + LG.map(function (l) { return '<div class="sc-l"><i>' + l.toUpperCase() + '</i>' + inp('addresses.' + i + '.' + l, a[l], '—') + '</div>'; }).join('') + '</div>';
       }).join('') + '<button class="sc-add" data-add="addresses">＋ ' + T('Thêm địa chỉ', 'Add address', '住所を追加') + '</button></div>' +
-      '<div class="sc-g"><h4>' + T('Điện thoại', 'Phone', '電話') + '</h4><button class="sc-dial" data-a="dial">' + esc(dialLabel(c)) + '</button>' + c.phones.map(function (p, i) { return inp('phones.' + i, p, '—', 'tel'); }).join('') + '<button class="sc-add" data-add="phones">＋ ' + T('Thêm số', 'Add number', '番号を追加') + '</button></div>' +
+      '<div class="sc-g"><h4>' + T('Điện thoại', 'Phone', '電話') + '</h4>' +
+        '<div class="sc-l"><i>JP</i><input class="sc-in" data-ph="jp" type="tel" placeholder="090-xxxx-xxxx" value="' + esc(P.jp) + '" autocomplete="off"></div>' +
+        '<div class="sc-l"><i>VN</i><input class="sc-in" data-ph="vn" type="tel" placeholder="09xx xxx xxx" value="' + esc(P.vn) + '" autocomplete="off"></div>' +
+        '<div class="sc-l"><i>+</i><div class="sc-oth"><input class="sc-in" data-ph="oc" type="tel" inputmode="numeric" placeholder="+__" value="' + esc(P.oc) + '" autocomplete="off"><input class="sc-in" data-ph="on" type="tel" placeholder="' + T('Số', 'Number', '番号') + '" value="' + esc(P.on) + '" autocomplete="off"></div></div>' +
+        c.phones.slice(3).map(function (p, k) { return inp('phones.' + (k + 3), p, '—', 'tel'); }).join('') + '<button class="sc-add" data-add="phones">＋ ' + T('Thêm số khác', 'Add other number', '番号を追加') + '</button></div>' +
       '<div class="sc-g"><h4>Email</h4>' + c.emails.map(function (p, i) { return inp('emails.' + i, p, '—', 'email'); }).join('') + '<button class="sc-add" data-add="emails">＋ ' + T('Thêm email', 'Add email', 'メールを追加') + '</button></div>' +
       '<div class="sc-g"><h4>' + T('Mã số thuế', 'Tax code', '税番号') + '</h4>' + inp('tax', c.tax, '—') + '<h4>Website</h4>' + inp('website', c.website, '—') + '</div>' +
       '<div class="sc-g"><h4>📝 ' + T('Ghi chú riêng', 'Private note', 'メモ') + '</h4><textarea class="sc-in" data-p="note" rows="3">' + esc(c.note || '') + '</textarea></div>';
@@ -596,45 +611,25 @@
     (finals || []).forEach(function (f) { var t = document.createElement('canvas'); t.width = 300; t.height = Math.round(300 * f.height / f.width); t.getContext('2d').drawImage(f, 0, 0, t.width, t.height); imgs.appendChild(t); });
     var bd = root.querySelector('.sc-bd');
     bd.addEventListener('input', function (e) {
+      var k = e.target.dataset.ph;
+      if (k) {
+        var v = e.target.value;
+        if (k === 'jp') P.jp = v; else if (k === 'vn') P.vn = v; else if (k === 'oc') P.oc = v.replace(/\D/g, ''); else P.on = v;
+        c.phones[0] = P.jp ? phoneWith('81', P.jp) : ''; c.phones[1] = P.vn ? phoneWith('84', P.vn) : '';
+        c.phones[2] = P.oc ? '+' + P.oc + ' ' + P.on : (P.on || '');
+        return;
+      }
       var p = e.target.dataset.p; if (!p) return;
       var parts = p.split('.'), o = c; for (var i = 0; i < parts.length - 1; i++) o = o[parts[i]];
       o[parts[parts.length - 1]] = e.target.value;
     });
     bd.addEventListener('click', function (e) {
-      if (e.target.closest('[data-a=dial]')) return pickDial(c, finals, existing);
       var a = e.target.closest('[data-add]'); if (!a) return;
       var k = a.dataset.add, y = bd.scrollTop;
       c[k].push(k === 'addresses' ? { label: '', en: '', ja: '', vi: '' } : '');
       form(c, finals, existing); root.querySelector('.sc-bd').scrollTop = y;
     });
     root.querySelector('[data-a=save]').onclick = function () { confirmSave(c, finals, existing); };
-  }
-
-  function pickDial(c, finals, existing) {
-    var cur = c.dialCode || countryOf(c.addresses);
-    var s = SH.sheet('<h2>' + T('Mã quốc gia cho số không có mã', 'Country code for numbers without one', '国番号（番号に国番号がない場合）') + '</h2>' +
-      MAIN.map(function (m) { return '<button class="sc-ghost sc-opt' + (cur === m[0] ? ' on' : '') + '" data-code="' + m[0] + '">' + m[1] + ' +' + m[0] + '</button>'; }).join('') +
-      '<button class="sc-ghost sc-opt" data-more>' + T('Khác…', 'Other…', 'その他…') + '</button>');
-    s.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-code]');
-      if (b) { c.dialCode = b.dataset.code; s.close(); return form(c, finals, existing); }
-      if (e.target.closest('[data-more]')) { s.close(); otherDial(c, finals, existing); }
-    });
-  }
-  function otherDial(c, finals, existing) {
-    var s = SH.sheet('<h2>' + T('Chọn quốc gia khác', 'Choose another country', '他の国を選ぶ') + '</h2><input class="sc-in" data-q type="search" placeholder="' + T('Tìm quốc gia', 'Search country', '国を検索') + '" autocomplete="off"><div class="sc-olist"></div>');
-    var list = s.querySelector('.sc-olist'), inp = s.querySelector('[data-q]');
-    function draw() {
-      var q = SH.norm(inp.value);
-      var hit = OTHER.filter(function (o) { return !q || SH.norm(o[1] + ' ' + o[0]).indexOf(q) >= 0; });
-      list.innerHTML = hit.map(function (o) { return '<button class="sc-ghost sc-opt" data-code="' + o[0] + '">' + o[1] + ' +' + o[0] + '</button>'; }).join('') ||
-        '<p class="sc-dup">' + T('Không có quốc gia này trong danh sách', 'Country not in the list', 'リストにありません') + '</p>';
-    }
-    draw(); inp.oninput = draw;
-    s.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-code]'); if (!b) return;
-      c.dialCode = b.dataset.code; s.close(); form(c, finals, existing);
-    });
   }
 
   function clean(c) {
@@ -713,6 +708,6 @@
   SH.scan = {
     open: start,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(JSON.parse(JSON.stringify(c)), null, true); } },
-    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, applyPhones: applyPhones }
+    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();
