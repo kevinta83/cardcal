@@ -1015,7 +1015,7 @@
       existing ? close : (shots.length ? review : close));
     var bd = root.querySelector('.sc-bd');
     var sk = root.querySelector('[data-a=skipc]'); if (sk) sk.onclick = function () { if (!nextInQueue()) done(); };
-    if (finals && finals.length) { bd.insertAdjacentHTML('beforebegin', '<div class="sc-hero"></div>'); buildHero(finals); }
+    if (finals && finals.length) { bd.insertAdjacentHTML('beforebegin', '<div class="sc-hw"><div class="sc-bl"></div><div class="sc-hero"></div></div>'); buildHero(finals); }
     function grow() { bd.querySelectorAll('.sc-au').forEach(fit); }
     grow(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(grow);
     bd.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.target.classList.contains('sc-au')) { e.preventDefault(); e.target.blur(); } });
@@ -1072,11 +1072,14 @@
     var g = h._ctx = { cv: cv, dw: img.width * k, dh: img.height * k, W: W, F: F };
     cv.style.width = g.dw + 'px'; cv.style.height = g.dh + 'px';
     h.innerHTML = ''; h.appendChild(cv);
+    var bl = root.querySelector('.sc-bl'); // nền mờ lấy từ chính ảnh thẻ
+    if (bl) { var t = document.createElement('canvas'); t.width = 48; t.height = Math.max(1, Math.round(48 * img.height / img.width)); t.getContext('2d').drawImage(img, 0, 0, t.width, t.height); bl.style.backgroundImage = 'url(' + t.toDataURL('image/jpeg', 0.7) + ')'; }
     paintHero(h);
     if (n > 1) {
       var nb = document.createElement('button'); nb.className = 'sc-next'; nb.setAttribute('aria-label', 'Next'); nb.innerHTML = NEXT_SVG;
       nb.onclick = function () { fui.hi = (fui.hi + 1) % n; fui.x = fui.y = 0; fui.z = 1; buildHero(finals); };
       h.appendChild(nb);
+      var pl = document.createElement('span'); pl.className = 'sc-pill'; pl.textContent = (fui.hi + 1) + ' / ' + n; h.appendChild(pl);
     }
     if (h._bound) return;
     h._bound = true;
