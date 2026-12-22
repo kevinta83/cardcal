@@ -19,10 +19,6 @@
 .sc-loupe{position:absolute;top:10px;left:10px;width:110px;height:110px;border-radius:50%;border:3px solid #fff;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.5)}
 .sc-loupe.r{left:auto;right:10px}
 .sc-prev canvas{display:block;max-width:100%;max-height:38vh;margin:0 auto;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.2)}
-.sc-thumbs{display:flex;gap:10px;align-items:center;margin-top:10px;justify-content:center}
-.sc-thumbs button{border:2px solid transparent;border-radius:8px;background:none;padding:2px;font:500 12px Inter,system-ui,sans-serif;color:#4A3F3F}
-.sc-thumbs button.on{border-color:#DA251D}.sc-thumbs canvas{display:block;width:80px}
-.sc-thumbs .sc-rm{background:#fff;border-color:#E6DEDE;padding:8px 10px;color:#C01D16}
 .sc-sl{background:#fff;border-radius:16px;padding:6px 14px;margin-top:12px}
 .sc-sl label{display:grid;grid-template-columns:120px 1fr;align-items:center;min-height:46px;font-size:14px}
 .sc-sl input{width:100%;accent-color:#DA251D}
@@ -61,7 +57,6 @@ textarea.sc-in{padding:10px}
 .sc-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 .sc-flash.on{animation:scf .35s ease-out}
 @keyframes scf{0%{opacity:.85}100%{opacity:0}}
-.sc-tip{position:absolute;left:12px;right:12px;bottom:10px;margin:0;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.55);color:#fff;font-size:13.5px;line-height:1.4;text-align:center}
 .sc-camrow{display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;gap:10px}
 .sc-camrow .sc-ghost{height:52px;display:flex;align-items:center;justify-content:center;gap:6px}
 .sc-done:disabled{opacity:.5}
@@ -74,8 +69,6 @@ textarea.sc-in{padding:10px}
 .sc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-bottom:calc(env(safe-area-inset-bottom,0px) + 20px)}
 .sc-cell{position:relative;background:#fff;border-radius:12px;padding:6px;box-shadow:0 2px 8px rgba(0,0,0,.1);cursor:pointer;min-height:90px}
 .sc-cell canvas{display:block;width:100%;height:auto;border-radius:6px}
-.sc-tag{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600}
-.sc-tag.ok{background:#D3EFDC;color:#1E7A3E}.sc-tag.warn{background:#FFE6C7;color:#9A5300}
 .sc-del{position:absolute;top:2px;right:2px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:14px;cursor:pointer}
 .sc-dial{display:block;margin:6px 0 4px;border:1px solid #E6DEDE;border-radius:999px;background:#fff;padding:6px 14px;color:#C01D16;font:600 13px Inter,system-ui,sans-serif;cursor:pointer}
 .sc-opt{display:block;width:100%;margin-top:8px;text-align:left}
@@ -103,18 +96,18 @@ textarea.sc-in{padding:10px}
 .sc-no{position:absolute;top:5px;left:5px;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:1px 7px;font:700 11px Inter,system-ui,sans-serif}
 .sc-auto{position:absolute;top:5px;right:5px;background:#1E9E5A;color:#fff;border-radius:999px;padding:2px 8px;font:700 11px Inter,system-ui,sans-serif;letter-spacing:.3px}
 .sc-auto.man{background:#8A7F7F}
-.sc-tools{display:flex;gap:4px;margin-top:6px}
-.sc-t{flex:1;height:34px;border-radius:9px;border:1.5px solid #DA251D;background:#fff;color:#A8150F;font-size:16px;cursor:pointer;padding:0}
-.sc-t.on{background:#FDE9E7}
-.sc-t.x{border-color:#8A7F7F;color:#8A7F7F}
 .sc-bar{display:flex;gap:6px;padding:4px 0 2px}
 .sc-b{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;padding:0;cursor:pointer}
 .sc-ic{width:100%;height:52px;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 0 #d6d1d1}
 .sc-ic svg{width:24px;height:24px}
 .sc-b.pri .sc-ic{background:linear-gradient(180deg,#FF6B57,#DA251D);box-shadow:0 3px 0 #A8150F}
 .sc-lb{font-size:11px;font-weight:600;color:#fff;white-space:nowrap}
-.sc-t svg{width:24px;height:24px;display:block;margin:auto}
-/* Phương án G (mockup-14): icon to 150% (24px -> 36px), nút giữ nguyên kích thước; icon xoay thu còn 90% */
-.sc-t svg{width:36px;height:36px}
-.sc-t.sc-rot svg{width:32.4px;height:32.4px}
-.sc-t.x{border-color:#DA251D}
+
+/* Phương án H (mockup-14): nút xám nổi 3D, viền ghi mỏng, icon 39px (150%), xoay 90% */
+.sc-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.sc-t,.sc-t0{height:44px;border-radius:12px}
+.sc-t{display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;font-size:26px;line-height:1;color:#555;border:1px solid #CFC8C8;background:linear-gradient(180deg,#FBFBFB,#E2E2E2);box-shadow:0 3px 0 #B9B2B2,0 5px 8px rgba(0,0,0,.12);-webkit-tap-highlight-color:transparent;transition:transform .05s,box-shadow .05s}
+.sc-t:active{transform:translateY(2px);box-shadow:0 1px 0 #B9B2B2,0 2px 4px rgba(0,0,0,.12)}
+.sc-t.on{background:linear-gradient(180deg,#FFE9E6,#F6CBC5);border-color:#DA251D}
+.sc-t svg{width:39px;height:39px;display:block}
+.sc-t.sc-rot svg{width:35.1px;height:35.1px}
