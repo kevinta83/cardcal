@@ -18,7 +18,6 @@
     clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>',
     up: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
     down: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
-    sync: '<path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/>',
     box: '<path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>',
     people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 19c.8-3.2 3.2-5 6-5s5.2 1.8 6 5M16 5.5a3 3 0 0 1 0 5.8M18 14c1.6.6 2.6 2.4 3 5"/>',
     image: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/>',
@@ -83,8 +82,9 @@
     if (!a) return '<button class="sx-acc" data-a="google"><span class="sx-av">G</span><span><b>' + L('Đăng nhập Google', 'Sign in with Google', 'Googleでログイン') + '</b></span>' + CHEV + '</button>';
     var email = a.email && a.email.indexOf('@') > 0 ? a.email : '';
     var name = a.name || (email ? email.split('@')[0] : 'Google');
-    return '<button class="sx-acc" data-a="google"><span class="sx-av">' + (a.picture && /^https:/.test(a.picture) ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(a.picture) + '">' : esc(name.charAt(0).toUpperCase())) + '</span><span><b>' + esc(name) + '</b><small>' + esc(email) + '</small></span>' + CHEV + '</button>' +
-      '<div class="sx-chips"><span>✓ Sheets</span><span>✓ Drive</span><span>✓ Calendar</span></div>';
+    // Lần đăng nhập cũ không lưu được email: mời chạm để đăng nhập lại, chưa đánh dấu quyền nào
+    return '<button class="sx-acc" data-a="google"><span class="sx-av">' + (a.picture && /^https:/.test(a.picture) ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(a.picture) + '">' : esc(name.charAt(0).toUpperCase())) + '</span><span><b>' + esc(name) + '</b><small>' + esc(email || L('Chạm để hiện email', 'Tap to show your email', 'タップしてメールを表示')) + '</small></span>' + CHEV + '</button>' +
+      (email ? '<div class="sx-chips"><span>✓ Sheets</span><span>✓ Drive</span><span>✓ Calendar</span></div>' : '');
   }
   function lockLabel(s) { return s === 0 ? L('Ngay', 'Immediately', 'すぐ') : L((s / 60) + ' phút', (s / 60) + ' min', (s / 60) + '分'); }
   function mainHTML() {
@@ -92,7 +92,6 @@
     return '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
       '<div class="sx-g">' + accountHTML() +
       row('sx-purple', 'key', 'Gemini API Key', (key ? '<span class="sx-dot"></span>' + esc(key.slice(0, 4)) + '••••' + esc(key.slice(-3)) : L('Chưa có', 'Not set', '未設定')) + CHEV, 'data-a="gemini" style="border-top:1px solid #F3EFEF"') +
-      row('sx-green', 'sync', L('Đồng bộ Google', 'Google sync', 'Google同期'), L('Chưa đồng bộ', 'Not synced', '未同期') + CHEV, 'data-a="sync"') +
       '</div><div class="sx-sec">' + L('Bảo mật', 'Security', 'セキュリティ') + '</div><div class="sx-g">' +
       row('sx-green', 'face', 'Face ID', '<span class="sx-tg' + (sec.faceCred ? ' on' : '') + '"></span>', 'data-a="face" role="switch" aria-checked="' + !!sec.faceCred + '"') +
       row('sx-blue', 'lock', L('Mã PIN', 'PIN code', 'PINコード'), (sec.pin ? '••••' : L('Chưa đặt', 'Not set', '未設定')) + CHEV, 'data-a="pin"') +
@@ -114,10 +113,15 @@
   }
   function doSignIn() {
     if (!sh().signIn) { toast(L('Chưa tải xong, thử lại', 'Still loading, try again', '読み込み中です')); return; }
-    sh().signIn(true).then(function () { render(host); }, function (e) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログイン失敗: ') + e.message); });
+    sh().signIn(true).then(function () {
+      var a = sh().account() || {};
+      if (!(a.email && a.email.indexOf('@') > 0)) toast(L('Google chưa trả về email, thử lại', 'Google did not return an email, try again', 'メールを取得できませんでした'));
+      render(host);
+    }, function (e) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログイン失敗: ') + e.message); });
   }
   function googleTap() {
-    if (!signedIn()) return doSignIn();
+    var acc = (sh().account && sh().account()) || {};
+    if (!signedIn() || !(acc.email && acc.email.indexOf('@') > 0)) return doSignIn();
     var o = sheet('<h3>Google</h3><button class="sx-btn btn3d" data-x="in">' + L('Đăng nhập lại', 'Sign in again', '再ログイン') + '</button><button class="sx-btn btn3d ghost" data-x="out">' + L('Đăng xuất', 'Sign out', 'ログアウト') + '</button>');
     o.querySelector('[data-x=in]').onclick = function () { o.remove(); doSignIn(); };
     o.querySelector('[data-x=out]').onclick = function () {
@@ -422,7 +426,6 @@
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
       if (a === 'google') googleTap(); else if (a === 'gemini') geminiTap(); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();
-      else if (a === 'sync') toast(L('Đồng bộ lên Google Sheet chưa có ở bản này', 'Google Sheet sync is not available yet', 'Google同期は未対応です'));
       else go(a);
     });
   }
