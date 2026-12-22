@@ -230,7 +230,13 @@
   function defaultPts(src) { var mx = src.width * .08, my = src.height * .2; return [[mx, my], [src.width - mx, my], [src.width - mx, src.height - my], [mx, src.height - my]]; }
 
   /* ---------- 3. xem lại các ảnh đã chụp ---------- */
-  function flatOf(sh) { if (!sh.flat) { var w = warp(sh.src, sh.pts || [[0, 0], [sh.src.width, 0], [sh.src.width, sh.src.height], [0, sh.src.height]]); sh.flat = sh.userRot ? w : uprightFlat(w); } return sh.flat; }
+  // Ảnh sau khi nắn: tự xoay nếu người dùng chưa xoay tay, rồi áp các lần xoay nhanh (quarter)
+  function finishFlat(sh, w) {
+    if (!sh.userRot) w = uprightFlat(w);
+    for (var k = 0; k < (sh.quarter || 0) % 4; k++) w = rot90(w);
+    return w;
+  }
+  function flatOf(sh) { if (!sh.flat) sh.flat = finishFlat(sh, warp(sh.src, sh.pts || [[0, 0], [sh.src.width, 0], [sh.src.width, sh.src.height], [0, sh.src.height]])); return sh.flat; }
   // Thu nhỏ ảnh (để xem nhanh và gửi Gemini nhanh hơn)
   function shrink(c, max) {
     var k = Math.min(1, max / Math.max(c.width, c.height)); if (k >= 1) return c;
@@ -256,23 +262,36 @@
     var sc = textScore(f);
     return sc.rows >= sc.cols ? f : rot90(f);
   }
+  // Các nhóm ảnh theo ranh giới người dùng đánh dấu: [[0,1],[2],[3,4]]
+  function shotGroups() {
+    var out = [], cur = [];
+    shots.forEach(function (sh, i) { cur.push(i); if (sh.brk || i === shots.length - 1) { out.push(cur); cur = []; } });
+    return out;
+  }
   function review() {
     if (!shots.length) return start();
+    var cell = function (sh, n) {
+      return '<div class="sc-cell" data-n="' + n + '"><span class="sc-no">#' + (n + 1) + '</span>' +
+        '<button class="sc-quick" data-rot="' + n + '" aria-label="Xoay">⟳</button><button class="sc-del" data-del="' + n + '" aria-label="Xóa">✕</button>' +
+        '<canvas></canvas><div class="sc-cellbar"><button class="sc-brk' + (sh.brk ? ' on' : '') + '" data-brk="' + n + '" aria-label="Tách thẻ">✂</button>' +
+        '<span class="sc-tag ' + (sh.pts ? 'ok' : 'warn') + '">' + (sh.pts ? (sh.auto ? T('Tự nhận góc', 'Auto-cropped', '自動補正') : T('Đã chỉnh', 'Adjusted', '調整済み')) : T('Chạm để chỉnh góc', 'Tap to set corners', 'タップして調整')) + '</span></div></div>';
+    };
     page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
-      '<p class="sc-note">' + T('Chạm vào ảnh để chỉnh 4 góc hoặc màu. Mặt trước và mặt sau của cùng một thẻ sẽ được tự ghép.', 'Tap a photo to adjust corners or colour. Front and back of one card are paired automatically.', '写真をタップして四隅や色を調整。表と裏は自動でまとめます。') + '</p>' +
-      '<div class="sc-grid">' + shots.map(function (sh, n) {
-        return '<div class="sc-cell" data-n="' + n + '"><span class="sc-no">#' + (n + 1) + '</span><canvas></canvas><button class="sc-brk' + (sh.brk ? ' on' : '') + '" data-brk="' + n + '">' + (sh.brk ? '✂ ' + T('Thẻ mới sau ảnh này', 'New card after this', 'この後で新しい名刺') : '✂ ' + T('Tách thẻ sau ảnh này', 'Split after this', 'ここで区切る')) + '</button><span class="sc-tag ' + (sh.pts ? 'ok' : 'warn') + '">' + (sh.pts ? (sh.auto ? T('Tự nhận góc', 'Auto-cropped', '自動補正') : T('Đã chỉnh', 'Adjusted', '調整済み')) : T('Chạm để chỉnh góc', 'Tap to set corners', 'タップして調整')) + '</span><button class="sc-del" data-del="' + n + '" aria-label="Xóa">✕</button></div>';
-      }).join('') + '</div>',
+      '<p class="sc-note">' + T('Chạm vào ảnh để chỉnh 4 góc hoặc màu. ✂ để tách thẻ: ảnh trước ✂ và các ảnh sau nó thành hai thẻ khác nhau.', 'Tap a photo to adjust corners or colour. ✂ splits cards.', '写真をタップして調整。✂で名刺を区切ります。') + '</p>' +
+      shotGroups().map(function (g, gi) {
+        return '<div class="sc-grp"><div class="sc-glab">' + T('Thẻ ' + (gi + 1) + ' · ' + g.length + ' ảnh', 'Card ' + (gi + 1) + ' · ' + g.length + ' photo(s)', '名刺 ' + (gi + 1) + ' · ' + g.length + '枚') + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
+      }).join('') +
       '<button class="sc-ghost sc-dash" data-a="more">＋ ' + T('Chụp thêm (mặt sau hoặc thẻ khác)', 'Add more (back side or other cards)', '追加撮影（裏面・別の名刺）') + '</button>' +
       '<button class="btnp" data-a="read">✓ ' + (shots.length > 1 ? T('Đọc ' + shots.length + ' ảnh', 'Read ' + shots.length + ' photos', shots.length + '枚を読み取る') : T('Đọc thẻ', 'Read card', '読み取る')) + '</button>',
-      function () { close(); });
-    root.querySelectorAll('.sc-cell').forEach(function (cell) {
-      var n = +cell.dataset.n, f = flatOf(shots[n]), t = cell.querySelector('canvas');
+      '', function () { close(); });
+    root.querySelectorAll('.sc-cell').forEach(function (cellEl) {
+      var n = +cellEl.dataset.n, f = flatOf(shots[n]), t = cellEl.querySelector('canvas');
       if (f) { t.width = 360; t.height = Math.round(360 * f.height / f.width); t.getContext('2d').drawImage(f, 0, 0, t.width, t.height); }
-      cell.onclick = function (e) { if (e.target.closest('[data-del]')) return; corners(n); };
+      cellEl.onclick = function (e) { if (e.target.closest('[data-del],[data-brk],[data-rot]')) return; corners(n); };
     });
-    root.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { shots.splice(+b.dataset.del, 1); review(); }; });
+    root.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); shots.splice(+b.dataset.del, 1); review(); }; });
     root.querySelectorAll('[data-brk]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var sh = shots[+b.dataset.brk]; sh.brk = !sh.brk; review(); }; });
+    root.querySelectorAll('[data-rot]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var sh = shots[+b.dataset.rot]; sh.quarter = ((sh.quarter || 0) + 1) % 4; sh.flat = null; review(); }; });
     root.querySelector('[data-a=more]').onclick = camera;
     root.querySelector('[data-a=read]').onclick = read;
   }
@@ -335,7 +354,7 @@
     root.querySelector('[data-a=ok]').onclick = function () {
       var f = warp(src, pts);
       if (!f) return SH.toast(T('4 góc chưa hợp lệ, kéo lại giúp', 'Invalid corners, please adjust', '四隅を調整してください'));
-      S.pts = pts; S.auto = false; S.flat = S.userRot ? f : uprightFlat(f); adjust(n);
+      S.pts = pts; S.auto = false; S.flat = finishFlat(S, f); adjust(n);
     };
   }
 
