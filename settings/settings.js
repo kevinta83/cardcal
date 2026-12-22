@@ -64,16 +64,17 @@
     };
 
     root.querySelector('#kSave').onclick = async ()=>{
-      const v=root.querySelector('#gk').value.trim();
+      // Bỏ mọi khoảng trắng và ký tự ẩn khi dán (hay gặp khi copy từ trình duyệt)
+      const v=root.querySelector('#gk').value.replace(/[^\x21-\x7E]/g,'');
       const stat=root.querySelector('#kStat');
       if(!v){ localStorage.removeItem(KEY_STORE); stat.textContent='Đã xóa khóa'; return; }
-      // Chấp nhận mọi dạng khóa (AIza… hoặc AQ.…); chỉ cần không quá ngắn.
-      if(v.length<10){ stat.textContent='Khóa quá ngắn, kiểm tra lại đã copy đủ chưa'; return; }
+      if(v.length<10){ stat.textContent='Khóa quá ngắn, anh kiểm tra lại đã copy đủ chưa'; return; }
+      root.querySelector('#gk').value=v;
       stat.textContent='Đang kiểm tra khóa…';
       try{
-        // Gọi thử một lần, khóa gửi qua header, không ghi ra log.
+        // Gọi thử một lần, khóa gửi qua header, không ghi ra log. Chấp nhận mọi dạng (AIza… hoặc AQ.…).
         const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',{headers:{'x-goog-api-key':v}});
-        if(r.ok){ localStorage.setItem(KEY_STORE, v); stat.textContent='Khóa hợp lệ, đã lưu trên máy này'; }
+        if(r.ok){ localStorage.setItem(KEY_STORE, v); stat.textContent='Khóa hợp lệ, đã lưu trên máy này ('+v.length+' ký tự)'; }
         else if(r.status===400||r.status===401||r.status===403){ stat.textContent='Khóa không hợp lệ hoặc chưa bật Gemini API (mã '+r.status+')'; }
         else { stat.textContent='Chưa kiểm tra được (mã '+r.status+'), thử lại sau'; }
       }catch(e){
