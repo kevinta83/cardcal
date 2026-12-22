@@ -6,10 +6,11 @@
   var COMPANY = {
     '2026-01-01':'Tết Dương lịch','2026-01-02':'Nghỉ công ty','2026-01-03':'Nghỉ công ty','2026-01-04':'Nghỉ công ty',
     '2026-02-14':'Tết','2026-02-15':'Tết','2026-02-16':'Tết','2026-02-17':'Tết','2026-02-18':'Tết','2026-02-19':'Tết','2026-02-20':'Tết','2026-02-21':'Tết','2026-02-22':'Tết',
-    '2026-04-25':'Nghỉ công ty','2026-04-26':'Nghỉ công ty','2026-04-27':'Nghỉ công ty','2026-04-30':'Nghỉ công ty',
-    '2026-05-01':'Nghỉ công ty','2026-05-04':'Nghỉ công ty','2026-05-05':'Nghỉ công ty','2026-05-06':'Nghỉ công ty',
+    
+    
     '2026-08-29':'Quốc khánh','2026-08-30':'Quốc khánh','2026-08-31':'Quốc khánh','2026-09-01':'Quốc khánh','2026-09-02':'Quốc khánh',
-    '2026-11-21':'Nghỉ công ty','2026-11-22':'Nghỉ công ty','2026-11-23':'Nghỉ công ty','2026-12-30':'Nghỉ công ty','2026-12-31':'Nghỉ công ty',
+    '2026-12-30':'Nghỉ công ty','2026-12-31':'Nghỉ công ty',
+    '2026-04-25':'Giỗ Tổ Hùng Vương','2026-04-26':'Giỗ Tổ Hùng Vương','2026-04-27':'Giỗ Tổ Hùng Vương','2026-04-30':'Giải phóng miền Nam','2026-05-01':'Quốc tế Lao động / Nghỉ bù','2026-05-02':'Quốc tế Lao động / Nghỉ bù','2026-05-03':'Quốc tế Lao động / Nghỉ bù','2026-05-04':'Quốc tế Lao động / Nghỉ bù','2026-05-05':'Quốc tế Lao động / Nghỉ bù','2026-05-06':'Quốc tế Lao động / Nghỉ bù','2026-11-21':'Ngày Di sản VN','2026-11-22':'Ngày Di sản VN','2026-11-23':'Ngày Di sản VN',
     '2027-01-01':'Tết Dương lịch','2027-01-02':'Nghỉ công ty','2027-01-03':'Nghỉ công ty',
     '2027-02-04':'Tết','2027-02-05':'Tết','2027-02-06':'Tết','2027-02-07':'Tết','2027-02-08':'Tết','2027-02-09':'Tết','2027-02-10':'Tết',
     '2027-04-16':'Nghỉ công ty','2027-04-17':'Nghỉ công ty','2027-04-18':'Nghỉ công ty',
@@ -24,14 +25,15 @@
     '2027-08-11':'山の日','2027-09-20':'敬老の日','2027-09-23':'秋分の日','2027-10-11':'スポーツの日','2027-11-03':'文化の日','2027-11-23':'勤労感謝の日'
   };
   // Ngày đặc biệt (dự kiến/ghi chú trong lịch công ty): hiện như sự kiện, không tô ô
+  // Màu theo chú thích: tím = ngày thành lập SNES/SESV, xanh lá = ngày thành lập SHARP
   var SPECIAL = {
-    '2026-03-12':'SNES (dự kiến)','2026-05-28':'Sharp 100% sở hữu','2026-09-15':'Sharp (dự kiến)',
-    '2027-03-12':'SESV (dự kiến)','2027-05-28':'Sharp 100% sở hữu','2027-09-15':'Sharp (dự kiến)'
+    '2026-03-12':{t:'Thành lập SNES',c:'#D9CCF0',k:'#5B3E96'},'2026-09-15':{t:'Thành lập SHARP',c:'#D4EDA0',k:'#4F7A12'},
+    '2027-03-12':{t:'Thành lập SESV',c:'#D9CCF0',k:'#5B3E96'},'2027-05-28':{t:'Sharp 100% sở hữu',c:'#D4EDA0',k:'#4F7A12'},'2027-09-15':{t:'Thành lập SHARP',c:'#D4EDA0',k:'#4F7A12'}
   };
   var DEFAULT_LAYERS = { co: true, lv: true, jp: false, lu: false, tr: true, ev: true };
   var COLOR = { co: '#FCDCDC', lv: '#E3E0E0', jp: '#D3EFDC' };
   var state = {
-    y: 2027, m: 1, sel: null, tab: 'leave', leaveType: 'paid', leavePart: 'full',
+    y: new Date().getFullYear(), m: new Date().getMonth(), sel: null, tab: 'leave', leaveType: 'paid', leavePart: 'full',
     layers: load(KEY, DEFAULT_LAYERS), data: load(DATA, { leaves: [], events: [], trips: [] })
   };
   function load(k, d) { try { return Object.assign({}, d, JSON.parse(localStorage.getItem(k)) || {}); } catch (e) { return d; } }
@@ -54,6 +56,7 @@
         var tiers = [], tag = '', cls = 'd' + (inM ? '' : ' o') + (isWE(dt) ? ' we' : '') + (state.sel === s ? ' sel' : '');
         if (s === ymd(new Date())) cls += ' today';
         if (state.layers.co && COMPANY[s]) tiers.push(COLOR.co);
+        if (SPECIAL[s]) tiers.push(SPECIAL[s].c);
         var lv = leaveOn(s);
         if (state.layers.lv && lv.length) {
           var l = lv[0];
@@ -66,7 +69,7 @@
         if (state.layers.ev) {
           var evs = state.data.events.filter(function (e) { return e.date === s; });
           if (evs.length) tag = '<div class="tag" style="color:#8A5A00">📌 ' + esc(evs[0].title) + '</div>';
-          else if (SPECIAL[s]) tag = '<div class="tag" style="color:#8A5A00">📌 ' + esc(SPECIAL[s]) + '</div>';
+          else if (SPECIAL[s]) tag = '<div class="tag" style="color:' + SPECIAL[s].k + '">' + esc(SPECIAL[s].t) + '</div>';
         }
         if (!tag && state.layers.co && COMPANY[s]) tag = '<div class="tag" style="color:#C62828">' + esc(COMPANY[s]) + '</div>';
         var tierHtml = tiers.length ? '<div class="tiers">' + tiers.map(function (b) { return '<i style="background:' + b + '"></i>'; }).join('') + '</div>' : '';
@@ -120,7 +123,7 @@
     oth += row('🏢', '#E5484D', 'Nghỉ công ty', String(co.length), co.map(function (k) { return '<div class="sr sub"><span></span><span>' + k.slice(8) + '/' + (state.m + 1) + ' · ' + COMPANY[k] + '</span><em></em></div>'; }));
     var evs = state.data.events.filter(function (e) { return e.date.slice(0, 7) === iso(state.y, state.m, 1).slice(0, 7); });
     var spec = Object.keys(SPECIAL).filter(function (k) { return k.slice(0, 7) === iso(state.y, state.m, 1).slice(0, 7); });
-    spec.forEach(function (k) { evs.push({ date: k, title: SPECIAL[k] }); });
+    spec.forEach(function (k) { evs.push({ date: k, title: SPECIAL[k].t }); });
     oth += row('📌', '#E0A100', 'Sự kiện', String(evs.length), evs.map(function (e) { return '<div class="sr sub"><span></span><span>' + e.date.slice(8) + '/' + (state.m + 1) + ' · ' + esc(e.title) + '</span><em></em></div>'; }));
     document.getElementById('otherRows').innerHTML = oth;
   }
