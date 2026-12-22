@@ -60,7 +60,8 @@
       view.querySelector('#emptyScan').onclick = function () { SH.scan.open(); };
       return;
     }
-    view.innerHTML = '<div class="ct-seg"><button data-m="az">' + T('Tên A–Z', 'Name A–Z', '名前順') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
+    view.innerHTML = '<label class="ct-imp">📥 ' + T('Nhận gói', 'Receive package', 'パックを受け取る') + '<input type="file" accept=".cardcal,application/json" hidden></label><div class="ct-seg"><button data-m="az">' + T('Tên A–Z', 'Name A–Z', '名前順') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
+    var inp = view.querySelector('.ct-imp input'); if (inp) inp.onchange = function () { if (inp.files && inp.files[0]) importPkg(inp.files[0]); inp.value = ''; };
     view.querySelectorAll('.ct-seg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.m === mode);
       b.onclick = function () { mode = b.dataset.m; render(view); };
@@ -247,9 +248,9 @@
     var files = {}, keys = [];
     list.forEach(function (c) { (c.images || []).forEach(function (k) { keys.push(k); }); });
     Promise.all(keys.map(function (k) {
-      return SH.cardFiles.get(k).then(function (b) { if (b) return blobB64(b).then(function (s) { files['img/' + k] = s; }); });
+      return SH.cardFiles.get(k).then(function (b) { if (b) return blobB64(b).then(function (s) { files[k] = s; }); });
     })).then(function () {
-      var contacts = list.map(function (c) { var o = clean(c); o.images = (o.images || []).map(function (k) { return 'img/' + k; }); return o; });
+      var contacts = list.map(function (c) { return clean(c); });
       return CardCalPkg.pack({ contacts: contacts }, files, null);
     }).then(function (text) {
       var name = 'SalesHub-' + list.length + '-lien-he.cardcal';
@@ -259,8 +260,8 @@
     }).catch(function (e) { SH.toast(e.message || String(e), 4000); });
   }
   // Chọn liên hệ cho chuyến đi (hoặc chỗ khác): trả về mảng id, hoặc null nếu hủy
-  SH.contacts = {
-    pick: function (opts) {
+  SH.contacts.pick = function (opts) {
+    return (function (opts) {
       opts = opts || {};
       return new Promise(function (resolve) {
         var pre = new Set(opts.selected || []), ov = document.createElement('div'); ov.className = 'ct-qrov';
@@ -279,6 +280,32 @@
         }
         document.body.appendChild(ov); draw();
       });
-    }
+    })(opts);
   };
+
+  /* ---------- Nhận gói .cardcal: thêm liên hệ (bỏ qua liên hệ đã có cùng mã) ---------- */
+  function b64Blob(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'image/jpeg' }); }
+  function importPkg(file) {
+    if (!window.CardCalPkg) return SH.toast(T('App chưa tải đủ, hãy tải lại trang', 'App not fully loaded, reload the page', '再読み込みしてください'));
+    file.text().then(function (text) {
+      return CardCalPkg.unpack(text, null).catch(function (e) {
+        if (!/mật khẩu/i.test(e.message || '')) throw e;
+        var pw = window.prompt(T('Gói có mật khẩu. Nhập mật khẩu:', 'This package is password protected:', 'パスワード:'));
+        if (!pw) throw e;
+        return CardCalPkg.unpack(text, pw);
+      });
+    }).then(function (r) {
+      var have = {}; SH.contactStore.all().forEach(function (c) { have[c.id] = 1; });
+      var list = ((r.data && r.data.contacts) || []).filter(function (c) { return c && c.id; });
+      var fresh = list.filter(function (c) { return !have[c.id]; });
+      var map = {}; Object.keys(r.files || {}).forEach(function (k) { if (k.indexOf('img/') === 0) map[k] = b64Blob(r.files[k]); });
+      return (Object.keys(map).length ? SH.cardFiles.put(map) : Promise.resolve()).then(function () {
+        var all = SH.contactStore.all();
+        fresh.forEach(function (c) { all.push(c); });
+        SH.jset('saleshub.contacts', all);
+        SH.toast(T('Đã nhận ' + fresh.length + ' liên hệ' + (list.length - fresh.length ? ', bỏ qua ' + (list.length - fresh.length) + ' đã có' : ''), 'Received ' + fresh.length + ' contact(s)', fresh.length + ' 件受け取り'), 4000);
+        refresh();
+      });
+    }).catch(function (e) { SH.toast(e.message || String(e), 5000); });
+  }
 })();
