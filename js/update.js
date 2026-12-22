@@ -15,6 +15,13 @@
     return 0;
   }
 
+  // Dòng phiên bản nhỏ ở cuối màn hình chính, luôn thấy app đang chạy bản nào
+  function setLine(text) {
+    if (typeof document === 'undefined') return;
+    var el = document.getElementById('verLine');
+    if (el) el.textContent = text;
+  }
+
   function isNewer(remote, local) { return compareVersions(remote, local) > 0; }
 
   async function fetchRemoteVersion(fetchFn) {
@@ -73,9 +80,14 @@
     if (typeof location !== 'undefined' && location.protocol === 'file:') return null;
     try {
       var remote = await fetchRemoteVersion(opts.fetch || fetch.bind(globalThis));
-      if (isNewer(remote, local)) { (opts.onNew || showBanner)(remote, applyUpdate); return remote; }
+      if (isNewer(remote, local)) {
+        setLine('Phiên bản ' + local + ' · có bản mới ' + remote);
+        (opts.onNew || showBanner)(remote, applyUpdate);
+        return remote;
+      }
+      setLine('Phiên bản ' + local + ' · mới nhất');
       return null;
-    } catch (e) { return null; /* mất mạng: thử lại lần sau */ }
+    } catch (e) { setLine('Phiên bản ' + local); return null; /* mất mạng: thử lại lần sau */ }
   }
 
   function start() {
