@@ -20,13 +20,11 @@ html{overscroll-behavior-y:none}
 body{font:400 15px/1.45 Inter,"Noto Sans JP",system-ui,sans-serif;color:var(--ink);background:#E9E4E4;display:flex;justify-content:center}
 .app{width:100%;max-width:430px;min-height:100vh;background:var(--bg);position:relative;overflow:hidden;display:flex;flex-direction:column;padding-bottom:calc(96px + max(8px,env(safe-area-inset-bottom,0px) - 12px))}
 /* header v4: gradient + two glass shapes as background only */
-.hero{position:relative;overflow:hidden;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 6px) 16px 14px;border-radius:0 0 26px 26px;background:radial-gradient(120% 140% at 15% 0%,#FF6F5A 0%,#E5281D 40%,#B5131A 75%,#8A0B12 100%);z-index:0}
+.hero{position:relative;overflow:hidden;color:#fff;margin-top:calc(-1 * env(safe-area-inset-top,0px));padding:calc(env(safe-area-inset-top,0px) + 6px) 16px 14px;border-radius:0 0 26px 26px;background:radial-gradient(120% 140% at 15% 0%,#FF6F5A 0%,#E5281D 40%,#B5131A 75%,#8A0B12 100%);z-index:0}
 .hero .bgp{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
 .hero .bgp i{position:absolute;right:-70px;top:-30px;width:250px;height:200px;border-radius:60px;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.04));transform:rotate(-18deg);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
 .hero .bgp i+i{right:60px;top:70px;width:170px;height:120px;border-radius:44px;transform:rotate(14deg);opacity:.7}
 .hero .in{position:relative;z-index:1}
-.hero:before{content:"";position:absolute;left:0;right:0;top:-120px;height:120px;background:#C8211A;z-index:0}
-html{background:#C8211A}
 .top{display:flex;align-items:center;gap:8px;min-height:54px}
 .t{flex:1;font-size:28px;font-weight:700;letter-spacing:-.3px;text-shadow:0 1px 8px rgba(90,0,0,.25)}
 .b{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(110,0,8,.28);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.28);border:0;color:#fff;cursor:pointer}
