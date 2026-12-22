@@ -294,9 +294,17 @@
       cellEl.querySelector('.sc-img').onclick = function () { corners(n); };
     });
     root.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { shots.splice(+b.dataset.del, 1); review(); }; });
-    root.querySelectorAll('[data-brk]').forEach(function (b) { b.onclick = function () { var sh = shots[+b.dataset.brk]; sh.brk = !sh.brk; review(); }; });
-    root.querySelectorAll('[data-rot]').forEach(function (b) { b.onclick = function () { var sh = shots[+b.dataset.rot]; sh.quarter = ((sh.quarter || 0) + 1) % 4; sh.flat = null; review(); }; });
-    root.querySelectorAll('[data-enh]').forEach(function (b) { b.onclick = function () { var sh = shots[+b.dataset.enh]; sh.enh = !sh.enh; sh.adj = sh.enh ? { c: 12, b: 8, s: 0 } : { c: 0, b: 0, s: 0 }; review(); }; });
+    /* Vẽ lại danh sách nhưng giữ nút vừa bấm đúng chỗ cũ trên màn hình (ảnh đổi chiều cao thì không bị trượt) */
+    function keepPos(sel, fn) {
+      var sc = root.querySelector('.sc-bd'), btn = root.querySelector(sel);
+      var st = sc ? sc.scrollTop : 0, top = btn ? btn.getBoundingClientRect().top : 0;
+      fn(); review();
+      var sc2 = root.querySelector('.sc-bd'), b2 = root.querySelector(sel);
+      if (sc2) { sc2.scrollTop = st; if (b2) sc2.scrollTop += b2.getBoundingClientRect().top - top; }
+    }
+    root.querySelectorAll('[data-brk]').forEach(function (b) { b.onclick = function () { keepPos('[data-brk="' + b.dataset.brk + '"]', function () { var sh = shots[+b.dataset.brk]; sh.brk = !sh.brk; }); }; });
+    root.querySelectorAll('[data-rot]').forEach(function (b) { b.onclick = function () { keepPos('[data-rot="' + b.dataset.rot + '"]', function () { var sh = shots[+b.dataset.rot]; sh.quarter = ((sh.quarter || 0) + 1) % 4; sh.flat = null; }); }; });
+    root.querySelectorAll('[data-enh]').forEach(function (b) { b.onclick = function () { keepPos('[data-enh="' + b.dataset.enh + '"]', function () { var sh = shots[+b.dataset.enh]; sh.enh = !sh.enh; sh.adj = sh.enh ? { c: 12, b: 8, s: 0 } : { c: 0, b: 0, s: 0 }; }); }; });
     root.querySelector('[data-a=more]').onclick = camera;
     root.querySelector('[data-a=read]').onclick = read;
   }
