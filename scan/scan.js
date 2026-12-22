@@ -306,9 +306,18 @@
   function corners(n) {
     var S = shots[n], src = S.src;
     var pts = (S.pts || defaultPts(src)).map(function (p) { return p.slice(); });
+    var IC = {
+      done: '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+      rot: '<svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></svg>',
+      full: '<svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="15.5" cy="8.5" r="1.5"/></svg>',
+      auto: '<svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V6a2 2 0 0 1 2-2h3"/><path d="M15 4h3a2 2 0 0 1 2 2v3"/><path d="M20 15v3a2 2 0 0 1-2 2h-3"/><path d="M9 20H6a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="2.2"/></svg>',
+      adj: '<svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h9M18 6h2"/><circle cx="15.5" cy="6" r="2"/><path d="M4 12h3M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h10M18 18h2"/><circle cx="16" cy="18" r="2"/></svg>'
+    };
+    var bt = function (a, label, pri) { return '<button class="sc-b' + (pri ? ' pri' : '') + '" data-a="' + a + '"><span class="sc-ic">' + IC[a] + '</span><span class="sc-lb">' + label + '</span></button>'; };
+    var foot = '<div class="sc-bar">' + bt('done', T('Duyệt', 'Done', '完了'), true) + bt('rot', T('Xoay', 'Rotate', '回転')) + bt('full', T('Ảnh gốc', 'Original', '原寸')) + bt('auto', T('Tự tìm góc', 'Auto', '自動')) + bt('adj', T('Chỉnh ảnh', 'Adjust', '調整')) + '</div>';
     page(T('Kéo 4 góc cho khớp thẻ', 'Drag the 4 corners', '四隅を合わせる'),
       '<div class="sc-stage"><canvas class="sc-src"></canvas><canvas class="sc-ovl"></canvas>' + [0, 1, 2, 3].map(function (m) { return '<i class="sc-h" data-n="' + m + '"></i>'; }).join('') + '<canvas class="sc-loupe" width="220" height="220" hidden></canvas></div>',
-      '<div class="sc-row"><button class="sc-ghost" data-a="rot">⟳ ' + T('Xoay', 'Rotate', '回転') + '</button><button class="sc-ghost" data-a="auto">✨ ' + T('Tự tìm góc', 'Auto', '自動') + '</button><button class="sc-ghost" data-a="full">⤢ ' + T('Cả ảnh', 'Full', '全体') + '</button></div><button class="btnp" data-a="ok">✓ ' + T('Tiếp: chỉnh màu', 'Next: colour', '次へ：色調整') + '</button>',
+      foot,
       review, 'dark');
     var stage = root.querySelector('.sc-stage'), cv = root.querySelector('.sc-src'), ov = root.querySelector('.sc-ovl'), hs = root.querySelectorAll('.sc-h'), loupe = root.querySelector('.sc-loupe');
     var SW = stage.clientWidth, SHh = stage.clientHeight, dpr = window.devicePixelRatio || 1;
@@ -357,11 +366,13 @@
       var p = pts.map(function (q) { return [src.height - q[1], q[0]]; });
       S.src = c; S.pts = [p[3], p[0], p[1], p[2]]; S.flat = null; S.userRot = true; corners(n);
     };
-    root.querySelector('[data-a=ok]').onclick = function () {
+    function commit(next) {
       var f = warp(src, pts);
       if (!f) return SH.toast(T('4 góc chưa hợp lệ, kéo lại giúp', 'Invalid corners, please adjust', '四隅を調整してください'));
-      S.pts = pts; S.auto = false; S.flat = finishFlat(S, f); adjust(n);
-    };
+      S.pts = pts; S.auto = false; S.flat = finishFlat(S, f); next();
+    }
+    root.querySelector('[data-a=done]').onclick = function () { commit(review); };
+    root.querySelector('[data-a=adj]').onclick = function () { commit(function () { adjust(n); }); };
   }
 
   /* Nắn phối cảnh: tìm ma trận đưa hình chữ nhật đích về tứ giác trên ảnh gốc rồi nội suy từng điểm */
