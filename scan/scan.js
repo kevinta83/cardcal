@@ -395,6 +395,28 @@
       'Return ONLY JSON: {"cards":[{"photos":[1,2],"card":' + FIELDS + '}]}. Every photo number must appear in exactly one card; photos[0] is the front. ' + RULES;
   }
   function str(v) { return typeof v === 'string' ? v.trim() : ''; }
+  // Mã quốc gia của danh thiếp theo địa chỉ: địa chỉ Nhật -> 81, địa chỉ Việt Nam -> 84
+  function countryOf(addrs) {
+    for (var i = 0; i < (addrs || []).length; i++) {
+      var a = addrs[i] || {}, s = [a.ja, a.en, a.vi].join(' ');
+      if (JA.test(a.ja || '') || /japan|日本|tokyo|osaka|kyoto|yokohama|nagoya|\b\S+[都道府県市区町村]\b/i.test(s)) return '81';
+      if (/vietnam|viet nam|việt nam|hanoi|ho chi minh|hồ chí minh|da nang|đà nẵng|hcm|tp\.?\s?hcm|quận|phường|tỉnh|thành phố|hà nội/i.test(s) || str(a.vi)) return '84';
+    }
+    return '';
+  }
+  // Số không có mã quốc gia lấy mã theo địa chỉ trên thẻ: bỏ số 0 đầu rồi thêm +81 hoặc +84
+  function applyPhones(c) {
+    var code = countryOf(c.addresses);
+    if (!code || !Array.isArray(c.phones)) return c;
+    c.phones = c.phones.map(function (p) {
+      var s = str(p);
+      if (!s || /^\+/.test(s)) return s;
+      if (/^00/.test(s)) return '+' + s.slice(2).trim();
+      if (!/\d/.test(s)) return s;
+      return '+' + code + ' ' + s.replace(/^\(?0\)?[\s.-]*/, '');
+    });
+    return c;
+  }
   function ml(v) { var o = {}; LG.forEach(function (l) { o[l] = str(v && v[l]); }); return o; }
   function blank() { return { name: ml(), title: ml(), company: ml(), addresses: [{ label: '', en: '', ja: '', vi: '' }], phones: [''], emails: [''], tax: '', website: '', note: '' }; }
   function normalize(r) {
@@ -404,7 +426,7 @@
     if (a.length) c.addresses = a;
     ['phones', 'emails'].forEach(function (k) { var l = (Array.isArray(r[k]) ? r[k] : []).map(str).filter(Boolean); if (l.length) c[k] = l; });
     c.tax = str(r.tax); c.website = str(r.website);
-    return c;
+    return applyPhones(c);
   }
   // Kết quả Gemini -> danh sách thẻ, mỗi thẻ kèm các ảnh của nó; ảnh nào AI bỏ sót thành thẻ riêng
   function groupCards(r, finals) {
@@ -513,7 +535,7 @@
     if (addr.length) {
       var a = { label: '', en: '', ja: '', vi: '' }; addr.forEach(function (x) { a[x.l] = a[x.l] ? a[x.l] + ' ' + x.s : x.s; }); c.addresses = [a];
     }
-    return c;
+    return applyPhones(c);
   }
 
   /* Nhiều thẻ: lần lượt xác nhận từng thẻ */
@@ -535,6 +557,7 @@
     function group(key, label) {
       return '<div class="sc-g"><h4>' + esc(label) + '</h4>' + LG.map(function (l) { return '<div class="sc-l"><i>' + l.toUpperCase() + '</i>' + inp(key + '.' + l, c[key][l], '—') + '</div>'; }).join('') + '</div>';
     }
+    applyPhones(c);
     if (!c.phones || !c.phones.length) c.phones = ['']; if (!c.emails || !c.emails.length) c.emails = [''];
     if (!c.addresses || !c.addresses.length) c.addresses = blank().addresses;
     var body = '<div class="sc-imgs"></div>' + group('name', T('Tên khách hàng', 'Name', '氏名')) + group('title', T('Chức danh', 'Title', '役職')) + group('company', T('Công ty', 'Company', '会社')) +
@@ -571,7 +594,7 @@
     c.phones = c.phones.map(function (s) { return s.trim(); }).filter(Boolean);
     c.emails = c.emails.map(function (s) { return s.trim(); }).filter(Boolean);
     c.addresses = c.addresses.filter(function (a) { return a.en || a.ja || a.vi; });
-    return c;
+    return applyPhones(c);
   }
   function any(o) { return LG.map(function (l) { return SH.norm(o && o[l]).replace(/\s+/g, ''); }).filter(Boolean); }
   function share(a, b) { return a.some(function (x) { return b.indexOf(x) >= 0; }); }
@@ -643,6 +666,6 @@
   SH.scan = {
     open: start,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(JSON.parse(JSON.stringify(c)), null, true); } },
-    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards }
+    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, applyPhones: applyPhones }
   };
 })();
