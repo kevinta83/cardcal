@@ -431,7 +431,7 @@
       adj: '<svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h9M18 6h2"/><circle cx="15.5" cy="6" r="2"/><path d="M4 12h3M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h10M18 18h2"/><circle cx="16" cy="18" r="2"/></svg>'
     };
     var bt = function (a, label, pri) { return '<button class="sc-b' + (pri ? ' pri' : '') + '" data-a="' + a + '"><span class="sc-ic">' + IC[a] + '</span><span class="sc-lb">' + label + '</span></button>'; };
-    var foot = '<div class="sc-bar">' + bt('done', T('Duyệt', 'Done', '完了'), true) + bt('rot', T('Xoay', 'Rotate', '回転')) + bt('full', T('Ảnh gốc', 'Original', '原寸')) + bt('auto', T('Tự tìm góc', 'Auto', '自動')) + bt('adj', T('Chỉnh ảnh', 'Adjust', '調整')) + '</div>';
+    var foot = '<div class="sc-bar">' + bt('done', T('Duyệt', 'Done', '完了'), true) + bt('adj', T('Chỉnh ảnh', 'Adjust', '調整')) + '</div>';
     page(T('Kéo 4 góc cho khớp thẻ', 'Drag the 4 corners', '四隅を合わせる'),
       '<div class="sc-stage"><canvas class="sc-src"></canvas><canvas class="sc-ovl"></canvas>' + [0, 1, 2, 3].map(function (m) { return '<i class="sc-h" data-n="' + m + '"></i>'; }).join('') + '<canvas class="sc-loupe" width="220" height="220" hidden></canvas></div>',
       foot,
@@ -472,17 +472,6 @@
         mv(e);
       });
     });
-    root.querySelector('[data-a=full]').onclick = function () { pts = [[0, 0], [src.width, 0], [src.width, src.height], [0, src.height]]; draw(); };
-    root.querySelector('[data-a=auto]').onclick = function () {
-      var p = detect(src); if (!p) return SH.toast(T('Chưa tìm thấy viền thẻ, anh/chị kéo tay giúp', 'Card edges not found, please drag the corners', '名刺の縁が見つかりません。手動で調整してください'));
-      pts = p; draw();
-    };
-    root.querySelector('[data-a=rot]').onclick = function () {
-      var c = document.createElement('canvas'); c.width = src.height; c.height = src.width;
-      var g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(src, 0, 0);
-      var p = pts.map(function (q) { return [src.height - q[1], q[0]]; });
-      S.src = c; S.pts = [p[3], p[0], p[1], p[2]]; S.flat = null; S.userRot = true; corners(n);
-    };
     function commit(next) {
       var f = warp(src, pts);
       if (!f) return SH.toast(T('4 góc chưa hợp lệ, kéo lại giúp', 'Invalid corners, please adjust', '四隅を調整してください'));

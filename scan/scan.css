@@ -96,7 +96,7 @@ textarea.sc-in{padding:10px}
 .sc-no{position:absolute;top:5px;left:5px;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:1px 7px;font:700 11px Inter,system-ui,sans-serif}
 .sc-auto{position:absolute;top:5px;right:5px;background:#1E9E5A;color:#fff;border-radius:999px;padding:2.6px 10.4px;font:700 14.3px Inter,system-ui,sans-serif;letter-spacing:.3px}
 .sc-auto.man{background:#8A7F7F}
-.sc-bar{display:flex;gap:6px;padding:4px 0 2px}
+.sc-bar{display:flex;gap:12px;padding:4px 0 2px}
 .sc-b{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;background:none;border:0;padding:0;cursor:pointer}
 .sc-ic{width:100%;height:52px;border-radius:16px;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 0 #d6d1d1}
 .sc-ic svg{width:24px;height:24px}
