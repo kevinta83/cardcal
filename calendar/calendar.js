@@ -43,7 +43,9 @@
   function isWE(dt) { var w = dt.getDay(); return w === 0 || w === 6; }
   function dayOf(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
   function ymd(dt) { return iso(dt.getFullYear(), dt.getMonth(), dt.getDate()); }
-  function inTrip(s) { return state.data.trips.find(function (t) { return s >= t.start && s <= t.end; }); }
+  // Chuyến công tác: lấy từ module Công tác (SalesHub.trips) nếu có, nếu không thì dùng kho tạm của Lịch
+  function allTrips() { var m = window.SalesHub && window.SalesHub.trips; return (m && m.list) ? m.list() : state.data.trips; }
+  function inTrip(s) { return allTrips().find(function (t) { return s >= t.start && s <= t.end; }); }
 
   function leaveOn(s) { return state.data.leaves.filter(function (l) { return l.date === s; }); }
 
@@ -89,7 +91,7 @@
   }
   function tripBar(w, off) {
     var out = '';
-    state.data.trips.forEach(function (t) {
+    allTrips().forEach(function (t) {
       var ws = ymd(new Date(state.y, state.m, 1 - off + w * 7)), we = ymd(new Date(state.y, state.m, 1 - off + w * 7 + 6));
       if (t.end < ws || t.start > we) return;
       var a = t.start > ws ? dayOf(t.start) : dayOf(ws), b = t.end < we ? dayOf(t.end) : dayOf(we);
@@ -179,6 +181,7 @@
     document.getElementById('formLeave').hidden = t !== 'leave';
     document.getElementById('formEvent').hidden = t !== 'event';
     document.getElementById('formTrip').hidden = t !== 'trip';
+    document.getElementById('save').hidden = t === 'trip';
   }
   function seg(id, key) {
     document.querySelectorAll('#' + id + ' span').forEach(function (el) {
@@ -200,7 +203,8 @@
     } else {
       var name = document.getElementById('trName').value.trim(), a = document.getElementById('trStart').value, b = document.getElementById('trEnd').value;
       if (!name || !a || !b || b < a) return alert('Nhập tên và khoảng ngày hợp lệ');
-      state.data.trips.push({ id: uid(), name: name, start: a, end: b });
+      var m = window.SalesHub && window.SalesHub.trips;
+      if (m && m.add) m.add({ name: name, start: a, end: b }); else state.data.trips.push({ id: uid(), name: name, start: a, end: b });
     }
     save(); closeDlg();
   }
@@ -212,6 +216,18 @@
     render();
   }
   function wire() {
+    var ft = document.getElementById('formTrip');
+    if (ft && !document.getElementById('tripManual')) {
+      var bx = document.createElement('div'); bx.className = 'trip-btns';
+      bx.innerHTML = '<button class="save" id="tripManual">Tạo chuyến thủ công</button><button class="save ghost" id="tripAI">📷 Tạo chuyến từ ảnh (AI)</button>';
+      ft.appendChild(bx);
+      document.getElementById('tripManual').onclick = function () { saveForm(); };
+      document.getElementById('tripAI').onclick = function () {
+        var m = window.SalesHub && window.SalesHub.trips;
+        closeDlg();
+        if (m && m.openCreate) m.openCreate(); else alert('Tạo chuyến từ ảnh sẽ có sau khi module Công tác được tải.');
+      };
+    }
     if (!document.getElementById('info')) {
       var inf = document.createElement('div'); inf.id = 'info'; inf.className = 'dlg'; inf.hidden = true;
       document.getElementById('calRoot').appendChild(inf);
@@ -238,5 +254,5 @@
   });
   grid.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
-  window.SalesHubCalendar = { mount: mount, state: state, save: save, render: render };
+  window.SalesHubCalendar = { mount: mount, state: state, save: save, render: render, openDlg: openDlg };
 })();
