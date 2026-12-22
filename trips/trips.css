@@ -176,6 +176,7 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 .tr-tile{border-radius:14px;padding:9px 7px;color:#fff;position:relative;overflow:hidden;min-width:0}
 .tr-tile.t1{background:linear-gradient(145deg,#FF7A6B,#C01D16)}.tr-tile.t2{background:linear-gradient(145deg,#5B8DE0,#1A448A)}
 .tr-tile.t3{background:linear-gradient(145deg,#2FB59A,#0F6A5E)}.tr-tile.t4{background:linear-gradient(145deg,#F2B04A,#B06A00)}
+.tr-tile[data-a]{cursor:pointer;transition:opacity .15s,transform .15s}.tr-tile.dim{opacity:.45}.tr-tile.sel{outline:2px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.18),0 6px 14px rgba(0,0,0,.22);transform:translateY(-1px)}
 .tr-tile .k{font-size:10.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tr-tile .v{font-size:19px;font-weight:800;margin-top:3px;letter-spacing:-.3px;white-space:nowrap}
 .tr-tile .v small{font-size:10px;font-weight:700;margin-left:2px}
@@ -192,3 +193,4 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 .tr-strip button.dis{opacity:.4}
 /* iOS zooms the page when a field under 16px is focused: keep every field at 16px on phones */
 @media (max-width:600px){input,select,textarea{font-size:16px!important}}
+.tr-ln{white-space:nowrap}.tr-lb>span:first-child{min-width:0}
