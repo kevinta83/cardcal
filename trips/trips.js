@@ -537,7 +537,16 @@
     window.SalesHub.trips = {
       list: function () { return S.trips.slice(); },
       items: function (id) { return itemsOf(id); },
-      openCreate: function () { var b = $('#tabs .tab[data-view=trips]'); if (b) b.click(); tripSheet(); }
+      openCreate: function () { var b = $('#tabs .tab[data-view=trips]'); if (b) b.click(); tripSheet(); },
+      add: function (o) {
+        o = o || {};
+        var n = String(o.name || '').trim(), a = o.start, b = o.end;
+        if (!n || !a || !b || b < a) return null;
+        var nt = { id: uid(), name: n, start: a, end: b };
+        S.trips.push(nt); save();
+        if (active) render();
+        return nt;
+      }
     };
     setInterval(function () { if (active && !sheetEl && R.trip && S.rt) render(); }, 60000);
     var on = $('#tabs .tab.on'); if ((on && on.dataset.view === 'trips') || DEMO) { var tb = $('#tabs .tab[data-view=trips]'); if (tb) tb.click(); }

@@ -190,3 +190,5 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 .tr-strip button{flex:0 0 74px;height:46px;scroll-snap-align:center;border-radius:12px;border:1.5px solid #E8E1E1;background:#fff;font:700 15px Inter,system-ui,sans-serif;color:var(--ink2);cursor:pointer}
 .tr-strip button.on{background:linear-gradient(180deg,#FF7A6B,#C01D16);color:#fff;border-color:transparent;box-shadow:0 6px 12px rgba(160,20,15,.3)}
 .tr-strip button.dis{opacity:.4}
+/* iOS zooms the page when a field under 16px is focused: keep every field at 16px on phones */
+@media (max-width:600px){input,select,textarea{font-size:16px!important}}
