@@ -164,11 +164,29 @@ input[type=password]{width:100%;height:40px;border:1px solid #E6DEDE;border-radi
 
   // ---- Gemini API key: lưu trên máy, không đưa vào gói dữ liệu ----
   function paintKey() { $('geminiState').textContent = (secrets.gemini ? '•••• ' + secrets.gemini.slice(-4) : 'Chưa nhập') + ' ›'; }
+  // Không kiểm tra định dạng tiền tố (AIza… hoặc AQ.…), chỉ cần không rỗng.
+  // Gọi thử API để báo đúng/sai. Key được gửi qua header, không ghi ra log.
+  async function testGeminiKey(key) {
+    var res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', {
+      headers: { 'x-goog-api-key': key }
+    });
+    if (res.ok) return { ok: true };
+    if (res.status === 400 || res.status === 401 || res.status === 403) return { ok: false, status: res.status };
+    return { ok: false, status: res.status, other: true };
+  }
   $('geminiRow').addEventListener('click', function () {
-    openSheet('Gemini API Key', '<input type="password" id="kIn" autocomplete="off" placeholder="AIza…"><p class="hint">Key chỉ lưu trên máy này và không nằm trong gói dữ liệu.</p>', function () {
+    openSheet('Gemini API Key', '<input type="password" id="kIn" autocomplete="off" placeholder="Dán key từ AI Studio"><p class="hint">Key chỉ lưu trên máy này và không nằm trong gói dữ liệu.</p>', async function () {
       var v = ($('kIn').value || '').trim();
       if (!v) { say(tr('keyEmpty'), true); return false; }
-      secrets.gemini = v; saveSecrets(); paintKey(); say(tr('saved'));
+      say('Đang kiểm tra key…');
+      try {
+        var r = await testGeminiKey(v);
+        if (r.ok) { secrets.gemini = v; saveSecrets(); paintKey(); say('Key hợp lệ, đã lưu'); return true; }
+        if (r.other) { say('Chưa kiểm tra được (mã ' + r.status + '), thử lại sau', true); return false; }
+        say('Key không hợp lệ hoặc chưa bật Gemini API (mã ' + r.status + ')', true); return false;
+      } catch (e) {
+        say('Không kết nối được để kiểm tra key, kiểm tra mạng rồi thử lại', true); return false;
+      }
     });
   });
 
