@@ -23,6 +23,11 @@
     '2027-04-29':'昭和の日','2027-05-03':'憲法記念日','2027-05-04':'みどりの日','2027-05-05':'こどもの日','2027-07-19':'海の日',
     '2027-08-11':'山の日','2027-09-20':'敬老の日','2027-09-23':'秋分の日','2027-10-11':'スポーツの日','2027-11-03':'文化の日','2027-11-23':'勤労感謝の日'
   };
+  // Ngày đặc biệt (dự kiến/ghi chú trong lịch công ty): hiện như sự kiện, không tô ô
+  var SPECIAL = {
+    '2026-03-12':'SNES (dự kiến)','2026-05-28':'Sharp 100% sở hữu','2026-09-15':'Sharp (dự kiến)',
+    '2027-03-12':'SESV (dự kiến)','2027-05-28':'Sharp 100% sở hữu','2027-09-15':'Sharp (dự kiến)'
+  };
   var DEFAULT_LAYERS = { co: true, lv: true, jp: false, lu: false, tr: true, ev: true };
   var COLOR = { co: '#FCDCDC', lv: '#E3E0E0', jp: '#D3EFDC' };
   var state = {
@@ -61,7 +66,9 @@
         if (state.layers.ev) {
           var evs = state.data.events.filter(function (e) { return e.date === s; });
           if (evs.length) tag = '<div class="tag" style="color:#8A5A00">📌 ' + esc(evs[0].title) + '</div>';
+          else if (SPECIAL[s]) tag = '<div class="tag" style="color:#8A5A00">📌 ' + esc(SPECIAL[s]) + '</div>';
         }
+        if (!tag && state.layers.co && COMPANY[s]) tag = '<div class="tag" style="color:#C62828">' + esc(COMPANY[s]) + '</div>';
         var tierHtml = tiers.length ? '<div class="tiers">' + tiers.map(function (b) { return '<i style="background:' + b + '"></i>'; }).join('') + '</div>' : '';
         cells += '<div class="' + cls + '" data-s="' + s + '">' + tierHtml + '<b>' + dt.getDate() + '</b>' + lu + tag + '</div>';
       }
@@ -112,6 +119,8 @@
     Object.keys(COMPANY).forEach(function (k) { if (k.slice(0, 7) === iso(state.y, state.m, 1).slice(0, 7)) co.push(k); });
     oth += row('🏢', '#E5484D', 'Nghỉ công ty', String(co.length), co.map(function (k) { return '<div class="sr sub"><span></span><span>' + k.slice(8) + '/' + (state.m + 1) + ' · ' + COMPANY[k] + '</span><em></em></div>'; }));
     var evs = state.data.events.filter(function (e) { return e.date.slice(0, 7) === iso(state.y, state.m, 1).slice(0, 7); });
+    var spec = Object.keys(SPECIAL).filter(function (k) { return k.slice(0, 7) === iso(state.y, state.m, 1).slice(0, 7); });
+    spec.forEach(function (k) { evs.push({ date: k, title: SPECIAL[k] }); });
     oth += row('📌', '#E0A100', 'Sự kiện', String(evs.length), evs.map(function (e) { return '<div class="sr sub"><span></span><span>' + e.date.slice(8) + '/' + (state.m + 1) + ' · ' + esc(e.title) + '</span><em></em></div>'; }));
     document.getElementById('otherRows').innerHTML = oth;
   }
