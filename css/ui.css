@@ -30,3 +30,23 @@
 .sth,.sx-h{color:#8A7F7F}
 /* hộp chọn trong lịch (Sự kiện / Công tác / Ngày nghỉ): mục đang chọn chữ tối */
 #calRoot .seg span.on{color:#C01D16}
+
+/* ===== Màn hình ngang trên điện thoại (22/12, Kevin: xoay iPhone thì app xoay theo) =====
+   Cột nội dung rộng hơn (tránh tai thỏ hai bên), thanh tab gọn, đầu trang thấp. */
+@media (orientation:landscape) and (max-height:520px){
+  :root{--lw:min(780px,calc(100vw - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px)))}
+  .app{max-width:var(--lw);padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  .tabbar{max-width:var(--lw);padding:4px 6px max(4px,calc(env(safe-area-inset-bottom,0px) - 10px));border-radius:18px 18px 0 0}
+  .tab{min-height:42px;gap:1px;font-size:11px}
+  .tab svg{width:22px;height:22px}
+  .camb{width:54px;height:54px;top:-8px}
+  .camb svg{width:26px;height:26px}
+  .hero{padding-bottom:8px;border-radius:0 0 20px 20px}
+  .top{min-height:38px}
+  .t{font-size:23px}
+  .g2{margin-top:4px}
+  .glass{padding:6px 12px}
+  .v{font-size:18px}
+  .sh-sheet,.tr-sh,.sx-sheet,.ct-qrsheet,#calRoot .dlg{max-width:min(600px,var(--lw));max-height:92vh}
+  .tr-fab{right:max(16px,calc(50% - var(--lw)/2 + 16px));bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+}
