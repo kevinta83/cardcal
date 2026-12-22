@@ -92,6 +92,7 @@ input[type=password]{width:100%;height:40px;border:1px solid #E6DEDE;border-radi
     <button class="btn" id="importGo">Khôi phục tất cả</button>
   </div>
 
+  <div class="hint" id="verLine" style="text-align:center;margin-top:18px"></div>
   <div class="msg" id="msg" role="status" aria-live="polite"></div>
 </main>
 
@@ -252,6 +253,7 @@ input[type=password]{width:100%;height:40px;border:1px solid #E6DEDE;border-radi
     } catch (e) { say(tr('fail') + e.message, true); }
   });
 
+  $('verLine').textContent = 'Phiên bản ' + (window.APP_VERSION || '?');
   paintKey(); paintPin(); paintLock(); markLang();
 })();
 </script>

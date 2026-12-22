@@ -25,16 +25,31 @@
     return j.version;
   }
 
-  // Bấm "Cập nhật": lấy bản mới của service worker (nếu có), rồi tải lại trang.
+  // Đăng ký service worker để luôn lấy bản mới từ máy chủ (không dùng cache cũ).
+  function registerSW() {
+    if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
+    navigator.serviceWorker.register('sw.js').catch(function () { /* không có SW thì vẫn chạy bình thường */ });
+  }
+
+  // Bấm "Cập nhật": yêu cầu SW mới kích hoạt, chờ nó nhận việc rồi tải lại trang.
   async function applyUpdate() {
+    var reloaded = false;
+    function reloadOnce() { if (reloaded) return; reloaded = true; location.reload(); }
     try {
       if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.addEventListener('controllerchange', reloadOnce);
         var reg = await navigator.serviceWorker.getRegistration();
-        if (reg) { await reg.update(); if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' }); }
+        if (reg) {
+          await reg.update();
+          if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
       }
-    } catch (e) { /* tiếp tục tải lại */ }
-    var u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36));
-    location.replace(u.toString());
+    } catch (e) { /* vẫn tải lại bên dưới */ }
+    // Không có SW đang chạy thì tải lại ngay, kèm tham số để bỏ qua cache HTML
+    setTimeout(function () {
+      var u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36));
+      location.replace(u.toString());
+    }, 1500);
   }
 
   function showBanner(remote, onUpdate) {
@@ -71,5 +86,5 @@
 
   var api = { compareVersions: compareVersions, isNewer: isNewer, check: check, applyUpdate: applyUpdate, fetchRemoteVersion: fetchRemoteVersion };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else { window.AppUpdate = api; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start(); }
+  else { window.AppUpdate = api; registerSW(); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start(); }
 })();
