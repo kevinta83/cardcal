@@ -1,0 +1,23 @@
+<!doctype html>
+<!-- Mở trong Safari từ app: dữ liệu liên hệ nằm sau dấu # nên không gửi lên máy chủ. Safari nhận file vCard sẽ hiện màn liên hệ điền sẵn. -->
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>SalesHub</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#F4F2F2;font-family:system-ui,-apple-system,sans-serif;color:#1A1212;text-align:center}
+main{width:100%;max-width:360px}h1{font-size:22px;margin:0 0 6px;overflow-wrap:anywhere}p{margin:0 0 22px;color:#6b5f5f;font-size:16px;overflow-wrap:anywhere}
+a{display:block;padding:16px;border-radius:14px;background:linear-gradient(#FF6B57,#DA251D 55%,#B31217);color:#fff;font-weight:700;font-size:17px;text-decoration:none;box-shadow:0 3px 0 #8f0f0b}
+</style></head><body><main><h1></h1><p></p><a hidden></a></main>
+<script>
+(function () {
+  var v = '', q = location.hash.slice(1), m = q.match(/^(vi|en|ja)\.([\w-]+)$/);
+  if (!m) return;
+  try { v = new TextDecoder().decode(Uint8Array.from(atob(m[2].replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0); })); } catch (e) { return; }
+  if (!/^BEGIN:VCARD/.test(v)) return;
+  history.replaceState(null, '', location.pathname); // không để thông tin khách lại trên thanh địa chỉ
+  function f(k) { var r = v.match(new RegExp('^' + k + ':(.*)$', 'm')); return r ? r[1].trim().replace(/\\([;,\\])/g, '$1') : ''; }
+  document.querySelector('h1').textContent = f('FN'); document.querySelector('p').textContent = f('ORG');
+  var u = URL.createObjectURL(new Blob([v], { type: 'text/vcard;charset=utf-8' })), a = document.querySelector('a');
+  a.href = u; a.hidden = false; a.textContent = { vi: 'Tạo liên hệ mới', en: 'Create new contact', ja: '新規連絡先を作成' }[m[1]];
+  if (/iP(hone|ad|od)/.test(navigator.userAgent) || navigator.maxTouchPoints > 1) setTimeout(function () { location.href = u; }, 150);
+})();
+</script></body></html>

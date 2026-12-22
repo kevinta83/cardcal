@@ -116,11 +116,24 @@
     L.push('END:VCARD');
     return L.join('\r\n');
   }
+  /* iPhone: Safari mở file vCard thành màn liên hệ điền sẵn, còn app trên màn hình chính thì không (tải file trong app có thể làm kẹt màn hình).
+   * Vì vậy app chuyển sang Safari, trang contacts/new.html, dữ liệu nằm sau dấu #. Nếu lần trước Safari không mở được thì dùng bảng chia sẻ. */
+  var iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1), noSafari = false;
+  function toSafari(c) {
+    var bin = ''; new TextEncoder().encode(vcard(c)).forEach(function (b) { bin += String.fromCharCode(b); });
+    var u = new URL('contacts/new.html', document.baseURI).href + '#' + SH.lang() + '.' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    var a = document.createElement('a'); a.href = navigator.standalone ? 'x-safari-' + u : u;
+    noSafari = true; // rời app được thì xóa cờ này
+    document.addEventListener('visibilitychange', function () { if (document.hidden) noSafari = false; }, { once: true });
+    document.body.appendChild(a); a.click(); a.remove();
+  }
   function toPhone(c) {
-    var name = dispName(c).replace(/[^\w\u00C0-\u024F\u3040-\u9fff]+/g, '_') + '.vcf';
+    if (iOS && !noSafari) return toSafari(c);
+    noSafari = false;
+    var name = dispName(c).normalize('NFC').replace(/[^\w\u00C0-\u024F\u1E00-\u1EFF\u3040-\u9fff]+/g, '_') + '.vcf';
     var file = new File([vcard(c)], name, { type: 'text/vcard' });
     var dl = function () { var u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); };
-    if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(function (e) { if (e.name !== 'AbortError') dl(); });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(function (e) { if (e.name !== 'AbortError' && !navigator.standalone) dl(); });
     else dl();
   }
 
