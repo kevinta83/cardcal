@@ -1,0 +1,158 @@
+/* SalesHub — tab Danh bạ: danh sách (A–Z hoặc theo công ty), chi tiết, sửa, tìm kiếm, lưu vào iPhone. */
+(function () {
+  'use strict';
+  var SH = window.SalesHub = window.SalesHub || {};
+  var esc = function (s) { return SH.esc(s); };
+  var T = function (vi, en, ja) { return SH.t('', vi, en, ja); };
+  var mode = 'az';
+  var LG = ['en', 'ja', 'vi'];
+
+  function first(o) { return o ? (o.en || o.vi || o.ja || '') : ''; }
+  function others(o) { var f = first(o); return LG.map(function (l) { return o && o[l]; }).filter(function (v) { return v && v !== f; }); }
+  function dispName(c) { return first(c.name) || first(c.company) || T('(Chưa có tên)', '(No name)', '(名前なし)'); }
+  SH.contactName = dispName;
+
+  // Cấp bậc theo chức danh: số càng nhỏ càng cao
+  function rank(c) {
+    var t = SH.norm([c.title && c.title.en, c.title && c.title.vi].join(' ')) + ' ' + ((c.title && c.title.ja) || '');
+    if (/chairman|president|ceo|chu tich|tong giam doc|会長|社長|代表/.test(t) && !/vice|pho |副/.test(t)) return 0;
+    if (/vice|pho tong|副社長|chief|c[fot]o\b|general director|専務|常務|取締役/.test(t)) return 1;
+    if (/director|general manager|giam doc|本部長|部長|所長|支店長|工場長/.test(t) && !/pho |deputy|副|次/.test(t)) return 2;
+    if (/deputy|pho giam|次長|副部長|副/.test(t)) return 3;
+    if (/manager|truong phong|quan ly|課長|マネージャー/.test(t)) return 4;
+    if (/leader|supervisor|senior|chief|truong nhom|係長|主任|主査/.test(t)) return 5;
+    return 6;
+  }
+
+  function thumb(c, el) {
+    if (!c.images || !c.images[0]) return;
+    SH.cardFiles.get(c.images[0]).then(function (b) {
+      if (!b) return;
+      var u = URL.createObjectURL(b), i = new Image();
+      i.onload = function () { URL.revokeObjectURL(u); }; i.src = u; i.alt = '';
+      el.textContent = ''; el.appendChild(i);
+    }).catch(function () { });
+  }
+  function row(c, sub) {
+    var b = document.createElement('button'); b.className = 'ct-row';
+    b.innerHTML = '<span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="ct-tx"><b>' + esc(dispName(c)) + '</b><small>' + esc(sub) + '</small></span>';
+    b.onclick = function () { detail(c.id); };
+    thumb(c, b.firstChild);
+    return b;
+  }
+  function head(t, n) { var d = document.createElement('div'); d.className = 'ct-h'; d.innerHTML = '<span>' + esc(t) + '</span>' + (n ? '<em>' + n + '</em>' : ''); return d; }
+
+  function render(view) {
+    var list = SH.contactStore.all();
+    if (!list.length) {
+      view.innerHTML = '<div class="empty"><b>' + T('Chưa có danh thiếp nào', 'No business cards yet', 'まだ名刺がありません') + '</b><p>' +
+        T('Bấm nút máy ảnh ở giữa thanh dưới để quét danh thiếp đầu tiên.', 'Tap the camera button to scan your first card.', '下の中央のカメラボタンで名刺をスキャンします。') +
+        '</p><button class="btnp" id="emptyScan">' + SH.t('scan') + '</button></div>';
+      view.querySelector('#emptyScan').onclick = function () { SH.scan.open(); };
+      return;
+    }
+    view.innerHTML = '<div class="ct-seg"><button data-m="az">' + T('Tên A–Z', 'Name A–Z', '名前順') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
+    view.querySelectorAll('.ct-seg button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.m === mode);
+      b.onclick = function () { mode = b.dataset.m; render(view); };
+    });
+    var cmp = function (a, b) { return a.localeCompare(b, 'vi'); };
+    if (mode === 'az') {
+      var last = '';
+      list.slice().sort(function (a, b) { return cmp(dispName(a), dispName(b)); }).forEach(function (c) {
+        var k = SH.norm(dispName(c)).charAt(0).toUpperCase();
+        if (k !== last) { view.appendChild(head(k)); last = k; }
+        view.appendChild(row(c, [first(c.company), first(c.title)].filter(Boolean).join(' · ')));
+      });
+    } else {
+      var g = {};
+      list.forEach(function (c) { var n = first(c.company) || T('Chưa rõ công ty', 'No company', '会社不明'); var k = SH.norm(n).replace(/[^a-z0-9\u3040-\u9fff]/g, ''); (g[k] = g[k] || { n: n, l: [] }).l.push(c); });
+      Object.keys(g).sort(function (a, b) { return cmp(g[a].n, g[b].n); }).forEach(function (k) {
+        view.appendChild(head(g[k].n, g[k].l.length));
+        g[k].l.sort(function (a, b) { return rank(a) - rank(b) || cmp(dispName(a), dispName(b)); }).forEach(function (c) {
+          view.appendChild(row(c, [first(c.title)].concat(others(c.name)).filter(Boolean).join(' · ')));
+        });
+      });
+    }
+  }
+
+  function copy(v) {
+    (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { SH.toast(T('Đã sao chép', 'Copied', 'コピーしました')); })
+      .catch(function () { SH.toast(T('Không sao chép được', 'Copy failed', 'コピーできません')); });
+  }
+  function field(label, value, extra) {
+    if (!value) return '';
+    return '<div class="ct-f"><div><small>' + esc(label) + '</small><div>' + esc(value) + '</div></div><span class="ct-acts">' + (extra || '') +
+      '<button class="ct-ic" data-copy="' + esc(value) + '" aria-label="Copy">⧉</button></span></div>';
+  }
+  function multi(label, o) {
+    var v = LG.filter(function (l) { return o && o[l]; }).map(function (l) { return '<div><i class="ct-lg">' + l.toUpperCase() + '</i>' + esc(o[l]) + '</div>'; }).join('');
+    return v ? '<div class="ct-f"><div><small>' + esc(label) + '</small>' + v + '</div></div>' : '';
+  }
+
+  function vEsc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([;,])/g, '\\$1'); }
+  function vcard(c) {
+    var n = dispName(c), L = ['BEGIN:VCARD', 'VERSION:3.0', 'N:;' + vEsc(n) + ';;;', 'FN:' + vEsc(n)];
+    if (first(c.company)) L.push('ORG:' + vEsc(first(c.company)));
+    if (first(c.title)) L.push('TITLE:' + vEsc(first(c.title)));
+    (c.phones || []).forEach(function (p, i) { L.push('TEL;TYPE=' + (i ? 'WORK' : 'CELL') + ':' + vEsc(p)); });
+    (c.emails || []).forEach(function (e) { L.push('EMAIL;TYPE=WORK:' + vEsc(e)); });
+    (c.addresses || []).forEach(function (a) { var v = first(a); if (v) L.push('ADR;TYPE=WORK:;;' + vEsc(v) + ';;;;'); });
+    if (c.website) L.push('URL:' + vEsc(c.website));
+    var extra = others(c.name).concat(others(c.company)).concat(others(c.title));
+    (c.addresses || []).forEach(function (a) { extra = extra.concat(others(a)); });
+    if (c.tax) extra.push('MST ' + c.tax);
+    if (extra.length) L.push('NOTE:' + vEsc(extra.join('\n')));   // ghi chú riêng KHÔNG đưa vào
+    L.push('END:VCARD');
+    return L.join('\r\n');
+  }
+  function toPhone(c) {
+    var name = dispName(c).replace(/[^\w\u00C0-\u024F\u3040-\u9fff]+/g, '_') + '.vcf';
+    var file = new File([vcard(c)], name, { type: 'text/vcard' });
+    var dl = function () { var u = URL.createObjectURL(file), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); };
+    if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file] }).catch(function (e) { if (e.name !== 'AbortError') dl(); });
+    else dl();
+  }
+
+  function detail(id) {
+    var c = SH.contactStore.byId(id); if (!c) return;
+    var h = '<h2>' + esc(dispName(c)) + '</h2><div class="ct-imgs"></div>' +
+      '<button class="btnp ct-wide" data-a="vcf">👤 ' + T('Lưu danh bạ iPhone', 'Save to iPhone Contacts', 'iPhoneの連絡先に保存') + '</button>' +
+      multi(T('Tên', 'Name', '氏名'), c.name) + multi(T('Chức danh', 'Title', '役職'), c.title) + multi(T('Công ty', 'Company', '会社'), c.company) +
+      (c.phones || []).map(function (p) { return field(T('Điện thoại', 'Phone', '電話'), p, '<a class="ct-ic" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞</a>'); }).join('') +
+      (c.emails || []).map(function (e) { return field('Email', e, '<a class="ct-ic" href="mailto:' + esc(e) + '">✉️</a>'); }).join('') +
+      (c.addresses || []).map(function (a) { return multi(a.label || T('Địa chỉ', 'Address', '住所'), a); }).join('') +
+      field(T('Mã số thuế', 'Tax code', '税番号'), c.tax) + field('Website', c.website) +
+      '<div class="ct-note"><b>📝 ' + T('Ghi chú riêng', 'Private note', 'メモ') + '</b><textarea id="ctNote" rows="4" placeholder="' + T('Gõ ghi chú…', 'Write a note…', 'メモを入力…') + '">' + esc(c.note || '') + '</textarea></div>' +
+      '<div class="ct-two"><button class="ct-ghost" data-a="edit">' + T('Sửa', 'Edit', '編集') + '</button><button class="ct-ghost" data-a="del">' + T('Xóa', 'Delete', '削除') + '</button></div>' +
+      '<button class="ct-ghost ct-wide" data-close>' + T('Đóng', 'Close', '閉じる') + '</button>';
+    var s = SH.sheet(h, { full: true, onClose: refresh });
+    var box = s.querySelector('.ct-imgs');
+    (c.images || []).forEach(function (k) {
+      var img = new Image(); img.alt = ''; box.appendChild(img);
+      SH.cardFiles.get(k).then(function (b) { if (b) img.src = URL.createObjectURL(b); });
+    });
+    s.querySelector('#ctNote').addEventListener('input', function (e) { var cur = SH.contactStore.byId(id); if (cur) { cur.note = e.target.value; SH.contactStore.save(cur); } });
+    s.addEventListener('click', function (e) {
+      var cp = e.target.closest('[data-copy]'); if (cp) return copy(cp.dataset.copy);
+      var a = e.target.closest('[data-a]'); if (!a) return;
+      if (a.dataset.a === 'vcf') toPhone(SH.contactStore.byId(id));
+      if (a.dataset.a === 'edit') { s.close(); SH.scan.edit(id); }
+      if (a.dataset.a === 'del') {
+        if (a.dataset.sure) { SH.contactStore.remove(id); s.close(); }
+        else { a.dataset.sure = '1'; a.textContent = T('Bấm lần nữa để xóa', 'Tap again to delete', 'もう一度押して削除'); }
+      }
+    });
+  }
+  function refresh() { if (SH.currentView && SH.currentView() === 'contacts') SH.show('contacts', { keepScroll: true }); }
+
+  SH.contacts = { render: render, open: detail };
+  SH.search = SH.search || {};
+  SH.search.contacts = function (q) {
+    return SH.contactStore.all().filter(function (c) {
+      var f = [c.note, c.tax, c.website].concat(c.phones || [], c.emails || []);
+      [c.name, c.company, c.title].concat(c.addresses || []).forEach(function (o) { if (o) LG.forEach(function (l) { f.push(o[l]); }); });
+      return SH.match(q, f);
+    }).map(function (c) { return { ic: '👤', title: dispName(c), sub: [first(c.company), first(c.title)].filter(Boolean).join(' · '), go: function () { detail(c.id); } }; });
+  };
+})();

@@ -161,10 +161,10 @@
     return new Promise(function (res) {
       var q = indexedDB.open(dbName); q.onerror = function () { res({}); };
       q.onsuccess = function () {
-        var db = q.result; if (!db.objectStoreNames.contains(store)) return res({});
+        var db = q.result; if (!db.objectStoreNames.contains(store)) { db.close(); return res({}); }
         var out = {}, tx = db.transaction(store), st = tx.objectStore(store), c = st.openCursor();
         c.onsuccess = function () { var cur = c.result; if (cur) { out[cur.key] = cur.value; cur.continue(); } };
-        tx.oncomplete = function () { res(out); }; tx.onerror = function () { res(out); };
+        tx.oncomplete = function () { db.close(); res(out); }; tx.onerror = function () { db.close(); res(out); };
       };
     });
   }
@@ -173,7 +173,11 @@
       var q = indexedDB.open(dbName, 1);
       q.onupgradeneeded = function () { if (!q.result.objectStoreNames.contains(store)) q.result.createObjectStore(store); };
       q.onerror = function () { res(); };
-      q.onsuccess = function () { var tx = q.result.transaction(store, 'readwrite'); Object.keys(map).forEach(function (k) { tx.objectStore(store).put(map[k], k); }); tx.oncomplete = res; tx.onerror = res; };
+      q.onsuccess = function () {
+        var db = q.result, done = function () { db.close(); res(); };
+        if (!db.objectStoreNames.contains(store)) return done();
+        var tx = db.transaction(store, 'readwrite'); Object.keys(map).forEach(function (k) { tx.objectStore(store).put(map[k], k); }); tx.oncomplete = done; tx.onerror = done;
+      };
     });
   }
   function blobB64(b) { return fileB64(b); }
@@ -197,6 +201,12 @@
         return ids.reduce(function (p, id) {
           return p.then(function () { if (blobs[id] instanceof Blob) return blobB64(blobs[id]).then(function (b) { files['trip/' + id] = { t: types[id] || blobs[id].type || '', d: b }; }); });
         }, Promise.resolve()).then(function () {
+          return idbAll('sh-cards', 'f').then(function (cards) {
+            return Object.keys(cards).reduce(function (p, id) {
+              return p.then(function () { if (cards[id] instanceof Blob) return blobB64(cards[id]).then(function (b) { files[id] = { t: cards[id].type || 'image/jpeg', d: b }; }); });
+            }, Promise.resolve());
+          });
+        }).then(function () {
           return { data: data, files: files, counts: { contacts: contacts.length, leaves: data.leaves.length, events: data.events.length, trips: data.trips.length, tripItems: data.tripItems.length, expenses: data.expenses.length, files: Object.keys(files).length } };
         });
       });
@@ -216,7 +226,12 @@
         var f = r.files[k]; if (k.indexOf('trip/') !== 0) return;
         map[k.slice(5)] = typeof f === 'string' ? b64Blob(f) : b64Blob(f.d, f.t);
       });
-      return idbPut('sh-trips', 'f', map);
+      var cards = {};
+      Object.keys(r.files || {}).forEach(function (k) {
+        var f = r.files[k]; if (k.indexOf('img/') !== 0) return;
+        cards[k] = typeof f === 'string' ? b64Blob(f, 'image/jpeg') : b64Blob(f.d, f.t);
+      });
+      return idbPut('sh-trips', 'f', map).then(function () { if (SH.cardFiles) return SH.cardFiles.put(cards); });
     }
   };
 })();
