@@ -68,14 +68,14 @@
     if (b) { b.querySelector('span').textContent = text; return; }
     b = document.createElement('div');
     b.id = 'updateBanner'; b.setAttribute('role', 'status');
-    b.style.cssText = 'position:fixed;left:12px;right:12px;top:calc(8px + env(safe-area-inset-top));max-width:406px;margin:0 auto;background:#1A1212;color:#fff;border-radius:14px;padding:10px 10px 10px 14px;display:flex;align-items:center;gap:10px;z-index:70;font:500 14.5px Inter,system-ui,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3)';
+    b.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);max-width:410px;margin:0 auto;background:#1A1212;color:#fff;border-radius:16px;padding:10px 10px 10px 14px;display:flex;align-items:center;gap:10px;z-index:70;font:500 15px Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)';
     var t = document.createElement('span'); t.style.flex = '1'; t.textContent = text;
     var btn = document.createElement('button');
     btn.textContent = 'Cập nhật';
-    btn.style.cssText = 'min-height:40px;border:0;border-radius:10px;background:#DA251D;color:#fff;font:700 14.5px Inter,system-ui,sans-serif;padding:0 16px';
+    btn.style.cssText = 'min-height:52px;min-width:116px;border:0;border-radius:14px;background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;font:800 16px Inter,system-ui,sans-serif;padding:0 18px;box-shadow:0 3px 0 #A8150F;flex:none';
     btn.addEventListener('click', function () { btn.disabled = true; btn.textContent = 'Đang tải…'; onUpdate(); });
     var x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', 'Để sau');
-    x.style.cssText = 'width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:14px';
+    x.style.cssText = 'width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:14px;flex:none';
     x.addEventListener('click', function () { b.remove(); });
     b.appendChild(t); b.appendChild(btn); b.appendChild(x); document.body.appendChild(b);
   }
