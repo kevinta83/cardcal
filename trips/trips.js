@@ -19,7 +19,7 @@
     exp: '<svg viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 13.5h.01"/></svg>',
     clip: '<svg viewBox="0 0 24 24"><path d="m21.4 11.6-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg>'
   };
-  var S, R = { trip: null, mode: 'sch', near: false, selDay: null, open: {}, flt: { co: true, me: true } };
+  var S, R = { trip: null, mode: 'sch', near: false, selDay: null, open: {}, flt: { co: true, me: true }, stat: { scope: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1, sort: 'desc' } };
   var view, saved = null, active = false, sheetEl = null, tagT = 0;
 
   /* ---------- helpers ---------- */
@@ -103,6 +103,7 @@
     if (!active) return;
     var t = R.trip && trip(R.trip);
     if (R.trip && !t) { R.trip = null; }
+    var fbtn = $('#trFilter'); if (fbtn) fbtn.style.display = t ? 'none' : '';
     $('#title').textContent = t ? 'Công tác' : 'Công tác';
     renderMode(t);
     view.innerHTML = '<div class="tr-wrap">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<button class="tr-fab" data-a="newtrip">＋ Công tác mới</button>');
@@ -117,15 +118,75 @@
       (live ? '<span class="tr-rt ' + (S.rt ? 'on' : '') + '" data-rt="1" role="switch" aria-checked="' + !!S.rt + '"></span>' : '') + '</button>' +
       '<button class="tr-mb ' + (R.mode === 'exp' ? 'on' : '') + '" data-m="exp">' + SVG.exp + '<div><b>Chi phí</b><span>' + esc(sumStr(ex)) + '</span></div></button>';
   }
+  function inScopeDay(d) {
+    var q = R.stat;
+    if (q.scope === 'all') return true;
+    if (q.scope === 'year') return d.slice(0, 4) === String(q.year);
+    return d.slice(0, 7) === String(q.year) + '-' + pad(q.month);
+  }
+  function inScopeTrip(t) { return days(t).some(inScopeDay); }
+  function scopeLabel() {
+    var q = R.stat;
+    if (q.scope === 'all') return 'Tất cả chuyến';
+    if (q.scope === 'year') return 'Năm ' + q.year;
+    return 'Tháng ' + pad(q.month) + '/' + q.year;
+  }
+  function vnd(list) { var v = 0; list.forEach(function (e) { if (e.cur === 'VND') v += +e.amount || 0; }); return v; }
+  function mv(v) { return (v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }); }
+  function statsHTML() {
+    var trips = S.trips.filter(inScopeTrip), now = today(), dayN = 0;
+    trips.forEach(function (t) { dayN += days(t).filter(inScopeDay).length; });
+    var exps = S.exps.filter(function (e) { return inScopeDay(e.date); });
+    var co = vnd(exps.filter(function (e) { return e.payer === 'co'; })), me = vnd(exps.filter(function (e) { return e.payer === 'me'; }));
+    var live = trips.filter(function (t) { return state(t) === 'live'; }).length, soon = trips.filter(function (t) { return state(t) === 'future'; }).length;
+    var tiles = '<div class="tr-stats">' +
+      '<div class="tr-tile t1"><div class="k">Chuyến</div><div class="v">' + trips.length + '</div><div class="s">' + live + ' đang diễn ra</div></div>' +
+      '<div class="tr-tile t2"><div class="k">Ngày công tác</div><div class="v">' + dayN + '</div><div class="s">' + soon + ' chuyến sắp tới</div></div>' +
+      '<div class="tr-tile t3"><div class="k">CP Công ty</div><div class="v">' + mv(co) + '<small>M.VNĐ</small></div><div class="s">' + exps.filter(function (e) { return e.payer === 'co'; }).length + ' khoản</div></div>' +
+      '<div class="tr-tile t4"><div class="k">CP Cá nhân</div><div class="v">' + mv(me) + '<small>M.VNĐ</small></div><div class="s">' + exps.filter(function (e) { return e.payer === 'me'; }).length + ' khoản</div></div>' +
+      '</div>';
+    var sorted = trips.slice().sort(function (x, y) { var d = x.start < y.start ? -1 : x.start > y.start ? 1 : 0; return R.stat.sort === 'desc' ? -d : d; });
+    var newest = trips.reduce(function (m, t) { return !m || t.start > m.start ? t : m; }, null);
+    var oldest = trips.reduce(function (m, t) { return !m || t.start < m.start ? t : m; }, null);
+    var head = '<div class="tr-lb"><span>' + esc(scopeLabel()) + ' · ' + trips.length + ' chuyến</span>' +
+      '<button class="tr-sortb" data-a="sort" aria-label="Đổi thứ tự" title="Đổi thứ tự"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button></div>';
+    if (!trips.length) return tiles + head + '<div class="tr-empty">Không có chuyến công tác trong kỳ này.</div>';
+    return tiles + head + '<div class="tr-card">' + sorted.map(function (t) {
+      var st = state(t), n = diff(t.start, t.end) + 1, ic = t === newest ? '🆕' : t === oldest && oldest !== newest ? '🕰️' : '✈️';
+      return '<button class="tr-trip" data-a="opentrip" data-id="' + t.id + '"><span class="tr-bdg ' + (ic === '🆕' ? 'new' : ic === '🕰️' ? 'old' : '') + '">' + ic + '</span><div><b>' + esc(t.name) + '</b><span class="s">' + dm(t.start) + ' – ' + dm(t.end) + ' · ' + n + ' ngày · ' + esc(sumStr(expsOf(t.id))) + '</span></div>' +
+        '<span class="tr-badge ' + (st === 'live' ? 'live' : '') + '">' + (st === 'live' ? 'Đang diễn ra' : st === 'future' ? 'Sắp tới' : 'Đã xong') + '</span></button>';
+    }).join('') + '</div>';
+  }
   function listHTML() {
     if (!S.trips.length) return '<div class="tr-empty">Chưa có chuyến công tác nào.<br>Nhấn “Công tác mới” để tạo.</div>';
-    var rank = { live: 0, future: 1, past: 2 };
-    var ts = S.trips.slice().sort(function (a, b) { var ra = rank[state(a)], rb = rank[state(b)]; return ra !== rb ? ra - rb : (ra === 2 ? (a.start < b.start ? 1 : -1) : (a.start < b.start ? -1 : 1)); });
-    return '<div class="tr-card">' + ts.map(function (t) {
-      var s = state(t), n = diff(t.start, t.end) + 1;
-      return '<button class="tr-trip" data-a="opentrip" data-id="' + t.id + '"><div><b>' + esc(t.name) + '</b><span class="s">' + dm(t.start) + ' – ' + dm(t.end) + ' · ' + n + ' ngày · ' + itemsOf(t.id).length + ' mục · ' + esc(sumStr(expsOf(t.id))) + '</span></div>' +
-        '<span class="tr-badge ' + (s === 'live' ? 'live' : '') + '">' + (s === 'live' ? 'Đang diễn ra' : s === 'future' ? 'Sắp tới' : 'Đã xong') + '</span></button>';
-    }).join('') + '</div>';
+    return statsHTML();
+  }
+  function openPicker() {
+    var cur = new Date().getFullYear(), ys = {}; ys[cur] = 1;
+    S.trips.forEach(function (t) { ys[+t.start.slice(0, 4)] = 1; ys[+t.end.slice(0, 4)] = 1; });
+    var years = Object.keys(ys).map(Number).sort(function (a, b) { return a - b; });
+    var q = JSON.parse(JSON.stringify(R.stat));
+    function draw() {
+      var s = sheet('<h2>Chọn thời gian thống kê</h2>' +
+        '<button class="tr-opt ' + (q.scope === 'all' ? 'pri' : '') + '" data-p="all" style="grid-template-columns:1fr;justify-items:center"><b>Tất cả chuyến</b></button>' +
+        '<div class="tr-lb" style="margin-top:14px">Năm · vuốt để chọn</div><div class="tr-strip">' + years.map(function (y) {
+          return '<button data-y="' + y + '" class="' + (q.scope !== 'all' && q.year === y ? 'on' : '') + '">' + y + '</button>';
+        }).join('') + '</div>' +
+        '<div class="tr-lb" style="margin-top:14px">Tháng trong năm ' + q.year + ' · vuốt để chọn</div><div class="tr-strip">' + [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) {
+          var has = S.trips.some(function (t) { return t.start.slice(0, 7) === q.year + '-' + pad(m) || t.end.slice(0, 7) === q.year + '-' + pad(m); });
+          return '<button data-mo="' + m + '" class="' + (q.scope === 'month' && q.month === m ? 'on' : '') + (has ? '' : ' dis') + '">T' + m + '</button>';
+        }).join('') + '</div>' +
+        '<div class="tr-save"><button class="tr-btn" id="pk-ok">Xem thống kê</button></div>');
+      s.addEventListener('click', function (ev) {
+        var b = ev.target.closest('button'); if (!b) return;
+        if (b.dataset.p) { q.scope = 'all'; draw(); }
+        else if (b.dataset.y) { q.scope = 'year'; q.year = +b.dataset.y; draw(); }
+        else if (b.dataset.mo) { q.scope = 'month'; q.month = +b.dataset.mo; draw(); }
+        else if (b.id === 'pk-ok') { R.stat = q; closeSheet(); render(); }
+      });
+      var sc = s.querySelectorAll('.tr-strip'); sc.forEach(function (el) { var on = el.querySelector('.on'); if (on) el.scrollLeft = on.offsetLeft - el.clientWidth / 2 + on.clientWidth / 2; });
+    }
+    draw();
   }
   function detailHTML(t) {
     var head = '<div class="tr-hd"><button class="tr-back" data-a="back">‹ Công tác</button><button class="tr-ln" data-a="iconedit">Sửa icon</button></div>' +
@@ -265,6 +326,7 @@
     else if (a === 'flt') { R.flt[el.dataset.p] = !R.flt[el.dataset.p]; if (!R.flt.co && !R.flt.me) R.flt = { co: true, me: true }; render(); }
     else if (a === 'more') { R.open[el.dataset.d] = !R.open[el.dataset.d]; render(); }
     else if (a === 'iconedit') iconSheet();
+    else if (a === 'sort') { R.stat.sort = R.stat.sort === 'desc' ? 'asc' : 'desc'; render(); }
   }
   function clampDate(d, t) { return d < t.start ? t.start : d > t.end ? t.end : d; }
 
@@ -444,6 +506,7 @@
     if (active) return;
     view = $('#view'); if (!view) return;
     active = true; saved = view.innerHTML; document.body.classList.add('view-trips');
+    if (!$('#trFilter')) { var fb = document.createElement('button'); fb.className = 'b'; fb.id = 'trFilter'; fb.setAttribute('aria-label', 'Lọc thời gian'); fb.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M9 15h6M12 13v4"/></svg>'; fb.onclick = openPicker; var first = $('.hero .top .b'); if (first) first.parentNode.insertBefore(fb, first); else $('.hero .top').appendChild(fb); }
     if (!$('#trMode')) { var m = document.createElement('div'); m.className = 'tr-mode'; m.id = 'trMode'; $('.hero .in').appendChild(m); m.addEventListener('click', onMode); }
     render();
   }
@@ -455,6 +518,7 @@
     if (!active) return; active = false; closeSheet();
     document.body.classList.remove('view-trips');
     var m = $('#trMode'); if (m) m.remove();
+    var fbn = $('#trFilter'); if (fbn) fbn.remove();
     if (view && view.querySelector('.tr-wrap') && saved != null) view.innerHTML = saved;
     saved = null;
   }
