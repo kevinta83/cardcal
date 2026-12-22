@@ -5,19 +5,19 @@
   var KEY = 'calLayers', DATA = 'calData';
   // Ngày nghỉ công ty (SNES 2026, SESV 2027). Chỉ là dữ liệu đã xác nhận từ lịch PDF; ngày "est." cần kiểm tra.
   var COMPANY = {
-    '2026-01-01':'Tết Dương lịch','2026-01-02':'Nghỉ công ty','2026-01-03':'Nghỉ công ty','2026-01-04':'Nghỉ công ty',
-    '2026-02-14':'Tết','2026-02-15':'Tết','2026-02-16':'Tết','2026-02-17':'Tết','2026-02-18':'Tết','2026-02-19':'Tết','2026-02-20':'Tết','2026-02-21':'Tết','2026-02-22':'Tết',
+    '2026-01-01':'Tết Dương lịch','2026-01-02':'Tết Dương lịch','2026-01-03':'Tết Dương lịch','2026-01-04':'Tết Dương lịch',
+    '2026-02-14':'Tết Nguyên đán','2026-02-15':'Tết Nguyên đán','2026-02-16':'Tết Nguyên đán','2026-02-17':'Tết Nguyên đán','2026-02-18':'Tết Nguyên đán','2026-02-19':'Tết Nguyên đán','2026-02-20':'Tết Nguyên đán','2026-02-21':'Tết Nguyên đán','2026-02-22':'Tết Nguyên đán',
     
     
     '2026-08-29':'Quốc khánh','2026-08-30':'Quốc khánh','2026-08-31':'Quốc khánh','2026-09-01':'Quốc khánh','2026-09-02':'Quốc khánh',
-    '2026-12-30':'Nghỉ công ty','2026-12-31':'Nghỉ công ty',
-    '2026-04-25':'Giỗ Tổ Hùng Vương','2026-04-26':'Giỗ Tổ Hùng Vương','2026-04-27':'Giỗ Tổ Hùng Vương','2026-04-30':'Giải phóng miền Nam','2026-05-01':'Quốc tế Lao động / Nghỉ bù','2026-05-02':'Quốc tế Lao động / Nghỉ bù','2026-05-03':'Quốc tế Lao động / Nghỉ bù','2026-05-04':'Quốc tế Lao động / Nghỉ bù','2026-05-05':'Quốc tế Lao động / Nghỉ bù','2026-05-06':'Quốc tế Lao động / Nghỉ bù','2026-11-21':'Ngày Di sản VN','2026-11-22':'Ngày Di sản VN','2026-11-23':'Ngày Di sản VN',
-    '2027-01-01':'Tết Dương lịch','2027-01-02':'Nghỉ công ty','2027-01-03':'Nghỉ công ty',
-    '2027-02-04':'Tết','2027-02-05':'Tết','2027-02-06':'Tết','2027-02-07':'Tết','2027-02-08':'Tết','2027-02-09':'Tết','2027-02-10':'Tết',
-    '2027-04-16':'Nghỉ công ty','2027-04-17':'Nghỉ công ty','2027-04-18':'Nghỉ công ty',
-    '2027-04-30':'Nghỉ công ty','2027-05-01':'Nghỉ công ty','2027-05-02':'Nghỉ công ty','2027-05-03':'Nghỉ công ty','2027-05-04':'Nghỉ công ty','2027-05-05':'Nghỉ công ty',
+    '2026-12-30':'Nghỉ cuối năm','2026-12-31':'Nghỉ cuối năm',
+    '2026-04-25':'Giỗ Tổ Hùng Vương','2026-04-26':'Giỗ Tổ Hùng Vương','2026-04-27':'Giỗ Tổ Hùng Vương','2026-04-30':'Giải phóng miền Nam & Quốc tế Lao động','2026-05-01':'Quốc tế Lao động','2026-05-02':'Quốc tế Lao động','2026-05-03':'Quốc tế Lao động','2026-05-04':'Nghỉ dưỡng (Refreshment)','2026-05-05':'Nghỉ dưỡng (Refreshment)','2026-05-06':'Nghỉ dưỡng (Refreshment)','2026-11-21':'Ngày Di sản văn hóa VN','2026-11-22':'Ngày Di sản văn hóa VN','2026-11-23':'Ngày Di sản văn hóa VN',
+    '2027-01-01':'Tết Dương lịch','2027-01-02':'Tết Dương lịch','2027-01-03':'Tết Dương lịch',
+    '2027-02-04':'Tết Nguyên đán','2027-02-05':'Tết Nguyên đán','2027-02-06':'Tết Nguyên đán','2027-02-07':'Tết Nguyên đán','2027-02-08':'Tết Nguyên đán','2027-02-09':'Tết Nguyên đán','2027-02-10':'Tết Nguyên đán',
+    '2027-04-16':'Giỗ Tổ Hùng Vương','2027-04-17':'Giỗ Tổ Hùng Vương','2027-04-18':'Giỗ Tổ Hùng Vương',
+    '2027-04-30':'Giải phóng miền Nam & Quốc tế Lao động','2027-05-01':'Quốc tế Lao động','2027-05-02':'Quốc tế Lao động','2027-05-03':'Quốc tế Lao động','2027-05-04':'Nghỉ dưỡng (Refreshment)','2027-05-05':'Nghỉ dưỡng (Refreshment)',
     '2027-09-02':'Quốc khánh','2027-09-03':'Quốc khánh','2027-09-04':'Quốc khánh','2027-09-05':'Quốc khánh',
-    '2027-09-23':'Nghỉ công ty','2027-11-24':'Nghỉ công ty','2027-12-30':'Nghỉ công ty','2027-12-31':'Nghỉ công ty'
+    '2027-09-23':'Ngày Thu phân (Autumnal Equinox)','2027-11-24':'Ngày Di sản văn hóa VN','2027-12-30':'Nghỉ cuối năm','2027-12-31':'Nghỉ cuối năm'
   };
   // Ngày lễ Nhật Bản (CẦN đối chiếu nguồn chính thức trước khi phát hành)
   var JP = {
@@ -135,6 +135,34 @@
   function fmt(n) { return String(n).replace('.', ','); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+
+  // ---- thông tin ngày (chạm) ----
+  var WD = ['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'];
+  function openInfo(s) {
+    var p = s.split('-'), dt = dayOf(s), L = LUNAR(dt.getDate(), dt.getMonth() + 1, dt.getFullYear());
+    var rows = [];
+    rows.push(['📅', WD[dt.getDay()] + ', ' + p[2] + '/' + p[1] + '/' + p[0] + (isWE(dt) ? ' · cuối tuần' : '')]);
+    rows.push(['☾', 'Âm lịch: ' + L.d + '/' + L.m + (L.leap ? ' (nhuận)' : '') + (L.d === 1 ? ' · mùng 1' : L.d === 15 ? ' · rằm' : '')]);
+    if (COMPANY[s]) rows.push(['🏢', 'Ngày nghỉ công ty: ' + COMPANY[s]]);
+    if (JP[s]) rows.push(['🇯🇵', 'Lễ Nhật: ' + JP[s]]);
+    if (SPECIAL[s]) rows.push(['📌', SPECIAL[s].t]);
+    leaveOn(s).forEach(function (l) {
+      rows.push(['🌿', 'Nghỉ ' + (l.type === 'paid' ? 'có phép' : 'không phép') + ' · ' + (l.part === 'full' ? 'cả ngày' : l.part === 'am' ? 'buổi sáng' : 'buổi chiều') + (l.note ? ' · ' + esc(l.note) : '')]);
+    });
+    state.data.events.filter(function (e) { return e.date === s; }).forEach(function (e) {
+      rows.push(['📌', esc(e.title) + (e.start ? ' · ' + e.start + '–' + e.end : '') + (e.loc ? ' · ' + esc(e.loc) : '')]);
+    });
+    var t = inTrip(s);
+    if (t) rows.push(['✈', 'Công tác: ' + esc(t.name)]);
+    if (rows.length === 2 && !t) rows.push(['·', 'Chưa có sự kiện nào. Nhấn giữ ngày để thêm.']);
+    var el = document.getElementById('info');
+    el.innerHTML = '<div class="grab"></div><h2>' + p[2] + '/' + p[1] + '/' + p[0] + '</h2>' +
+      rows.map(function (r) { return '<div class="ir"><span>' + r[0] + '</span><div>' + r[1] + '</div></div>'; }).join('') +
+      '<button class="save" id="infoAdd">＋ Thêm vào ngày này</button>';
+    document.getElementById('infoAdd').onclick = function () { el.hidden = true; openDlg(s); };
+    document.getElementById('ov').hidden = false; el.hidden = false;
+  }
+
   // ---- dialog ----
   function openDlg(s) {
     state.sel = s; var p = s.split('-');
@@ -143,7 +171,7 @@
     setTab('leave'); document.getElementById('ov').hidden = false; document.getElementById('dlg').hidden = false;
     render();
   }
-  function closeDlg() { document.getElementById('ov').hidden = true; document.getElementById('dlg').hidden = true; state.sel = null; render(); }
+  function closeDlg() { document.getElementById('ov').hidden = true; document.getElementById('dlg').hidden = true; var inf = document.getElementById('info'); if (inf) inf.hidden = true; state.sel = null; render(); }
   function setTab(t) {
     state.tab = t;
     document.querySelectorAll('#tabs span').forEach(function (el) { el.classList.toggle('on', el.dataset.tab === t); });
@@ -183,6 +211,10 @@
     render();
   }
   function wire() {
+    if (!document.getElementById('info')) {
+      var inf = document.createElement('div'); inf.id = 'info'; inf.className = 'dlg'; inf.hidden = true;
+      document.getElementById('calRoot').appendChild(inf);
+    }
   document.getElementById('prev').onclick = function () { state.m--; if (state.m < 0) { state.m = 11; state.y--; } render(); };
   document.getElementById('next').onclick = function () { state.m++; if (state.m > 11) { state.m = 0; state.y++; } render(); };
   document.getElementById('today').onclick = function () { var t = new Date(); state.y = t.getFullYear(); state.m = t.getMonth(); render(); };
@@ -192,8 +224,18 @@
   document.getElementById('tabs').addEventListener('click', function (e) { if (e.target.dataset.tab) setTab(e.target.dataset.tab); });
   seg('leaveType', 'leaveType'); seg('leavePart', 'leavePart');
   document.getElementById('grid').addEventListener('click', function (e) {
-    var d = e.target.closest('.d'); if (d) openDlg(d.dataset.s);
+    var d = e.target.closest('.d'); if (d && !longFired) openInfo(d.dataset.s);
   });
+  var grid = document.getElementById('grid'), pressTimer = null, longFired = false, pressCell = null;
+  grid.addEventListener('pointerdown', function (e) {
+    var d = e.target.closest('.d'); if (!d) return;
+    longFired = false; pressCell = d;
+    pressTimer = setTimeout(function () { longFired = true; openDlg(d.dataset.s); }, 500);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel', 'pointermove'].forEach(function (ev) {
+    grid.addEventListener(ev, function () { clearTimeout(pressTimer); });
+  });
+  grid.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
   window.SalesHubCalendar = { mount: mount, state: state, save: save, render: render };
 })();
