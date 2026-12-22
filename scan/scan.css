@@ -103,11 +103,11 @@ textarea.sc-in{padding:10px}
 .sc-b.pri .sc-ic{background:linear-gradient(180deg,#FF6B57,#DA251D);box-shadow:0 3px 0 #A8150F}
 .sc-lb{font-size:11px;font-weight:600;color:#fff;white-space:nowrap}
 
-/* Phương án H (mockup-14): nút xám nổi 3D, viền ghi mỏng, icon 39px (150%), xoay 90% */
-.sc-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
-.sc-t,.sc-t0{height:44px;border-radius:12px}
-.sc-t{display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;font-size:26px;line-height:1;color:#555;border:1px solid #CFC8C8;background:linear-gradient(180deg,#FBFBFB,#E2E2E2);box-shadow:0 3px 0 #B9B2B2,0 5px 8px rgba(0,0,0,.12);-webkit-tap-highlight-color:transparent;transition:transform .05s,box-shadow .05s}
-.sc-t:active{transform:translateY(2px);box-shadow:0 1px 0 #B9B2B2,0 2px 4px rgba(0,0,0,.12)}
+/* Phương án H (mockup-14): nút xám nổi 3D, viền ghi mỏng, 4 nút trên 1 hàng (bóp chiều ngang), icon giữ cỡ lớn, xoay 90% */
+.sc-tools{display:flex;gap:4px;margin-top:6px}
+.sc-t,.sc-t0{flex:1;min-width:0;height:40px;border-radius:11px}
+.sc-t{display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;font-size:22px;line-height:1;color:#555;border:1px solid #CFC8C8;background:linear-gradient(180deg,#FBFBFB,#E2E2E2);box-shadow:0 2px 0 #B9B2B2,0 4px 6px rgba(0,0,0,.12);-webkit-tap-highlight-color:transparent;transition:transform .05s,box-shadow .05s}
+.sc-t:active{transform:translateY(1px);box-shadow:0 1px 0 #B9B2B2,0 2px 3px rgba(0,0,0,.12)}
 .sc-t.on{background:linear-gradient(180deg,#FFE9E6,#F6CBC5);border-color:#DA251D}
-.sc-t svg{width:39px;height:39px;display:block}
-.sc-t.sc-rot svg{width:35.1px;height:35.1px}
+.sc-t svg{width:34px;height:34px;display:block;flex:none}
+.sc-t.sc-rot svg{width:30.6px;height:30.6px}
