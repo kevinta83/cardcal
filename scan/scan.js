@@ -561,10 +561,11 @@
 
   /* ---------- 6. đọc chữ: Gemini (tự thử lại khi quá tải), lỗi thì đọc bằng máy ---------- */
   function toBlob(c) { return new Promise(function (res) { c.toBlob(res, 'image/jpeg', .86); }); }
-  var FIELDS = '{"name":{"en":"","ja":"","vi":""},"title":{"en":"","ja":"","vi":""},"company":{"en":"","ja":"","vi":""},' +
+  var FIELDS = '{"name":{"en":"","ja":"","vi":""},"title":{"en":"","ja":"","vi":""},"cert":{"en":"","ja":"","vi":""},"company":{"en":"","ja":"","vi":""},' +
     '"addresses":[{"label":"","en":"","ja":"","vi":"","tel":""}],"phones":[""],"emails":[""],"tax":"","website":""}';
   var RULES = 'Rules: put each text exactly as printed into the field of its own language (Japanese into ja, Vietnamese with diacritics into vi, English or romanized into en). ' +
     'NEVER translate or transliterate; leave a language empty if it is not printed. One entry per distinct office in addresses, label = office name if printed (e.g. head office, Hanoi office). ' +
+    'title = ONLY the job position in the company (e.g. Director, Sales Manager, 取締役, 部長, Giám đốc). cert = professional licences, qualifications and academic degrees (e.g. First-Class Architect, 一級建築士, 技術士, PMP, MBA, Ph.D.); never put these in title, even when they are printed closer to the name than the position. ' +
     'In addresses, tel = the landline printed with that office; do not repeat it in phones. Mobile number first in phones; do not include fax. tax = tax code if printed. website = web address if printed.';
   // Ranh giới do người dùng đánh dấu: [1,2] [3] [4,5] nghĩa là ảnh 1-2 cùng thẻ, 3 thẻ riêng, 4-5 cùng thẻ
   function groupsHint() {
@@ -666,16 +667,37 @@
     return c;
   }
 
+  /* Chức danh và chứng chỉ là hai thứ khác nhau: "First-Class Architect 一級建築士" là chứng chỉ, "Director" mới là chức danh.
+     splitCert chuyển chứng chỉ, học vị ra khỏi title; dùng cho cả kết quả AI lẫn kết quả đọc trên máy. */
+  var LIC = /(?:(?:1st|2nd|first|second)[- ]?class\s+(?:(?:registered|licensed|qualified|kenchikushi)\s+)*(?:architect|kenchikushi|(?:[a-z]+\s+){0,3}engineer)(?:'s licen[sc]e)?|(?:構造設計|設備設計)?[一二12１２]級\s?建築士|木造建築士|[一二12１２]級\s?[\u3400-\u9fff]{1,8}施工管理技士|第[一二三]種\s?電気(?:主任技術者|工事士))/i;
+  var CERT = /^(?:(?:registered|licensed|certified|chartered|professional)\s+(?:professional\s+)?(?:architect|engineer|accountant|surveyor)s?|certified\s.+|p\.?\s?eng?\.?|pmp|mba|ph\.?\s?d\.?|cpa|cfa|acca|[mf]rics|leed\b.*|(?:b|m)\.?(?:sc|eng|arch)\.?|技術士.*|監理技術者|電気(?:主任技術者|工事士)|エネルギー管理士|宅地建物取引士|中小企業診断士|.{0,6}(?:博士|修士)(?:\s?[(（].*[)）])?|(?:chứng chỉ|thạc sĩ|tiến sĩ|kiến trúc sư hạng|kỹ sư hạng)(?:\s.*)?)$/i;
+  var PROF = /^(?:弁護士|税理士|公認会計士|弁理士|社会保険労務士|行政書士|司法書士)$/; // vừa là chứng chỉ vừa là nghề: chỉ tách khi thẻ còn chức danh khác
+  function splitCert(c) {
+    c.cert = ml(c.cert);
+    var P = {}, other = false;
+    LG.forEach(function (l) {
+      P[l] = str(c.title && c.title[l]).replace(new RegExp(LIC.source, 'gi'), ' / $& / ').split(/\s*[/／,、，・·|;\n]\s*/).filter(Boolean)
+        .map(function (v) { v = v.trim(); return { v: v, k: LIC.test(v) || CERT.test(v) ? 2 : PROF.test(v) ? 1 : 0 }; });
+      if (P[l].some(function (x) { return !x.k; })) other = true;
+    });
+    LG.forEach(function (l) {
+      var out = P[l].filter(function (x) { return x.k === 2 || (x.k === 1 && other); });
+      if (!out.length) return; // không có chứng chỉ: giữ nguyên chức danh như in trên thẻ
+      c.title[l] = P[l].filter(function (x) { return out.indexOf(x) < 0; }).map(function (x) { return x.v; }).join(', ');
+      out.forEach(function (x) { if (SH.norm(c.cert[l]).indexOf(SH.norm(x.v)) < 0) c.cert[l] = c.cert[l] ? c.cert[l] + ', ' + x.v : x.v; });
+    });
+    return c;
+  }
   function ml(v) { var o = {}; LG.forEach(function (l) { o[l] = str(v && v[l]); }); return o; }
-  function blank() { return { name: ml(), title: ml(), company: ml(), addresses: [{ label: '', en: '', ja: '', vi: '', tel: '' }], phones: [''], emails: [''], tax: '', website: '', note: '' }; }
+  function blank() { return { name: ml(), title: ml(), cert: ml(), company: ml(), addresses: [{ label: '', en: '', ja: '', vi: '', tel: '' }], phones: [''], emails: [''], tax: '', website: '', note: '' }; }
   function normalize(r) {
     r = r || {}; var c = blank();
-    c.name = ml(r.name); c.title = ml(r.title); c.company = ml(r.company);
+    c.name = ml(r.name); c.title = ml(r.title); c.cert = ml(r.cert); c.company = ml(r.company);
     var a = (Array.isArray(r.addresses) ? r.addresses : []).map(function (x) { var o = ml(x); o.label = str(x && x.label); o.tel = str(x && x.tel); return o; }).filter(function (x) { return x.en || x.ja || x.vi || x.tel; });
     if (a.length) c.addresses = a;
     ['phones', 'emails'].forEach(function (k) { var l = (Array.isArray(r[k]) ? r[k] : []).map(str).filter(Boolean); if (l.length) c[k] = l; });
     c.tax = str(r.tax); c.website = str(r.website);
-    return applyPhones(c);
+    return applyPhones(splitCert(c));
   }
   // Kết quả Gemini -> danh sách thẻ, mỗi thẻ kèm các ảnh của nó; ảnh nào AI bỏ sót thành thẻ riêng
   function groupCards(r, finals) {
@@ -944,7 +966,7 @@
         if (!cur || cur.closed || (/〒/.test(s) && cur.ja)) open('');
         add(s); return;
       }
-      if (TI.test(s) && s.length < 70) { titles.push(i); var h = halves(s); ['ja', 'lat'].forEach(function (k) { if (!h[k] || (k === 'lat' && !/[\p{L}]{3}/u.test(h[k]))) return; var g = k === 'ja' ? 'ja' : langOf(h[k]); c.title[g] = c.title[g] ? c.title[g] + ', ' + h[k] : h[k]; }); return; }
+      if ((TI.test(s) || LIC.test(s) || CERT.test(s) || PROF.test(s)) && s.length < 70) { titles.push(i); var h = halves(s); ['ja', 'lat'].forEach(function (k) { if (!h[k] || (k === 'lat' && !/[\p{L}]{3}/u.test(h[k]))) return; var g = k === 'ja' ? 'ja' : langOf(h[k]); c.title[g] = c.title[g] ? c.title[g] + ', ' + h[k] : h[k]; }); return; }
       left.push({ s: s, i: i });
     });
     // Tên người: 2-5 từ viết hoa chữ đầu; ưu tiên dòng sát chức danh, dòng in hoa, dòng khớp với email
@@ -971,7 +993,7 @@
     c.phones = mob.concat(land).filter(function (v, i, a) { return a.indexOf(v) === i; });
     if (!c.phones.length) c.phones = [''];
     if (!c.emails.length) c.emails = [''];
-    return applyPhones(c);
+    return applyPhones(splitCert(c));
   }
 
   /* Nhiều thẻ: lần lượt xác nhận từng thẻ */
@@ -993,7 +1015,7 @@
   function form(c, finals, existing) {
     if (fui.c !== c) fui = { c: c, open: {}, full: false, hi: 0, x: 0, y: 0, z: 1 };
     var full = fui.full, open = fui.open;
-    applyPhones(c);
+    applyPhones(c); c.cert = ml(c.cert);
     if (!c.emails || !c.emails.length) c.emails = [''];
     if (!c.phones || !c.phones.length) c.phones = [''];
     if (!c.addresses || !c.addresses.length) c.addresses = blank().addresses;
@@ -1014,7 +1036,7 @@
       var h = rows(key, obj);
       return h ? '<div class="sc-g"><h4>' + esc(title) + '</h4>' + h + '</div>' : '';
     }
-    var body = group('name', c.name, T('Tên khách hàng', 'Name', '氏名')) + group('title', c.title, T('Chức danh', 'Title', '役職')) + group('company', c.company, T('Công ty', 'Company', '会社'));
+    var body = group('name', c.name, T('Tên khách hàng', 'Name', '氏名')) + group('title', c.title, T('Chức danh', 'Title', '役職')) + group('cert', c.cert, T('Chứng chỉ', 'Qualification', '資格')) + group('company', c.company, T('Công ty', 'Company', '会社'));
     var adr = c.addresses.map(function (a, i) {
       var k = 'addresses.' + i, has = a.label || a.tel || LG.some(function (l) { return str(a[l]); });
       if (!has && !full) return '';
@@ -1197,7 +1219,7 @@
   // Cập nhật liên hệ cũ: trường mới ghi đè, trường để trống giữ dữ liệu cũ
   function merge(old, c) {
     var m = JSON.parse(JSON.stringify(old));
-    ['name', 'title', 'company'].forEach(function (k) { m[k] = m[k] || {}; LG.forEach(function (l) { if (c[k][l]) m[k][l] = c[k][l]; }); });
+    ['name', 'title', 'cert', 'company'].forEach(function (k) { m[k] = m[k] || {}; LG.forEach(function (l) { if (c[k] && c[k][l]) m[k][l] = c[k][l]; }); });
     ['phones', 'emails'].forEach(function (k) { m[k] = c[k].concat((old[k] || []).filter(function (v) { return c[k].indexOf(v) < 0; })); });
     m.addresses = c.addresses.concat((old.addresses || []).filter(function (a) { return !c.addresses.some(function (b) { return share(any(a), any(b)); }); }));
     ['tax', 'website'].forEach(function (k) { if (c[k]) m[k] = c[k]; });
@@ -1260,7 +1282,7 @@
 
   SH.scan = {
     open: start,
-    edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(JSON.parse(JSON.stringify(c)), null, true); } },
-    _test: { layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, groupsHint: groupsHint, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(splitCert(JSON.parse(JSON.stringify(c))), null, true); } },
+    _test: { splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, groupsHint: groupsHint, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();

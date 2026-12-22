@@ -127,7 +127,7 @@
     (c.emails || []).forEach(function (e) { L.push('EMAIL;TYPE=WORK:' + vEsc(e)); });
     (c.addresses || []).forEach(function (a) { var v = first(a); if (v) L.push('ADR;TYPE=WORK:;;' + vEsc(v) + ';;;;'); if (a.tel) L.push('TEL;TYPE=WORK,VOICE:' + vEsc(a.tel)); });
     if (c.website) L.push('URL:' + vEsc(c.website));
-    var extra = others(c.name).concat(others(c.company)).concat(others(c.title));
+    var extra = others(c.name).concat(others(c.company)).concat(others(c.title)).concat(LG.map(function (l) { return c.cert && c.cert[l]; }).filter(Boolean));
     (c.addresses || []).forEach(function (a) { extra = extra.concat(others(a)); });
     if (c.tax) extra.push('MST ' + c.tax);
     if (extra.length) L.push('NOTE:' + vEsc(extra.join('\n')));   // ghi chú riêng KHÔNG đưa vào
@@ -166,11 +166,11 @@
       BIN_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
     var h = '<div class="ct-top"><button type="button" class="ct-x" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + X_SVG + '</button></div><h2 class="ct-nm">' + esc(dispName(c)) + '</h2>' +
       '<div class="ct-card" data-a="zoom"></div>' +
-      '<div class="ct-row"><span class="ct-inf"><b>' + esc(first(c.company)) + '</b><small>' + esc([first(c.title)].concat(others(c.title)).filter(Boolean).join(' · ')) + '</small>' +
+      '<div class="ct-hd"><span class="ct-inf"><b>' + esc(first(c.company)) + '</b><small>' + esc([first(c.title)].concat(others(c.title)).filter(Boolean).join(' · ')) + '</small>' +
       (ph ? '<a href="tel:' + esc(ph.replace(/[^\d+]/g, '')) + '">📞 ' + esc(ph) + '</a>' : '') + '</span>' +
       '<button type="button" class="ct-ex" data-a="more" aria-label="' + T('Mở rộng', 'Expand', '展開') + '">' + DOWN_SVG + '</button></div>' +
       '<div class="ct-more" hidden>' +
-      multi(T('Tên', 'Name', '氏名'), c.name) + multi(T('Chức danh', 'Title', '役職'), c.title) + multi(T('Công ty', 'Company', '会社'), c.company) +
+      multi(T('Tên', 'Name', '氏名'), c.name) + multi(T('Chức danh', 'Title', '役職'), c.title) + multi(T('Chứng chỉ', 'Qualification', '資格'), c.cert || {}) + multi(T('Công ty', 'Company', '会社'), c.company) +
       (c.phones || []).map(function (p) { return field(T('Điện thoại', 'Phone', '電話'), p, '<a class="ct-ic" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞</a>'); }).join('') +
       (c.emails || []).map(function (e) { return field('Email', e, '<a class="ct-ic" href="mailto:' + esc(e) + '">✉️</a>'); }).join('') +
       (c.addresses || []).map(function (a) {
