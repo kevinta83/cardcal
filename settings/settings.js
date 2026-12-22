@@ -33,7 +33,7 @@
       <div class="sc">
         <label class="lbl" for="gk">Khóa Gemini (AI đọc chữ tiếng Nhật)</label>
         <input id="gk" class="inp" type="password" autocomplete="off" placeholder="Dán khóa vào đây" value="${esc(key)}">
-        <div class="row"><span class="hint" id="kStat">${key ? 'Đã lưu trên máy này' : 'Chưa có khóa'}</span><button class="pill" id="kSave">Lưu khóa</button></div>
+        <div class="row"><span class="hint" id="kStat">${key ? 'Đã lưu trên máy này' : 'Chưa có khóa'}</span><button class="pill" id="kSave"${key ? ' disabled' : ''}>${key ? 'Đã lưu' : 'Lưu khóa'}</button></div>
         <div class="hint">Khóa chỉ lưu trên điện thoại này, không gửi đi đâu ngoài Google.</div>
       </div>
     </section>`;
@@ -63,18 +63,26 @@
       }catch(e){ alert('Không tải được màn đăng nhập Google. Kiểm tra mạng rồi thử lại.'); }
     };
 
+    const kBtn=root.querySelector('#kSave');
+    const gkIn=root.querySelector('#gk');
+    let savedVal=localStorage.getItem(KEY_STORE)||'';
+    gkIn.addEventListener('input', ()=>{
+      const same=gkIn.value.replace(/[^\x21-\x7E]/g,'')===savedVal;
+      kBtn.disabled=same;
+      kBtn.textContent=same?'Đã lưu':'Lưu khóa';
+    });
     root.querySelector('#kSave').onclick = async ()=>{
       // Bỏ mọi khoảng trắng và ký tự ẩn khi dán (hay gặp khi copy từ trình duyệt)
       const v=root.querySelector('#gk').value.replace(/[^\x21-\x7E]/g,'');
       const stat=root.querySelector('#kStat');
-      if(!v){ localStorage.removeItem(KEY_STORE); stat.textContent='Đã xóa khóa'; return; }
+      if(!v){ localStorage.removeItem(KEY_STORE); savedVal=''; stat.textContent='Đã xóa khóa'; kBtn.disabled=false; kBtn.textContent='Lưu khóa'; return; }
       if(v.length<10){ stat.textContent='Khóa quá ngắn, anh kiểm tra lại đã copy đủ chưa'; return; }
       root.querySelector('#gk').value=v;
       stat.textContent='Đang kiểm tra khóa…';
       try{
         // Gọi thử một lần, khóa gửi qua header, không ghi ra log. Chấp nhận mọi dạng (AIza… hoặc AQ.…).
         const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1',{headers:{'x-goog-api-key':v}});
-        if(r.ok){ localStorage.setItem(KEY_STORE, v); stat.textContent='Khóa hợp lệ, đã lưu trên máy này ('+v.length+' ký tự)'; }
+        if(r.ok){ localStorage.setItem(KEY_STORE, v); stat.textContent='Khóa hợp lệ, đã lưu trên máy này ('+v.length+' ký tự)'; kBtn.disabled=true; kBtn.textContent='Đã lưu'; savedVal=v; }
         else if(r.status===400||r.status===401||r.status===403){ stat.textContent='Khóa không hợp lệ hoặc chưa bật Gemini API (mã '+r.status+')'; }
         else { stat.textContent='Chưa kiểm tra được (mã '+r.status+'), thử lại sau'; }
       }catch(e){
