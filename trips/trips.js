@@ -335,15 +335,18 @@
       '<div class="tr-f"><label>Tên chuyến</label><input class="tr-in" id="tn" placeholder="Khảo sát nhà máy A HN-HCM" value="' + esc(t ? t.name : '') + '"></div>' +
       '<div class="tr-f tr-2"><div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY ĐI</label><input class="tr-in" type="date" id="ts" value="' + (t ? t.start : today()) + '"></div>' +
       '<div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY VỀ</label><input class="tr-in" type="date" id="te" value="' + (t ? t.end : addD(today(), 2)) + '"></div></div>' +
-      '<div class="tr-save"><button class="tr-btn" id="tsv">' + (t ? 'Lưu' : 'Tạo chuyến') + '</button></div>' + (t ? '<button class="tr-del" id="tdl">Xoá chuyến này</button>' : ''));
-    $('#tsv', s).onclick = function () {
+      (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">Lưu</button></div><button class="tr-del" id="tdl">Xoá chuyến này</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tman" style="height:50px">Tạo chuyến thủ công</button><button class="tr-btn ghost" id="tai" style="height:50px">📷 Tạo chuyến từ ảnh (AI)</button></div>'));
+    function create(next) {
       var n = $('#tn', s).value.trim(), a = $('#ts', s).value, b = $('#te', s).value;
       if (!n) { toast('Nhập tên chuyến'); return; }
       if (!a || !b || b < a) { toast('Ngày về phải sau ngày đi'); return; }
       if (t) { t.name = n; t.start = a; t.end = b; save(); closeSheet(); render(); return; }
       var nt = { id: uid(), name: n, start: a, end: b }; S.trips.push(nt); save(); closeSheet();
-      R.trip = nt.id; R.mode = 'sch'; R.near = false; render(); chooseAdd(nt);
-    };
+      R.trip = nt.id; R.mode = 'sch'; R.near = false; render();
+      if (next === 'ai') itemSheet(nt, null, 'ai'); else if (next === 'man') itemSheet(nt, null);
+    }
+    if (t) $('#tsv', s).onclick = function () { create(); };
+    else { $('#tman', s).onclick = function () { create('man'); }; $('#tai', s).onclick = function () { create('ai'); }; }
     if (t) $('#tdl', s).onclick = function () {
       if (!confirm('Xoá chuyến này cùng lịch trình và chi phí?')) return;
       S.exps.filter(function (e) { return e.tripId === t.id; }).forEach(function (e) { (e.att || []).forEach(function (f) { fdel(f.id); }); });
