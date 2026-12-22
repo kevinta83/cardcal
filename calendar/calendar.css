@@ -74,3 +74,4 @@
 #calRoot .gck{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:14.5px;color:var(--ink2)}
 #calRoot .gck input{width:20px;height:20px;accent-color:var(--brand)}
 #calRoot{padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
+#calRoot #formLeave .fl:nth-of-type(2),#calRoot #formEvent .fl{grid-template-columns:1fr;gap:4px}#calRoot #formLeave .fl:nth-of-type(2) .inp,#calRoot #formEvent .fl .inp{margin-top:0}

@@ -117,6 +117,10 @@
     $('#hSearch').addEventListener('click', openSearch);
     $('#hLang').addEventListener('click', openLang);
     document.addEventListener('sh:lang', applyLang);
+    window.addEventListener('hashchange', function () {
+      var h = (location.hash || '').slice(1).split('/')[0], b = $('#tabs .tab[data-view="' + h + '"]');
+      if (b && h !== cur) b.click();
+    });
     applyLang();
   }
   // Chạy sau khi mọi module đã nạp (các module đăng ký SH.calendar, SH.search…)
