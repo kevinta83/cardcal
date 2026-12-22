@@ -48,6 +48,8 @@ html{background:#C8211A}
 </style>
 <link rel="stylesheet" href="trips/trips.css">
 <link rel="stylesheet" href="settings/settings.css">
+<link rel="stylesheet" href="calendar/calendar.css">
+<style>#view[hidden],#calHost[hidden]{display:none!important}</style>
 </head>
 <body>
 <div class="app">
@@ -72,6 +74,7 @@ html{background:#C8211A}
     <div class="it">Lê Thị Bình · XYZ Energy JSC</div>
     <div class="spacer"></div>
   </main>
+  <div id="calHost" hidden></div>
 
   <nav class="tabbar" id="tabs">
     <button class="tab on" data-view="contacts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.7-2 3-2s2.5.5 3 2M14 10h4M14 13h3"/></svg>Danh bạ</button>
@@ -88,9 +91,15 @@ document.querySelectorAll('#tabs .tab').forEach(b=>b.addEventListener('click',()
   document.querySelectorAll('#tabs .tab').forEach(x=>x.classList.remove('on'));
   b.classList.add('on');
   document.getElementById('title').textContent=titles[b.dataset.view]||'';
+  const isCal=b.dataset.view==='calendar';
+  document.getElementById('view').hidden=isCal;
+  document.getElementById('calHost').hidden=!isCal;
+  if(isCal && window.SalesHubCalendar){ window.SalesHubCalendar.mount(document.getElementById('calHost')); }
   if(b.dataset.view==='more' && window.renderSettings){ window.renderSettings(document.getElementById('view')); }
 }));
 </script>
+<script src="calendar/lunar.js"></script>
+<script src="calendar/calendar.js"></script>
 <script src="settings/settings.js"></script>
 <script src="trips/trips.js" defer></script>
 </body>

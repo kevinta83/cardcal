@@ -1,6 +1,7 @@
 // SalesHub / CardCal — tab Lịch (bản đầu: dữ liệu lưu trên máy, chưa nối Google Sheets)
 (function () {
   'use strict';
+  var MARKUP = "<div id=\"calRoot\"><div class=\"main\">\n    <div class=\"fbar\">\n      <button class=\"fbtn\" id=\"prev\">‹</button>\n      <span class=\"fbtn mid\" id=\"monthLabel\"></span>\n      <button class=\"fbtn\" id=\"next\">›</button>\n      <button class=\"fbtn\" id=\"today\" style=\"margin-left:auto\">Hôm nay</button>\n      <button class=\"fbtn on\" id=\"fab\" style=\"margin-left:8px\">+ Thêm</button>\n    </div>\n    <div class=\"cal\">\n      <div class=\"dow\"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>\n      <div id=\"grid\"></div>\n    </div>\n    <section class=\"st\">\n      <div class=\"sth\"><b>Thiếu chấm công</b><em id=\"missingTotal\"></em></div>\n      <div id=\"missingRows\"></div>\n      <div class=\"note\">Chỉ tính ngày làm việc, đã trừ T7, CN và ngày nghỉ công ty.</div>\n    </section>\n    <section class=\"st\" style=\"margin-top:10px\">\n      <div class=\"sth\"><b>Khác</b></div>\n      <div id=\"otherRows\"></div>\n      <div class=\"note\">Không tính vào Thiếu chấm công.</div>\n    </section>\n  </div><div class=\"ov\" id=\"ov\" hidden></div>\n<div class=\"dlg\" id=\"dlg\" hidden>\n  <div class=\"grab\"></div>\n  <h2 id=\"dlgTitle\"></h2>\n  <div class=\"seg\" id=\"tabs\">\n    <span data-tab=\"event\">Sự kiện</span><span data-tab=\"trip\">Công tác</span><span data-tab=\"leave\" class=\"on\">Ngày nghỉ</span>\n  </div>\n  <div id=\"formLeave\">\n    <div class=\"fl\"><label>Loại</label>\n      <div class=\"seg sm\" id=\"leaveType\"><span data-v=\"paid\" class=\"on\">Có phép</span><span data-v=\"unpaid\">Không phép</span></div></div>\n    <div class=\"fl\"><label>Thời gian</label>\n      <div class=\"seg sm\" id=\"leavePart\"><span data-v=\"full\" class=\"on\">Cả ngày</span><span data-v=\"am\">Sáng</span><span data-v=\"pm\">Chiều</span></div></div>\n    <textarea class=\"inp nt\" id=\"leaveNote\" placeholder=\"Ghi chú (lý do, người duyệt...)\"></textarea>\n  </div>\n  <div id=\"formEvent\" hidden>\n    <input class=\"inp\" id=\"evTitle\" placeholder=\"Tên sự kiện\">\n    <div class=\"fl\"><label>Ngày</label><input type=\"date\" class=\"inp\" id=\"evDate\"></div>\n    <div class=\"fl\"><label>Giờ</label><div class=\"row2\"><input type=\"time\" class=\"inp\" id=\"evStart\" value=\"09:00\"><input type=\"time\" class=\"inp\" id=\"evEnd\" value=\"10:00\"></div></div>\n    <input class=\"inp\" id=\"evLoc\" placeholder=\"Địa điểm\">\n  </div>\n  <div id=\"formTrip\" hidden>\n    <p class=\"hint-txt\">Tạo chuyến công tác nhập tay. Mục Lịch trình và Chi phí sẽ nằm ở tab Công tác.</p>\n    <div class=\"fl\"><label>Tên</label><input class=\"inp\" id=\"trName\" placeholder=\"Khảo sát nhà máy A HN-HCM\"></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"trStart\"><input type=\"date\" class=\"inp\" id=\"trEnd\"></div></div>\n  </div>\n  <button class=\"save\" id=\"save\">✓ LƯU</button>\n</div>\n\n</div>";
   var KEY = 'calLayers', DATA = 'calData';
   // Ngày nghỉ công ty (SNES 2026, SESV 2027). Chỉ là dữ liệu đã xác nhận từ lịch PDF; ngày "est." cần kiểm tra.
   var COMPANY = {
@@ -175,11 +176,17 @@
     save(); closeDlg();
   }
 
-  // ---- wiring ----
+  var wired = false;
+  function mount(host) {
+    if (!host.querySelector("#calRoot")) host.innerHTML = MARKUP;
+    if (!wired) { wire(); wired = true; }
+    render();
+  }
+  function wire() {
   document.getElementById('prev').onclick = function () { state.m--; if (state.m < 0) { state.m = 11; state.y--; } render(); };
   document.getElementById('next').onclick = function () { state.m++; if (state.m > 11) { state.m = 0; state.y++; } render(); };
   document.getElementById('today').onclick = function () { var t = new Date(); state.y = t.getFullYear(); state.m = t.getMonth(); render(); };
-  document.getElementById('fab').onclick = function () { openDlg(ymd(new Date())); };
+  var fab = document.getElementById('fab'); if (fab) fab.onclick = function () { openDlg(ymd(new Date())); };
   document.getElementById('ov').onclick = closeDlg;
   document.getElementById('save').onclick = saveForm;
   document.getElementById('tabs').addEventListener('click', function (e) { if (e.target.dataset.tab) setTab(e.target.dataset.tab); });
@@ -187,6 +194,6 @@
   document.getElementById('grid').addEventListener('click', function (e) {
     var d = e.target.closest('.d'); if (d) openDlg(d.dataset.s);
   });
-  render();
-  window.SalesHubCalendar = { state: state, save: save, render: render };
+  }
+  window.SalesHubCalendar = { mount: mount, state: state, save: save, render: render };
 })();
