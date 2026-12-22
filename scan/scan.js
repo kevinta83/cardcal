@@ -16,7 +16,8 @@
   function close() { stopCam(); if (root) { root.remove(); root = null; } shots = []; queue = null; prefilled = false; document.body.style.overflow = ''; }
   function page(title, body, foot, back, cls) {
     if (!root) { root = el('<div class="sc-ov"></div>'); document.body.appendChild(root);
-      ['selectstart', 'contextmenu'].forEach(function (k) { root.addEventListener(k, function (e) { if (!/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) e.preventDefault(); }); }); // giữ ngón tay trên màn: không bôi đen/hiện menu Copy của iOS document.body.style.overflow = 'hidden'; }
+      ['selectstart', 'contextmenu'].forEach(function (k) { root.addEventListener(k, function (e) { if (!/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) e.preventDefault(); }); }); // giữ ngón tay trên màn: không bôi đen/hiện menu Copy của iOS
+      document.body.style.overflow = 'hidden'; }
     root.className = 'sc-ov' + (cls ? ' ' + cls : '');
     root.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + (back ? '‹' : '✕') + '</button><b>' + esc(title) + '</b><span></span></div><div class="sc-bd">' + body + '</div>' + (foot ? '<div class="sc-ft">' + foot + '</div>' : '');
     root.querySelector('.sc-x').onclick = back || close;
