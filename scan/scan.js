@@ -265,7 +265,8 @@
   // Các nhóm ảnh theo ranh giới người dùng đánh dấu: [[0,1],[2],[3,4]]
   function shotGroups() {
     var out = [], cur = [];
-    shots.forEach(function (sh, i) { cur.push(i); if (sh.brk || i === shots.length - 1) { out.push(cur); cur = []; } });
+    shots.forEach(function (sh, i) { if (sh.brk && cur.length) { out.push(cur); cur = []; } cur.push(i); });
+    if (cur.length) out.push(cur);
     return out;
   }
   var suppressClick = false;
@@ -274,12 +275,11 @@
     var groups = shotGroups(), tg = groups[t];
     if (!tg || tg.indexOf(x) >= 0) return review();
     var L = Math.max.apply(null, tg), sh = shots[x];
-    if (x > 0 && sh.brk) shots[x - 1].brk = true;   // ảnh trước thành cuối thẻ cũ
-    var tEnd = shots[L].brk;
+    // ảnh đang đứng đầu thẻ: ảnh sau nó thành đầu thẻ mới
+    if (sh.brk && x + 1 < shots.length) shots[x + 1].brk = true;
     shots.splice(x, 1);
     var L2 = L > x ? L - 1 : L;
-    shots[L2].brk = false;                           // thẻ đích kéo dài thêm ảnh mới
-    sh.brk = !!tEnd;
+    sh.brk = false;                                  // ảnh được kéo nối vào cuối thẻ đích
     shots.splice(L2 + 1, 0, sh);
     review();
   }
@@ -533,7 +533,8 @@
   // Ranh giới do người dùng đánh dấu: [1,2] [3] [4,5] nghĩa là ảnh 1-2 cùng thẻ, 3 thẻ riêng, 4-5 cùng thẻ
   function groupsHint() {
     var out = [], cur = [];
-    shots.forEach(function (sh, i) { cur.push(i + 1); if (sh.brk || i === shots.length - 1) { out.push(cur); cur = []; } });
+    shots.forEach(function (sh, i) { if (sh.brk && cur.length) { out.push(cur); cur = []; } cur.push(i + 1); });
+    if (cur.length) out.push(cur);
     return out.length > 1 ? out.map(function (g) { return '[' + g.join(',') + ']'; }).join(' ') : '';
   }
   function prompt(n, hint) {
