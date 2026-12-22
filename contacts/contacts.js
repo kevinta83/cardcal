@@ -24,6 +24,24 @@
     return 6;
   }
 
+  // Ảnh thẻ to ở đầu màn chi tiết (ảnh đầu tiên); chạm để xem tất cả ảnh
+  function bigCard(c, el) {
+    if (!c.images || !c.images[0]) { el.hidden = true; return; }
+    SH.cardFiles.get(c.images[0]).then(function (b) {
+      if (!b) { el.hidden = true; return; }
+      var u = URL.createObjectURL(b), i = new Image();
+      i.onload = function () { URL.revokeObjectURL(u); }; i.src = u; i.alt = '';
+      el.appendChild(i);
+    }).catch(function () { el.hidden = true; });
+  }
+  function zoomImgs(c) {
+    if (!c.images || !c.images.length) return;
+    var s = SH.sheet('<div class="ct-top"><button type="button" class="ct-x" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button></div><div class="ct-imgs"></div>', { full: true }), box = s.querySelector('.ct-imgs');
+    c.images.forEach(function (k) {
+      var img = new Image(); img.alt = ''; box.appendChild(img);
+      SH.cardFiles.get(k).then(function (b) { if (b) img.src = URL.createObjectURL(b); });
+    });
+  }
   function thumb(c, el) {
     if (!c.images || !c.images[0]) return;
     SH.cardFiles.get(c.images[0]).then(function (b) {
@@ -142,13 +160,16 @@
     var ph = (c.phones || [])[0];
     var X_SVG = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
       PEN_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1z"/><path d="M14.5 6.5l3 3"/></svg>',
+      DOWN_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+      PHONE_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.5h2"/></svg>',
+      UP_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
       BIN_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
     var h = '<div class="ct-top"><button type="button" class="ct-x" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + X_SVG + '</button></div><h2 class="ct-nm">' + esc(dispName(c)) + '</h2>' +
-      '<div class="ct-sum" role="button" tabindex="0" data-a="more"><span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="mt-tx"><b>' + esc(first(c.company)) + '</b><small>' + esc([first(c.title)].concat(others(c.title)).filter(Boolean).join(' · ')) + '</small>' +
-      (ph ? '<a href="tel:' + esc(ph.replace(/[^\d+]/g, '')) + '">📞 ' + esc(ph) + '</a>' : '') + '</span><span class="mt-ch">›</span></div>' +
-      '<div class="ct-more" hidden><div class="ct-imgs"></div>' +
-      '<button class="btnp ct-wide" data-a="vcf">👤 ' + T('Lưu danh bạ iPhone', 'Save to iPhone Contacts', 'iPhoneの連絡先に保存') + '</button>' +
-      '<button class="ct-ghost ct-wide" data-a="pkg" style="margin-top:8px">📤 ' + T('Xuất ra Data', 'Export Data', 'データ書き出し') + '</button>' +
+      '<div class="ct-card" data-a="zoom"></div>' +
+      '<div class="ct-row"><span class="ct-inf"><b>' + esc(first(c.company)) + '</b><small>' + esc([first(c.title)].concat(others(c.title)).filter(Boolean).join(' · ')) + '</small>' +
+      (ph ? '<a href="tel:' + esc(ph.replace(/[^\d+]/g, '')) + '">📞 ' + esc(ph) + '</a>' : '') + '</span>' +
+      '<button type="button" class="ct-ex" data-a="more" aria-label="' + T('Mở rộng', 'Expand', '展開') + '">' + DOWN_SVG + '</button></div>' +
+      '<div class="ct-more" hidden>' +
       multi(T('Tên', 'Name', '氏名'), c.name) + multi(T('Chức danh', 'Title', '役職'), c.title) + multi(T('Công ty', 'Company', '会社'), c.company) +
       (c.phones || []).map(function (p) { return field(T('Điện thoại', 'Phone', '電話'), p, '<a class="ct-ic" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞</a>'); }).join('') +
       (c.emails || []).map(function (e) { return field('Email', e, '<a class="ct-ic" href="mailto:' + esc(e) + '">✉️</a>'); }).join('') +
@@ -160,25 +181,23 @@
       '<div class="ct-note"><b>📝 ' + T('Ghi chú chung', 'General note', 'メモ') + '</b><textarea id="ctNote" rows="3" aria-label="' + T('Ghi chú chung', 'General note', 'メモ') + '">' + esc(c.note || '') + '</textarea></div>' +
       '<div class="ct-meet"></div>' +
       '<button class="ct-ghost ct-wide" data-a="addev">＋ ' + T('Gắn vào sự kiện đã có', 'Link to an existing event', '既存の予定に紐付ける') + '</button>' +
-      '<div class="ct-dock"><button type="button" class="ct-round" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + PEN_SVG + '</button><button type="button" class="ct-round del" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + BIN_SVG + '</button></div>';
+      '<div class="ct-dock">' + [['edit', PEN_SVG, T('Sửa', 'Edit', '編集'), ''], ['vcf', PHONE_SVG, T('Lưu iPhone', 'To iPhone', 'iPhoneへ'), ''], ['pkg', UP_SVG, T('Xuất Data', 'Export', '書き出し'), ''], ['del', BIN_SVG, T('Xóa', 'Delete', '削除'), ' del']].map(function (b) {
+        return '<div class="ct-it"><button type="button" class="ct-round' + b[3] + '" data-a="' + b[0] + '" aria-label="' + b[2] + '">' + b[1] + '</button><em>' + b[2] + '</em></div>';
+      }).join('') + '</div>';
     var s = SH.sheet(h, { full: true, onClose: function () { document.removeEventListener('sh:meet', meets); refresh(); } });
-    thumb(c, s.querySelector('.ct-sum .ct-th'));
+    bigCard(c, s.querySelector('.ct-card'));
     function meets() {
       var l = SH.meet.forContact(id), el = s.querySelector('.ct-meet'); el.hidden = !l.length;
       el.innerHTML = '<div class="mt-hd"><b>🤝 ' + T('Buổi gặp', 'Meetings', '面談') + '</b><em>' + l.length + '</em></div>' + l.map(function (e) { return SH.meet.rowHTML(e, { cid: id }); }).join('');
     }
     meets(); document.addEventListener('sh:meet', meets);
-    var box = s.querySelector('.ct-imgs');
-    (c.images || []).forEach(function (k) {
-      var img = new Image(); img.alt = ''; box.appendChild(img);
-      SH.cardFiles.get(k).then(function (b) { if (b) img.src = URL.createObjectURL(b); });
-    });
     s.querySelector('#ctNote').addEventListener('input', function (e) { var cur = SH.contactStore.byId(id); if (cur) { cur.note = e.target.value; SH.contactStore.save(cur); } });
     s.addEventListener('click', function (e) {
       var cp = e.target.closest('[data-copy]'); if (cp) return copy(cp.dataset.copy);
       var ev = e.target.closest('[data-ev]'); if (ev) return SH.meet.open(ev.dataset.ev);
-      var a = e.target.closest('[data-a]'); if (!a || e.target.closest('.ct-sum a')) return;
+      var a = e.target.closest('[data-a]'); if (!a || e.target.closest('.ct-inf a')) return;
       if (a.dataset.a === 'more') { var m = s.querySelector('.ct-more'); m.hidden = !m.hidden; a.classList.toggle('open', !m.hidden); }
+      if (a.dataset.a === 'zoom') zoomImgs(c);
       if (a.dataset.a === 'addev') linkExisting(id);
       if (a.dataset.a === 'vcf') toPhone(SH.contactStore.byId(id));
       if (a.dataset.a === 'pkg') packSel([SH.contactStore.byId(id)]);
