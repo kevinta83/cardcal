@@ -83,3 +83,6 @@ textarea.sc-in{padding:10px}
 .sc-olist{margin-top:10px;max-height:50vh;overflow:auto}
 .sc-oth{display:grid;grid-template-columns:84px 1fr;gap:6px;min-width:0}
 .sc-oth .sc-in{margin-top:0}
+.sc-no{position:absolute;top:6px;left:6px;background:rgba(0,0,0,.6);color:#fff;border-radius:999px;padding:2px 8px;font:700 12px Inter,system-ui,sans-serif;z-index:1}
+.sc-brk{display:block;width:100%;margin-top:6px;border:1px dashed #DA251D;border-radius:10px;background:#fff;color:#C01D16;font:600 12px Inter,system-ui,sans-serif;padding:6px}
+.sc-brk.on{background:#FDE9E7;border-style:solid}

@@ -230,7 +230,7 @@
   function defaultPts(src) { var mx = src.width * .08, my = src.height * .2; return [[mx, my], [src.width - mx, my], [src.width - mx, src.height - my], [mx, src.height - my]]; }
 
   /* ---------- 3. xem lại các ảnh đã chụp ---------- */
-  function flatOf(sh) { if (!sh.flat) sh.flat = uprightFlat(warp(sh.src, sh.pts || [[0, 0], [sh.src.width, 0], [sh.src.width, sh.src.height], [0, sh.src.height]])); return sh.flat; }
+  function flatOf(sh) { if (!sh.flat) { var w = warp(sh.src, sh.pts || [[0, 0], [sh.src.width, 0], [sh.src.width, sh.src.height], [0, sh.src.height]]); sh.flat = sh.userRot ? w : uprightFlat(w); } return sh.flat; }
   // Thu nhỏ ảnh (để xem nhanh và gửi Gemini nhanh hơn)
   function shrink(c, max) {
     var k = Math.min(1, max / Math.max(c.width, c.height)); if (k >= 1) return c;
@@ -261,7 +261,7 @@
     page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
       '<p class="sc-note">' + T('Chạm vào ảnh để chỉnh 4 góc hoặc màu. Mặt trước và mặt sau của cùng một thẻ sẽ được tự ghép.', 'Tap a photo to adjust corners or colour. Front and back of one card are paired automatically.', '写真をタップして四隅や色を調整。表と裏は自動でまとめます。') + '</p>' +
       '<div class="sc-grid">' + shots.map(function (sh, n) {
-        return '<div class="sc-cell" data-n="' + n + '"><canvas></canvas><span class="sc-tag ' + (sh.pts ? 'ok' : 'warn') + '">' + (sh.pts ? (sh.auto ? T('Tự nhận góc', 'Auto-cropped', '自動補正') : T('Đã chỉnh', 'Adjusted', '調整済み')) : T('Chạm để chỉnh góc', 'Tap to set corners', 'タップして調整')) + '</span><button class="sc-del" data-del="' + n + '" aria-label="Xóa">✕</button></div>';
+        return '<div class="sc-cell" data-n="' + n + '"><span class="sc-no">#' + (n + 1) + '</span><canvas></canvas><button class="sc-brk' + (sh.brk ? ' on' : '') + '" data-brk="' + n + '">' + (sh.brk ? '✂ ' + T('Thẻ mới sau ảnh này', 'New card after this', 'この後で新しい名刺') : '✂ ' + T('Tách thẻ sau ảnh này', 'Split after this', 'ここで区切る')) + '</button><span class="sc-tag ' + (sh.pts ? 'ok' : 'warn') + '">' + (sh.pts ? (sh.auto ? T('Tự nhận góc', 'Auto-cropped', '自動補正') : T('Đã chỉnh', 'Adjusted', '調整済み')) : T('Chạm để chỉnh góc', 'Tap to set corners', 'タップして調整')) + '</span><button class="sc-del" data-del="' + n + '" aria-label="Xóa">✕</button></div>';
       }).join('') + '</div>',
       '<button class="sc-ghost sc-dash" data-a="more">＋ ' + T('Chụp thêm (mặt sau hoặc thẻ khác)', 'Add more (back side or other cards)', '追加撮影（裏面・別の名刺）') + '</button>' +
       '<button class="btnp" data-a="read">✓ ' + (shots.length > 1 ? T('Đọc ' + shots.length + ' ảnh', 'Read ' + shots.length + ' photos', shots.length + '枚を読み取る') : T('Đọc thẻ', 'Read card', '読み取る')) + '</button>',
@@ -272,6 +272,7 @@
       cell.onclick = function (e) { if (e.target.closest('[data-del]')) return; corners(n); };
     });
     root.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { shots.splice(+b.dataset.del, 1); review(); }; });
+    root.querySelectorAll('[data-brk]').forEach(function (b) { b.onclick = function (e) { e.stopPropagation(); var sh = shots[+b.dataset.brk]; sh.brk = !sh.brk; review(); }; });
     root.querySelector('[data-a=more]').onclick = camera;
     root.querySelector('[data-a=read]').onclick = read;
   }
@@ -329,12 +330,12 @@
       var c = document.createElement('canvas'); c.width = src.height; c.height = src.width;
       var g = c.getContext('2d'); g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(src, 0, 0);
       var p = pts.map(function (q) { return [src.height - q[1], q[0]]; });
-      S.src = c; S.pts = [p[3], p[0], p[1], p[2]]; S.flat = null; corners(n);
+      S.src = c; S.pts = [p[3], p[0], p[1], p[2]]; S.flat = null; S.userRot = true; corners(n);
     };
     root.querySelector('[data-a=ok]').onclick = function () {
       var f = warp(src, pts);
       if (!f) return SH.toast(T('4 góc chưa hợp lệ, kéo lại giúp', 'Invalid corners, please adjust', '四隅を調整してください'));
-      S.pts = pts; S.auto = false; S.flat = uprightFlat(f); adjust(n);
+      S.pts = pts; S.auto = false; S.flat = S.userRot ? f : uprightFlat(f); adjust(n);
     };
   }
 
@@ -414,10 +415,17 @@
   var RULES = 'Rules: put each text exactly as printed into the field of its own language (Japanese into ja, Vietnamese with diacritics into vi, English or romanized into en). ' +
     'NEVER translate or transliterate; leave a language empty if it is not printed. One entry per distinct office in addresses, label = office name if printed (e.g. head office, Hanoi office). ' +
     'Mobile number first in phones; do not include fax. tax = tax code if printed. website = web address if printed.';
-  function prompt(n) {
+  // Ranh giới do người dùng đánh dấu: [1,2] [3] [4,5] nghĩa là ảnh 1-2 cùng thẻ, 3 thẻ riêng, 4-5 cùng thẻ
+  function groupsHint() {
+    var out = [], cur = [];
+    shots.forEach(function (sh, i) { cur.push(i + 1); if (sh.brk || i === shots.length - 1) { out.push(cur); cur = []; } });
+    return out.length > 1 ? out.map(function (g) { return '[' + g.join(',') + ']'; }).join(' ') : '';
+  }
+  function prompt(n, hint) {
     if (n === 1) return 'This image is a business card. Read it and return ONLY JSON: ' + FIELDS + '. ' + RULES;
     return 'You get ' + n + ' photos of business cards, numbered 1 to ' + n + ' in the order given. Some photos may be the front and the back of the SAME card ' +
       '(usually taken one after the other; the back often has the same person or company in another language, or only a logo). Group the photos into cards. ' +
+      (hint ? 'The user marked card boundaries as: ' + hint + '. Photos inside one bracket belong to the same card; each bracket is a separate card unless the text clearly contradicts this. ' : '') +
       'Return ONLY JSON: {"cards":[{"photos":[1,2],"card":' + FIELDS + '}]}. Every photo number must appear in exactly one card; photos[0] is the front. ' + RULES;
   }
   function str(v) { return typeof v === 'string' ? v.trim() : ''; }
@@ -507,7 +515,7 @@
     root.querySelector('[data-a=skip]').onclick = function () { busy++; startQueue(finals.map(function (f) { return { c: blank(), finals: [f] }; })); };
     var msg = root.querySelector('.sc-msg');
     function onRetry(n) { if (job === busy && msg) msg.textContent = T('Gemini đang bận, đang thử lại lần ' + n + '…', 'Gemini is busy, retrying (' + n + ')…', 'Geminiが混雑中。再試行 ' + n + '…'); }
-    Promise.all(finals.map(function (f) { return toBlob(shrink(f, 1300)); })).then(function (bs) { return SH.gemini(prompt(finals.length), bs, { onRetry: onRetry, fast: true }); }).then(function (r) {
+    Promise.all(finals.map(function (f) { return toBlob(shrink(f, 1300)); })).then(function (bs) { return SH.gemini(prompt(finals.length, groupsHint()), bs, { onRetry: onRetry, fast: true }); }).then(function (r) {
       if (job !== busy || !root) return;
       startQueue(groupCards(r, finals));
     }).catch(function (e) {
@@ -757,6 +765,6 @@
   SH.scan = {
     open: start,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(JSON.parse(JSON.stringify(c)), null, true); } },
-    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, groupsHint: groupsHint, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();
