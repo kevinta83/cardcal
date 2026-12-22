@@ -64,11 +64,14 @@
     };
 
     root.querySelector('#kSave').onclick = ()=>{
-      const v=root.querySelector('#gk').value.trim();
-      if(!v){ localStorage.removeItem(KEY_STORE); }
-      else if(!/^AIza[\w-]{20,}$/.test(v)){ root.querySelector('#kStat').textContent='Khóa chưa đúng dạng (thường bắt đầu bằng AIza)'; return; }
-      else { localStorage.setItem(KEY_STORE, v); }
-      root.querySelector('#kStat').textContent = v ? 'Đã lưu trên máy này' : 'Đã xóa khóa';
+      // Bỏ mọi khoảng trắng và ký tự ẩn khi dán (hay gặp khi copy từ trình duyệt)
+      const v=root.querySelector('#gk').value.replace(/[^\x21-\x7E]/g,'');
+      const stat=root.querySelector('#kStat');
+      if(!v){ localStorage.removeItem(KEY_STORE); stat.textContent='Đã xóa khóa'; return; }
+      if(v.length<20){ stat.textContent='Khóa quá ngắn, anh kiểm tra lại đã copy đủ chưa'; return; }
+      localStorage.setItem(KEY_STORE, v);
+      root.querySelector('#gk').value=v;
+      stat.textContent='Đã lưu trên máy này ('+v.length+' ký tự)';
     };
   }
 
