@@ -47,6 +47,7 @@ html{background:#C8211A}
 .spacer{height:24px}
 </style>
 <link rel="stylesheet" href="trips/trips.css">
+<link rel="stylesheet" href="settings/settings.css">
 </head>
 <body>
 <div class="app">
@@ -87,8 +88,10 @@ document.querySelectorAll('#tabs .tab').forEach(b=>b.addEventListener('click',()
   document.querySelectorAll('#tabs .tab').forEach(x=>x.classList.remove('on'));
   b.classList.add('on');
   document.getElementById('title').textContent=titles[b.dataset.view]||'';
+  if(b.dataset.view==='more' && window.renderSettings){ window.renderSettings(document.getElementById('view')); }
 }));
 </script>
+<script src="settings/settings.js"></script>
 <script src="trips/trips.js" defer></script>
 </body>
 </html>
