@@ -1,7 +1,7 @@
 // Màn Cài đặt: đăng nhập Google + dán khóa Gemini. Không có khóa hay dữ liệu cá nhân trong file này.
 (function(){
   const CLIENT_ID = '1018332426359-c38vsknch0hc3ps224uf0c4rfhe30kl7.apps.googleusercontent.com';
-  const SCOPES = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events';
+  const SCOPES = 'openid email profile https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/calendar.events';
   const KEY_STORE = 'saleshub.geminiKey';
   const ACCT_STORE = 'saleshub.account';
 
@@ -49,13 +49,13 @@
           client_id: CLIENT_ID, scope: SCOPES,
           callback: async (r)=>{
             if(r.error){ alert('Đăng nhập chưa xong: '+r.error); return; }
-            let email='Đã đăng nhập';
+            let email='';
             try{
               const u=await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+r.access_token}}).then(x=>x.json());
               if(u.email) email=u.email;
             }catch(e){}
             sessionStorage.setItem('saleshub.token', r.access_token);
-            localStorage.setItem(ACCT_STORE, email);
+            localStorage.setItem(ACCT_STORE, email || 'Đã đăng nhập (chưa lấy được email, thử đăng nhập lại)');
             render(root);
           }
         });
