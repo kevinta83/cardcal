@@ -126,9 +126,8 @@ textarea.sc-in{padding:10px}
 .sc-prev-x{position:absolute;top:14px;right:14px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.2);color:#fff;font-size:18px;cursor:pointer}
 .sc-auto{cursor:pointer}
 /* Màn xác nhận gọn (mockup-17): khung ảnh cố định, nút Next, dòng ngôn ngữ và số tel */
-.sc-hero{position:sticky;top:0;z-index:2;margin:-12px -14px 0;height:200px;background:#1f1b1b;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
-.sc-hv{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;justify-content:center;align-items:flex-start;pointer-events:none;overflow:hidden}
-.sc-hv canvas{display:block;flex:none}
+.sc-hero{position:relative;flex:none;margin:10px 14px 2px;aspect-ratio:91/55;border-radius:14px;border:1px solid #E6DEDE;background:#fff;overflow:hidden;box-shadow:0 2px 8px rgba(26,18,18,.12);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sc-hero canvas{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
 .sc-next{position:absolute;right:12px;top:50%;margin-top:-23px;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.55);background:rgba(218,37,29,.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:3}
 .sc-next svg{width:22px;height:22px}
 .sc-g{margin-top:8px}
@@ -165,3 +164,5 @@ textarea.sc-in{padding:10px}
 .sc-glab{margin:0 2px 4px}
 .sc-grid{gap:6px;align-items:start;grid-auto-rows:min-content}
 .sc-cell{min-height:0}
+
+textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;resize:none;overflow:hidden;overflow-wrap:anywhere}
