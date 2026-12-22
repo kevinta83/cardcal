@@ -583,7 +583,30 @@
     c.phones = [P.jp, P.vn, P.oc ? '+' + P.oc + ' ' + P.on : (P.on || '')].concat(rest);
     return P;
   }
+  function fixLang(c) {
+    ['name', 'title', 'company'].forEach(function (k) { var o = c[k]; if (o && o.en && VI.test(o.en) && !o.vi) { o.vi = o.en; o.en = ''; } });
+    (c.addresses || []).forEach(function (a) { if (a && a.en && VI.test(a.en) && !a.vi) { a.vi = a.en; a.en = ''; } });
+  }
+  // Số văn phòng (024/028, +84 24, +84 28, 8424, 8428) chuyển vào ô tel của địa chỉ tương ứng
+  function moveOffice(c) {
+    if (!Array.isArray(c.phones) || !Array.isArray(c.addresses)) return;
+    var hasJa = c.addresses.some(function (a) { return a && a.ja; });
+    c.phones = c.phones.filter(function (s) {
+      var d = String(s || '').replace(/\D/g, ''), r;
+      if (/^84(24|28)/.test(d)) r = d.slice(2, 4);
+      else if (!hasJa && /^0(24|28)/.test(d)) r = d.slice(1, 3);
+      else return true;
+      var want = r === '24' ? /ha ?noi|hà ?nội/i : /hcm|ho ?chi ?minh|hồ ?chí ?minh|sai ?gon|sài ?gòn|tp\.? ?hcm/i;
+      var txt = function (x) { return [x.label, x.en, x.vi, x.ja].join(' '); };
+      var a = c.addresses.filter(function (x) { return x && want.test(txt(x)); })[0] || c.addresses.filter(function (x) { return x && !x.tel; })[0];
+      if (!a || a.tel) return true;
+      var rest = d.replace(/^(84|0)/, '');
+      a.tel = '+84 ' + rest.replace(/^(\d{2})(\d{4})(\d{4})$/, '$1 $2 $3');
+      return false;
+    });
+  }
   function applyPhones(c) {
+    fixLang(c);
     if (!Array.isArray(c.phones)) return c;
     var code = countryOf(c.addresses);
     c.phones = c.phones.map(function (p) {
@@ -594,15 +617,16 @@
       if (/^00\d/.test(s)) return phoneWith('', s);
       return code ? phoneWith(code, s) : s;
     });
+    moveOffice(c);
     return c;
   }
 
   function ml(v) { var o = {}; LG.forEach(function (l) { o[l] = str(v && v[l]); }); return o; }
-  function blank() { return { name: ml(), title: ml(), company: ml(), addresses: [{ label: '', en: '', ja: '', vi: '' }], phones: [''], emails: [''], tax: '', website: '', note: '' }; }
+  function blank() { return { name: ml(), title: ml(), company: ml(), addresses: [{ label: '', en: '', ja: '', vi: '', tel: '' }], phones: [''], emails: [''], tax: '', website: '', note: '' }; }
   function normalize(r) {
     r = r || {}; var c = blank();
     c.name = ml(r.name); c.title = ml(r.title); c.company = ml(r.company);
-    var a = (Array.isArray(r.addresses) ? r.addresses : []).map(function (x) { var o = ml(x); o.label = str(x && x.label); return o; }).filter(function (x) { return x.en || x.ja || x.vi; });
+    var a = (Array.isArray(r.addresses) ? r.addresses : []).map(function (x) { var o = ml(x); o.label = str(x && x.label); o.tel = str(x && x.tel); return o; }).filter(function (x) { return x.en || x.ja || x.vi || x.tel; });
     if (a.length) c.addresses = a;
     ['phones', 'emails'].forEach(function (k) { var l = (Array.isArray(r[k]) ? r[k] : []).map(str).filter(Boolean); if (l.length) c[k] = l; });
     c.tax = str(r.tax); c.website = str(r.website);
@@ -681,7 +705,7 @@
   var JA = /[\u3040-\u30ff\u3400-\u9fff]/, VI = /[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
   var CO = /(co\.?,?\s*ltd|company|corporation|corp\b|\binc\b|\bjsc\b|joint stock|limited|công ty|tập đoàn|株式会社|有限会社|合同会社|\(株\))/i;
   var TI = /(director|manager|engineer|president|ceo|cfo|coo|chief|head of|officer|leader|specialist|executive|assistant|sales|giám đốc|trưởng|phó|kỹ sư|chuyên viên|nhân viên|社長|部長|課長|係長|取締役|主任|担当|マネージャー|代表)/i;
-  var AD = /(\d.*(road|street|st\.|district|province|city|ward|commune|park|vietnam|japan|đường|quận|huyện|phường|xã|tỉnh|tp\.?)|[都道府県市区町村].*\d|\d.*[都道府県市区町村])/i;
+  var AD = /(\d.*(road|street|st\.|district|province|city|ward|commune|park|vietnam|japan|đường|quận|huyện|phường|xã|tỉnh|tp\.?)|\b(room|floor|tower|building)\b|tầng|tòa nhà|[都道府県市区町村].*\d|\d.*[都道府県市区町村])/i;
   function langOf(s) { return JA.test(s) ? 'ja' : VI.test(s) ? 'vi' : 'en'; }
   function parseText(t) {
     var c = blank(), lines = String(t || '').split(/\n+/).map(function (s) { return s.replace(/\s+/g, ' ').trim(); }).filter(function (s) { return s.length > 1; });
@@ -732,60 +756,122 @@
   }
 
   /* ---------- 5. xác nhận / sửa ---------- */
+  var fui = { c: null, open: {}, full: false, hi: 0, y: 0, z: 1, ox: 50, oy: 50 };
+  var NEXT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   function form(c, finals, existing) {
-    function inp(path, val, ph, type) { return '<input class="sc-in" data-p="' + path + '" type="' + (type || 'text') + '" placeholder="' + esc(ph) + '" value="' + esc(val) + '" autocomplete="off">'; }
-    function group(key, label) {
-      return '<div class="sc-g"><h4>' + esc(label) + '</h4>' + LG.map(function (l) { return '<div class="sc-l"><i>' + l.toUpperCase() + '</i>' + inp(key + '.' + l, c[key][l], '—') + '</div>'; }).join('') + '</div>';
-    }
+    if (fui.c !== c) fui = { c: c, open: {}, full: false, hi: 0, y: 0, z: 1, ox: 50, oy: 50 };
+    var full = fui.full, open = fui.open;
     applyPhones(c);
-    var P = phoneSlots(c); if (!c.emails || !c.emails.length) c.emails = [''];
+    if (!c.emails || !c.emails.length) c.emails = [''];
+    if (!c.phones || !c.phones.length) c.phones = [''];
     if (!c.addresses || !c.addresses.length) c.addresses = blank().addresses;
-    var body = '<div class="sc-imgs"></div>' + group('name', T('Tên khách hàng', 'Name', '氏名')) + group('title', T('Chức danh', 'Title', '役職')) + group('company', T('Công ty', 'Company', '会社')) +
-      '<div class="sc-g"><h4>' + T('Địa chỉ', 'Addresses', '住所') + '</h4>' + c.addresses.map(function (a, i) {
-        return '<div class="sc-addr">' + inp('addresses.' + i + '.label', a.label || '', T('Tên địa chỉ (vd: VP Hà Nội)', 'Label (e.g. Hanoi office)', '名称（例：ハノイ支店）')) + LG.map(function (l) { return '<div class="sc-l"><i>' + l.toUpperCase() + '</i>' + inp('addresses.' + i + '.' + l, a[l], '—') + '</div>'; }).join('') + '</div>';
-      }).join('') + '<button class="sc-add" data-add="addresses">＋ ' + T('Thêm địa chỉ', 'Add address', '住所を追加') + '</button></div>' +
-      '<div class="sc-g"><h4>' + T('Điện thoại', 'Phone', '電話') + '</h4>' +
-        '<div class="sc-l"><i>JP</i><input class="sc-in" data-ph="jp" type="tel" placeholder="090-xxxx-xxxx" value="' + esc(P.jp) + '" autocomplete="off"></div>' +
-        '<div class="sc-l"><i>VN</i><input class="sc-in" data-ph="vn" type="tel" placeholder="09xx xxx xxx" value="' + esc(P.vn) + '" autocomplete="off"></div>' +
-        '<div class="sc-l"><i>+</i><div class="sc-oth"><input class="sc-in" data-ph="oc" type="tel" inputmode="numeric" placeholder="+__" value="' + esc(P.oc) + '" autocomplete="off"><input class="sc-in" data-ph="on" type="tel" placeholder="' + T('Số', 'Number', '番号') + '" value="' + esc(P.on) + '" autocomplete="off"></div></div>' +
-        c.phones.slice(3).map(function (p, k) { return inp('phones.' + (k + 3), p, '—', 'tel'); }).join('') + '<button class="sc-add" data-add="phones">＋ ' + T('Thêm số khác', 'Add other number', '番号を追加') + '</button></div>' +
-      '<div class="sc-g"><h4>Email</h4>' + c.emails.map(function (p, i) { return inp('emails.' + i, p, '—', 'email'); }).join('') + '<button class="sc-add" data-add="emails">＋ ' + T('Thêm email', 'Add email', 'メールを追加') + '</button></div>' +
-      '<div class="sc-g"><h4>' + T('Mã số thuế', 'Tax code', '税番号') + '</h4>' + inp('tax', c.tax, '—') + '<h4>Website</h4>' + inp('website', c.website, '—') + '</div>' +
-      '<div class="sc-g"><h4>📝 ' + T('Ghi chú riêng', 'Private note', 'メモ') + '</h4><textarea class="sc-in" data-p="note" rows="3">' + esc(c.note || '') + '</textarea></div>';
+    function inp(path, val, ph, type) { return '<input class="sc-in" data-p="' + path + '" type="' + (type || 'text') + '" placeholder="' + esc(ph) + '" value="' + esc(val) + '" autocomplete="off">'; }
+    // Các dòng ngôn ngữ: chỉ hiện dòng có dữ liệu; bấm nhãn để mở đủ dòng, bấm lại để thu gọn
+    function rows(key, obj) {
+      var isOpen = full || open[key];
+      return LG.filter(function (l) { return isOpen || str(obj[l]); }).map(function (l) {
+        return '<div class="sc-r"><button class="sc-lg' + (isOpen ? ' on' : '') + '" data-tog="' + key + '">' + l.toUpperCase() + '</button>' + inp(key + '.' + l, obj[l] || '', '—') + '</div>';
+      }).join('');
+    }
+    function group(key, obj, title) {
+      var h = rows(key, obj);
+      return h ? '<div class="sc-g"><h4>' + esc(title) + '</h4>' + h + '</div>' : '';
+    }
+    var body = (finals && finals.length ? '<div class="sc-hero"></div>' : '') +
+      group('name', c.name, T('Tên khách hàng', 'Name', '氏名')) + group('title', c.title, T('Chức danh', 'Title', '役職')) + group('company', c.company, T('Công ty', 'Company', '会社'));
+    var adr = c.addresses.map(function (a, i) {
+      var k = 'addresses.' + i, has = a.label || a.tel || LG.some(function (l) { return str(a[l]); });
+      if (!has && !full) return '';
+      return '<div class="sc-addr">' + ((a.label || full) ? inp(k + '.label', a.label || '', T('Tên địa chỉ (vd: VP Hà Nội)', 'Label (e.g. Hanoi office)', '名称（例：ハノイ支店）')) : '') + rows(k, a) +
+        ((a.tel || full) ? '<div class="sc-r"><span class="sc-tel">☎</span>' + inp(k + '.tel', a.tel || '', '+84 24 xxxx xxxx', 'tel') + '</div>' : '') + '</div>';
+    }).join('');
+    if (adr || full) body += '<div class="sc-g"><h4>' + T('Địa chỉ', 'Addresses', '住所') + '</h4>' + adr + (full ? '<button class="sc-add" data-add="addresses">＋ ' + T('Thêm địa chỉ', 'Add address', '住所を追加') + '</button>' : '') + '</div>';
+    var pr = c.phones.map(function (p, i) { return { p: str(p), i: i }; }).filter(function (x) { return full || x.p; }).map(function (x) {
+      var tag = /^\+?81/.test(x.p) ? 'JP' : /^\+?84/.test(x.p) ? 'VN' : '+';
+      return '<div class="sc-r"><span class="sc-tel">' + tag + '</span>' + inp('phones.' + x.i, c.phones[x.i] || '', '—', 'tel') + '</div>';
+    }).join('');
+    if (pr || full) body += '<div class="sc-g"><h4>' + T('Điện thoại', 'Phone', '電話') + '</h4>' + pr + (full ? '<button class="sc-add" data-add="phones">＋ ' + T('Thêm số', 'Add number', '番号を追加') + '</button>' : '') + '</div>';
+    var em = c.emails.map(function (p, i) { return { p: str(p), i: i }; }).filter(function (x) { return full || x.p; }).map(function (x) { return '<div class="sc-r">' + inp('emails.' + x.i, c.emails[x.i] || '', '—', 'email') + '</div>'; }).join('');
+    if (em || full) body += '<div class="sc-g"><h4>Email</h4>' + em + (full ? '<button class="sc-add" data-add="emails">＋ ' + T('Thêm email', 'Add email', 'メールを追加') + '</button>' : '') + '</div>';
+    if (full || c.tax) body += '<div class="sc-g"><h4>' + T('Mã số thuế', 'Tax code', '税番号') + '</h4>' + inp('tax', c.tax || '', '—') + '</div>';
+    if (full || c.website) body += '<div class="sc-g"><h4>Website</h4>' + inp('website', c.website || '', '—') + '</div>';
+    if (full || c.note) body += '<div class="sc-g"><h4>📝 ' + T('Ghi chú riêng', 'Private note', 'メモ') + '</h4><textarea class="sc-in" data-p="note" rows="3">' + esc(c.note || '') + '</textarea></div>';
+    body += '<div class="sc-more"><button class="sc-ghost" data-a="expand">' + (full ? '－ ' + T('Thu gọn', 'Collapse', '折りたたむ') : '＋ ' + T('Mở rộng thủ công', 'Add manually', '手動で追加')) + '</button></div>';
     var multi = !existing && queue && queue.list.length > 1;
     var title = existing ? T('Sửa liên hệ', 'Edit contact', '編集') : multi ? T('Thẻ ' + (queue.i + 1) + '/' + queue.list.length, 'Card ' + (queue.i + 1) + '/' + queue.list.length, '名刺 ' + (queue.i + 1) + '/' + queue.list.length) : T('Thẻ mới', 'New card', '新しい名刺');
     page(title, body, (multi ? '<button class="sc-ghost" data-a="skipc">' + T('Bỏ qua thẻ này', 'Skip this card', 'この名刺をスキップ') + '</button>' : '') + '<button class="btnp" data-a="save">✓ ' + T('Lưu', 'Save', '保存') + (multi && queue.i < queue.list.length - 1 ? T(' và sang thẻ tiếp', ' and next', 'して次へ') : '') + '</button>',
       existing ? close : (shots.length ? review : close));
-    var sk = root.querySelector('[data-a=skipc]'); if (sk) sk.onclick = function () { if (!nextInQueue()) done(); };
-    var imgs = root.querySelector('.sc-imgs');
-    (finals || []).forEach(function (f) { var t = document.createElement('canvas'); t.width = 300; t.height = Math.round(300 * f.height / f.width); t.getContext('2d').drawImage(f, 0, 0, t.width, t.height); imgs.appendChild(t); });
     var bd = root.querySelector('.sc-bd');
+    var sk = root.querySelector('[data-a=skipc]'); if (sk) sk.onclick = function () { if (!nextInQueue()) done(); };
+    if (finals && finals.length) buildHero(finals);
     bd.addEventListener('input', function (e) {
-      var k = e.target.dataset.ph;
-      if (k) {
-        var v = e.target.value;
-        if (k === 'jp') P.jp = v; else if (k === 'vn') P.vn = v; else if (k === 'oc') P.oc = v.replace(/\D/g, ''); else P.on = v;
-        c.phones[0] = P.jp ? phoneWith('81', P.jp) : ''; c.phones[1] = P.vn ? phoneWith('84', P.vn) : '';
-        c.phones[2] = P.oc ? '+' + P.oc + ' ' + P.on : (P.on || '');
-        return;
-      }
       var p = e.target.dataset.p; if (!p) return;
       var parts = p.split('.'), o = c; for (var i = 0; i < parts.length - 1; i++) o = o[parts[i]];
       o[parts[parts.length - 1]] = e.target.value;
     });
     bd.addEventListener('click', function (e) {
-      var a = e.target.closest('[data-add]'); if (!a) return;
-      var k = a.dataset.add, y = bd.scrollTop;
-      c[k].push(k === 'addresses' ? { label: '', en: '', ja: '', vi: '' } : '');
+      var y = bd.scrollTop, a = e.target.closest('[data-add]'), t = e.target.closest('[data-tog]');
+      if (a) { var k = a.dataset.add; c[k].push(k === 'addresses' ? { label: '', en: '', ja: '', vi: '', tel: '' } : ''); }
+      else if (t) { open[t.dataset.tog] = !open[t.dataset.tog]; }
+      else return;
       form(c, finals, existing); root.querySelector('.sc-bd').scrollTop = y;
     });
+    root.querySelector('[data-a=expand]').onclick = function () { var y = bd.scrollTop; fui.full = !fui.full; form(c, finals, existing); root.querySelector('.sc-bd').scrollTop = y; };
     root.querySelector('[data-a=save]').onclick = function () { confirmSave(c, finals, existing); };
+  }
+
+  // Khung ảnh cố định trên cùng: ảnh ngang vừa khung, ảnh dọc rộng full và kéo xem; chạm đúp để phóng to
+  function buildHero(finals) {
+    var h = root.querySelector('.sc-hero'); if (!h) return;
+    var F = 200, n = finals.length; if (fui.hi >= n) fui.hi = 0;
+    var img = finals[fui.hi], W = h.clientWidth || 360, w = img.width, ih = img.height;
+    var s = w >= ih ? Math.min(W / w, F / ih) : W / w;
+    var dw = Math.round(w * s), dh = Math.round(ih * s);
+    var cv = document.createElement('canvas'); cv.width = dw * 2; cv.height = dh * 2; cv.style.width = dw + 'px'; cv.style.height = dh + 'px';
+    cv.getContext('2d').drawImage(img, 0, 0, dw * 2, dh * 2);
+    h.innerHTML = ''; var wrap = document.createElement('div'); wrap.className = 'sc-hv'; wrap.appendChild(cv); h.appendChild(wrap);
+    h._ctx = { cv: cv, dw: dw, dh: dh, W: W, F: F };
+    paintHero(h);
+    if (n > 1) {
+      var nb = document.createElement('button'); nb.className = 'sc-next'; nb.setAttribute('aria-label', 'Next'); nb.innerHTML = NEXT_SVG;
+      nb.onclick = function (e) { e.stopPropagation(); fui.hi = (fui.hi + 1) % n; fui.y = 0; fui.z = 1; buildHero(finals); };
+      h.appendChild(nb);
+    }
+    if (h._bound) return;
+    h._bound = true;
+    h.addEventListener('pointerdown', function (e) { if (e.target.closest('.sc-next')) return; h._drag = { y: e.clientY, y0: fui.y, x: e.clientX, moved: false }; });
+    h.addEventListener('pointermove', function (e) {
+      var d = h._drag; if (!d) return;
+      var dy = e.clientY - d.y; if (Math.abs(dy) > 4 || Math.abs(e.clientX - d.x) > 4) d.moved = true;
+      if (d.moved) { fui.y = d.y0 + dy; paintHero(h); }
+    });
+    h.addEventListener('pointerup', function (e) {
+      var d = h._drag; h._drag = null; if (!d || d.moved || e.target.closest('.sc-next')) return;
+      var now = Date.now(), g = h._ctx;
+      if (now - (h._last || 0) < 320) {
+        if (fui.z > 1) { fui.z = 1; fui.y = 0; }
+        else {
+          var r = h.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+          fui.ox = Math.max(0, Math.min(100, (x - (g.W - g.dw) / 2) / g.dw * 100));
+          fui.oy = Math.max(0, Math.min(100, y / g.dh * 100));
+          fui.z = 2; fui.y = 0;
+        }
+        h._last = 0; paintHero(h);
+      } else h._last = now;
+    });
+  }
+  function paintHero(h) {
+    var g = h._ctx; if (!g) return;
+    var minY = Math.min(0, g.F - g.dh * fui.z);
+    fui.y = Math.max(minY, Math.min(0, fui.y));
+    g.cv.style.transformOrigin = fui.ox + '% ' + fui.oy + '%';
+    g.cv.style.transform = 'translateY(' + fui.y + 'px) scale(' + fui.z + ')';
   }
 
   function clean(c) {
     c.phones = c.phones.map(function (s) { return s.trim(); }).filter(Boolean);
     c.emails = c.emails.map(function (s) { return s.trim(); }).filter(Boolean);
-    c.addresses = c.addresses.filter(function (a) { return a.en || a.ja || a.vi; });
+    c.addresses = c.addresses.filter(function (a) { return a.en || a.ja || a.vi || a.tel; });
     return applyPhones(c);
   }
   function any(o) { return LG.map(function (l) { return SH.norm(o && o[l]).replace(/\s+/g, ''); }).filter(Boolean); }
@@ -881,6 +967,6 @@
   SH.scan = {
     open: start,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(JSON.parse(JSON.stringify(c)), null, true); } },
-    _test: { warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, groupsHint: groupsHint, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, groupsHint: groupsHint, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();

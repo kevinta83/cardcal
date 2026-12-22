@@ -97,7 +97,7 @@
     if (first(c.title)) L.push('TITLE:' + vEsc(first(c.title)));
     (c.phones || []).forEach(function (p, i) { L.push('TEL;TYPE=' + (i ? 'WORK' : 'CELL') + ':' + vEsc(p)); });
     (c.emails || []).forEach(function (e) { L.push('EMAIL;TYPE=WORK:' + vEsc(e)); });
-    (c.addresses || []).forEach(function (a) { var v = first(a); if (v) L.push('ADR;TYPE=WORK:;;' + vEsc(v) + ';;;;'); });
+    (c.addresses || []).forEach(function (a) { var v = first(a); if (v) L.push('ADR;TYPE=WORK:;;' + vEsc(v) + ';;;;'); if (a.tel) L.push('TEL;TYPE=WORK,VOICE:' + vEsc(a.tel)); });
     if (c.website) L.push('URL:' + vEsc(c.website));
     var extra = others(c.name).concat(others(c.company)).concat(others(c.title));
     (c.addresses || []).forEach(function (a) { extra = extra.concat(others(a)); });
