@@ -47,10 +47,18 @@ body{font:400 15px/1.45 Inter,"Noto Sans JP",system-ui,sans-serif;color:var(--in
 .camb svg{width:34px;height:34px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .spacer{height:24px}
 </style>
-<link rel="stylesheet" href="trips/trips.css">
-<link rel="stylesheet" href="settings/settings.css">
-<link rel="stylesheet" href="calendar/calendar.css">
-<link rel="stylesheet" href="css/ui.css">
+<script>
+/* Nạp CSS/JS kèm mã bản dựng (giờ phát hành của trang) để iPhone không bao giờ trộn file cũ và mới.
+   Cùng một lần phát hành thì dùng lại bộ nhớ đệm; có bản mới thì đường dẫn đổi và tải file mới. */
+(function () {
+  var m = /(\d+)\/(\d+)\/(\d+) (\d+):(\d+):(\d+)/.exec(document.lastModified || '');
+  var b = m ? new Date(+m[3], m[1] - 1, +m[2], +m[4], +m[5], +m[6]).getTime() : 0;
+  window.__BUILD = b;
+  var q = '?b=' + (b ? b.toString(36) : Date.now().toString(36));
+  window.__ASSET = function (h) { return h + q; };
+  ["trips/trips.css", "settings/settings.css", "calendar/calendar.css", "css/ui.css"].forEach(function (h) { document.write('<link rel="stylesheet" href="' + h + q + '">'); });
+})();
+</script>
 <style>/* iOS tự phóng to khi ô nhập có cỡ chữ dưới 16px: mọi ô nhập tối thiểu 16px */
 input,select,textarea{font-size:16px!important}
 /* Số lớn trong Công tác giữ cỡ riêng */
@@ -114,14 +122,6 @@ body{background:#E9E4E4}
     <button class="tab" data-view="more"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg><span data-t="more">Thêm</span></button>
   </nav>
 </div>
-<script src="js/version.js"></script>
-<script src="js/core.js"></script>
-<script src="js/shell.js"></script>
-<script src="calendar/lunar.js"></script>
-<script src="calendar/calendar.js"></script>
-<script src="js/pkg.js"></script>
-<script src="settings/settings.js"></script>
-<script src="trips/trips.js"></script>
-<script src="js/update.js"></script>
+<script>["js/version.js", "js/core.js", "js/shell.js", "calendar/lunar.js", "calendar/calendar.js", "js/pkg.js", "settings/settings.js", "trips/trips.js", "js/update.js"].forEach(function (h) { document.write('<script src="' + window.__ASSET(h) + '"><\/script>'); });</script>
 </body>
 </html>

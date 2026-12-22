@@ -16,8 +16,10 @@
   }
   function isNewer(remote, local) { return compareVersions(remote, local) > 0; }
 
-  // Giờ phát hành của trang đang chạy (header Last-Modified của index.html)
-  var loadedAt = (typeof document !== 'undefined' && Date.parse(document.lastModified)) || Date.now();
+  // Giờ phát hành của trang đang chạy (header Last-Modified của index.html, đọc ở index.html → window.__BUILD).
+  // Không đọc được (0) thì chỉ so số phiên bản, không bao giờ báo nhầm.
+  var loadedAt = (typeof window !== 'undefined' && window.__BUILD) || 0;
+  var SS = 'saleshub.updTry';
 
   function stamp(ms) {
     var d = new Date(ms), z = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -45,19 +47,21 @@
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { });
   }
 
-  // Bấm "Cập nhật": cập nhật service worker rồi tải lại trang với tham số mới (bỏ mọi bản cũ)
-  async function applyUpdate() {
+  // Bấm "Cập nhật": xoá bộ nhớ đệm của app, gỡ service worker cũ, rồi mở lại trang bằng địa chỉ mới
+  // (?v=...) để chắc chắn lấy index.html mới; index.html mới tự gắn mã bản dựng mới vào mọi file.
+  async function applyUpdate(remoteStamp) {
+    try { sessionStorage.setItem(SS, JSON.stringify({ r: remoteStamp || 0, n: ((readTry().r === remoteStamp ? readTry().n : 0) || 0) + 1 })); } catch (e) { }
+    try { if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.map(function (k) { return caches.delete(k); })); } } catch (e) { }
     try {
       if ('serviceWorker' in navigator) {
-        var reg = await navigator.serviceWorker.getRegistration();
-        if (reg) { await reg.update(); if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' }); }
+        var regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(function (r) { return r.unregister(); }));
       }
     } catch (e) { }
-    setTimeout(function () {
-      var u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36));
-      location.replace(u.toString());
-    }, 600);
+    var u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36));
+    location.replace(u.toString());
   }
+  function readTry() { try { return JSON.parse(sessionStorage.getItem(SS)) || {}; } catch (e) { return {}; } }
 
   function showBanner(text, onUpdate) {
     var b = document.getElementById('updateBanner');
@@ -70,7 +74,10 @@
     btn.textContent = 'Cập nhật';
     btn.style.cssText = 'min-height:40px;border:0;border-radius:10px;background:#DA251D;color:#fff;font:700 14.5px Inter,system-ui,sans-serif;padding:0 16px';
     btn.addEventListener('click', function () { btn.disabled = true; btn.textContent = 'Đang tải…'; onUpdate(); });
-    b.appendChild(t); b.appendChild(btn); document.body.appendChild(b);
+    var x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', 'Để sau');
+    x.style.cssText = 'width:32px;height:32px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:14px';
+    x.addEventListener('click', function () { b.remove(); });
+    b.appendChild(t); b.appendChild(btn); b.appendChild(x); document.body.appendChild(b);
   }
 
   async function check(opts) {
@@ -78,15 +85,26 @@
     var local = opts.local || (typeof window !== 'undefined' && window.APP_VERSION);
     if (!local) return null;
     if (typeof location !== 'undefined' && location.protocol === 'file:') return null;
-    var base = 'Phiên bản ' + local + ' · phát hành ' + stamp(opts.loadedAt || loadedAt);
+    var la = opts.loadedAt !== undefined ? opts.loadedAt : loadedAt;
+    var base = 'Phiên bản ' + local + (la ? ' · phát hành ' + stamp(la) : '');
     try {
       var r = await fetchRemote(opts.fetch || fetch.bind(globalThis));
-      var newer = isNewer(r.version, local) || (r.builtAt && r.builtAt > (opts.loadedAt || loadedAt) + 1000);
+      // Đang chạy bản có số lớn hơn máy chủ thì không bao giờ báo. Cùng số thì so giờ phát hành (lệch > 2 giây).
+      var newer = compareVersions(r.version, local) > 0 ||
+        (compareVersions(r.version, local) === 0 && la && r.builtAt && r.builtAt > la + 2000);
       if (newer) {
+        var tr = opts.loadedAt !== undefined ? {} : readTry();
+        if (tr.r === r.builtAt && tr.n >= 2) {
+          // Đã thử tải lại 2 lần mà máy chủ vẫn trả bản cũ (GitHub Pages đang phát hành): không làm phiền nữa
+          setLine(base + ' · bản mới đang được phát hành, mở lại app sau ít phút <button type="button">Kiểm tra</button>');
+          return null;
+        }
         setLine(base + ' · <b style="color:#DA251D">có bản mới</b>');
-        (opts.onNew || showBanner)('Có bản cập nhật mới (' + stamp(r.builtAt || Date.now()) + ')', applyUpdate);
+        (opts.onNew || showBanner)('Có bản cập nhật mới (' + stamp(r.builtAt || Date.now()) + ')', function () { applyUpdate(r.builtAt); });
         return r.version;
       }
+      try { sessionStorage.removeItem(SS); } catch (e) { }
+      var ob = typeof document !== 'undefined' && document.getElementById('updateBanner'); if (ob) ob.remove();
       setLine(base + ' · mới nhất <button type="button">Kiểm tra</button>');
       if (opts.manual && typeof window !== 'undefined' && window.SalesHub && window.SalesHub.toast) window.SalesHub.toast('Đang dùng bản mới nhất');
       return null;
@@ -94,6 +112,8 @@
   }
 
   function start() {
+    // Bỏ tham số ?v=... trên địa chỉ sau khi đã tải bản mới
+    try { var u = new URL(location.href); if (u.searchParams.has('v')) { u.searchParams.delete('v'); history.replaceState(null, '', u.pathname + u.search + u.hash); } } catch (e) { }
     check();
     setInterval(function () { if (document.visibilityState === 'visible') check(); }, CHECK_EVERY_MS);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
