@@ -84,3 +84,51 @@
 #calRoot .d s.r{color:#B7791F}
 #calRoot .d .tag{position:relative;left:auto;right:auto;bottom:auto;margin-top:3px;font-size:9px;line-height:11px;max-width:100%;padding:0 3px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:1}
 #calRoot .d .tiers{z-index:0}
+
+/* ===== Lịch v2 (23/12): dải icon, ô ngày C1, dải sự kiện cam nổi 3D, sinh nhật, ngày riêng ===== */
+#calStrip{display:flex;gap:7px;margin-top:10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 1px 4px}
+#calStrip::-webkit-scrollbar{display:none}
+#calStrip[hidden]{display:none!important}
+#calStrip .cs-chip{flex:none;width:46px;height:42px;border:0;border-radius:12px;background:rgba(255,255,255,.12);color:rgba(255,255,255,.55);display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);-webkit-tap-highlight-color:transparent}
+#calStrip .cs-chip svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#calStrip .cs-chip.on{background:rgba(255,255,255,.34);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.75),0 0 14px rgba(255,255,255,.45)}
+#hCalGear svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#hCalGear[hidden]{display:none!important}
+#calRoot .wk{height:86px}
+#calRoot .d .bdi{position:absolute;top:3px;right:3px;width:12px;height:12px;z-index:2;color:#C25A00;font-style:normal;display:block}
+#calRoot .d .bdi svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#calRoot .rbs{position:absolute;inset:0;pointer-events:none;z-index:3}
+#calRoot .rb{position:absolute;height:17px;border-radius:5px;padding:0 4px;font-size:9px;font-weight:800;line-height:17px;color:#4A1E00;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:linear-gradient(180deg,#FFB98A,#F27A30);box-shadow:inset 0 1px 0 #FFD9BF,0 1.5px 0 #A84A12,0 3px 3px rgba(40,20,0,.22)}
+#calRoot .more{position:absolute;height:15px;border-radius:8px;padding:0 6px;font-size:9px;font-weight:800;line-height:15px;color:#6B5D5D;background:#EFEAEA;box-shadow:inset 0 0 0 1px #D9CFCF}
+#calRoot .bar{height:14px;line-height:14px;border-radius:7px;bottom:3px;font-size:9px;padding:0 7px;background:linear-gradient(90deg,#2E8BC0,#1B6CA8);z-index:3}
+#calRoot .bdb{margin:8px 0 0;padding:8px 12px;background:#FFF3E3;border-radius:12px;color:#7A4A00;font-size:13px}
+#calRoot .ir .sub{color:var(--ink3);font-size:12.5px}
+#calRoot .dlg.ed{max-height:90vh;display:flex;flex-direction:column;overflow:hidden}
+#calRoot .ed .edrows{overflow:auto;flex:1 1 auto;min-height:0}
+#calRoot .ed .cols{display:grid;grid-template-columns:72px 1fr 28px;gap:8px;font-size:11px;font-weight:700;color:#7a6b6b;padding:6px 2px;border-bottom:1px solid #F0EAEA}
+#calRoot .ed .ln{display:grid;grid-template-columns:72px 1fr 28px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #F4EEEE}
+#calRoot .ed .dt{border:0;background:#F4F2F2;border-radius:10px;padding:10px 0;text-align:center;font-weight:700;font-size:14px;color:var(--ink);cursor:pointer}
+#calRoot .ed .nm{border:0;background:#F4F2F2;border-radius:10px;padding:10px;min-width:0;width:100%;color:var(--ink)}
+#calRoot .ed .tr{border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
+#calRoot .ed .tr svg{width:20px;height:20px;stroke:#B8A9A9;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#calRoot .ed .addrow{margin-top:8px;width:100%;border:0;background:#fff;color:var(--brand);font-weight:700;padding:10px;border-radius:10px;box-shadow:inset 0 0 0 1.5px #E6B5B2;cursor:pointer;font-size:14px}
+#calRoot .ed .fld{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:11px 12px;border-radius:12px;background:#F4F2F2;font-weight:600;position:relative;cursor:pointer}
+#calRoot .ed .fld .v{display:flex;align-items:center;gap:6px;color:var(--brand);font-weight:700}
+#calRoot .ed .fld .v svg{width:16px;height:16px;stroke:var(--brand);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#calRoot .ed .dd{position:absolute;right:0;bottom:48px;width:190px;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:6px;z-index:5}
+#calRoot .ed .dd div{padding:10px 12px;border-radius:9px;display:flex;justify-content:space-between;font-weight:600}
+#calRoot .ed .dd .on{background:#FDE9E7;color:var(--brand);font-weight:800}
+#calRoot .ed .edn{font-size:11.5px;color:var(--ink3);margin:10px 2px 0}
+#calRoot .gear-row{display:grid;grid-template-columns:30px 1fr 18px;gap:8px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:14px 4px;border-top:1px solid var(--line2);font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
+#calRoot .gear-row em{font-style:normal;color:var(--ink3);font-size:20px}
+#calRoot .wheelbox{position:absolute;inset:0;z-index:30}
+#calRoot .wheelbox .dim{position:absolute;inset:0;background:rgba(20,10,10,.32);border-radius:28px 28px 0 0}
+#calRoot .wheelbox .wheel{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:14px 18px 20px;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+#calRoot .wheel .lbs{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px;text-align:center;font-size:11px;font-weight:700;color:#7a6b6b}
+#calRoot .wheel .wh{display:grid;grid-template-columns:1fr 1fr;gap:12px;position:relative;height:180px;overflow:hidden}
+#calRoot .wheel .band{position:absolute;left:0;right:0;top:72px;height:36px;background:#FDE9E7;border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--brand);pointer-events:none}
+#calRoot .wheel .wc{position:relative;text-align:center;height:180px;overflow-y:auto;scroll-snap-type:y mandatory;padding:72px 0;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#calRoot .wheel .wc::-webkit-scrollbar{display:none}
+#calRoot .wheel .wc div{height:36px;line-height:36px;color:#B8A9A9;font-size:16px;scroll-snap-align:center}
+#calRoot .wheel .wc div.c{color:#1A1212;font-weight:800;font-size:19px}
+#calRoot .wheel .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}

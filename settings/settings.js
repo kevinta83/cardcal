@@ -120,7 +120,7 @@
       row('sx-blue', 'lock', L('Mã PIN', 'PIN code', 'PINコード'), (sec.pin ? '••••' : L('Chưa đặt', 'Not set', '未設定')) + CHEV, 'data-a="pin"') +
       '<label class="sx-row"><span class="sx-ib sx-orange">' + svg('clock') + '</span><span>' + L('Tự khóa sau', 'Auto-lock', '自動ロック') + '</span><span class="sx-v">' + lockLabel(lockSec()) + CHEV + '</span><select id="sxLockSel">' +
       [0, 60, 300, 900].map(function (s) { return '<option value="' + s + '"' + (s === lockSec() ? ' selected' : '') + '>' + lockLabel(s) + '</option>'; }).join('') + '</select></label>' +
-      '</div><div class="sx-g sx-gap">' + row('sx-orange', 'cal', L('Hiển thị lịch', 'Calendar layers', 'カレンダー表示'), L(on + '/6 lớp', on + '/6 layers', on + '/6') + CHEV, 'data-a="cal"') + '</div>' +
+      '</div>' +
       '<div class="sx-sec">' + L('Chuyển đổi thiết bị', 'Move to a new device', '機種変更') + '</div><div class="sx-g">' +
       row('sx-red', 'up', L('Xuất gói dữ liệu', 'Export data package', 'データ書き出し'), undefined, 'data-a="export"') +
       row('sx-blue', 'down', L('Nhập gói dữ liệu', 'Import data package', 'データ読み込み'), undefined, 'data-a="import"') +

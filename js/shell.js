@@ -54,6 +54,8 @@
     if (view !== 'trips') $('#hDl').hidden = true;
     if (view === 'contacts') renderContacts(v);
     if (view === 'calendar' && SH.calendar) SH.calendar.mount(cal);
+    var cs = $('#calStrip'); if (cs) cs.hidden = view !== 'calendar';
+    var cg = $('#hCalGear'); if (cg) cg.hidden = view !== 'calendar';
     if (view === 'more' && window.renderSettings) window.renderSettings(v);
     if (changed && !(opts && opts.keepScroll)) window.scrollTo(0, 0);
     var h = '#' + view; if (location.hash.indexOf(h) !== 0) history.replaceState(null, '', h);
