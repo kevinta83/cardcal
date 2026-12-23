@@ -86,7 +86,7 @@
     if (!local) return null;
     if (typeof location !== 'undefined' && location.protocol === 'file:') return null;
     var la = opts.loadedAt !== undefined ? opts.loadedAt : loadedAt;
-    var base = 'Phiên bản ' + local + (la ? ' · phát hành ' + stamp(la) : '');
+    var base = 'Phiên bản mới nhất ' + local + (la ? ' · Phát hành ngày ' + stamp(la) : '');
     try {
       var r = await fetchRemote(opts.fetch || fetch.bind(globalThis));
       // Đang chạy bản có số lớn hơn máy chủ thì không bao giờ báo. Cùng số thì so giờ phát hành (lệch > 2 giây).
@@ -99,13 +99,13 @@
           setLine(base + ' · bản mới đang được phát hành, mở lại app sau ít phút <button type="button">Kiểm tra</button>');
           return null;
         }
-        setLine(base + ' · <b style="color:#DA251D">có bản mới</b>');
+        setLine(base + ' · <b style="color:#DA251D">có bản mới</b> <button type="button">Kiểm tra</button>');
         (opts.onNew || showBanner)('Có bản cập nhật mới (' + stamp(r.builtAt || Date.now()) + ')', function () { applyUpdate(r.builtAt); });
         return r.version;
       }
       try { sessionStorage.removeItem(SS); } catch (e) { }
       var ob = typeof document !== 'undefined' && document.getElementById('updateBanner'); if (ob) ob.remove();
-      setLine(base + ' · mới nhất <button type="button">Kiểm tra</button>');
+      setLine(base + ' <button type="button">Kiểm tra</button>');
       if (opts.manual && typeof window !== 'undefined' && window.SalesHub && window.SalesHub.toast) window.SalesHub.toast('Đang dùng bản mới nhất');
       return null;
     } catch (e) { setLine(base + ' <button type="button">Kiểm tra</button>'); return null; }
