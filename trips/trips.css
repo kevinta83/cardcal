@@ -231,5 +231,5 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 .tr-pen{width:36px;height:36px;border:0;border-radius:10px;background:#F6F3F3;display:grid;place-items:center;padding:0;cursor:pointer}
 .tr-pen svg{width:18px;height:18px;fill:none;stroke:var(--ink3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tr-pen.on{background:var(--brand)}.tr-pen.on svg{stroke:#fff}
-.tr-pe{padding:4px 12px 12px;display:grid;gap:8px;background:#FFFAF9;border-top:1px dashed #F1D9D6}
+.tr-pe{padding:10px 12px 12px;display:grid;gap:10px;background:#F4F2F2;border-top:1px solid #E8E3E3}
 .tr-pe .tr-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tr-pe label{display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px}
