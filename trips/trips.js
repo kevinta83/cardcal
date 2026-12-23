@@ -483,8 +483,9 @@
   function pkRow(x, i, open) {
     return '<div class="tr-it" style="grid-template-columns:22px 44px 34px 1fr 36px"><input type="checkbox" ' + (x._off ? '' : 'checked ') + 'data-i="' + i + '" aria-label="Chọn mục"><div class="tm">' + esc(x.start || '--:--') + (x.end ? '<br><span style="font-weight:400;opacity:.7">' + esc(x.end) + '</span>' : '') + '</div><div class="ic">' + kindOf(x.kind).e + '</div><div><b>' + esc(x.title) + '</b>' + (x.loc ? '<div class="s">' + esc(x.loc) + '</div>' : '') + '</div>' +
       '<button type="button" class="tr-pen' + (open ? ' on' : '') + '" data-pen="' + i + '" aria-label="Sửa mục này">' + PEN + '</button></div>' +
-      (open ? '<div class="tr-pe"><div class="tr-ty">' + kinds().map(function (k) { return '<button type="button" data-k="' + k.k + '" class="' + (x.kind === k.k ? 'on' : '') + '"><i>' + esc(k.e) + '</i>' + esc(k.n) + '</button>'; }).join('') + '</div>' +
-        '<input class="tr-in" data-f="title" value="' + esc(x.title) + '" placeholder="Tiêu đề"><div class="tr-2"><div><label>Bắt đầu</label><input class="tr-in" type="time" data-f="start" value="' + esc(x.start || '') + '"></div><div><label>Kết thúc</label><input class="tr-in" type="time" data-f="end" value="' + esc(x.end || '') + '"></div></div></div>' : '');
+      (open ? '<div class="tr-pe"><div class="tr-2"><div><label>Bắt đầu</label><input class="tr-in" type="time" data-f="start" value="' + esc(x.start || '') + '"></div><div><label>Kết thúc</label><input class="tr-in" type="time" data-f="end" value="' + esc(x.end || '') + '"></div></div>' +
+        '<div class="tr-ty">' + kinds().map(function (k) { return '<button type="button" data-k="' + k.k + '" class="' + (x.kind === k.k ? 'on' : '') + '"><i>' + esc(k.e) + '</i>' + esc(k.n) + '</button>'; }).join('') + '</div>' +
+        '<input class="tr-in" data-f="title" value="' + esc(x.title) + '" placeholder="Tiêu đề"></div>' : '');
   }
   function aiPick(t, list, retry) {
     if (!list.length) { toast('Không tìm thấy lịch trình trong ảnh'); return; }
