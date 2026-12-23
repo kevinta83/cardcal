@@ -219,8 +219,17 @@ textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;r
 /* Thẻ dọc có 2 ảnh: nút chuyển ảnh nằm trong khe giữa hình thu nhỏ và ảnh to */
 .sc-hw.tall.two .sc-hf{gap:46px}
 .sc-hw.tall.two .sc-next{left:66px}
-/* Cảnh báo trùng: 3 nút xếp dọc đều nhau, nút bỏ qua màu đỏ viền, "Quay lại" là chữ */
-.sc-dupb{flex-direction:column;gap:10px}
-.sc-dupb>*{width:100%}
-.sc-dupb .sc-skip{color:#DA251D;border-color:#DA251D}
-.sc-dupb .sc-link{background:none;border:0;color:#7A6F6F;font:600 15px Inter,system-ui,sans-serif;padding:8px;cursor:pointer}
+/* Cảnh báo trùng: tiêu đề + dấu X góc phải, dòng tên chạy ngang nếu dài, nút bỏ qua to, hai nút nhỏ nằm ngang */
+.sc-dhd{position:relative;padding-right:44px}
+.sc-dhd h2{margin:0 0 6px}
+.sc-dx{position:absolute;top:-2px;right:0;width:36px;height:36px;border-radius:50%;border:0;background:#EFEAEA;color:#3A3131;font:600 17px Inter,system-ui,sans-serif;cursor:pointer}
+.sc-dwho{background:#F1EEEE;border-radius:12px;padding:10px 12px;margin:2px 0 12px}
+.sc-dline{display:block;line-height:22px;overflow-wrap:anywhere}
+.sc-dwho::-webkit-scrollbar{display:none}
+.sc-dwho b{font:700 16px Inter,system-ui,sans-serif;color:#1A1212}
+.sc-dwho span{color:#6B6060;font-size:15px}
+.sc-dact{display:flex;flex-direction:column;gap:10px}
+.sc-dskip{height:46px;width:100%;border-radius:14px;border:0;background:linear-gradient(#E8382F,#DA251D);color:#fff;font:700 15px Inter,system-ui,sans-serif;box-shadow:0 3px 0 #A8150F,0 6px 12px rgba(168,21,15,.3);cursor:pointer}
+.sc-dpair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sc-dpair button{height:46px;border-radius:14px;font:600 15px Inter,system-ui,sans-serif;min-width:0;padding:0 8px;cursor:pointer}
+.sc-dpair .sc-ghost{border:2px solid #E6DEDE;background:#fff;color:#DA251D}

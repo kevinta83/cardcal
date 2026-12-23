@@ -1833,8 +1833,11 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     var link = links.get(c);
     if (!dup) return write(x, finals, link);
     var f = function (o) { return o.en || o.vi || o.ja || ''; };
-    var s = SH.sheet('<h2>⚠️ ' + T('Có thể trùng khách đã lưu', 'Possible duplicate', '重複の可能性') + '</h2><p class="sc-dup"><b>' + esc(SH.contactName(dup)) + '</b><br>' + esc([f(dup.company), f(dup.title || {})].filter(Boolean).join(' · ')) + '</p>' +
-      '<div class="sc-ft in sc-dupb"><button class="btnp" data-a="up">' + T('Cập nhật liên hệ cũ', 'Update existing', '既存を更新') + '</button><button class="sc-ghost" data-a="new">' + T('Lưu thành liên hệ mới', 'Save as new', '新規保存') + '</button><button class="sc-ghost sc-skip" data-a="skip">' + T('Bỏ qua, không thêm thẻ này', 'Skip, do not add this card', 'この名刺を追加しない') + '</button><button class="sc-link" data-close>' + T('Quay lại', 'Back', '戻る') + '</button></div>');
+    var who = esc(SH.contactName(dup)), where = esc(f(dup.company));
+    var s = SH.sheet('<div class="sc-dhd"><h2>⚠️ ' + T('Có thể trùng thông tin đã có', 'Possible duplicate of an existing card', '既存の名刺と重複の可能性') + '</h2><button class="sc-dx" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button></div>'
+      + '<div class="sc-dwho"><div class="sc-dline"><b>' + who + '</b></div>' + (where ? '<div class="sc-dline"><span>' + where + '</span></div>' : '') + '</div>'
+      + '<div class="sc-dact"><button class="sc-dskip" data-a="skip">' + T('Bỏ qua, không thêm thẻ này', 'Skip, do not add this card', 'この名刺を追加しない') + '</button>'
+      + '<div class="sc-dpair"><button class="sc-ghost" data-a="up">' + T('Cập nhật card cũ', 'Update old card', '既存を更新') + '</button><button class="sc-ghost" data-a="new">' + T('Lưu thành card mới', 'Save as new card', '新規保存') + '</button></div></div>');
     s.querySelector('[data-a=up]').onclick = function () { s.close(); write(merge(dup, x), finals, link); };
     s.querySelector('[data-a=new]').onclick = function () { s.close(); write(x, finals, link); };
     s.querySelector('[data-a=skip]').onclick = function () { s.close(); toastSkip(); if (!nextInQueue()) done(); };
