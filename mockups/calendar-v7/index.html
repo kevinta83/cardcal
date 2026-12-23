@@ -1,0 +1,59 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;background:#E9E4E4;font:14px/1.4 Inter,system-ui,sans-serif;color:#1A1212}
+.sheet{display:flex;gap:30px;padding:24px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-weight:700;font-size:15px;margin-bottom:4px}.cap small{display:block;font-weight:500;color:#7a6b6b;font-size:12px}
+.col{display:grid;gap:8px;justify-items:start}
+.ph{width:340px;height:700px;background:#F4F2F2;border-radius:36px;overflow:hidden;position:relative;box-shadow:0 0 0 8px #1b1b1b}
+.hero{background:linear-gradient(135deg,#FF6B57,#E2261C 45%,#A3101A);color:#fff;padding:36px 14px 12px;border-radius:0 0 18px 18px}
+.top{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:600}.top span{flex:1}
+.b{width:34px;height:34px;border-radius:10px;background:rgba(110,0,8,.3);display:grid;place-items:center;font-size:16px}
+.strip{display:flex;gap:6px;overflow:hidden;margin-top:10px}
+.chip{flex:none;height:44px;min-width:50px;border-radius:12px;background:rgba(255,255,255,.14);display:grid;place-items:center;font-size:18px;position:relative}
+.chip small{position:absolute;bottom:-14px;left:0;right:0;text-align:center;font-size:9.5px;color:#fff;white-space:nowrap}
+.chip.on{background:#fff;color:#C01D16;box-shadow:0 2px 6px rgba(80,0,0,.3)}
+.main{padding:8px 10px}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);background:#fff;border-top:1px solid #F0EAEA;height:52px}
+.d{position:relative;text-align:center;padding-top:4px;font-size:14px;font-weight:600}
+.d i{display:block;font-style:normal;font-size:8.5px;font-weight:600;color:#9A8F8F;margin-top:1px}
+.d.hol{background:#FCDCDC}.d.sel{box-shadow:inset 0 0 0 2px #DA251D;border-radius:6px}
+.d .dot{width:5px;height:5px;border-radius:50%;background:#B7791F;margin:2px auto 0}
+.d .badge{position:absolute;top:3px;right:3px;width:14px;height:14px;border-radius:50%;background:#B7791F;color:#fff;font-size:8px;line-height:14px;font-weight:700}
+.note{padding:10px;font-size:12px;color:#4A3F3F;line-height:1.5}
+.sheetb{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:12px 14px;font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid #F0EAEA}
+.sw{width:38px;height:22px;border-radius:999px;background:#DDD5D5;position:relative}.sw.on{background:#34C759}
+.sw:after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff}.sw.on:after{left:18px}
+.tag{font-size:9px;font-weight:700;background:#FFF3C4;color:#8A5A00;border-radius:4px;padding:1px 3px;margin-top:2px;display:inline-block}
+</style></head><body><div class="sheet">
+
+<div class="col"><div class="cap">Phương án chọn lịch A<small>Bánh răng góc phải · chọn trong Cài đặt lịch</small></div>
+<div class="ph"><div class="hero"><div class="top"><span>Lịch</span><div class="b">⌕</div><div class="b">⚙</div></div></div>
+<div class="main"><div style="font-size:12px;color:#7a6b6b;padding:6px 0">Tháng 12/2026 · lớp đang bật: Nghỉ cty, Công tác, Sự kiện</div>
+<div class="wk"><div class="d">21</div><div class="d">22</div><div class="d sel">23<i>Âm 15/11</i></div><div class="d">24</div><div class="d hol">30<i>Nghỉ cuối năm</i></div><div class="d hol">31<i>Nghỉ cuối năm</i></div><div class="d">1<i>Âm 16/11</i></div></div>
+<div class="note">Bấm bánh răng ⚙ mở "Hiển thị lịch" với các công tắc: Lịch làm việc SESV, Lễ Nhật, Âm lịch, Sinh nhật, Công tác, Sự kiện. Thứ tự kéo thả.</div></div>
+<div class="sheetb"><b>Hiển thị lịch</b>
+<div class="row">Lịch làm việc SESV<span class="sw on"></span></div>
+<div class="row">Lịch Nhật Bản<span class="sw"></span></div>
+<div class="row">Âm lịch<span class="sw"></span></div>
+<div class="row">Sinh nhật thành viên<span class="sw on"></span></div>
+<div class="row">Công tác<span class="sw on"></span></div></div></div></div>
+
+<div class="col"><div class="cap">Phương án chọn lịch B<small>Dải icon ngay dưới vùng đỏ · bấm bật/tắt ngay</small></div>
+<div class="ph"><div class="hero"><div class="top"><span>Lịch</span><div class="b">⌕</div><div class="b">⚙</div></div>
+<div class="strip"><div class="chip on">✳<small>Tất cả</small></div><div class="chip on">🏢<small>SESV</small></div><div class="chip">⛩<small>Nhật</small></div><div class="chip on">☾<small>Âm</small></div><div class="chip on">🎂<small>Sinh nhật</small></div><div class="chip on">✈<small>Công tác</small></div><div class="chip">📌<small>Sự kiện</small></div></div></div>
+<div class="main" style="margin-top:16px"><div class="wk"><div class="d">21</div><div class="d">22</div><div class="d sel">23<i>Âm 15/11</i></div><div class="d">24</div><div class="d hol">30<i>Nghỉ cuối năm</i></div><div class="d hol">31<i>Nghỉ cuối năm</i></div><div class="d">1<i>Âm 16/11</i></div></div>
+<div class="note">Vuốt ngang để xem thêm lớp. Nút đang bật sáng trắng. Bấm "Tất cả" để bật/tắt toàn bộ. Bánh răng vẫn giữ cho Google, Microsoft và sửa sinh nhật.</div></div></div></div>
+
+<div class="col"><div class="cap">Ô ngày C1<small>Âm lịch: chỉ mùng 1 và rằm, dạng chữ nhỏ</small></div>
+<div class="ph"><div class="main" style="margin-top:40px"><div class="wk" style="height:70px"><div class="d">1<i>1/11</i></div><div class="d">2</div><div class="d">3</div><div class="d hol" style="height:70px">30<i>Nghỉ cuối năm</i><span class="tag">Rằm</span></div><div class="d">5</div><div class="d">6</div><div class="d">7</div></div>
+<div class="note">Ô mùng 1 và rằm hiện chữ "1/11" hoặc "Rằm" dưới số dương. Ô nghỉ có tên ngắn, nằm trong ô 70px.</div></div></div></div>
+
+<div class="col"><div class="cap">Ô ngày C2<small>Âm lịch: chấm nhỏ thay chữ</small></div>
+<div class="ph"><div class="main" style="margin-top:40px"><div class="wk" style="height:70px"><div class="d">1<div class="dot"></div></div><div class="d">2</div><div class="d">3</div><div class="d hol" style="height:70px">30<i>Nghỉ</i><div class="dot" style="background:#7A3E9D"></div></div><div class="d">5</div><div class="d">6</div><div class="d">7</div></div>
+<div class="note">Mùng 1 và rằm chỉ có chấm nhỏ vàng. Tên ngày nghỉ rút còn 1 từ. Chấm tím là lễ Nhật. Bấm vào ô mới thấy chi tiết.</div></div></div></div>
+
+<div class="col"><div class="cap">Ô ngày C3<small>Âm lịch: huy hiệu góc phải</small></div>
+<div class="ph"><div class="main" style="margin-top:40px"><div class="wk" style="height:70px"><div class="d">1<span class="badge" style="background:#8A5A00">1</span></div><div class="d">2</div><div class="d">3</div><div class="d hol" style="height:70px">30<i>Nghỉ cuối năm</i><span class="badge" style="background:#8A5A00">R</span></div><div class="d">5</div><div class="d">6</div><div class="d">7</div></div>
+<div class="note">Mùng 1 hiện huy hiệu "1", rằm hiện "R" ở góc phải trên. Không chiếm chỗ dưới số. Chữ rất nhỏ nên cần xem thử trên iPhone thật.</div></div></div></div>
+
+</div></body></html>
