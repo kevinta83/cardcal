@@ -1,11 +1,11 @@
-/* SalesHub — sự kiện có gắn khách ("buổi gặp"): ghi chú, MOM, follow-up, gắn vào chuyến công tác.
+/* SalesHub — sự kiện có gắn khách ("buổi gặp"): ghi chú, MOM, gắn vào chuyến công tác.
  * Dữ liệu nằm ở 2 nơi có sẵn: sự kiện của Lịch (calData.events) và mục lịch trình của Công tác (sh.trips.v1 items).
- * Trường dùng chung cho cả hai: contactIds[], firstIds[] (khách gặp lần đầu), note, mom, followUp, followDone, fuGcalId.
+ * Trường dùng chung cho cả hai: contactIds[], firstIds[] (khách gặp lần đầu), note, mom, fuGcalId (nhắc cũ).
  * Sự kiện của Lịch có thêm tripId. MOM và ghi chú KHÔNG được gửi cho Gemini hay Google Calendar. */
 (function () {
   'use strict';
   var SH = window.SalesHub = window.SalesHub || {};
-  var esc = SH.esc, FU = 'saleshub.fuGcal';
+  var esc = SH.esc;
   var WD = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   function T(vi, en, ja) { return SH.t('', vi, en, ja); }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
@@ -63,7 +63,6 @@
   function badges(e, o) {
     o = o || {}; var h = '', t = trip(e.tripId), f = e.firstIds || [];
     if (e.mom) h += '<span class="mt-b mom">MOM</span>';
-    if (e.followUp && !e.followDone) h += '<span class="mt-b fu">🔔 ' + dm(e.followUp) + '</span>';
     if (o.cid ? f.indexOf(o.cid) >= 0 : f.length) h += '<span class="mt-b first">' + T('Lần đầu', 'First', '初回') + '</span>';
     if (t && !o.noTrip) h += '<span class="mt-b trip">✈ ' + esc(t.name) + '</span>';
     return h;
@@ -119,7 +118,7 @@
     };
   }
 
-  /* Khối khách + ghi chú + MOM + follow-up, dùng cho cả sự kiện của Lịch và mục lịch trình của chuyến */
+  /* Khối khách + ghi chú + MOM, dùng cho cả sự kiện của Lịch và mục lịch trình của chuyến */
   function extra(el, e, opt) {
     opt = opt || {};
     var ids = (e.contactIds || []).slice();
@@ -127,13 +126,11 @@
     el.innerHTML = '<div class="mt-chips"></div><div class="mt-slot"></div>' +
       '<label class="mt-lb">' + T('Ghi chú riêng', 'Private note', '自分用メモ') + '<textarea class="mt-in mt-grow mt-note" data-f="note" rows="1">' + esc(e.note || '') + '</textarea></label>' +
       '<div class="mt-acts"><button type="button" data-x="ct">' + IC.ct + '<span>' + T('Gắn contact', 'Add contact', '連絡先を追加') + '</span></button><button type="button" data-x="mom">' + IC.mom + '<span></span></button>' +
-      '<div class="mt-act" data-x="fu">' + IC.fu + '<span></span><input type="date" data-f="followUp" aria-label="' + T('Hẹn liên hệ lại', 'Follow-up date', '次回連絡日') + '" value="' + esc(e.followUp || '') + '"><button type="button" class="rm" aria-label="' + T('Xoá ngày hẹn', 'Clear date', '日付を消す') + '">✕</button></div>' +
-      '<button type="button" data-x="g" role="switch"' + (opt.gcalLock ? ' disabled' : '') + '><span>Google Calendar</span><i class="mt-ms"></i></button></div>';
-    var chips = el.querySelector('.mt-chips'), fuI = el.querySelector('[data-f=followUp]');
+      '<button type="button" data-x="g" role="switch"' + (opt.gcalLock ? ' disabled' : '') + '><span class="two">Google<br>Calendar</span><i class="mt-ms"></i></button></div>';
+    var chips = el.querySelector('.mt-chips');
     function act(k) { return el.querySelector('[data-x=' + k + ']'); }
     function drawActs() {
-      act('mom').classList.toggle('on', !!mom.trim()); act('mom').querySelector('span').textContent = mom.trim() ? T('MOM đã có', 'MOM added', '議事録あり') : T('Chèn MOM', 'Add MOM', '議事録を追加');
-      act('fu').classList.toggle('on', !!fuI.value); act('fu').querySelector('span').textContent = fuI.value ? T('Hẹn ', 'Follow up ', '次回 ') + dm(fuI.value) : T('Hẹn liên hệ lại', 'Follow up', '次回連絡日');
+      act('mom').classList.toggle('on', !!mom.trim()); act('mom').querySelector('span').textContent = mom.trim() ? T('MOM ✓', 'MOM ✓', '議事録 ✓') : T('Chèn MOM', 'Add MOM', '議事録を追加');
       act('g').classList.toggle('on', g); act('g').setAttribute('aria-checked', g);
     }
     function drawChips() {
@@ -147,8 +144,6 @@
     act('ct').onclick = function () { pickContacts(ids, function (l) { ids = l; drawChips(); }); };
     act('mom').onclick = function () { momSheet(mom, function (v) { mom = v; drawActs(); }); };
     act('g').onclick = function () { g = !g; drawActs(); };
-    fuI.onchange = drawActs; fuI.onclick = function () { try { fuI.showPicker(); } catch (er) { } };
-    act('fu').querySelector('.rm').onclick = function () { fuI.value = ''; drawActs(); };
     drawActs();
     drawChips();
     function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
@@ -162,8 +157,6 @@
         var val = function (k) { return el.querySelector('[data-f=' + k + ']').value; };
         o.contactIds = ids.slice(); o.firstIds = (o.firstIds || []).filter(function (i) { return ids.indexOf(i) >= 0; });
         o.note = val('note').trim(); o.mom = mom.trim();
-        var f = val('followUp'); if (f !== (o.followUp || '')) o.followDone = false;
-        o.followUp = f;
       }
     };
   }
@@ -190,14 +183,13 @@
         if (!title) { SH.toast('Nhập tên sự kiện'); return false; }
         if (!d) { SH.toast('Chọn ngày'); return false; }
         if (q('start').value && q('end').value && q('end').value < q('start').value) { SH.toast('Giờ kết thúc phải sau giờ bắt đầu'); return false; }
-        var old = { followUp: e.followUp || '' };
         e.title = title; e.date = d; e.start = q('start').value; e.end = q('end').value; e.loc = q('loc').value.trim(); e.tripId = tripId;
         x.write(e);
         if (!e.id) { e.id = uid(); cal().events.push(e); }
         changed();
         var toG = x.gcal();
         (toG ? SH.gcal.upsertEvent(e).then(function (id) { e.gcalId = id; changed(); SH.toast('Đã lưu vào Google Calendar'); })
-          .catch(function (er) { SH.toast('Chưa thêm được vào Google Calendar: ' + er.message); }) : Promise.resolve()).then(function () { followSync(e, old); });
+          .catch(function (er) { SH.toast('Chưa thêm được vào Google Calendar: ' + er.message); }) : Promise.resolve());
         return true;
       }
     };
@@ -223,7 +215,6 @@
       '<div class="mt-chips">' + people(e).map(function (c) { return chip(c); }).join('') + (t ? '<span class="mt-chip trip" data-trip>✈ ' + esc(t.name) + '</span>' : '') + '</div>' +
       (e.note ? '<div class="mt-card"><div class="mt-lb">Ghi chú riêng</div><div class="mt-txt">' + esc(e.note) + '</div></div>' : '') +
       (e.mom ? '<div class="mt-card"><div class="mt-hd"><span class="mt-lb">MOM</span><button type="button" class="mt-sm" data-copy>⧉ Chép</button></div><div class="mt-txt">' + esc(e.mom) + '</div></div>' : '') +
-      (e.followUp ? '<div class="mt-card mt-hd"><b>🔔 Follow-up</b><b class="mt-due">' + (e.followDone ? '✓ ' : '') + full(e.followUp) + '</b></div>' : '') +
       '<div class="mt-two"><button type="button" class="ct-ghost" data-edit>Sửa</button><button type="button" class="ct-ghost" data-go>' + (it ? 'Mở chuyến' : 'Mở trong Lịch') + '</button></div>');
     s.addEventListener('click', function (ev) {
       var x = ev.target, c = x.closest('[data-c]');
@@ -259,47 +250,12 @@
     label();
   }
 
-  /* ---------- follow-up ---------- */
-  function follows() { return evs().concat(tripItems()).filter(function (e) { return e.followUp && !e.followDone; }).sort(function (a, b) { return a.followUp < b.followUp ? -1 : 1; }); }
-  function gOn() { return localStorage.getItem(FU) === '1'; }
-  function pushFollow(e) {
-    var p = people(e)[0];
-    return SH.gcal.upsertEvent({ title: 'Follow-up: ' + join([p && SH.contactName(p), e.title]), date: e.followUp, start: '08:30', end: '09:00', gcalId: e.fuGcalId, remind: true })
-      .then(function (id) { e.fuGcalId = id; });
-  }
+  /* Nhắc follow-up đã bỏ (23/12/2026): chỉ còn dọn nhắc cũ trên Google Calendar khi xoá mục */
   function followClear(e) {
     if (!e.fuGcalId) return;
     var id = e.fuGcalId; e.fuGcalId = '';
     SH.gcal.remove(id).catch(function (er) { SH.toast('Chưa xóa được nhắc trên Google Calendar: ' + er.message); });
   }
-  // Gọi sau khi lưu: ngày follow-up đổi thì cập nhật nhắc trên Google Calendar (nếu đang bật)
-  function followSync(e, old) {
-    if ((e.followUp || '') === ((old && old.followUp) || '')) return;
-    if (!e.followUp) { followClear(e); changed(); }
-    else if (gOn()) pushFollow(e).then(changed).catch(function (er) { SH.toast('Chưa tạo được nhắc trên Google Calendar: ' + er.message); });
-  }
-  function drawFollow(top, bottom) {
-    var all = follows(), now = ymd(new Date()), lim = addD(now, 7), l = all.filter(function (e) { return e.followUp <= lim; });
-    top.innerHTML = l.length ? '<div class="mt-fbox"><div class="mt-hd"><b>🔔 Follow-up</b><em>' + l.length + '</em></div>' + l.map(function (e) {
-      var p = people(e)[0];
-      return '<div class="mt-row" data-ev="' + esc(e.id) + '">' + dateBox(e.followUp, e.followUp < now ? 'late' : 'fu') + '<span class="mt-tx"><b>' + esc(p ? join([SH.contactName(p), company(p) !== SH.contactName(p) && company(p)]) : e.title) + '</b><small>' + esc(join([p && e.title, dm(e.date)])) + '</small></span><button type="button" class="mt-sm" data-done>Xong</button></div>';
-    }).join('') + '</div>' : '';
-    bottom.innerHTML = all.length ? '<div class="mt-gc"><span>📅</span><div><b>Google Calendar</b><small>Follow-up · 08:30</small></div><button type="button" class="mt-sw' + (gOn() ? ' on' : '') + '" role="switch" aria-checked="' + gOn() + '" aria-label="Google Calendar"></button></div>' : '';
-    top.onclick = function (ev) {
-      var r = ev.target.closest('[data-ev]'); if (!r) return;
-      if (!ev.target.closest('[data-done]')) return open(r.dataset.ev);
-      var e = find(r.dataset.ev); e.followDone = true; followClear(e); changed();
-    };
-    bottom.onclick = function (ev) {
-      if (!ev.target.closest('.mt-sw')) return;
-      if (gOn()) { localStorage.removeItem(FU); follows().forEach(followClear); return changed(); }
-      SH.token().then(function () {
-        localStorage.setItem(FU, '1');
-        return follows().filter(function (e) { return e.followUp >= now; }).reduce(function (p, e) { return p.then(function () { return pushFollow(e); }); }, Promise.resolve());
-      }).then(function () { changed(); SH.toast('Đã bật nhắc trên Google Calendar'); })
-        .catch(function (er) { changed(); SH.toast('Google Calendar: ' + er.message); });
-    };
-  }
 
-  SH.meet = { find: find, forContact: forContact, ofTrip: ofTrip, loose: loose, nearest: nearest, attach: attach, people: people, names: names, icon: icon, badges: badges, rowHTML: rowHTML, dateBox: dateBox, extra: extra, form: form, edit: edit, remove: remove, open: open, linkSheet: linkSheet, follows: follows, followSync: followSync, followClear: followClear, drawFollow: drawFollow, today: function () { return ymd(new Date()); } };
+  SH.meet = { find: find, forContact: forContact, ofTrip: ofTrip, loose: loose, nearest: nearest, attach: attach, people: people, names: names, icon: icon, badges: badges, rowHTML: rowHTML, dateBox: dateBox, extra: extra, form: form, edit: edit, remove: remove, open: open, linkSheet: linkSheet, followClear: followClear, today: function () { return ymd(new Date()); } };
 })();

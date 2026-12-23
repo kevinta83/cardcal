@@ -6,7 +6,7 @@
   'use strict';
   var DEMO = location.hash.indexOf('trips/demo') >= 0;
   var KEY = DEMO ? 'sh.trips.demo' : 'sh.trips.v1';
-  var KC = { flight: '#1A6FD6', move: '#64748B', hotel: '#0E8F7E', meet: '#4650B4', meal: '#B87408', other: '#8D5A86' };
+  var KC = { flight: '#1A73E0', move: '#B07A12', hotel: '#7B4FC9', meet: '#1C9A5B', meal: '#E0701A', other: '#0E93A3' };
   var DAYC = ['#E8392B', '#1A6FD6', '#0F8B7B', '#C27A00', '#6B4FBB', '#D6336C'];
   var DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   var KINDS0 = [{ k: 'flight', e: '✈️', n: 'Bay' }, { k: 'move', e: '🚗', n: 'Di chuyển' }, { k: 'hotel', e: '🏨', n: 'Khách sạn' },
@@ -215,16 +215,18 @@
     var ds = days(t), n = ds.length, near = R.near, now = new Date(), W = boxW();
     var cw = near ? W / nearN(n) : Math.max(44, W / n), tot = cw * n, top0 = 28, LH = 35, TH = 31;
     // Cột đủ rộng thì tag nằm gọn trong ngày của nó, nên cuộn theo ngày không bao giờ cắt tag
-    var fit = cw >= 80, tw = fit ? Math.min(cw - 8, 172) : 84;
+    var fit = cw >= 80, wMin = near ? 78 : 56, wMax = near ? Math.min(cw - 8, 132) : fit ? Math.min(cw - 14, 100) : 78;
+    // Tên dài thì tag dài hơn một chút, phần còn ẩn đọc bằng chữ chạy ngang
+    function tagW(it) { return Math.round(wMin + (wMax - wMin) * Math.min(1, Math.max(0, (it.title.length - 8) / 28))); }
     var rt = live && S.rt, nx = live ? nextItem(its, now) : null, up = [], dn = [], list = [];
-    function free(side, l, left) { return !(side[l] || []).some(function (z) { return left < z + tw + 4 && z < left + tw + 4; }); }
+    function free(side, l, left, w) { return !(side[l] || []).some(function (z) { return left < z.x + z.w + 4 && z.x < left + w + 4; }); }
     its.forEach(function (it) {
       var di = diff(t.start, it.date); if (di < 0 || di >= n) return;
-      var x = di * cw + 6 + frac(it.start) * (cw - 12), lo = fit ? di * cw + 4 : 2, hi = fit ? (di + 1) * cw - tw - 4 : tot - tw - 2;
-      var left = Math.max(lo, Math.min(hi, x - tw / 2)), l = 0, side;
-      for (; ; l++) { if (free(up, l, left)) { side = up; break; } if (free(dn, l, left)) { side = dn; break; } }
-      (side[l] = side[l] || []).push(left);
-      list.push({ it: it, x: x, left: left, l: l, up: side === up, w: Math.max(9, (frac(it.end || it.start) - frac(it.start)) * (cw - 12)) });
+      var tw = tagW(it), x = di * cw + 6 + frac(it.start) * (cw - 12), lo = fit ? di * cw + 4 : 2, hi = fit ? (di + 1) * cw - tw - 4 : tot - tw - 2;
+      var left = Math.max(lo, Math.min(hi, x - 8)), l = 0, side;
+      for (; ; l++) { if (free(up, l, left, tw)) { side = up; break; } if (free(dn, l, left, tw)) { side = dn; break; } }
+      (side[l] = side[l] || []).push({ x: left, w: tw });
+      list.push({ it: it, x: x, left: left, tw: tw, l: l, up: side === up, w: Math.max(9, (frac(it.end || it.start) - frac(it.start)) * (cw - 12)) });
     });
     var ax = top0 + 8 + Math.max(1, up.length) * LH + 9, H = ax + 13 + Math.max(up.length ? 1 : 0, dn.length) * LH + (rt ? 18 : 6);
     var tags = '', bars = '', stems = '', cols = '', lbl = '';
@@ -233,7 +235,7 @@
       var top = o.up ? ax - 13 - (o.l + 1) * LH + (LH - TH) : ax + 13 + o.l * LH;
       bars += '<div class="bar" style="left:' + o.x + 'px;top:' + (ax - 5) + 'px;width:' + o.w + 'px;background:' + c + '"></div>';
       stems += '<div class="stm" style="left:' + (o.x + 4) + 'px;top:' + (o.up ? top + TH : ax) + 'px;height:' + (o.up ? ax - top - TH : top - ax) + 'px;background:' + c + '"></div>';
-      tags += '<div class="tag' + (hi ? ' hi' : '') + (done ? ' dn' : '') + '" data-a="tag" data-id="' + it.id + '" style="--c:' + c + ';left:' + o.left + 'px;top:' + top + 'px;width:' + tw + 'px;height:' + TH + 'px"><b><i>' + esc(it.title) + '</i></b>' + (it.start || done ? '<span>' + esc(it.start || '') + (near && it.end ? ' – ' + esc(it.end) : '') + (done ? ' ✓' : '') + '</span>' : '') + '</div>';
+      tags += '<div class="tag' + (hi ? ' hi' : '') + (done ? ' dn' : '') + '" data-a="tag" data-id="' + it.id + '" style="--c:' + c + ';left:' + o.left + 'px;top:' + top + 'px;width:' + o.tw + 'px;height:' + TH + 'px"><b><i>' + esc(it.title) + '</i></b>' + (it.start || done ? '<span>' + esc(it.start || '') + (near && it.end ? ' – ' + esc(it.end) : '') + (done ? ' ✓' : '') + '</span>' : '') + '</div>';
     });
     ds.forEach(function (d, i) {
       cols += '<div class="col' + (i % 2 ? ' z' : '') + '" style="left:' + i * cw + 'px;width:' + cw + 'px;height:' + H + 'px"></div>';
@@ -428,7 +430,7 @@
     inp.click();
   }
   function itemSheet(t, it, startTab, startFile, day) {
-    var tab = startTab || 'man', pendingFile = startFile || null, ed = !!it, X = null, old = { followUp: (it && it.followUp) || '' };
+    var tab = startTab || 'man', pendingFile = startFile || null, ed = !!it, X = null;
     var e = it ? JSON.parse(JSON.stringify(it)) : { id: null, tripId: t.id, kind: kinds()[0].k, title: '', date: clampDate(day || R.selDay || today(), t), start: '09:00', end: '10:00', loc: '', gcal: false };
     function sync(s) { var g = function (id) { var x = $(id, s); return x ? x.value : null; }; if ($('#it_t', s)) { e.title = g('#it_t'); e.date = g('#it_d'); e.start = g('#it_s'); e.end = g('#it_e'); e.loc = g('#it_l'); if (X) { X.write(e); e.gcal = X.gcal(); } } }
     function draw() {
@@ -490,7 +492,6 @@
         if (!e.date) { toast('Chọn ngày'); return; }
         if (ed) { Object.assign(it, e); } else { e.id = uid(); commitTrip(t); S.items.push(e); }
         save(); closeSheet(); render();
-        window.SalesHub.meet.followSync(ed ? it : e, old);
         if (e.gcal) {
           var g = window.SalesHub && window.SalesHub.gcal;
           if (g && g.upsertEvent) { var tgt = S.items.filter(function (x) { return x.id === e.id; })[0] || e; Promise.resolve(g.upsertEvent(tgt, t)).then(function (id) { if (id) { tgt.gcalId = id; save(); } toast('Đã thêm vào Google Calendar'); }).catch(function (er) { toast('Chưa đồng bộ được Google Calendar: ' + ((er && er.message) || '')); }); }
@@ -813,6 +814,8 @@
     });
     window.SalesHub = window.SalesHub || {};
     window.SalesHub.search = window.SalesHub.search || {};
+    // Màn khác tự mở tab (quét thẻ xong, mở khách từ lịch trình) không qua nút tab: cũng phải dọn phần đầu trang của Công tác
+    var show0 = window.SalesHub.show; if (show0) window.SalesHub.show = function (v, o) { if (v !== 'trips') leave(); return show0(v, o); };
     window.SalesHub.search.trips = function (q) { var r = search(q); return r.map(function (x) { var g = x.go; x.go = function () { if (!active) { var b = $('#tabs .tab[data-view=trips]'); if (b) b.click(); } g(); }; return x; }); };
     window.SalesHub.trips = {
       list: function () { return S.trips.slice(); },

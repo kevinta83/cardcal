@@ -60,16 +60,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body #calRoot .fbtn.mid{min-width:0}
   body #calRoot #fab{margin-left:0!important}
   body #calRoot .cal{grid-area:2/1/7/2;margin:0;border-radius:14px;align-self:start}
-  body #calRoot #fuTop{grid-area:1/2/3/3;min-width:0}
   body #calRoot .st{grid-column:2;margin-top:0!important;margin-bottom:10px}
-  body #calRoot #fuTop:not(:empty)~.st{margin-top:0}
-  body #calRoot #fuTop .mt-fbox{margin:8px 0 10px}
-  body #calRoot #fuBot{grid-area:5/2;min-width:0}
   body #calRoot .wk{height:58px}
-  body #calRoot #fuTop .mt-row{flex-wrap:wrap;gap:6px 10px}
-  body #calRoot #fuTop .mt-tx{flex:1 1 calc(100% - 60px)}
-  body #calRoot #fuTop .mt-tx b{font-size:14px}
-  body #calRoot #fuTop .mt-row>button{margin-left:auto}
   body #calRoot .sth{padding:8px 14px}
   body #calRoot .sth b{font-size:15.5px}
   body #calRoot .nt{height:52px}

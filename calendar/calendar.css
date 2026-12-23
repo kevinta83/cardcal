@@ -192,7 +192,7 @@
 #calRoot #yrBtn svg{width:17px;height:17px;stroke-width:1.7}
 #calRoot #yrBtn.on{background:var(--brand);border-color:var(--brand)}
 #calRoot #yrBtn.on svg{stroke:#fff}
-#calRoot.yr .cal,#calRoot.yr .st,#calRoot.yr #fuBot{display:none}
+#calRoot.yr .cal,#calRoot.yr .st{display:none}
 #calRoot #yearGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;margin:8px -4px 0;height:calc(100vh - 330px);height:calc(100dvh - 330px);min-height:400px}
 body.cal-yr #verLine{display:none}
 body.cal-yr{overflow:hidden}
