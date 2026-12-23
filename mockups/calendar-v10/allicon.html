@@ -1,0 +1,7 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+.strip{background:linear-gradient(135deg,#FF6B57,#E2261C 45%,#A3101A);border-radius:16px;padding:10px 12px;display:flex;gap:8px;width:max-content}
+.opt{font-weight:700;color:#7a6b6b;font-size:12px;padding:0 0 4px 4px}
+</style></head><body><div style="padding:24px"><div class="cap" style="margin-bottom:14px">Nút ALL · 2 độ đậm (trái: tắt, phải: bật)</div>
+<div style="display:flex;gap:24px"><div><div class="opt">A · nét mảnh</div><div class="strip" id="a"></div></div><div><div class="opt">B · đậm hơn một chút</div><div class="strip" id="b"></div></div></div></div>
+<script src="icons.js"></script><script>
+document.getElementById('a').innerHTML=chip('all',0)+chip('all',1);document.getElementById('b').innerHTML=chip('all2',0)+chip('all2',1);</script></body></html>
