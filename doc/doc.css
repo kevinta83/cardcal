@@ -38,6 +38,13 @@
 /* thứ tự trang */
 .dc-ob{display:flex;gap:8px;margin-bottom:12px}
 .dc-ob .sc-ghost{flex:1;height:40px;min-height:0;padding:0 4px;font-size:13px;white-space:nowrap}
+.dc-run{position:sticky;top:-12px;z-index:4;display:flex;align-items:center;gap:6px;height:52px;margin:0 -14px 10px;padding:0 14px;overflow-x:auto;scrollbar-width:none;background:rgba(244,242,242,.78);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.dc-run::-webkit-scrollbar{display:none}
+.dc-run button{flex:none;min-width:34px;height:34px;padding:0 6px;border:0;border-radius:17px;background:rgba(60,40,40,.09);color:rgba(60,40,40,.35);font:800 15px Inter,system-ui,sans-serif;transition:transform .15s,background .15s}
+.dc-run button.on{background:#F9D9D6;color:#C01D16}
+.dc-run button.now{background:#DA251D;color:#fff;transform:scale(1.18);margin:0 4px;box-shadow:0 2px 6px rgba(218,37,29,.45)}
+.dc-pg.hit .dc-a4{animation:dcHit .9s ease 1}
+@keyframes dcHit{0%,60%{box-shadow:0 0 0 5px rgba(218,37,29,.45)}100%{box-shadow:0 2px 6px rgba(0,0,0,.14)}}
 .dc-og .dc-pg{font:inherit;touch-action:manipulation}
 .dc-on{position:absolute;top:7px;right:7px;min-width:34px;height:34px;padding:0 6px;box-sizing:border-box;border-radius:17px;border:2px solid #fff;background:rgba(0,0,0,.28);color:#fff;font:800 17px/30px Inter,system-ui,sans-serif;text-align:center}
 .dc-og .sel .dc-on{background:#DA251D;box-shadow:0 2px 5px rgba(0,0,0,.3)}
