@@ -179,3 +179,29 @@
 #calRoot .mar{background:none;box-shadow:none;width:24px;font-size:30px;line-height:26px;padding:0 0 4px;font-weight:600;text-shadow:0 1px 2px rgba(255,255,255,.9)}
 #calRoot .mar.l{left:-20px}#calRoot .mar.r{right:-20px}
 #calRoot .mwrap{margin:0 16px}
+
+/* ngày ngoài tháng: nền xám liền khối để tách khỏi tháng đang xem */
+#calRoot .d.o{opacity:1;background:var(--outbg,#DDD7D7)}
+#calRoot .d.o>*{opacity:.5}
+#calRoot .d.o .tiers{opacity:.45;inset:0;border-radius:0}
+#calRoot .rb.o{filter:grayscale(.55) opacity(1)}
+/* lịch năm */
+#calRoot .mpill{padding:0 13px;min-width:0}
+#calRoot .fbar{gap:6px}
+#calRoot .tdy{width:33px;height:33px;margin-left:0;flex:none}
+#calRoot #yrBtn svg{width:17px;height:17px;stroke-width:1.7}
+#calRoot #yrBtn.on{background:var(--brand);border-color:var(--brand)}
+#calRoot #yrBtn.on svg{stroke:#fff}
+#calRoot.yr .cal,#calRoot.yr .st,#calRoot.yr #fuBot{display:none}
+#calRoot #yearGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px -6px 0}
+#calRoot .ym{background:#fff;border:0;border-radius:14px;padding:7px 5px 6px;text-align:left;cursor:pointer;box-shadow:0 1px 4px rgba(40,12,12,.08);color:var(--ink);display:flex;flex-direction:column}
+#calRoot .ym b{font-size:13px;font-weight:700;padding:0 0 3px 4px}
+#calRoot .ym.cur{box-shadow:inset 0 0 0 1.5px var(--brand)}
+#calRoot .ym.cur b{color:var(--brand)}
+#calRoot .ym span{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:17px}
+#calRoot .ym i{position:relative;font-style:normal;font-size:9.5px;font-weight:600;line-height:14px;text-align:center;border-radius:4px}
+#calRoot .ym i.we{color:var(--card)}
+#calRoot .ym i.td{background:var(--brand)!important;color:#fff}
+#calRoot .ym s{position:absolute;left:0;right:0;bottom:1px;display:flex;gap:1.5px;justify-content:center;text-decoration:none}
+#calRoot .ym u{width:3.5px;height:3.5px;border-radius:2px;background:#F27A30}
+#calRoot .ym u.b{background:#C2185B}#calRoot .ym u.t{background:#1B6CA8;width:9px;height:3px;align-self:center}
