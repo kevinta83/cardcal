@@ -112,3 +112,8 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
   body[data-view=contacts] .hero{position:sticky;top:0;z-index:15}
   body[data-view=contacts] #view>.ct-seg{position:sticky;top:calc(var(--ct-hh,170px) + 8px);z-index:14;box-shadow:0 0 0 8px var(--bg),0 10px 0 4px var(--bg)}
 }
+
+/* Thẻ dọc: ảnh còn một nửa bề ngang, nằm giữa */
+.ct-card.tall{width:50%;margin-left:auto;margin-right:auto}
+/* Màn chi tiết chỉ cuộn dọc, không trôi sang ngang */
+.sh-sheet:has(.ct-dock){overflow-x:hidden;overflow-wrap:anywhere}

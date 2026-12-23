@@ -40,7 +40,7 @@
     SH.cardFiles.get(c.images[0]).then(function (b) {
       if (!b) { el.hidden = true; return; }
       var u = URL.createObjectURL(b), i = new Image();
-      i.onload = function () { URL.revokeObjectURL(u); }; i.src = u; i.alt = '';
+      i.onload = function () { URL.revokeObjectURL(u); el.classList.toggle('tall', i.naturalHeight > i.naturalWidth); }; i.src = u; i.alt = '';
       el.appendChild(i);
     }).catch(function () { el.hidden = true; });
   }
