@@ -124,3 +124,7 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
 .ct-row .ct-tx b{font-size:19px!important;line-height:1.2}
 .ct-row .ct-tx small{font-size:13px!important}
 .ct-row .ct-tx small+small{font-size:15px!important}
+
+/* Ảnh thẻ trong danh sách: khung bo tròn, viền xám (mockup 41) */
+.ct-row .ct-th:has(img){border-radius:10px;border:1px solid #D9D4D4;background:#fff;width:72px;height:48px}
+.ct-row .ct-th img{border-radius:9px}
