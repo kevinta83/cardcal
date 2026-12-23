@@ -1182,7 +1182,9 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     });
   }
   function caseFix(c) {
-    ['name', 'title', 'cert', 'company'].forEach(function (k) { if (c[k]) ['en', 'vi'].forEach(function (l) { c[k][l] = capWords(c[k][l]); }); });
+    ['name', 'title', 'cert'].forEach(function (k) { if (c[k]) ['en', 'vi'].forEach(function (l) { c[k][l] = capWords(c[k][l]); }); });
+    // Tên công ty luôn viết hoa toàn bộ (quy định Kevin 23/12)
+    if (c.company) ['en', 'vi'].forEach(function (l) { c.company[l] = String(c.company[l] || '').toLocaleUpperCase('vi'); });
     (c.addresses || []).forEach(function (a) { if (a) { a.label = capWords(a.label); ['en', 'vi'].forEach(function (l) { a[l] = capWords(a[l]); }); } });
     return c;
   }

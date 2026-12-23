@@ -203,7 +203,7 @@
       var g = {};
       list.forEach(function (c) { var none = !first(c.company), n = none ? T('Chưa rõ công ty', 'No company', '会社不明') : first(c.company); var k = none ? '__none' : SH.norm(n).replace(/[^a-z0-9\u3040-\u9fff]/g, ''); (g[k] = g[k] || { n: n, l: [] }).l.push(c); });
       Object.keys(g).sort(function (a, b) { if (a === '__none') return -1; if (b === '__none') return 1; return cmp(g[a].n, g[b].n); }).forEach(function (k) {
-        view.appendChild(head(SH.capWords ? SH.capWords(g[k].n) : g[k].n, g[k].l.length));
+        view.appendChild(head(g[k].n.toLocaleUpperCase('vi'), g[k].l.length));
         g[k].l.sort(function (a, b) { return rank(a) - rank(b) || cmp(dispName(a), dispName(b)); }).forEach(function (c) {
           view.appendChild(row(c, short2(c), addr1(c)));
         });
