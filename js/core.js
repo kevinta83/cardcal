@@ -291,7 +291,10 @@
       var data = {
         contacts: contacts, cards: [], leaves: cal.leaves || [], events: cal.events || [],
         trips: tr.trips || [], tripItems: tr.items || [], expenses: tr.exps || [],
-        settings: { app: set, tripIcons: tr.icons || null, lang: SH.lang() }
+        settings: {
+          app: set, tripIcons: tr.icons || null, lang: SH.lang(),
+          cal: { birthdays: jget('saleshub.cal.birthdays', null), companyDays: jget('saleshub.cal.companyDays', null), bdRemind: jget('saleshub.cal.bdRemind', null) }
+        }
       };
       var types = {};
       (tr.exps || []).forEach(function (e) { (e.att || []).forEach(function (f) { types[f.id] = f.type; }); });
@@ -320,6 +323,11 @@
       if (d.contacts) jset('saleshub.contacts', d.contacts);
       if (st.app) { var cur = jget('salesHub.settings', {}); jset('salesHub.settings', Object.assign(cur, st.app)); }
       if (st.lang) localStorage.setItem(K.lang, st.lang);
+      // Gói cũ chưa có phần này: giữ nguyên sinh nhật đang có trên máy. Gói có danh sách rỗng cũng không xoá.
+      var cx = st.cal || {};
+      if (Array.isArray(cx.birthdays) && cx.birthdays.length) jset('saleshub.cal.birthdays', cx.birthdays);
+      if (Array.isArray(cx.companyDays)) jset('saleshub.cal.companyDays', cx.companyDays);
+      if (typeof cx.bdRemind === 'number') jset('saleshub.cal.bdRemind', cx.bdRemind);
       var map = {};
       Object.keys(r.files || {}).forEach(function (k) {
         var f = r.files[k]; if (k.indexOf('trip/') !== 0) return;
