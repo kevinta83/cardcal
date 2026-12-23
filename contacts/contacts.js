@@ -87,7 +87,15 @@
       if (moved) place(Math.max(-88, Math.min(0, base + dx)), false);
     }, { passive: true });
     b.addEventListener('touchend', function () { if (!moved) return; shut = !(base + dx < -44); place(shut ? 0 : -88, true); });
-    del.onclick = function () { confirmDel(c, function () { SH.contactStore.remove(c.id); render(curView); }); };
+    // Nút Xoá phản hồi ngay ở lần chạm đầu tiên (touchend), click chỉ là dự phòng; chống mở hai lần
+    var askBusy = false;
+    function askDel(e) {
+      if (e && e.cancelable) e.preventDefault();
+      if (askBusy) return; askBusy = true; setTimeout(function () { askBusy = false; }, 600);
+      confirmDel(c, function () { SH.contactStore.remove(c.id); render(curView); });
+    }
+    del.addEventListener('touchend', askDel, { passive: false });
+    del.onclick = askDel;
     var tap = b.onclick;
     b.onclick = function () {
       if (moved) { moved = false; return; }
