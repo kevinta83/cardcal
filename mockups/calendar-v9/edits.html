@@ -1,0 +1,33 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+.card{position:absolute;left:12px;right:12px;top:14px;bottom:14px;background:#fff;border-radius:18px;padding:14px 14px 12px;font-size:13px;display:flex;flex-direction:column}
+.card h3{margin:0 0 6px;font-size:16px}
+.cols{display:grid;grid-template-columns:72px 1fr 28px;gap:8px;font-size:11px;font-weight:700;color:#7a6b6b;padding:6px 2px;border-bottom:1px solid #F0EAEA}
+.ln{display:grid;grid-template-columns:72px 1fr 28px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #F4EEEE}
+.dt{background:#F4F2F2;border-radius:10px;padding:8px 0;text-align:center;font-weight:700}.nm{background:#F4F2F2;border-radius:10px;padding:8px 10px}
+.tr svg{width:20px;height:20px;stroke:#B8A9A9;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.add{margin-top:8px;text-align:center;color:#DA251D;font-weight:700;padding:8px;border-radius:10px;box-shadow:inset 0 0 0 1.5px #E6B5B2}
+.rem{margin-top:10px}.rem b{font-size:12px;color:#7a6b6b}.seg{display:flex;gap:6px;margin-top:6px}.seg div{flex:1;text-align:center;background:#F4F2F2;border-radius:10px;padding:8px 0;font-size:11.5px;font-weight:600}.seg .on{background:#FDE9E7;color:#DA251D;box-shadow:inset 0 0 0 1.5px #DA251D}
+.sp{flex:1}
+.wheel{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:14px 18px 18px;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+.wh{display:grid;grid-template-columns:1fr 1fr;gap:12px;position:relative;margin:8px 0}
+.wh .band{position:absolute;left:0;right:0;top:50%;height:36px;margin-top:-18px;background:#FDE9E7;border-radius:10px;box-shadow:inset 0 0 0 1.5px #DA251D;z-index:0}
+.wc{position:relative;z-index:1;text-align:center;height:180px;overflow:hidden}.wc div{height:36px;line-height:36px;color:#B8A9A9;font-size:16px}.wc .c{color:#1A1212;font-weight:800;font-size:19px}.wc .n{color:#6b5d5d}
+.lab{text-align:center;font-size:11px;font-weight:700;color:#7a6b6b}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dim{position:absolute;inset:0;background:rgba(20,10,10,.32)}
+</style></head><body><div class="sheet">
+<script>
+const TR='<div class="tr"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></div>';
+const line=(d,n)=>'<div class="ln"><div class="dt">'+d+'</div><div class="nm">'+n+'</div>'+TR+'</div>';
+function birth(sel){return '<div class="card"><h3>Sinh nhật thành viên</h3><div class="cols"><span>Ngày</span><span>Tên</span><span></span></div>'+
+ line('05/01','Mr.Tanaka')+line('14/03','Ms.Lan')+line('22/06','Mr.Minh')+line('09/09','Mr.Hoa')+line('30/11','Ms.Mai')+'<div class="add">+ Thêm người</div><div class="sp"></div>'+
+ '<div class="rem"><b>Nhắc trước</b><div class="seg"><div>Không nhắc</div><div>Cùng ngày</div><div class="on">1 ngày</div><div>3 ngày</div><div>7 ngày</div></div></div><div class="btn">Lưu</div></div>'}
+function comp(){return '<div class="card"><h3>Ngày riêng công ty</h3><div class="cols"><span>Ngày</span><span>Sự kiện</span><span></span></div>'+
+ line('12/03','Thành lập SESV')+line('28/05','Kỷ niệm 100% vốn Sharp')+line('15/09','Thành lập SHARP')+'<div class="add">+ Thêm ngày riêng</div><div class="sp"></div>'+
+ '<div style="font-size:11.5px;color:#7a6b6b;margin-top:10px">Ngày nghỉ quốc gia giữ cố định, không sửa ở đây.</div><div class="btn">Lưu</div></div>'}
+function wheel(){const M=['02','03','<span class="c">04</span>','05','06'].map(x=>x).join('');
+ const col=(a)=>'<div class="wc">'+a.map((v,i)=>'<div class="'+(i==2?'c':(i==1||i==3?'n':''))+'">'+v+'</div>').join('')+'</div>';
+ return '<div class="dim"></div><div class="wheel"><b style="font-size:15px">Đổi ngày sinh nhật · Mr.Minh</b><div class="wh"><div class="band"></div><div><div class="lab">Tháng</div>'+col(['04','05','06','07','08'])+'</div><div><div class="lab">Ngày</div>'+col(['20','21','22','23','24'])+'</div></div><div class="acts"><div class="btn ghost" style="margin-top:4px">Hủy</div><div class="btn" style="margin-top:4px">Xong</div></div></div>'}
+document.write('<div class="col"><div class="cap">Sinh nhật thành viên<small>Danh sách xếp theo ngày 1/1 → 31/12. Bấm ngày để đổi, bấm tên để sửa tên.</small></div><div class="ph">'+birth()+'</div></div>');
+document.write('<div class="col"><div class="cap">Bấm vào ngày 22/06<small>Cửa sổ kéo chọn tháng và ngày. Xong thì dòng tự xếp lại đúng thứ tự.</small></div><div class="ph">'+birth()+wheel()+'</div></div>');
+document.write('<div class="col"><div class="cap">Ngày riêng công ty<small>Cùng kiểu: hai cột Ngày và Sự kiện, bấm để sửa, biểu tượng thùng rác để xóa.</small></div><div class="ph">'+comp()+'</div></div>');
+</script></div></body></html>

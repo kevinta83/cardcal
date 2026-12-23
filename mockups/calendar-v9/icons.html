@@ -1,0 +1,12 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+.row{display:grid;grid-template-columns:110px repeat(3,230px);gap:14px;align-items:center;margin-bottom:12px}
+.strip{background:linear-gradient(135deg,#FF6B57,#E2261C 45%,#A3101A);border-radius:16px;padding:10px 12px;display:flex;gap:8px}
+.lab{font-weight:700}.lab small{display:block;color:#7a6b6b;font-weight:500;font-size:12px}.opt{font-weight:700;color:#7a6b6b;font-size:12px;padding-left:4px}
+</style></head><body><div style="padding:24px"><div class="cap" style="margin-bottom:12px">Icon dải lịch · mỗi hàng 3 phương án A / B / C (trái: tắt, phải: bật)</div><div id="g"></div></div>
+<script src="icons.js"></script><script>
+const rows=[['Nút "ALL"',['all']],['Mặt trăng (Âm lịch)',['mo_A','mo_B','mo_C'],['A · trăng + sao','B · trăng khuyết','C · nửa trăng']],['Bánh sinh nhật',['bd_A','bd_B','bd_C'],['A · bánh 3 nến','B · bánh nhỏ có anh đào','C · hộp quà']],['Công tác',['tr_A','tr_B','tr_C'],['A · máy bay','B · vali','C · lộ trình']],['Sự kiện',['ev_A','ev_B','ev_C'],['A · lịch có dấu tick','B · lá cờ','C · ngôi sao']]];
+let h='<div class="row"><div></div>'+['','',''].map(_=>'<div></div>').join('')+'</div>';
+rows.forEach(r=>{h+='<div class="row"><div class="lab">'+r[0]+'<small>'+(r[2]?'chọn 1 trong 3':'chọn lại kiểu chữ')+'</small></div>';
+ r[1].forEach((k,i)=>{h+='<div><div class="opt">'+(r[2]?r[2][i]:'ALL · nét mảnh, hẹp, cùng nét với bộ icon')+'</div><div class="strip">'+chip(k,0)+chip(k,1)+'</div></div>'});
+ for(let j=r[1].length;j<3;j++)h+='<div></div>';h+='</div>'});
+document.getElementById('g').innerHTML=h;</script></body></html>
