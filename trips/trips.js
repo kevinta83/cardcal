@@ -362,7 +362,7 @@
       '<div class="tr-f"><label>Tên chuyến</label><input class="tr-in" id="tn" placeholder="Khảo sát nhà máy A HN-HCM" value="' + esc(t ? t.name : '') + '"></div>' +
       '<div class="tr-f tr-2"><div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY ĐI</label><input class="tr-in" type="date" id="ts" value="' + (t ? t.start : d0) + '"></div>' +
       '<div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY VỀ</label><input class="tr-in" type="date" id="te" value="' + (t ? t.end : d1) + '"></div></div>' +
-      (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">Lưu</button></div><button class="tr-del" id="tdl">Xoá chuyến này</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tai" style="height:50px">📷 Tạo chuyến từ ảnh</button>' + (held ? '<button class="tr-btn ghost" id="thl" style="height:50px">↻ Thử lại với ảnh đã giữ</button>' : '') + '<button class="tr-btn ghost" id="tman" style="height:50px">Tạo chuyến thủ công</button></div>'));
+      (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">Lưu</button></div><button class="tr-del" id="tdl">Xoá chuyến này</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tai" style="height:50px">📷 Tạo chuyến từ ảnh</button>' + (held ? '<button class="tr-btn ghost" id="thl" style="height:50px">↻ Thử lại với ảnh đã giữ</button>' : '') + '<button class="tr-btn ghost" id="tman" style="height:50px;color:var(--ink)">Tạo chuyến thủ công</button></div>'));
     function create(next) {
       var n = $('#tn', s).value.trim(), a = $('#ts', s).value, b = $('#te', s).value;
       var fromAI = next === 'ai';
@@ -737,17 +737,18 @@
       if (!st) return; var dx = p.clientX - st.x, dy = p.clientY - st.y;
       if (Math.abs(dx) <= 10 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
       swipe.at = Date.now();
+      if (st.row) st.row.parentElement.classList.add('drag');
       if (st.row) st.row.style.transform = 'translateX(' + Math.min(0, Math.max(-SW, dx - (st.open ? SW : 0))) + 'px)';
     }
     function end(p) {
       if (!st) return; var dx = p.clientX - st.x, dy = p.clientY - st.y, s0 = st; st = null;
       if (s0.edge && dx > 70 && Math.abs(dy) < 50) { swipe.at = Date.now(); R.trip = null; render(); return; }
       if (!s0.row) return;
-      var w = s0.row.parentElement, flat = Math.abs(dy) < 40; s0.row.style.transform = '';
+      var w = s0.row.parentElement, flat = Math.abs(dy) < 40; s0.row.style.transform = ''; w.classList.remove('drag');
       if (s0.open) { if (dx > 30 || Math.abs(dx) < 10) { w.classList.remove('open'); swipe.at = Date.now(); } }
       else if (dx < -40 && flat) { w.classList.add('open'); swipe.at = Date.now(); }
     }
-    function cancel() { if (st && st.row) st.row.style.transform = ''; st = null; }
+    function cancel() { if (st && st.row) { st.row.style.transform = ''; st.row.parentElement.classList.remove('drag'); } st = null; }
     root.addEventListener('touchstart', function (e) { start(e.touches[0], e.target); }, { passive: true });
     root.addEventListener('touchmove', function (e) { move(e.touches[0]); }, { passive: true });
     root.addEventListener('touchend', function (e) { end(e.changedTouches[0]); }, { passive: true });
