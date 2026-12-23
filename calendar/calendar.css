@@ -193,15 +193,22 @@
 #calRoot #yrBtn.on{background:var(--brand);border-color:var(--brand)}
 #calRoot #yrBtn.on svg{stroke:#fff}
 #calRoot.yr .cal,#calRoot.yr .st,#calRoot.yr #fuBot{display:none}
-#calRoot #yearGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px -6px 0}
-#calRoot .ym{background:#fff;border:0;border-radius:14px;padding:7px 5px 6px;text-align:left;cursor:pointer;box-shadow:0 1px 4px rgba(40,12,12,.08);color:var(--ink);display:flex;flex-direction:column}
-#calRoot .ym b{font-size:13px;font-weight:700;padding:0 0 3px 4px}
-#calRoot .ym.cur{box-shadow:inset 0 0 0 1.5px var(--brand)}
+#calRoot #yearGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:8px -4px 0;padding-bottom:120px}
+#calRoot .ym{background:#fff;border:0;border-radius:16px;padding:9px 6px 8px;text-align:left;cursor:pointer;box-shadow:0 1px 3px rgba(40,12,12,.07),0 4px 12px rgba(40,12,12,.05);color:var(--ink);display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+#calRoot .ym b{font-size:14px;font-weight:700;padding:0 0 5px 3px;letter-spacing:-.1px}
+#calRoot .ym.cur{box-shadow:inset 0 0 0 1.5px var(--brand),0 4px 12px rgba(218,37,29,.12)}
 #calRoot .ym.cur b{color:var(--brand)}
-#calRoot .ym span{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:17px}
-#calRoot .ym i{position:relative;font-style:normal;font-size:9.5px;font-weight:600;line-height:14px;text-align:center;border-radius:4px}
-#calRoot .ym i.we{color:var(--card)}
-#calRoot .ym i.td{background:var(--brand)!important;color:#fff}
-#calRoot .ym s{position:absolute;left:0;right:0;bottom:1px;display:flex;gap:1.5px;justify-content:center;text-decoration:none}
+#calRoot .ym .wh{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding-bottom:2px;border-bottom:1px solid #F1ECEC;margin-bottom:2px}
+#calRoot .ym .wh em{font-style:normal;font-size:6.5px;font-weight:700;color:var(--ink3);text-align:center;letter-spacing:-.2px}
+#calRoot .ym .wh em.we{color:#E8A3A0}
+#calRoot .ym span{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:16px;height:96px}
+#calRoot .ym i{position:relative;font-style:normal;display:grid;place-items:center}
+#calRoot .ym i q{quotes:none;display:grid;place-items:center;width:14px;height:14px;border-radius:5px;font-size:8.5px;font-weight:600;letter-spacing:-.3px;line-height:1}
+#calRoot .ym i.we q{color:var(--card)}
+#calRoot .ym i.td q{background:var(--brand)!important;color:#fff;font-weight:700}
+#calRoot .ym s{position:absolute;left:0;right:0;bottom:-1px;display:flex;gap:1.5px;justify-content:center;text-decoration:none}
 #calRoot .ym u{width:3.5px;height:3.5px;border-radius:2px;background:#F27A30}
 #calRoot .ym u.b{background:#C2185B}#calRoot .ym u.t{background:#1B6CA8;width:9px;height:3px;align-self:center}
+
+/* đường kẻ dọc mờ giữa các ngày (phương án B) */
+#calRoot .d:not(:first-child){border-left:1px solid #E0D6D6}

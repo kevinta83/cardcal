@@ -137,7 +137,7 @@
     if (lay.ev) state.data.events.forEach(function (e) { ev[e.date] = 1; });
     for (var m = 0; m < 12; m++) {
       var off = (new Date(state.y, m, 1).getDay() + 6) % 7, n = new Date(state.y, m + 1, 0).getDate(), c = '';
-      for (var k = 0; k < off; k++) c += '<i></i>';
+      for (var k = 0; k < off; k++) c += '<i class="x"></i>';
       for (var d = 1; d <= n; d++) {
         var s = iso(state.y, m, d), sp = lay.co ? special(s) : null, lv = leaveOn(s), bg = [];
         if (lay.co && COMPANY[s]) bg.push(COLOR.co);
@@ -146,10 +146,11 @@
         if (sp) bg.push(sp.c);
         var st = bg.length === 1 ? bg[0] : bg.length ? 'linear-gradient(' + bg.map(function (b, i) { return b + ' ' + 100 * i / bg.length + '% ' + 100 * (i + 1) / bg.length + '%'; }).join(',') + ')' : '';
         var dots = (ev[s] ? '<u class="e"></u>' : '') + (lay.bd && bdOn(s).length ? '<u class="b"></u>' : '') + (trips.some(function (t) { return s >= t.start && s <= t.end; }) ? '<u class="t"></u>' : '');
-        c += '<i class="' + (isWE(new Date(state.y, m, d)) ? 'we' : '') + (s === today ? ' td' : '') + '"' + (st ? ' style="background:' + st + '"' : '') + '>' + d + (dots ? '<s>' + dots + '</s>' : '') + '</i>';
+        c += '<i class="' + (isWE(new Date(state.y, m, d)) ? 'we' : '') + (s === today ? ' td' : '') + '"><q' + (st ? ' style="background:' + st + '"' : '') + '>' + d + '</q>' + (dots ? '<s>' + dots + '</s>' : '') + '</i>';
       }
       var nm = lg === 'ja' ? (m + 1) + '月' : lg === 'en' ? MN[m] : 'Tháng ' + (m + 1);
-      h += '<button class="ym' + (today.slice(0, 7) === iso(state.y, m, 1).slice(0, 7) ? ' cur' : '') + '" data-m="' + m + '"><b>' + nm + '</b><span>' + c + '</span></button>';
+      var wdh = (lg === 'ja' ? ['月', '火', '水', '木', '金', '土', '日'] : lg === 'en' ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']).map(function (x, i) { return '<em' + (i > 4 ? ' class="we"' : '') + '>' + x + '</em>'; }).join('');
+      h += '<button class="ym' + (today.slice(0, 7) === iso(state.y, m, 1).slice(0, 7) ? ' cur' : '') + '" data-m="' + m + '"><b>' + nm + '</b><div class="wh">' + wdh + '</div><span>' + c + '</span></button>';
     }
     document.getElementById('yearGrid').innerHTML = h;
   }
