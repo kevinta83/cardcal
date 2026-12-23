@@ -239,3 +239,5 @@ body.cal-yr{overflow:hidden}
 #calRoot .ir.evr>div{font-weight:700;color:#1A1212}
 #calRoot .ir .del svg{width:16px;height:16px;display:block;margin:auto}
 #calRoot .ir.x .del{color:#DA251D}
+#calRoot .ir.evr>div{min-width:0}
+#calRoot .ir .evn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:500;color:#6b5d5d;margin-top:3px}
