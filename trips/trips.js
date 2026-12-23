@@ -140,25 +140,50 @@
   function vnd(list) { var v = 0; list.forEach(function (e) { if (e.cur === 'VND') v += +e.amount || 0; }); return v; }
   function mv(v) { return (v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }); }
   // ---- Màn danh sách: thẻ vé cho chuyến đáng chú ý nhất, dải số liệu, các chuyến còn lại ----
-  var CITY = { HAN: ['Hà Nội', 'ha noi|noi bai'], SGN: ['TP. HCM', 'ho chi minh|tp\\.? ?hcm|hcm|sai gon|tan son nhat'], DAD: ['Đà Nẵng', 'da nang'], HPH: ['Hải Phòng', 'hai phong|cat bi'],
+  var CITY = { HAN: ['Hà Nội', 'ha ?noi|noi bai|hn'], SGN: ['TP. HCM', 'ho chi minh|tp\\.? ?hcmc?|hcmc?|sai ?gon|tan son nhat'], DAD: ['Đà Nẵng', 'da ?nang'], HPH: ['Hải Phòng', 'hai ?phong|cat bi'],
     VII: ['Vinh', 'vinh|nghe an'], VCA: ['Cần Thơ', 'can tho'], HUI: ['Huế', 'hue|phu bai'], CXR: ['Nha Trang', 'nha trang|cam ranh'], DLI: ['Đà Lạt', 'da lat|lien khuong'], PQC: ['Phú Quốc', 'phu quoc'],
     THD: ['Thanh Hóa', 'thanh hoa|tho xuan'], UIH: ['Quy Nhơn', 'quy nhon|phu cat'], BMV: ['Buôn Ma Thuột', 'buon ma thuot'], PXU: ['Pleiku', 'pleiku'], VDH: ['Đồng Hới', 'dong hoi'], VDO: ['Vân Đồn', 'van don'],
     VCL: ['Chu Lai', 'chu lai'], TBB: ['Tuy Hòa', 'tuy hoa'], DIN: ['Điện Biên', 'dien bien'], VCS: ['Côn Đảo', 'con dao'], VKG: ['Rạch Giá', 'rach gia'], CAH: ['Cà Mau', 'ca mau'],
     NRT: ['Tokyo', 'narita'], HND: ['Tokyo', 'haneda'], KIX: ['Osaka', 'osaka|kansai'], NGO: ['Nagoya', 'nagoya'], FUK: ['Fukuoka', 'fukuoka'], BKK: ['Bangkok', 'bangkok'], SIN: ['Singapore', 'singapore'], ICN: ['Seoul', 'seoul|incheon'], TPE: ['Đài Bắc', 'taipei'], HKG: ['Hong Kong', 'hong ?kong'] };
   var PLANE = '<svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>';
   function plain(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D'); }
-  // Chỉ vẽ đường bay khi mục "Bay" đầu tiên nêu đủ hai đầu (mã sân bay hoặc tên thành phố)
-  function route(its) {
-    var f = its.filter(function (i) { return i.kind === 'flight'; }).sort(function (a, b) { return (a.date + (a.start || '')) < (b.date + (b.start || '')) ? -1 : 1; })[0];
-    if (!f) return null;
-    var raw = plain((f.title || '') + ' · ' + (f.loc || '')), low = raw.toLowerCase(), hit = [];
+  var FNO = /\b(VN|VJ|QH|VU|BL|NH|JL|KE|OZ|SQ|TG|FD|AK|CX|CI|BR|MU|CZ|CA|EK|QR|TK|HX|UO|TR|MM|GK|7C|LJ|TW) ?(\d{2,4})\b/i;
+  // Một mục "Bay" -> { from, to, no }: đọc từ tiêu đề rồi địa điểm, theo thứ tự xuất hiện
+  function leg(i) {
+    var raw = plain((i.title || '') + ' · ' + (i.loc || '')), low = raw.toLowerCase(), hit = [];
     Object.keys(CITY).forEach(function (c) {
       var a = new RegExp('\\b' + c + '\\b').exec(raw), b = new RegExp('\\b(?:' + CITY[c][1] + ')\\b').exec(low);
       if (a) hit.push({ c: c, at: a.index }); if (b) hit.push({ c: c, at: b.index });
     });
     hit.sort(function (a, b) { return a.at - b.at; });
-    var from = hit[0], to = from && hit.filter(function (h) { return CITY[h.c][0] !== CITY[from.c][0]; })[0];
-    return to ? [from.c, to.c] : null;
+    var one = hit[0], two = one && hit.filter(function (h) { return CITY[h.c][0] !== CITY[one.c][0]; })[0], n = FNO.exec(raw);
+    // Chỉ có một tên: đó là nơi đến (vd "Bay về HN"), nơi đi suy ra từ chặng kề bên
+    return { from: two ? one.c : null, to: two ? two.c : one ? one.c : null, no: n ? (n[1] + n[2]).toUpperCase() : '', date: i.date, start: i.start || '' };
+  }
+  function legs(its) {
+    var a = its.filter(function (i) { return i.kind === 'flight'; }).sort(function (x, y) { return (x.date + (x.start || '')) < (y.date + (y.start || '')) ? -1 : 1; }).map(leg);
+    a.forEach(function (l, k) {
+      if (l.from || !l.to) return;
+      var prev = a[k - 1], next = a[k + 1];
+      if (prev && prev.to && prev.to !== l.to) l.from = prev.to;
+      else if (next && next.from && next.from !== l.to && next.to !== l.to) l.from = next.to;
+    });
+    return a.filter(function (l) { return l.from && l.to; });
+  }
+  function when(l) { return dl(l.date) + (l.start ? ' · ' + l.start : ''); }
+  function end(c, right) { return '<span class="ta-end' + (right ? ' r' : '') + '"><b>' + c + '</b><i>' + CITY[c][0] + '</i></span>'; }
+  function line(no, back) { return '<span class="ta-leg' + (back ? ' back' : '') + '">' + (no ? '<em>' + no + '</em>' : '') + '<span class="ta-fly">' + PLANE + '</span></span>'; }
+  // Vẽ lộ trình: khứ hồi gộp một vé hai đường; một chiều một đường; nhiều chặng thì mỗi chặng một hàng
+  function routeHTML(a) {
+    var go = a[0], back = a[1];
+    if (a.length === 1) return '<span class="ta-route">' + end(go.from) + '<span class="ta-mid">' + line(go.no) + '</span>' + end(go.to, true) + '</span><span class="ta-times"><span>Đi ' + when(go) + '</span></span>';
+    if (a.length === 2 && back.from === go.to && back.to === go.from) {
+      return '<span class="ta-route">' + end(go.from) + '<span class="ta-mid">' + line(go.no) + line(back.no, true) + '</span>' + end(go.to, true) + '</span>' +
+        '<span class="ta-times"><span>Đi ' + when(go) + '</span><span>Về ' + when(back) + '</span></span>';
+    }
+    return '<span class="ta-legs">' + a.slice(0, 5).map(function (l) {
+      return '<span><b>' + l.from + ' → ' + l.to + '</b><em>' + l.no + '</em><i>' + when(l) + '</i></span>';
+    }).join('') + '</span>';
   }
   function destName(t) { return String(t.name || '').replace(/\s*[·–-]\s*\d{1,2}\/\d{1,2}(\/\d{2,4})?(\s*[–-]\s*\d{1,2}\/\d{1,2}(\/\d{2,4})?)?\s*$/, '') || t.name; }
   function span(t) {
@@ -170,11 +195,12 @@
     return '<div class="tr-sw ' + cls + '"><div class="tr-act"><button class="sh" data-a="share" data-id="' + t.id + '">Chia sẻ</button><button class="rm" data-a="deltrip" data-id="' + t.id + '">Xoá</button></div><button class="tr-trip" data-a="opentrip" data-id="' + t.id + '">' + inner + '</button></div>';
   }
   function heroHTML(t) {
-    var st = state(t), now = today(), n = diff(t.start, t.end) + 1, its = allOf(t.id), r = route(its), name = destName(t);
+    var st = state(t), now = today(), n = diff(t.start, t.end) + 1, its = allOf(t.id), a = legs(its), name = destName(t);
     var ago = diff(t.end, now);
     var pill = st === 'live' ? 'Ngày ' + (diff(t.start, now) + 1) + '/' + n : st === 'future' ? (diff(now, t.start) === 1 ? 'Ngày mai' : 'Còn ' + diff(now, t.start) + ' ngày') : (ago === 1 ? 'Hôm qua' : ago + ' ngày trước');
     var label = st === 'live' ? 'Đang công tác' : st === 'future' ? 'Chuyến sắp tới' : 'Chuyến gần nhất';
-    var body = r ? '<span class="ta-route"><span><b>' + r[0] + '</b><i>' + CITY[r[0]][0] + '</i></span><span class="ta-fly">' + PLANE + '</span><span><b>' + r[1] + '</b><i>' + CITY[r[1]][0] + '</i></span></span>' + (new RegExp('^(?:' + CITY[r[1]][1] + ')$').test(plain(name).toLowerCase()) ? '' : '<span class="ta-sub">' + esc(name) + '</span>')
+    var isCity = a.length && new RegExp('^(?:' + CITY[a[0].to][1] + ')$').test(plain(name).toLowerCase());
+    var body = a.length ? routeHTML(a) + (isCity ? '' : '<span class="ta-sub">' + esc(name) + '</span>')
       : '<span class="ta-dest' + (name.length > 14 ? ' long' : '') + '">' + esc(name) + '</span><span class="ta-sub">' + dl(t.start) + (n > 1 ? ' – ' + dl(t.end) : '') + '</span>';
     return swRow(t, 'ta-hero ' + st, '<span class="ta-top"><span class="ta-head"><span class="ta-pill">' + pill + '</span><em>' + label + '</em></span>' + body + '</span>' +
       '<span class="ta-cut"></span><span class="ta-bot"><span><small>Thời gian</small><b>' + span(t) + '</b></span><span><small>Số ngày</small><b>' + n + ' ngày</b></span><span><small>Sự kiện</small><b>' + its.length + ' mục</b></span></span>');
