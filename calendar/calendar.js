@@ -218,7 +218,8 @@
     var lgd = document.getElementById('lgd');
     lgd.innerHTML = (state.layers.co && state.layers.jp) ? '<span><i style="background:' + COLOR.co + '"></i>' + T('Nghỉ SESV', 'SESV off', 'SESV休') + '</span><span><i style="background:' + COLOR.jp + '"></i>' + T('Lễ Nhật', 'JP off', '祝日') + '</span>' : '';
     var dw = lg === 'ja' ? ['月', '火', '水', '木', '金', '土', '日'] : lg === 'en' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-    document.querySelectorAll('#calRoot .dow span').forEach(function (el, i) { el.textContent = dw[i]; });
+    var kj = ['月', '火', '水', '木', '金', '土', '日']; // chữ Nhật nhỏ dưới thứ (bản tiếng Nhật đã hiện sẵn)
+    document.querySelectorAll('#calRoot .dow span').forEach(function (el, i) { el.textContent = dw[i]; el.setAttribute('data-jp', lg === 'ja' ? '' : kj[i]); });
     
     var evBy = {};
     if (state.layers.ev) state.data.events.forEach(function (e) { (evBy[e.date] = evBy[e.date] || []).push(e); });

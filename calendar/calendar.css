@@ -241,3 +241,9 @@ body.cal-yr{overflow:hidden}
 #calRoot .ir.x .del{color:#DA251D}
 #calRoot .ir.evr>div{min-width:0}
 #calRoot .ir .evn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:500;color:#6b5d5d;margin-top:3px}
+
+/* Dòng thứ: nền xanh navy, chữ Nhật 月〜日 */
+#calRoot .dow{padding:6px 0 5px;background:linear-gradient(135deg,#2A4C7C,#152743);color:#fff;font-weight:700;border-radius:14px 14px 0 0}
+#calRoot .dow span+span{box-shadow:inset 1px 0 0 rgba(255,255,255,.14)}
+#calRoot .dow span:nth-child(n+6){color:#FF9C93}
+#calRoot .dow span[data-jp]:not([data-jp=""])::after{content:attr(data-jp);display:block;font-size:9.5px;font-weight:500;opacity:.65;margin-top:1px}
