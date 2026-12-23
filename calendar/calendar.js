@@ -355,7 +355,7 @@
     leaveOn(s).forEach(function (l) {
       rows.push(['🌿', T('Nghỉ ', 'Leave: ', '休暇：') + (l.type === 'paid' ? T('có phép', 'paid', '有給') : T('không phép', 'unpaid', '無給')) + ' · ' + (l.part === 'full' ? T('cả ngày', 'full day', '終日') : l.part === 'am' ? T('buổi sáng', 'morning', '午前') : T('buổi chiều', 'afternoon', '午後')) + (l.note ? ' · ' + esc(l.note) : ''), 'lv:' + l.id]);
     });
-    var evRows = [], PIN_BLUE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="#1E6FD9" stroke="#1E6FD9" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l5 5-2.5 1-4 4 .5 3.5-1.5 1.5-3-3-5 5-1-1 5-5-3-3 1.5-1.5 3.5.5 4-4z"/></svg>';
+    var evRows = [], PIN_BLUE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="#2E9E4F" stroke="#2E9E4F" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l5 5-2.5 1-4 4 .5 3.5-1.5 1.5-3-3-5 5-1-1 5-5-3-3 1.5-1.5 3.5.5 4-4z"/></svg>';
     state.data.events.filter(function (e) { return e.date === s; }).forEach(function (e) {
       evRows.push([PIN_BLUE, esc(e.title) + (e.start ? ' · ' + e.start + '–' + e.end : '') + (e.loc ? ' · ' + esc(e.loc) : '') + (e.note ? '<div class="evn">' + esc(e.note) + '</div>' : ''), 'ev:' + e.id, e.id]);
     });
