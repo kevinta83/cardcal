@@ -193,7 +193,15 @@
 #calRoot #yrBtn.on{background:var(--brand);border-color:var(--brand)}
 #calRoot #yrBtn.on svg{stroke:#fff}
 #calRoot.yr .cal,#calRoot.yr .st,#calRoot.yr #fuBot{display:none}
-#calRoot #yearGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:8px -4px 0;padding-bottom:120px}
+#calRoot #yearGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;margin:8px -4px 0;height:calc(100vh - 330px);height:calc(100dvh - 330px);min-height:400px}
+body.cal-yr #verLine{display:none}
+body.cal-yr{overflow:hidden}
+#calRoot .ym{min-height:0;overflow:hidden;padding:7px 5px 6px}
+#calRoot .ym b{padding-bottom:3px;font-size:13px}
+#calRoot .ym .wh{padding-bottom:1px;margin-bottom:1px}
+#calRoot .ym .wh em{font-size:6px}
+#calRoot .ym span{grid-auto-rows:minmax(0,1fr);height:auto;flex:1;min-height:0}
+#calRoot .ym i q{width:auto;height:auto;min-width:13px;min-height:13px;padding:0 2px}
 #calRoot .ym{background:#fff;border:0;border-radius:16px;padding:9px 6px 8px;text-align:left;cursor:pointer;box-shadow:0 1px 3px rgba(40,12,12,.07),0 4px 12px rgba(40,12,12,.05);color:var(--ink);display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
 #calRoot .ym b{font-size:14px;font-weight:700;padding:0 0 5px 3px;letter-spacing:-.1px}
 #calRoot .ym.cur{box-shadow:inset 0 0 0 1.5px var(--brand),0 4px 12px rgba(218,37,29,.12)}
@@ -212,3 +220,9 @@
 
 /* đường kẻ dọc mờ giữa các ngày (phương án B) */
 #calRoot .d:not(:first-child){border-left:1px solid #E0D6D6}
+#calRoot .ym{padding:6px 5px 4px}
+#calRoot .ym b{font-size:12.5px;padding-bottom:2px}
+#calRoot .ym .wh{padding-bottom:0;margin-bottom:0}
+#calRoot .ym .wh em{font-size:6px;line-height:9px}
+#calRoot .ym span{grid-auto-rows:12px;align-content:start;height:auto;flex:none}
+#calRoot .ym i q{height:12px;min-height:12px;line-height:12px;font-size:8px}

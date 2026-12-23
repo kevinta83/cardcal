@@ -163,6 +163,7 @@
   }
   function render() {
     readLayers(); drawStrip();
+    document.body.classList.toggle('cal-yr', !!(state.yr && document.getElementById('calRoot')));
     var fu = {}; SalesHub.meet.follows().forEach(function (e) { fu[e.followUp] = 1; });
     SalesHub.meet.drawFollow(document.getElementById('fuTop'), document.getElementById('fuBot'));
     drawBdBanner();
