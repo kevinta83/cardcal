@@ -9,6 +9,16 @@
 
   function first(o) { return o ? (o.en || o.vi || o.ja || '') : ''; }
   function others(o) { var f = first(o); return LG.map(function (l) { return o && o[l]; }).filter(function (v) { return v && v !== f; }); }
+  // Thông tin rút gọn theo ngôn ngữ app: app tiếng Nhật thì ưu tiên tiếng Nhật, còn lại ưu tiên tiếng Anh (thiếu thì lấy ngôn ngữ khác)
+  function pick(o) { if (!o) return ''; return SH.lang() === 'ja' ? (o.ja || o.en || o.vi || '') : (o.en || o.vi || o.ja || ''); }
+  function listName(c) { return pick(c.name) || pick(c.company) || T('(Chưa có tên)', '(No name)', '(名前なし)'); }
+  function mapUrl(q) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q); }
+  var IC = {
+    call: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>'
+  };
   function dispName(c) { return first(c.name) || first(c.company) || T('(Chưa có tên)', '(No name)', '(名前なし)'); }
   SH.contactName = dispName;
 
@@ -51,10 +61,10 @@
       el.textContent = ''; el.appendChild(i);
     }).catch(function () { });
   }
-  function row(c, sub) {
+  function row(c, sub, sub2) {
     var b = document.createElement('button'); var on = !!(selSet && selSet.has(c.id));
     b.className = 'ct-row' + (on ? ' sel' : '');
-    b.innerHTML = (selSet ? '<span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' : '') + '<span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="ct-tx"><b>' + esc(dispName(c)) + '</b><small>' + esc(sub) + '</small></span>';
+    b.innerHTML = (selSet ? '<span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' : '') + '<span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="ct-tx"><b>' + esc(listName(c)) + '</b><small>' + esc(sub) + '</small>' + (sub2 ? '<small>' + esc(sub2) + '</small>' : '') + '</span>';
     var timer = 0, long = false;
     b.onpointerdown = function () { long = false; timer = setTimeout(function () { long = true; if (!selSet) selSet = new Set(); selSet.add(c.id); render(curView); }, 500); };
     b.onpointerup = b.onpointerleave = b.onpointercancel = function () { clearTimeout(timer); };
@@ -63,9 +73,10 @@
       if (selSet) { if (selSet.has(c.id)) selSet.delete(c.id); else selSet.add(c.id); render(curView); }
       else detail(c.id);
     };
-    thumb(c, b.firstChild);
+    thumb(c, b.querySelector('.ct-th'));
     return b;
   }
+  function short2(c) { return [(c.phones || []).filter(Boolean)[0], (c.emails || []).filter(Boolean)[0]].filter(Boolean).join(' · '); }
   function head(t, n) { var d = document.createElement('div'); d.className = 'ct-h'; d.innerHTML = '<span>' + esc(t) + '</span>' + (n ? '<em>' + n + '</em>' : ''); return d; }
 
   function render(view) {
@@ -78,7 +89,8 @@
       view.querySelector('#emptyScan').onclick = function () { SH.scan.open(); };
       return;
     }
-    view.innerHTML = '<label class="ct-imp">📥 ' + T('Add từ Data', 'Add from Data', 'データから追加') + '<input type="file" accept=".cardcal,application/json" hidden></label><div class="ct-seg"><button data-m="az">' + T('Tên khách hàng', 'Customer name', '顧客名') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
+    view.innerHTML = '<div class="ct-tools"><label class="ct-imp">📥 ' + T('Add từ Data', 'Add from Data', 'データから追加') + '<input type="file" accept=".cardcal,application/json" hidden></label><button type="button" class="ct-selbtn">' + (selSet ? T('Xong', 'Done', '完了') : T('Chọn', 'Select', '選択')) + '</button></div><div class="ct-seg"><button data-m="az">' + T('Tên khách hàng', 'Customer name', '顧客名') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
+    view.querySelector('.ct-selbtn').onclick = function () { selSet = selSet ? null : new Set(); render(view); };
     var inp = view.querySelector('.ct-imp input'); if (inp) inp.onchange = function () { if (inp.files && inp.files[0]) importPkg(inp.files[0]); inp.value = ''; };
     view.querySelectorAll('.ct-seg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.m === mode);
@@ -87,10 +99,10 @@
     var cmp = function (a, b) { return a.localeCompare(b, 'vi'); };
     if (mode === 'az') {
       var last = '';
-      list.slice().sort(function (a, b) { return cmp(dispName(a), dispName(b)); }).forEach(function (c) {
-        var k = SH.norm(dispName(c)).charAt(0).toUpperCase();
+      list.slice().sort(function (a, b) { return cmp(listName(a), listName(b)); }).forEach(function (c) {
+        var k = SH.norm(listName(c)).charAt(0).toUpperCase();
         if (k !== last) { view.appendChild(head(k)); last = k; }
-        view.appendChild(row(c, [first(c.company), first(c.title)].filter(Boolean).join(' · ')));
+        view.appendChild(row(c, [pick(c.company), pick(c.title)].filter(Boolean).join(' · '), short2(c)));
       });
     } else {
       var g = {};
@@ -98,7 +110,7 @@
       Object.keys(g).sort(function (a, b) { return cmp(g[a].n, g[b].n); }).forEach(function (k) {
         view.appendChild(head(g[k].n, g[k].l.length));
         g[k].l.sort(function (a, b) { return rank(a) - rank(b) || cmp(dispName(a), dispName(b)); }).forEach(function (c) {
-          view.appendChild(row(c, [first(c.title)].concat(others(c.name)).filter(Boolean).join(' · ')));
+          view.appendChild(row(c, pick(c.title), short2(c)));
         });
       });
     }
@@ -111,11 +123,16 @@
   function field(label, value, extra) {
     if (!value) return '';
     return '<div class="ct-f"><div><small>' + esc(label) + '</small><div>' + esc(value) + '</div></div><span class="ct-acts">' + (extra || '') +
-      '<button class="ct-ic" data-copy="' + esc(value) + '" aria-label="Copy">⧉</button></span></div>';
+      '<button class="ct-ic" data-copy="' + esc(value) + '" aria-label="Copy">' + IC.copy + '</button></span></div>';
   }
-  function multi(label, o) {
-    var v = LG.filter(function (l) { return o && o[l]; }).map(function (l) { return '<div><i class="ct-lg">' + l.toUpperCase() + '</i>' + esc(o[l]) + '</div>'; }).join('');
-    return v ? '<div class="ct-f"><div><small>' + esc(label) + '</small>' + v + '</div></div>' : '';
+  // Trường nhiều ngôn ngữ: mỗi dòng có nút sao chép; địa chỉ có thêm đinh ghim mở Google Maps
+  function multi(label, o, isAddr) {
+    var v = LG.filter(function (l) { return o && o[l]; }).map(function (l) {
+      return '<div class="ct-ml"><span><i class="ct-lg">' + l.toUpperCase() + '</i>' + esc(o[l]) + '</span><span class="ct-acts">' +
+        (isAddr ? '<a class="ct-ic" href="' + esc(mapUrl(o[l])) + '" target="_blank" rel="noopener" aria-label="Google Maps">' + IC.pin + '</a>' : '') +
+        '<button class="ct-ic" data-copy="' + esc(o[l]) + '" aria-label="Copy">' + IC.copy + '</button></span></div>';
+    }).join('');
+    return v ? '<div class="ct-f ct-fm"><div><small>' + esc(label) + '</small>' + v + '</div></div>' : '';
   }
 
   function vEsc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([;,])/g, '\\$1'); }
@@ -174,24 +191,30 @@
       PHONE_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.5h2"/></svg>',
       UP_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
       BIN_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
-    var h = '<div class="ct-top"><button type="button" class="ct-x" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + X_SVG + '</button></div><h2 class="ct-nm">' + esc(dispName(c)) + '</h2>' +
+    var em = (c.emails || []).filter(Boolean)[0], ad = (c.addresses || []).filter(function (x) { return pick(x); })[0];
+    var qb = function (href, ic, lab, ext) { return '<a class="ct-qb" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + ' aria-label="' + lab + '">' + ic + '</a>'; };
+    var h = '<div class="ct-top"><button type="button" class="ct-x" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + X_SVG + '</button></div>' +
       '<div class="ct-card" data-a="zoom"></div>' +
-      '<div class="ct-hd"><span class="ct-inf"><b>' + esc(first(c.company)) + '</b><small>' + esc([first(c.title)].concat(others(c.title)).filter(Boolean).join(' · ')) + '</small>' +
-      (ph ? '<a href="tel:' + esc(ph.replace(/[^\d+]/g, '')) + '">📞 ' + esc(ph) + '</a>' : '') + '</span>' +
-      '<button type="button" class="ct-ex" data-a="more" aria-label="' + T('Mở rộng', 'Expand', '展開') + '">' + DOWN_SVG + '</button></div>' +
+      '<div class="ct-metal"><b class="ct-mn">' + esc(listName(c)) + '</b>' +
+      (pick(c.company) ? '<span class="ct-mc">' + esc(pick(c.company)) + '</span>' : '') +
+      (pick(c.title) ? '<span class="ct-ms">' + esc(pick(c.title)) + '</span>' : '') +
+      (ph ? '<div class="ct-q"><span class="ct-qp">' + esc(ph) + '</span>' + qb('tel:' + ph.replace(/[^\d+]/g, ''), IC.call, T('Gọi', 'Call', '電話')) + '</div>' : '') +
+      (em ? '<div class="ct-q"><span>' + esc(em) + '</span>' + qb('mailto:' + em, IC.mail, T('Soạn email', 'Write email', 'メール作成')) + '</div>' : '') +
+      (ad ? '<div class="ct-q"><span>' + esc(pick(ad)) + '</span>' + qb(mapUrl(pick(ad)), IC.pin, 'Google Maps', true) + '</div>' : '') +
+      '<button type="button" class="ct-tab" data-a="more" aria-label="' + T('Mở rộng', 'Expand', '展開') + '">' + DOWN_SVG + '</button></div>' +
       '<div class="ct-more" hidden>' +
       multi(T('Tên', 'Name', '氏名'), c.name) + multi(T('Chức danh', 'Title', '役職'), c.title) + multi(T('Chứng chỉ', 'Qualification', '資格'), c.cert || {}) + multi(T('Công ty', 'Company', '会社'), c.company) +
       (c.phones || []).map(function (p) { return field(T('Điện thoại', 'Phone', '電話'), p, '<a class="ct-ic" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞</a>'); }).join('') +
       (c.emails || []).map(function (e) { return field('Email', e, '<a class="ct-ic" href="mailto:' + esc(e) + '">✉️</a>'); }).join('') +
       (c.addresses || []).map(function (a) {
-        return multi(a.label || T('Địa chỉ', 'Address', '住所'), a) +
+        return multi(a.label || T('Địa chỉ', 'Address', '住所'), a, true) +
           (a.tel ? field((a.label ? a.label + ' · ' : '') + T('Điện thoại', 'Phone', '電話'), a.tel, '<a class="ct-ic" href="tel:' + esc(a.tel.replace(/[^\d+]/g, '')) + '">📞</a>') : '');
       }).join('') +
       field(T('Mã số thuế', 'Tax code', '税番号'), c.tax) + field('Website', c.website) + '</div>' +
       '<div class="ct-note"><b>📝 ' + T('Ghi chú chung', 'General note', 'メモ') + '</b><textarea id="ctNote" rows="3" aria-label="' + T('Ghi chú chung', 'General note', 'メモ') + '">' + esc(c.note || '') + '</textarea></div>' +
       '<div class="ct-meet"></div>' +
       '<button class="ct-ghost ct-wide" data-a="addev">＋ ' + T('Gắn vào sự kiện đã có', 'Link to an existing event', '既存の予定に紐付ける') + '</button>' +
-      '<div class="ct-dock">' + [['edit', PEN_SVG, T('Sửa', 'Edit', '編集'), ''], ['vcf', PHONE_SVG, T('Lưu iPhone', 'To iPhone', 'iPhoneへ'), ''], ['pkg', UP_SVG, T('Xuất Data', 'Export', '書き出し'), ''], ['del', BIN_SVG, T('Xóa', 'Delete', '削除'), ' del']].map(function (b) {
+      '<div class="ct-dock">' + [['edit', PEN_SVG, T('Sửa', 'Edit', '編集'), ''], ['vcf', PHONE_SVG, T('Lưu iPhone', 'To iPhone', 'iPhoneへ'), ''], ['share', UP_SVG, T('Chia sẻ', 'Share', '共有'), ''], ['del', BIN_SVG, T('Xóa', 'Delete', '削除'), ' del']].map(function (b) {
         return '<div class="ct-it"><button type="button" class="ct-round' + b[3] + '" data-a="' + b[0] + '" aria-label="' + b[2] + '">' + b[1] + '</button><em>' + b[2] + '</em></div>';
       }).join('') + '</div>';
     var s = SH.sheet(h, { full: true, onClose: function () { document.removeEventListener('sh:meet', meets); refresh(); } });
@@ -205,12 +228,12 @@
     s.addEventListener('click', function (e) {
       var cp = e.target.closest('[data-copy]'); if (cp) return copy(cp.dataset.copy);
       var ev = e.target.closest('[data-ev]'); if (ev) return SH.meet.open(ev.dataset.ev);
-      var a = e.target.closest('[data-a]'); if (!a || e.target.closest('.ct-inf a')) return;
+      var a = e.target.closest('[data-a]'); if (!a) return;
       if (a.dataset.a === 'more') { var m = s.querySelector('.ct-more'); m.hidden = !m.hidden; a.classList.toggle('open', !m.hidden); }
       if (a.dataset.a === 'zoom') zoomImgs(c);
       if (a.dataset.a === 'addev') linkExisting(id);
       if (a.dataset.a === 'vcf') toPhone(SH.contactStore.byId(id));
-      if (a.dataset.a === 'pkg') packSel([SH.contactStore.byId(id)]);
+      if (a.dataset.a === 'share') shareSheet([SH.contactStore.byId(id)]);
       if (a.dataset.a === 'edit') { s.close(); SH.scan.edit(id); }
       if (a.dataset.a === 'del') confirmDel(c, function () { SH.contactStore.remove(id); s.close(); });
     });
@@ -230,6 +253,31 @@
     var s = SH.sheet('<h2>' + T('Xóa liên hệ này?', 'Delete this contact?', 'この連絡先を削除しますか？') + '</h2><p class="ct-cd">' + esc(dispName(c)) + '</p>' +
       '<div class="ct-two"><button type="button" class="ct-ghost" data-close>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ct-ghost ct-danger" data-yes>' + T('Xóa', 'Delete', '削除') + '</button></div>');
     s.querySelector('[data-yes]').onclick = function () { s.close(); ok(); };
+  }
+  // Chia sẻ: Mã QR (một liên hệ, không kèm ảnh) hoặc File Data (.cardcal, có ảnh thẻ)
+  function shareSheet(list) {
+    list = list.filter(Boolean); if (!list.length) return;
+    var opt = function (k, ic, t, sub) { return '<button type="button" class="ct-opt" data-s="' + k + '"><i>' + ic + '</i><span><b>' + t + '</b><small>' + sub + '</small></span></button>'; };
+    var s = SH.sheet('<h2 class="ct-sht">' + T('Chia sẻ liên hệ', 'Share contact', '連絡先を共有') + '</h2>' +
+      (list.length === 1 ? opt('qr', '▦', T('Mã QR', 'QR code', 'QRコード'), T('Nhanh, không kèm ảnh thẻ', 'Quick, no card photo', '名刺画像なし')) : '') +
+      opt('pkg', '⇪', T('File Data (.cardcal)', 'Data file (.cardcal)', 'データファイル (.cardcal)'), T('Đủ thông tin và ảnh thẻ', 'All details and card photos', '全情報と名刺画像')));
+    s.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-s]'); if (!b) return;
+      s.close(); if (b.dataset.s === 'qr') qrSheet(list); else packSel(list);
+    });
+  }
+  function confirmMany(list, ok) {
+    var s = SH.sheet('<h2>' + T('Xóa ' + list.length + ' liên hệ?', 'Delete ' + list.length + ' contacts?', list.length + ' 件を削除しますか？') + '</h2><p class="ct-cd">' + esc(list.map(listName).join(', ')) + '</p>' +
+      '<div class="ct-two"><button type="button" class="ct-ghost" data-close>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ct-ghost ct-danger" data-yes>' + T('Xóa', 'Delete', '削除') + '</button></div>');
+    s.querySelector('[data-yes]').onclick = function () { s.close(); ok(); };
+  }
+  // Nhiều liên hệ vào iPhone: một file .vcf gộp qua bảng chia sẻ của iOS (không tải file trong app ở Màn hình chính)
+  function manyToPhone(list) {
+    if (list.length === 1) return toPhone(list[0]);
+    var file = new File([list.map(vcard).join('\r\n')], 'SalesHub-' + list.length + '.vcf', { type: 'text/vcard' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(function (e) { if (e.name !== 'AbortError') SH.toast(e.message || String(e), 4000); });
+    if (navigator.standalone) return SH.toast(T('iPhone này chưa mở được bảng chia sẻ cho file danh bạ', 'This iPhone cannot share the contacts file', '連絡先ファイルを共有できません'), 4000);
+    dlBlob(file, file.name);
   }
   function refresh() { if (SH.currentView && SH.currentView() === 'contacts') SH.show('contacts', { keepScroll: true }); }
 
@@ -257,14 +305,16 @@
     if (!selSet) { if (bar) bar.remove(); return; }
     if (!bar) { bar = document.createElement('div'); bar.id = 'ctSelBar'; bar.className = 'ct-selbar'; document.body.appendChild(bar); }
     var n = selSet.size, dis = n ? '' : ' disabled';
+    var it = function (k, ic, t, cls) { return '<div class="ct-it"><button type="button" class="ct-round' + (cls || '') + '" data-x="' + k + '"' + dis + ' aria-label="' + t + '">' + ic + '</button><em>' + t + '</em></div>'; };
+    var PH = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.5h2"/></svg>',
+      UP = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
+      BIN = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
     bar.innerHTML = '<div class="ct-selhd"><span>' + T('Đã chọn ' + n, n + ' selected', n + ' 件選択') + '</span><button data-x="cancel">' + T('Hủy', 'Cancel', '取消') + '</button></div>' +
-      '<div class="ct-selrow"><button class="ct-b sec" data-x="qr"' + dis + '>' + T('Mã QR', 'QR code', 'QRコード') + '</button>' +
-      '<button class="ct-b sec" data-x="pkg"' + dis + '>' + T('Xuất ra Data', 'Export Data', 'データ書き出し') + '</button></div>' +
-      '<button class="ct-b pri" data-x="send"' + dis + '>' + T('Gửi ' + n + ' liên hệ đã chọn', 'Send ' + n + ' selected', n + ' 件を送る') + '</button>';
+      '<div class="ct-sel3">' + it('vcf', PH, T('Lưu iPhone', 'To iPhone', 'iPhoneへ')) + it('share', UP, T('Chia sẻ', 'Share', '共有')) + it('del', BIN, T('Xóa', 'Delete', '削除'), ' del') + '</div>';
     bar.querySelector('[data-x=cancel]').onclick = function () { selSet = null; render(curView || view); };
-    bar.querySelector('[data-x=qr]').onclick = function () { qrSheet(selList()); };
-    bar.querySelector('[data-x=pkg]').onclick = function () { packSel(selList()); };
-    bar.querySelector('[data-x=send]').onclick = function () { packSel(selList()); };
+    bar.querySelector('[data-x=vcf]').onclick = function () { manyToPhone(selList()); };
+    bar.querySelector('[data-x=share]').onclick = function () { shareSheet(selList()); };
+    bar.querySelector('[data-x=del]').onclick = function () { var l = selList(); confirmMany(l, function () { l.forEach(function (c) { SH.contactStore.remove(c.id); }); selSet = null; render(curView || view); if (SH.setTiles) SH.setTiles(); }); };
   }
   function loadQr() {
     if (window.qrcode) return Promise.resolve(window.qrcode);

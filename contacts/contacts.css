@@ -60,3 +60,35 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
 .sh-sheet:has(.ct-dock){padding-bottom:0}
 .ct-dock{background:#fff;border-top:1px solid #F0EAEA;margin-left:-16px;margin-right:-16px;padding:8px 0 max(6px,calc(env(safe-area-inset-bottom) - 16px))}
 .ct-top+.ct-imgs{padding-top:44px}
+
+/* Chi tiết: ảnh thẻ nổi trên tấm kim loại xám vân xước (phương án A, tên nằm trên tấm kim loại) */
+.ct-card{position:relative;z-index:2;margin-top:44px;box-shadow:0 0 0 1px #E6DEDE,0 10px 18px rgba(30,10,10,.24)}
+.ct-metal{position:relative;z-index:1;margin:-12px 6px 0;padding:24px 16px 16px;border-radius:0 0 16px 16px;color:#1F2428;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 1px,rgba(255,255,255,0) 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.028) 0 2px,rgba(0,0,0,0) 2px 5px),linear-gradient(180deg,#EEF0F2,#CDD2D7);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(0,0,0,.08),0 6px 14px rgba(40,44,50,.18)}
+.ct-mn{display:block;font-size:19px;font-weight:700;padding-right:40px;overflow-wrap:anywhere}
+.ct-mc{display:block;font-size:14.5px;font-weight:600;margin-top:3px;padding-right:40px;overflow-wrap:anywhere}
+.ct-ms{display:block;font-size:13px;color:#4A5159;margin-top:2px;padding-right:40px;overflow-wrap:anywhere}
+.ct-q{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:14px;padding-right:40px}
+.ct-q span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ct-q .ct-qp{font-weight:700;font-size:15.5px;color:#A8150F}
+.ct-qb{width:36px;height:36px;border-radius:50%;background:linear-gradient(#FFFFFF,#F1F3F5);border:1px solid #BFC6CD;color:#C01D16;display:grid;place-items:center;flex:none;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.ct-tab{position:absolute;right:-6px;bottom:-7px;width:48px;height:48px;border-radius:16px 6px 16px 6px;border:1px solid #BFC6CD;background:linear-gradient(#FBFCFD,#DEE3E8);color:#C01D16;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 3px 7px rgba(40,44,50,.28)}
+.ct-tab svg{transition:transform .15s}.ct-tab.open svg{transform:rotate(180deg)}
+.ct-metal+.ct-more{padding-top:14px}
+.ct-fm>div{flex:1;min-width:0}
+.ct-ml{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px}
+.ct-ml>span:first-child{min-width:0;overflow-wrap:anywhere}
+.ct-more .ct-ic{width:36px;height:36px;border-radius:10px}
+/* Danh sách: nút Chọn, dòng thông tin thứ hai, thanh 3 icon khi chọn nhiều */
+.ct-tools{display:flex;justify-content:space-between;align-items:center}
+.ct-tools .ct-imp{margin-bottom:8px}
+.ct-selbtn{border:0;background:none;color:#C01D16;font:700 15px Inter,system-ui,sans-serif;padding:8px 6px;margin-bottom:8px;cursor:pointer}
+.ct-tx small+small{margin-top:1px}
+.ct-sel3{display:flex;justify-content:space-around}
+.ct-sel3 .ct-round:disabled{opacity:.4}
+/* Popup Chia sẻ */
+.ct-sht{text-align:center;margin:6px 0 12px}
+.ct-opt{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:1px solid #E6DEDE;border-radius:16px;padding:14px;margin-bottom:10px;background:#fff;font:inherit;color:#1A1212;cursor:pointer}
+.ct-opt i{width:46px;height:46px;border-radius:14px;background:#FDE9E7;color:#C01D16;display:grid;place-items:center;font-style:normal;font-size:22px;flex:none}
+.ct-opt b{display:block;font-size:16px}.ct-opt small{display:block;font-size:13px;color:#7A6E6E;margin-top:2px}

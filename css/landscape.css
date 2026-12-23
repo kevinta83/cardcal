@@ -36,7 +36,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body #view>.ct-h{grid-column:1/-1}
   body #view:has(.ct-seg [data-m=az].on)>.ct-h{display:none}
   body #view>.ct-seg{order:-2}
-  body #view>.ct-imp{order:-1;margin:0;justify-self:end}
+  body #view>.ct-tools{order:-1;margin:0;justify-self:end;gap:12px}
+  body #view>.ct-tools>*{margin-bottom:0}
   body .ct-selbar{left:calc(var(--rail) + var(--il) + 14px);right:calc(var(--ir) + 14px);bottom:calc(10px + var(--ib));max-width:none;flex-direction:row;align-items:center;gap:12px;padding:8px 12px}
   body .ct-selhd{flex:none;gap:6px}
   body .ct-selrow{flex:1.2}
@@ -141,4 +142,13 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body .sc-ov:not(:has(>.sc-hw)):has(.sc-more)>.sc-ft{width:calc(136px + var(--ir))}
   body .sc-ov:not(:has(>.sc-hw))>.sc-bd:has(>.sc-more){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 16px;align-content:start}
   body .sc-bd>.sc-more,body .sc-bd>.sc-lk{grid-column:1/-1}
+  /* chi tiết liên hệ: ảnh thẻ bên trái, tấm kim loại và thông tin bên phải, hàng 4 nút trải dưới */
+  body .sh-sheet:has(.ct-metal){display:grid;grid-template-columns:minmax(0,46%) minmax(0,1fr);column-gap:16px;align-content:start}
+  body .sh-sheet:has(.ct-metal)>*{grid-column:2}
+  body .sh-sheet:has(.ct-metal)>.sh-grab,body .sh-sheet:has(.ct-metal)>.ct-top,body .sh-sheet:has(.ct-metal)>.ct-dock{grid-column:1/-1}
+  body .sh-sheet:has(.ct-metal)>.ct-card{grid-column:1;grid-row:3 / span 4;align-self:start;position:sticky;top:6px;margin-top:6px}
+  body .ct-card+.ct-metal{margin:6px 0 0;border-radius:16px;padding-top:14px}
+  body .ct-sel3{flex:1}
+  body .ct-sel3 .ct-round{width:44px;height:44px}
+  body .ct-sel3 .ct-it em{font-size:11px}
 }
