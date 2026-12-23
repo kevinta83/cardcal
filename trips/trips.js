@@ -359,50 +359,40 @@
   /* ---------- expenses ---------- */
   function filtered(t) { return expsOf(t.id).filter(function (e) { return R.flt[e.payer]; }); }
   var CK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7l4.5-5"/></svg>';
+  // Bảng theo ngày: mỗi ngày một cột, đầu cột có ngày và nút ＋, dưới là tổng ngày và các khoản
   function exHTML(t, list) {
-    var ds = days(t), L = 8, CW = Math.max(108, Math.floor((boxW() - L) / ds.length)), tot = ds.length * CW + L, maxv = 0, more = false, parts = '', sel = '';
-    var H0 = 78, RH = 31;
-    ds.forEach(function (d) {
-      var a = list.filter(function (e) { return e.date === d; }).sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
-      var vis = R.open[d] ? a.length : Math.min(3, a.length); maxv = Math.max(maxv, vis + (a.length > 3 ? 1 : 0));
-    });
-    var H = H0 + maxv * RH + 6;
-    ds.forEach(function (d, i) {
-      var x = L + i * CW, col = DAYC[i % DAYC.length];
+    var ds = days(t), PLUS = '<svg viewBox="0 0 12 12"><path d="M6 1.8v8.4M1.8 6h8.4"/></svg>';
+    return '<div class="xb"><div class="xb-sc"><div class="xb-in" style="grid-template-columns:repeat(' + ds.length + ',minmax(98px,1fr))">' + ds.map(function (d, i) {
       var a = list.filter(function (e) { return e.date === d; }).sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); });
-      var vis = R.open[d] ? a : a.slice(0, 3);
-      if (R.selDay === d) sel = '<div class="sel" style="left:' + (x - 3) + 'px;width:' + (CW - 2) + 'px;height:' + (H - 8) + 'px"></div>';
-      parts += '<button class="seg" data-a="selday" data-d="' + d + '" style="left:' + x + 'px;width:' + (CW - 6) + 'px;background:' + col + '">' + dl(d) + '</button>' +
-        '<button class="addb" data-a="addex" data-d="' + d + '" aria-label="Thêm chi phí ' + dl(d) + '" style="left:' + (x + CW - 36) + 'px"><svg viewBox="0 0 12 12"><path d="M6 2v8M2 6h8"/></svg></button>' +
-        '<div class="cnt' + (a.length ? '' : ' no') + '" style="left:' + x + 'px;width:' + (CW - 6) + 'px">' + a.length + ' khoản</div>';
-      if (vis.length) parts += '<div class="stem" style="left:' + (x + 8) + 'px;top:60px;height:' + ((vis.length - 1) * RH + H0 - 60 + 13) + 'px;background:' + col + '"></div>';
-      vis.forEach(function (e, j) {
-        var cy = H0 + j * RH;
-        parts += '<div class="dot" style="left:' + (x + 8) + 'px;top:' + (cy + 9) + 'px;background:' + col + '"></div>' +
-          '<div class="amt ' + e.payer + '" data-a="ex" data-id="' + e.id + '" style="left:' + (x + 18) + 'px;top:' + cy + 'px;max-width:' + (CW - 24) + 'px"><i>' + catOf(e.cat).e + '</i><span>' + fmt(e.amount, e.cur) + '</span></div>';
-      });
-      if (a.length > 3) parts += '<button class="more" data-a="more" data-d="' + d + '" style="left:' + (x + 30) + 'px;top:' + (H0 + vis.length * RH) + 'px" aria-label="Xem thêm">' + (R.open[d] ? '▲' : '▼') + '</button>';
-    });
-    return '<div class="ex"><div class="ex-sc"><div class="ex-in" style="width:' + tot + 'px;height:' + H + 'px">' + sel + parts + '</div></div>' +
-      '<div class="legend"><span><i style="background:#1A448A"></i>Công ty</span><span><i style="background:#C27A00"></i>Cá nhân</span></div></div>';
+      var vis = R.open[d] ? a : a.slice(0, 3), n = dl(d).split(' '), add = 'data-a="addex" data-d="' + d + '" aria-label="Thêm chi phí ' + dl(d) + '"';
+      return '<div class="xb-c' + (R.selDay === d ? ' on' : '') + '" style="--c:' + DAYC[i % DAYC.length] + '">' +
+        '<div class="xb-h"><button class="xb-d" data-a="selday" data-d="' + d + '"><small>' + n[0] + '</small><b>' + n[1] + '</b></button><button class="xb-p" ' + add + '>' + PLUS + '</button></div>' +
+        (a.length ? '<div class="xb-s">' + esc(sumStr(a)) + '</div><div class="xb-l">' + vis.map(function (e) {
+          return '<button class="xb-e ' + e.payer + '" data-a="ex" data-id="' + e.id + '"><i>' + catOf(e.cat).e + '</i><span>' + fmt(e.amount, e.cur) + '</span></button>';
+        }).join('') + '</div>' + (a.length > 3 ? '<button class="xb-m" data-a="more" data-d="' + d + '">' + (R.open[d] ? 'Thu gọn' : '+' + (a.length - 3) + ' khoản') + '</button>' : '')
+          : '<button class="xb-0" ' + add + '>' + PLUS + '</button>') + '</div>';
+    }).join('') + '</div></div></div>';
   }
   function expHTML(t) {
     var all = expsOf(t.id), co = all.filter(function (e) { return e.payer === 'co'; }), me = all.filter(function (e) { return e.payer === 'me'; });
-    var out = '<div class="tr-tot"><button class="tr-fc co ' + (R.flt.co ? 'on' : '') + '" data-a="flt" data-p="co"><span class="k">Công ty</span><span class="ck">' + (R.flt.co ? CK : '') + '</span><b>' + esc(sumStr(co)) + '</b><em>' + co.length + ' khoản</em></button>' +
-      '<button class="tr-fc me ' + (R.flt.me ? 'on' : '') + '" data-a="flt" data-p="me"><span class="k">Cá nhân</span><span class="ck">' + (R.flt.me ? CK : '') + '</span><b>' + esc(sumStr(me)) + '</b><em>' + me.length + ' khoản</em></button></div>';
+    var na = all.reduce(function (n, e) { return n + (e.att || []).length; }, 0), tot = sumStr(all);
+    function sum(l) { return l.reduce(function (n, e) { return n + (+e.amount || 0); }, 0); }
+    var one = all.length && all.every(function (e) { return e.cur === all[0].cur; });
+    function pay(p, nm, l) { return '<button class="xh-p ' + p + (R.flt[p] ? ' on' : '') + '" data-a="flt" data-p="' + p + '" aria-pressed="' + !!R.flt[p] + '"><small><i></i>' + nm + '<em>' + (R.flt[p] ? CK : '') + '</em></small><b>' + esc(sumStr(l)) + '</b><span>' + l.length + ' khoản</span></button>'; }
+    var out = '<div class="xh"><div class="xh-t"><small>Tổng chi phí</small><div class="xh-n' + (tot.length > 12 ? ' long' : '') + '">' + esc(tot) + '</div>' +
+      (one ? '<div class="xh-b"><i class="co" style="flex-grow:' + sum(co) + '"></i><i class="me" style="flex-grow:' + sum(me) + '"></i></div>' : '') +
+      '<div class="xh-g">' + pay('co', 'Công ty', co) + pay('me', 'Cá nhân', me) + '</div></div><span class="ta-cut"></span>' +
+      '<button class="xh-r" data-a="receipts"' + (na ? '' : ' disabled') + '><i>' + SVG.clip + '</i><b>Xuất ảnh chứng từ</b><span>' + (na ? na + ' ảnh' : 'Chưa có ảnh') + '</span>' + (na ? '<svg class="go" viewBox="0 0 12 12"><path d="M4.5 2 8.5 6l-4 4"/></svg>' : '') + '</button></div>';
     var list = filtered(t);
     out += exHTML(t, list);
     var by = {}; list.forEach(function (e) { (by[e.date] = by[e.date] || []).push(e); });
-    var any = false;
     days(t).forEach(function (d, di) {
-      var a = by[d]; if (!a) return; any = true;
+      var a = by[d]; if (!a) return;
       out += '<div class="tr-dh ex-dh' + (R.selDay === d ? ' on' : '') + '"><b><i style="background:' + DAYC[di % DAYC.length] + '"></i>' + dl(d) + '</b><span>' + esc(sumStr(a)) + '</span></div><div class="tr-card">' + a.sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); }).map(function (e) {
         return '<div class="tr-sw"><div class="tr-act one"><button class="rm" data-a="delex" data-id="' + e.id + '">Xoá</button></div><div class="tr-row" data-a="ex" data-id="' + e.id + '"><div class="ic">' + catOf(e.cat).e + '</div><div><b>' + esc(e.note || catOf(e.cat).n) + '</b><span class="tg ' + e.payer + '">' + (e.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</span>' + (e.att && e.att.length ? ' <span class="tg" style="background:#F1EDED">📎 ' + e.att.length + '</span>' : '') + '</div><div class="v">' + fmt(e.amount, e.cur) + '</div></div></div>';
       }).join('') + '</div>';
     });
-    if (!any) out += '<div class="tr-empty">Chưa có khoản chi nào.</div>';
-    var na = all.reduce(function (n, e) { return n + (e.att || []).length; }, 0);
-    return out + '<div class="tr-duo"><button class="tr-btn ghost two" data-a="receipts"' + (na ? '' : ' disabled') + '><b>Xuất ảnh chứng từ</b><small>' + (na ? na + ' ảnh' : 'Chưa có ảnh') + '</small></button><button class="tr-btn" data-a="addex" data-d="">＋ Thêm chi phí</button></div>';
+    return out;
   }
 
   function afterRender(t) {
