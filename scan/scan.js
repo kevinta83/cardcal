@@ -1397,21 +1397,50 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     var m = s.match(/[\u3040-\u30ff\u3400-\u9fff][\u3040-\u30ff\u3400-\u9fff\s・]*/g) || [];
     return { ja: m.join(' ').trim(), lat: s.replace(/[\u3040-\u30ff\u3400-\u9fff・]+/g, ' ').replace(/\s+/g, ' ').trim() };
   }
+  // Văn phòng: nhận biết theo nhãn (Hà Nội Office / Hanoi Office / Trụ sở / Add:) và tên tỉnh/thành trong địa chỉ
+  var PLACE_P = /\b(district|dist|city|ward|province|commune|street|road|vietnam|japan|hanoi|ha noi|ho chi minh|hcm|hcmc|tphcm|da nang|hai phong|quan|huyen|phuong|thanh pho|tinh|tp|gia lam|tan binh|tokyo|osaka)\b/;
+  var HEADL = /^(add|head office|head|tru so|hq|本社)$/;
+  function okey(label, text) {
+    var lab = plain(label || ''), all = plain(text || '') + ' ' + lab;
+    if (/本社|本店/.test(label || '') || /\b(add|address|addr|head|main|hq|tru so)\b/.test(lab)) return 'head';
+    if (/\b(hcm|hcmc|tphcm|ho chi minh|saigon|sai gon)\b/.test(all)) return 'hcm';
+    if (/\b(ha noi|hanoi)\b/.test(all)) return 'hanoi';
+    if (/\bha tinh\b/.test(all)) return 'tinh';
+    return lab ? 'l:' + lab : '';
+  }
+  function strongKey(s) { var p = plain(s); return /\b(hanoi|ha noi)\b/.test(p) ? 'hanoi' : /\b(hcm|hcmc|tphcm|ho chi minh|saigon|sai gon)\b/.test(p) ? 'hcm' : ''; }
+  function isAddr(s) { return AD.test(s) || PLACE_P.test(plain(s)) || OFF.test(s); }
+  // Gộp các văn phòng cùng một nơi (mặt Việt và mặt Anh) thành một nhóm
+  function mergeOffices(list) {
+    var out = [];
+    list.forEach(function (a) {
+      var k = okey(a.label, [a.en, a.vi, a.ja].join(' ')), hit = k && out.filter(function (b) { return okey(b.label, [b.en, b.vi, b.ja].join(' ')) === k; })[0];
+      if (!hit) { out.push(a); return; }
+      ['en', 'vi', 'ja'].forEach(function (l) { if (a[l] && a[l] !== hit[l]) hit[l] = hit[l] ? hit[l] + ' ' + a[l] : a[l]; });
+      if (!hit.label) hit.label = a.label;
+      if (!hit.tel) hit.tel = a.tel;
+    });
+    return out;
+  }
   function parseText(t) {
     var c = blank(), raw = String(t || '');
     c.emails = (raw.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || []).filter(function (v, i, a) { return a.indexOf(v) === i; });
     var lines = raw.replace(/[ \t\u3000]+/g, ' ')
       .replace(/ (?=(tel|t[eo][lk]|phone|fax|mobile|cell|hotline|đt|điện thoại|di động|電話|携帯)\s*([.:：]|[+(]?\d))/gi, '\n')
       .replace(/ (?=(e-?mail|web(site)?|tax code|mst)\s*[.:：])/gi, '\n')
-      .split(/\n+/).map(function (s) { return s.trim().replace(/^[|•·*_~"'‘’—–-]+\s*/, '').replace(/^[A-Z] (?=[A-Z][a-z])/, ''); }).filter(function (s) { return s.length > 1; });
-    var offices = [], cur = null, mob = [], land = [], left = [], titles = [], prevAddr = false;
+      .split(/\n+/).map(function (s) { return s.trim().replace(/^[\s|•·*_~"'‘’—–\-©®@%()\[\]]+/, '').replace(/^[A-Z] (?=[A-Z][a-z])/, '').replace(/^\d (?=(Add\b|[A-ZÀ-Ỹ]{2,}))/, ''); }).filter(function (s) { return s.length > 1 && /[\p{L}\p{N}]/u.test(s); });
+    for (var k = 1; k + 1 < lines.length; k++) {
+      var pv = lines[k - 1], q = lines[k], nx = lines[k + 1];
+      if (isAddr(pv) && !isAddr(q) && !/[\d,@]/.test(q) && !TI.test(nx) && !AD.test(nx) && !OFF.test(nx) && !/[:：]/.test(nx) && PLACE_P.test(plain(nx)) && !TEL.test(q) && !MOB.test(q)) { lines[k] = nx; lines[k + 1] = q; }
+    }
+    var offices = [], cur = null, mob = [], land = [], left = [], titles = [], prevAddr = false, orphans = [];
     function open(label) { cur = { label: label || '', ja: '', lat: '', tel: '', closed: false }; offices.push(cur); prevAddr = !!label; }
     function add(s) { var k = JA.test(s) ? 'ja' : 'lat'; cur[k] = joinAddr(cur[k], s); prevAddr = true; }
     function empty(o) { return !o.ja && !o.lat; }
     lines.forEach(function (s, i) {
       var was = prevAddr, m; prevAddr = false;
       if (/@/.test(s)) return;
-      if ((m = s.match(/(tax\s*(code|id|no\.?)|mst|mã số thuế)[^\d]{0,4}([\d-]{9,14})/i))) { c.tax = m[3]; return; }
+      if ((m = s.match(/(tax\s*(code|id|no\.?)?|mst|mã số thuế)(?![a-zà-ỹ])[^\d]{0,4}([\d-]{9,14})/i))) { c.tax = m[3]; return; }
       if ((m = s.match(/(https?:\/\/)?(www\.)?[\w-]+(\.[\w-]+)*\.(com|vn|jp|net|org|asia|info|biz)(\.[a-z]{2})?\b(\/\S*)?/i)) && !AD.test(s)) { if (!c.website) c.website = m[0]; return; }
       if (FAX.test(s)) return;
       var isMob = MOB.test(s), isTel = !isMob && TEL.test(s), body = s;
@@ -1420,6 +1449,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if (!nums.length && isTel && body.replace(/\D/g, '').length >= 8) nums = [body]; // có ký tự đọc nhầm: giữ nguyên để người dùng thấy và sửa
       if (nums.length && (isMob || isTel || body.replace(NUM, '').replace(/[^\p{L}]/gu, '').length < 4)) {
         nums.forEach(function (x) {
+          if (!isMob && !isTel && !/^[+(0]/.test(x.trim()) && !/^(84|81)/.test(x.replace(/\D/g, '')) && !c.tax) { c.tax = x.replace(/\D/g, ''); return; }
           x = x.trim().replace(/^\(\+?(\d+)\)/, '+$1').replace(/^\((?=[^)]*$)/, '').replace(/^([^(]*)\)/, '$1');
           var d = x.replace(/\D/g, '');
           if (isMob || (/^(84|0)[35789]\d{8}$/.test(d) && !(cur && cur.ja && /^0/.test(d))) || /^(81|0)[789]0\d{8}$/.test(d)) mob.push(x);
@@ -1429,6 +1459,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
         return;
       }
       m = s.match(/^(.{2,45}?)\s*[:：]\s*(.*)$/);
+      if (m && HEADL.test(plain(m[1]).trim())) { open(latLang(m[2] || '') === 'en' ? 'Head office' : 'Trụ sở'); if (m[2]) add(m[2]); return; }
       if (m && OFF.test(m[1]) && !CO.test(m[1])) { open(m[1]); if (m[2]) add(m[2]); return; }
       if ((m = s.match(/^(\S{0,12}(?:本社|本店|支店|支社|営業所|事務所|工場|オフィス))\s*[:：]?\s*(〒.+|\S*[都道府県市区].*\d.*)$/))) { open(m[1]); add(m[2]); return; }
       if (OFF.test(s) && s.length < 45 && !/\d/.test(s) && !CO.test(s) && !TI.test(s)) { open(s); return; }
@@ -1436,7 +1467,9 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if (CO.test(s) && !(was && AD.test(s))) {
         var l = langOf(s); if (!c.company[l]) c.company[l] = s; return;
       }
-      if (AD.test(s) || (cur && !cur.closed && was && (empty(cur) || PLACE.test(s) || /,$/.test(cur.lat)) && !TI.test(s))) {
+      var lk = strongKey(s), ck = cur && okey(cur.label, cur.lat + ' ' + cur.ja);
+      if (lk && ck && lk !== ck && was && !AD.test(s)) { orphans.push({ k: lk, s: s }); return; }
+      if (AD.test(s) || (cur && !cur.closed && was && (empty(cur) || PLACE.test(s) || PLACE_P.test(plain(s)) || (/,$/.test(cur.lat) && s.split(' ').length >= 2)) && !TI.test(s))) {
         if (!cur || cur.closed || (/〒/.test(s) && cur.ja)) open('');
         add(s); return;
       }
@@ -1458,13 +1491,19 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
         else c.name.en = h.lat;
       }
     });
+    orphans.forEach(function (o) {
+      var hit = offices.filter(function (x) { return okey(x.label, x.lat + ' ' + x.ja) === o.k; })[0];
+      if (hit) hit.lat = hit.lat ? hit.lat.replace(/[\s,]+$/, '') + ', ' + o.s : o.s;
+      else offices.push({ label: '', ja: '', lat: o.s, tel: '', closed: false });
+    });
     var ads = offices.filter(function (o) { return !empty(o) || o.tel; }).map(function (o) {
       var a = { label: o.label.replace(/[\s:：.]+$/, ''), en: '', ja: o.ja, vi: '', tel: o.tel }, x = o.lat.replace(/[\s.,]+$/, '');
       if (x) a[latLang(x)] = x;
       return a;
     });
+    ads = mergeOffices(ads);
     if (ads.length) c.addresses = ads;
-    c.phones = mob.concat(land).filter(function (v, i, a) { return a.indexOf(v) === i; });
+    c.phones = mob.concat(land).filter(function (v, i, a) { return a.findIndex(function (w) { return w.replace(/\D/g, '') === v.replace(/\D/g, ''); }) === i; });
     if (!c.phones.length) c.phones = [''];
     if (!c.emails.length) c.emails = [''];
     return applyPhones(splitCert(c));
