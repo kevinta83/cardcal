@@ -195,6 +195,7 @@
   }
   function alarmRow(el, init, cb) {
     var v = init;
+    el.classList.add('mt-alw');
     el.innerHTML = '<button type="button" class="mt-in mt-al"><span>' + BELL + T('Báo trước', 'Reminder', '通知') + '</span><em></em></button>';
     var btn = el.firstChild, em = btn.querySelector('em');
     function draw() { em.textContent = alarmText(v) + ' ▾'; }
@@ -317,5 +318,5 @@
     SH.gcal.remove(id).catch(function (er) { SH.toast('Chưa xóa được nhắc trên Google Calendar: ' + er.message); });
   }
 
-  SH.meet = { find: find, forContact: forContact, ofTrip: ofTrip, loose: loose, nearest: nearest, attach: attach, people: people, names: names, icon: icon, badges: badges, rowHTML: rowHTML, dateBox: dateBox, extra: extra, form: form, edit: edit, remove: remove, open: open, linkSheet: linkSheet, followClear: followClear, today: function () { return ymd(new Date()); } };
+  SH.meet = { alarmRow: alarmRow, find: find, forContact: forContact, ofTrip: ofTrip, loose: loose, nearest: nearest, attach: attach, people: people, names: names, icon: icon, badges: badges, rowHTML: rowHTML, dateBox: dateBox, extra: extra, form: form, edit: edit, remove: remove, open: open, linkSheet: linkSheet, followClear: followClear, today: function () { return ymd(new Date()); } };
 })();
