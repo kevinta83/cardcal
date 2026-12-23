@@ -76,3 +76,11 @@
 #calRoot{padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
 #calRoot #formLeave .fl:nth-of-type(2),#calRoot #formEvent .fl{grid-template-columns:1fr;gap:4px}#calRoot #formLeave .fl:nth-of-type(2) .inp,#calRoot #formEvent .fl .inp{margin-top:0}
 #calRoot .d.today b{height:20px;line-height:20px}
+/* Ô ngày: xếp dọc gọn, không dính nhau: số dương, âm lịch, rồi nhãn ngày đặc biệt */
+#calRoot .wk{height:64px}
+#calRoot .d{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding:5px 2px 0}
+#calRoot .d b{font-size:15px;line-height:17px;margin:0}
+#calRoot .d s{font-size:9.5px;line-height:11px;margin:0;color:#A99E9E}
+#calRoot .d s.r{color:#B7791F}
+#calRoot .d .tag{position:relative;left:auto;right:auto;bottom:auto;margin-top:3px;font-size:9px;line-height:11px;max-width:100%;padding:0 3px;border-radius:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;z-index:1}
+#calRoot .d .tiers{z-index:0}
