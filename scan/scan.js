@@ -382,7 +382,77 @@
       if (!hint || !shapeOk(hint) || ha < 0.06 || ha > 0.75) return null;
       best = { p: hint };
     }
-    return order(best.p.map(function (p) { return [Math.max(0, Math.min(src.width, p[0] / q)), Math.max(0, Math.min(src.height, p[1] / q))]; }));
+var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
+    if (!fast) out = snap(src, out);
+    return out.map(function (p) { return [Math.max(0, Math.min(src.width, p[0])), Math.max(0, Math.min(src.height, p[1]))]; });
+  }
+  /* Bước cuối: dò lại từng mép trên ảnh nét gốc để góc nằm đúng điểm giao của 2 mép.
+   * Dọc mỗi cạnh lấy nhiều điểm, đo độ khác màu hai bên tại từng vị trí trong một dải hẹp quanh cạnh,
+   * chọn đường thẳng có tổng độ khác màu lớn nhất, chỉnh lẻ điểm ảnh, rồi lấy giao điểm hai cạnh kề. */
+  function snap(src, pts) {
+    var W = src.width, H = src.height, D = src.getContext('2d').getImageData(0, 0, W, H).data;
+    var R = Math.max(8, Math.round(Math.max(W, H) * 0.018)), B = 4, NS = 64, CAP = 60, L = 2 * R + 1;
+    var cx = (pts[0][0] + pts[1][0] + pts[2][0] + pts[3][0]) / 4, cy = (pts[0][1] + pts[1][1] + pts[2][1] + pts[3][1]) / 4;
+    function side(a, b) {
+      var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy); if (len < 40) return null;
+      var tx = dx / len, ty = dy / len, nx = -ty, ny = tx, C = [], T = [], s, o, k;
+      if ((a[0] + dx / 2 - cx) * nx + (a[1] + dy / 2 - cy) * ny < 0) { nx = -nx; ny = -ny; }     // pháp tuyến hướng ra ngoài thẻ
+      var M = L + 2 * B, pr = new Float32Array(M * 3);
+      for (s = 0; s < NS; s++) {
+        var t = 0.05 + 0.9 * s / (NS - 1), px = a[0] + dx * t, py = a[1] + dy * t, ok = true;
+        for (o = 0; o < M; o++) {
+          var r0 = 0, g0 = 0, b0 = 0;
+          for (k = -2; k <= 2; k++) {                       // lấy trung bình dọc cạnh cho bớt nhiễu
+            var x = Math.round(px + nx * (o - R - B) + tx * k * 1.5), y = Math.round(py + ny * (o - R - B) + ty * k * 1.5);
+            if (x < 0 || y < 0 || x >= W || y >= H) { ok = false; break; }
+            var j = (y * W + x) * 4; r0 += D[j]; g0 += D[j + 1]; b0 += D[j + 2];
+          }
+          if (!ok) break;
+          pr[o * 3] = r0 / 5; pr[o * 3 + 1] = g0 / 5; pr[o * 3 + 2] = b0 / 5;
+        }
+        if (!ok) continue;
+        var row = new Float32Array(L);
+        for (o = 0; o < L; o++) {
+          var d = 0;
+          for (var c = 0; c < 3; c++) { var p = 0, q = 0; for (k = 0; k < B; k++) { p += pr[(o + k) * 3 + c]; q += pr[(o + B + 1 + k) * 3 + c]; } d += Math.abs(p - q) / B; }
+          row[o] = d / 1.5;
+        }
+        C.push(row); T.push((t - 0.05) / 0.9);
+      }
+      var n = C.length; if (n < NS * 0.5) return null;
+      var best = -1, o1 = R, o2 = R;
+      for (var u = 0; u < L; u++) for (var v = 0; v < L; v++) {
+        if (Math.abs(u - v) > R * 1.2) continue;
+        var sum = 0; for (s = 0; s < n; s++) sum += Math.min(CAP, C[s][Math.round(u + (v - u) * T[s])]);
+        sum *= 1 + 0.0015 * (u + v - 2 * R) / 2;            // ngang nhau thì lấy mép ngoài (thẻ có dải màu sát mép)
+        if (sum > best) { best = sum; o1 = u; o2 = v; }
+      }
+      if (best / n < 9) return null;
+      // chỉnh lẻ điểm ảnh: trọng tâm đỉnh quanh đường vừa chọn, khớp bình phương tối thiểu, bỏ điểm lệch
+      var P = [];
+      for (s = 0; s < n; s++) {
+        var m = Math.round(o1 + (o2 - o1) * T[s]), w = 0, z = 0;
+        for (o = Math.max(0, m - 4); o <= Math.min(L - 1, m + 4); o++) { var e = C[s][o] * C[s][o]; w += e; z += e * o; }
+        if (w > 0 && C[s][Math.max(0, Math.min(L - 1, m))] > 6) P.push([T[s], z / w]);
+      }
+      if (P.length < NS * 0.35) return null;
+      var A = o1, K = o2 - o1;
+      for (var it = 0; it < 3; it++) {
+        var Q = P.filter(function (e) { return Math.abs(e[1] - A - K * e[0]) < (it ? 1.5 : 3); }); if (Q.length < 12) break;
+        var st = 0, so = 0, stt = 0, sto = 0; Q.forEach(function (e) { st += e[0]; so += e[1]; stt += e[0] * e[0]; sto += e[0] * e[1]; });
+        var den = Q.length * stt - st * st; if (Math.abs(den) < 1e-6) break;
+        K = (Q.length * sto - st * so) / den; A = (so - K * st) / Q.length;
+      }
+      var at = function (f) { var t = 0.05 + 0.9 * f, off = A + K * f - R; return [a[0] + dx * t + nx * off, a[1] + dy * t + ny * off]; };
+      return [at(0), at(1)];
+    }
+    var ln = [0, 1, 2, 3].map(function (i) { return side(pts[i], pts[(i + 1) % 4]) || [pts[i], pts[(i + 1) % 4]]; });
+    return pts.map(function (old, i) {
+      var l = ln[(i + 3) % 4], m = ln[i], x1 = l[0][0], y1 = l[0][1], x2 = l[1][0], y2 = l[1][1], x3 = m[0][0], y3 = m[0][1], x4 = m[1][0], y4 = m[1][1];
+      var den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4); if (Math.abs(den) < 1e-6) return old;
+      var e = x1 * y2 - y1 * x2, f = x3 * y4 - y3 * x4, p = [(e * (x3 - x4) - (x1 - x2) * f) / den, (e * (y3 - y4) - (y1 - y2) * f) / den];
+      return Math.hypot(p[0] - old[0], p[1] - old[1]) < R * 2.5 ? p : old;
+    });
   }
   function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
   function convexHull(p) {
@@ -781,7 +851,7 @@
       adj: '<svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h9M18 6h2"/><circle cx="15.5" cy="6" r="2"/><path d="M4 12h3M11 12h9"/><circle cx="9" cy="12" r="2"/><path d="M4 18h10M18 18h2"/><circle cx="16" cy="18" r="2"/></svg>'
     };
     var bt = function (a, label, pri) { return '<button class="sc-b' + (pri ? ' pri' : '') + '" data-a="' + a + '"><span class="sc-ic">' + IC[a] + '</span><span class="sc-lb">' + label + '</span></button>'; };
-    var foot = '<div class="sc-bar">' + bt('done', T('Duyệt', 'Done', '完了'), true) + bt('adj', T('Chỉnh ảnh', 'Adjust', '調整')) + '</div>';
+    var foot = '<div class="sc-bar">' + bt('adj', T('Chỉnh ảnh', 'Adjust', '調整')) + bt('done', T('Duyệt', 'Done', '完了'), true) + '</div>';
     page(T('Kéo 4 góc cho khớp thẻ', 'Drag the 4 corners', '四隅を合わせる'),
       '<div class="sc-stage"><canvas class="sc-src"></canvas><canvas class="sc-ovl"></canvas>' + [0, 1, 2, 3].map(function (m) { return '<i class="sc-h" data-n="' + m + '"></i>'; }).join('') + '<canvas class="sc-loupe" width="220" height="220" hidden></canvas></div>',
       foot,
