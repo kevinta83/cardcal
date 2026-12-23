@@ -266,6 +266,11 @@ body .tr-sh.mid{height:min(540px,calc(100dvh - 24px));max-height:none;margin:0 a
 .ta-fly{display:block;height:2px;margin:5px 0;position:relative;background:repeating-linear-gradient(90deg,rgba(255,255,255,.45) 0 6px,transparent 6px 11px)}
 .ta-fly svg{position:absolute;left:50%;top:-8px;width:18px;height:18px;margin-left:-9px;fill:#FFD35A;transform:rotate(90deg)}
 .ta-leg.back .ta-fly svg{transform:rotate(-90deg)}
+/* máy bay và số hiệu nằm ở đầu xuất phát: chuyến đi sát bên trái, chuyến về sát bên phải */
+.ta-leg em{width:max-content;min-width:52px;text-align:center}
+.ta-leg.back em{align-self:flex-end}
+.ta-leg .ta-fly svg{left:17px;margin-left:0}
+.ta-leg.back .ta-fly svg{left:auto;right:17px}
 .ta-times{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;margin-top:12px;font-size:12px;font-weight:600;opacity:.85}
 .ta-legs{display:block;margin-top:10px}
 .ta-legs>span{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid rgba(255,255,255,.14)}
