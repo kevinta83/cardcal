@@ -364,7 +364,8 @@
       if (t) { t.name = n || t.name; t.start = a || t.start; t.end = b || t.end; save(); closeSheet(); render(); return; }
       var nt = { id: uid(), name: n || 'Chuyến công tác mới', start: a, end: b, autoName: !n && fromAI }; S.trips.push(nt); save(); closeSheet();
       R.trip = nt.id; R.mode = 'sch'; R.near = false; render();
-      if (next === 'ai') itemSheet(nt, null, 'ai'); else if (next === 'man') itemSheet(nt, null);
+      if (next === 'man') itemSheet(nt, null);
+      else if (next === 'ai') pickPhotoFor(nt); // mở thẳng cửa sổ chọn ảnh, không qua bước Thêm lịch trình
     }
     if (t) $('#tsv', s).onclick = function () { create(); };
     else { $('#tman', s).onclick = function () { create('man'); }; $('#tai', s).onclick = function () { create('ai'); }; }
@@ -376,6 +377,14 @@
       save(); closeSheet(); R.trip = null; render();
     };
   }
+  // Chọn ảnh ngay trong cử chỉ chạm (iOS chỉ mở được bộ chọn file khi có chạm), rồi đọc luôn
+  function pickPhotoFor(t) {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
+    document.body.appendChild(inp);
+    inp.onchange = function () { var f = inp.files[0]; inp.remove(); if (f) itemSheet(t, null, 'ai', f); };
+    inp.oncancel = function () { inp.remove(); };
+    inp.click();
+  }
   function chooseAdd(t) {
     var s = sheet('<h2>Thêm lịch trình</h2><button class="tr-opt pri" id="oa"><div class="e">📷</div><div><b>Từ ảnh (AI)</b><span>Chụp hoặc chọn ảnh lịch trình, AI tạo các mục</span></div></button>' +
       '<button class="tr-opt" id="om"><div class="e">✍️</div><div><b>Nhập tay</b><span>Thêm từng mục lịch trình</span></div></button>' +
@@ -385,8 +394,8 @@
     $('#ol', s).onclick = closeSheet;
   }
 
-  function itemSheet(t, it, startTab) {
-    var tab = startTab || 'man', ed = !!it, X = null, old = { followUp: (it && it.followUp) || '' };
+  function itemSheet(t, it, startTab, startFile) {
+    var tab = startTab || 'man', pendingFile = startFile || null, ed = !!it, X = null, old = { followUp: (it && it.followUp) || '' };
     var e = it ? JSON.parse(JSON.stringify(it)) : { id: null, tripId: t.id, kind: kinds()[0].k, title: '', date: clampDate(R.selDay || today(), t), start: '09:00', end: '10:00', loc: '', gcal: false };
     function sync(s) { var g = function (id) { var x = $(id, s); return x ? x.value : null; }; if ($('#it_t', s)) { e.title = g('#it_t'); e.date = g('#it_d'); e.start = g('#it_s'); e.end = g('#it_e'); e.loc = g('#it_l'); if (X) X.write(e); } }
     function draw() {
@@ -411,6 +420,7 @@
           $('#aif', s).click();
         };
         var H = window.SalesHub; if (H.itin) H.itin.warm();
+        if (pendingFile) { var pf = pendingFile; pendingFile = null; setTimeout(function () { readIt(pf); }, 0); }
         function readIt(f) { // máy tự đọc trước, chỉ hỏi AI khi máy không dựng được lịch trình
           if (!H.itin) return askAI(f);
           var b = $('#aip', s); b.disabled = true; b.textContent = 'Đang đọc ảnh trên máy...';
