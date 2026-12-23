@@ -232,7 +232,12 @@
           var nx = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
           ev.start = { date: it.date }; ev.end = { date: nx };
         }
-        if (it.remind) ev.reminders = { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] };
+        if (typeof it.alarm === 'number') {
+          // Sự kiện cả ngày tính từ 0:00: báo trước tròn ngày thì dời về 9:00 sáng ngày đó
+          var min = it.alarm;
+          if (!it.start && min > 0 && min % 1440 === 0) min -= 540;
+          ev.reminders = { useDefault: false, overrides: min < 0 ? [] : [{ method: 'popup', minutes: Math.min(min, 40320) }] };
+        } else if (it.remind) ev.reminders = { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] };
         var url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events' + (it.gcalId ? '/' + encodeURIComponent(it.gcalId) : '');
         return fetch(url, { method: it.gcalId ? 'PATCH' : 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(ev) })
           .then(function (r) {
