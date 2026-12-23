@@ -105,7 +105,18 @@
     return wrap;
   }
   function short2(c) { return [(c.phones || []).filter(Boolean)[0], (c.emails || []).filter(Boolean)[0]].filter(Boolean).join(' · '); }
-  function addr1(c) { var a = (c.addresses || []).filter(function (x) { return pick(x); })[0]; return a ? pick(a) : ''; }
+  // Rút gọn: ưu tiên Hà Nội > HCM > nước ngoài (quy định Kevin 23/12)
+  function addrRank(a) {
+    var t = (pick(a) + ' ' + (a.label || '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+    if (/\b(ha noi|hanoi)\b/.test(t)) return 0;
+    if (/\b(ho chi minh|hcm|hcmc|tphcm|sai gon|saigon)\b/.test(t)) return 1;
+    return 2;
+  }
+  function prefAddr(c) {
+    var l = (c.addresses || []).filter(function (x) { return pick(x); });
+    return l.map(function (a, i) { return { a: a, i: i, r: addrRank(a) }; }).sort(function (x, y) { return x.r - y.r || x.i - y.i; })[0];
+  }
+  function addr1(c) { var a = prefAddr(c); return a ? pick(a.a) : ''; }
   // Thanh chữ cái A-Z bên phải: gần như trong suốt, chạm vào thì trượt ra và hiện rõ cùng bong bóng chữ
   function alphaIndex(view) {
     var heads = {}, hs = view.querySelectorAll('.ct-h > span:first-child');
@@ -275,7 +286,7 @@
       PHONE_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.5h2"/></svg>',
       UP_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
       BIN_SVG = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
-    var em = (c.emails || []).filter(Boolean)[0], ad = (c.addresses || []).filter(function (x) { return pick(x); })[0];
+    var em = (c.emails || []).filter(Boolean)[0], ad = (prefAddr(c) || {}).a;
     var qb = function (href, ic, lab, ext) { return '<a class="ct-qb" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + ' aria-label="' + lab + '">' + ic + '</a>'; };
     var h = '<div class="ct-top"><button type="button" class="ct-x" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + X_SVG + '</button></div>' +
       '<div class="ct-card" data-a="zoom"></div>' +
