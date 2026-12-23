@@ -233,3 +233,9 @@ body.cal-yr{overflow:hidden}
 #calRoot .curl>.curl-pg:not(:empty){background-color:#fff}
 #calRoot .curl-lift{position:absolute;inset:0;z-index:0;filter:drop-shadow(-5px 0 9px rgba(40,10,10,.32))}
 #calRoot .curl-ghost{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;opacity:.07}
+
+/* Ngày: sự kiện nổi bật, đầu danh sách; nút xoá là sọt rác */
+#calRoot .ir.evr{background:#FDF1F0;border-radius:12px;border-top-color:transparent;margin:0 -4px 4px;padding:10px 8px}
+#calRoot .ir.evr>div{font-weight:700;color:#1A1212}
+#calRoot .ir .del svg{width:16px;height:16px;display:block;margin:auto}
+#calRoot .ir.x .del{color:#DA251D}

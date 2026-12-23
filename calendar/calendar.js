@@ -355,17 +355,19 @@
     leaveOn(s).forEach(function (l) {
       rows.push(['🌿', T('Nghỉ ', 'Leave: ', '休暇：') + (l.type === 'paid' ? T('có phép', 'paid', '有給') : T('không phép', 'unpaid', '無給')) + ' · ' + (l.part === 'full' ? T('cả ngày', 'full day', '終日') : l.part === 'am' ? T('buổi sáng', 'morning', '午前') : T('buổi chiều', 'afternoon', '午後')) + (l.note ? ' · ' + esc(l.note) : ''), 'lv:' + l.id]);
     });
+    var evRows = [];
     state.data.events.filter(function (e) { return e.date === s; }).forEach(function (e) {
-      rows.push([SalesHub.meet.icon(e), esc(e.title) + (e.start ? ' · ' + e.start + '–' + e.end : '') + (e.loc ? ' · ' + esc(e.loc) : '') + (e.gcalId ? ' · <span style="color:#1E88E5">Google ✓</span>' : ''), 'ev:' + e.id, e.id]);
+      evRows.push([SalesHub.meet.icon(e), esc(e.title) + (e.start ? ' · ' + e.start + '–' + e.end : '') + (e.loc ? ' · ' + esc(e.loc) : '') + (e.gcalId ? ' · <span style="color:#1E88E5">Google ✓</span>' : ''), 'ev:' + e.id, e.id]);
     });
     if (gcOn() && state.layers.ev) gcEvents(s).forEach(function (e) { rows.push(['📅', esc(e.title) + (e.start ? ' · ' + e.start + (e.end ? '–' + e.end : '') : '') + (e.loc ? ' · ' + esc(e.loc) : '') + ' · <span style="color:#1E88E5">Google</span>']); });
+    rows = evRows.concat(rows); // sự kiện luôn ở đầu danh sách ngày
     var t = inTrip(s);
     if (t) rows.push(['✈', T('Công tác: ', 'Trip: ', '出張：') + esc(t.name)]);
     var el = document.getElementById('info');
     el.className = 'dlg pop';
     state.sel = s; render();
     el.innerHTML = '<h2>' + dayTitle(dt) + '</h2>' +
-      rows.map(function (r) { return '<div class="ir' + (r[2] ? ' x' : '') + '"' + (r[3] ? ' data-ev="' + r[3] + '"' : '') + '><span>' + r[0] + '</span><div>' + r[1] + '</div>' + (r[2] ? '<button class="del" data-del="' + r[2] + '" aria-label="Delete">✕</button>' : '') + '</div>'; }).join('') +
+      rows.map(function (r) { return '<div class="ir' + (r[2] ? ' x' : '') + (r[2] && r[2].indexOf('ev:') === 0 ? ' evr' : '') + '"' + (r[3] ? ' data-ev="' + r[3] + '"' : '') + '><span>' + r[0] + '</span><div>' + r[1] + '</div>' + (r[2] ? '<button class="del" data-del="' + r[2] + '" aria-label="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>' : '') + '</div>'; }).join('') +
       '<button class="save pop-add" id="infoAdd">' + T('+ Thêm sự kiện', '+ Add event', '＋ 予定を追加') + '</button>';
     document.getElementById('infoAdd').onclick = function () { el.hidden = true; openDlg(s, 'event'); };
     el.querySelectorAll('[data-ev]').forEach(function (r) { r.onclick = function (e) { if (e.target.closest('.del')) return; closeDlg(); SalesHub.meet.open(r.dataset.ev); }; });
