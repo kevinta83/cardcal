@@ -1397,17 +1397,70 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   }
 
   /* Nhiều thẻ: lần lượt xác nhận từng thẻ */
-  function startQueue(list) { queue = { list: list, i: 0 }; showQueue(); }
+  function startQueue(list) { queue = { list: list, i: 0 }; keepImages(); showQueue(); }
   function showQueue() {
     var q = queue, it = q.list[q.i];
+    keepState();
     form(it.c, it.finals, null);
   }
   function nextInQueue() {
     if (!queue) return false;
     queue.i++;
     if (queue.i < queue.list.length) { showQueue(); return true; }
+    dropDraft();
     return false;
   }
+
+  /* ---------- việc duyệt dở: cất trên máy để thoát ra vẫn làm tiếp được ----------
+   * 'img' = ảnh của từng thẻ (ghi 1 lần), 'st' = chữ đã đọc/đã sửa và thẻ đang đứng. Thẻ đã bấm Lưu nằm trong danh bạ rồi. */
+  function draftDb(mode, fn) {
+    return new Promise(function (res, rej) {
+      var q = indexedDB.open('sh-draft', 1);
+      q.onupgradeneeded = function () { q.result.createObjectStore('f'); };
+      q.onerror = function () { rej(q.error); };
+      q.onsuccess = function () {
+        var db = q.result, tx = db.transaction('f', mode), out = fn(tx.objectStore('f'));
+        tx.oncomplete = function () { db.close(); res(out && out.result); };
+        tx.onerror = tx.onabort = function () { db.close(); rej(tx.error); };
+      };
+    });
+  }
+  var draftQ = Promise.resolve(), keepT = null;
+  function chain(f) { return draftQ = draftQ.then(f).catch(function () { }); }
+  function keepImages() {
+    var list = queue.list;
+    chain(function () {
+      return Promise.all(list.map(function (it) { return Promise.all((it.finals || []).map(toBlob)); }))
+        .then(function (b) { return draftDb('readwrite', function (o) { o.put(b, 'img'); }); });
+    });
+  }
+  function keepState() {
+    clearTimeout(keepT); if (!queue || queue.list.length < 1) return;
+    var st = { i: queue.i, cards: queue.list.map(function (it) { return it.c; }) }, json = JSON.stringify(st);
+    chain(function () { return draftDb('readwrite', function (o) { o.put(JSON.parse(json), 'st'); }); });
+  }
+  function keepSoon() { clearTimeout(keepT); keepT = setTimeout(keepState, 500); }
+  function dropDraft() { clearTimeout(keepT); return chain(function () { return draftDb('readwrite', function (o) { o.clear(); }); }); }
+  function draftInfo() {
+    return draftQ.then(function () { return draftDb('readonly', function (o) { return o.get('st'); }); })
+      .then(function (st) { return st && st.i < st.cards.length ? { left: st.cards.length - st.i, total: st.cards.length } : null; })
+      .catch(function () { return null; });
+  }
+  function resumeDraft() {
+    var st, imgs;
+    return draftDb('readonly', function (o) { return o.get('st'); }).then(function (x) { st = x; return draftDb('readonly', function (o) { return o.get('img'); }); })
+      .then(function (x) {
+        imgs = x || [];
+        if (!st || st.i >= st.cards.length) return;
+        return Promise.all(st.cards.map(function (c, i) {
+          if (i < st.i) return { c: c, finals: [] };
+          return Promise.all((imgs[i] || []).map(function (b) {
+            return createImageBitmap(b).then(function (bm) { var cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0); return cv; });
+          })).then(function (f) { return { c: c, finals: f }; });
+        })).then(function (list) { queue = { list: list, i: st.i }; showQueue(); });
+      }).catch(function () { SH.toast(T('Không mở lại được các thẻ đang duyệt dở', 'Could not reopen the pending cards', '未確認の名刺を開けません'), 4000); });
+  }
+  window.addEventListener('pagehide', function () { if (queue) keepState(); });
 
   /* ---------- 5. xác nhận / sửa ---------- */
   var fui = { c: null, open: {}, full: false, hi: 0, x: 0, y: 0, z: 1 };
@@ -1459,7 +1512,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     var multi = !existing && queue && queue.list.length > 1;
     var title = existing ? T('Sửa liên hệ', 'Edit contact', '編集') : multi ? T('Thẻ ' + (queue.i + 1) + '/' + queue.list.length, 'Card ' + (queue.i + 1) + '/' + queue.list.length, '名刺 ' + (queue.i + 1) + '/' + queue.list.length) : T('Thẻ mới', 'New card', '新しい名刺');
     page(title, body, (multi ? '<button class="sc-ghost" data-a="skipc">' + T('Bỏ qua thẻ này', 'Skip this card', 'この名刺をスキップ') + '</button>' : '') + '<button class="btnp" data-a="save">✓ ' + T('Lưu', 'Save', '保存') + (multi && queue.i < queue.list.length - 1 ? T(' và sang thẻ tiếp', ' and next', 'して次へ') : '') + '</button>',
-      existing ? close : (shots.length ? review : close));
+      existing ? close : queue && (saved || queue.i || !shots.length) ? leave : (shots.length ? review : close));
     var bd = root.querySelector('.sc-bd');
     var sk = root.querySelector('[data-a=skipc]'); if (sk) sk.onclick = function () { if (!nextInQueue()) done(); };
     if (finals && finals.length) { bd.insertAdjacentHTML('beforebegin', '<div class="sc-hw"><div class="sc-bl"></div><div class="sc-hf"><div class="sc-hero"></div></div></div>'); buildHero(finals); }
@@ -1472,6 +1525,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if (e.target.classList.contains('sc-au')) { if (/\n/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*\n\s*/g, ' '); fit(e.target); }
       var parts = p.split('.'), o = c; for (var i = 0; i < parts.length - 1; i++) o = o[parts[i]];
       o[parts[parts.length - 1]] = e.target.value;
+      if (queue) keepSoon();
     });
     bd.addEventListener('click', function (e) {
       var lk = e.target.closest('[data-lk],.sc-lk [data-ev]');
@@ -1522,6 +1576,8 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     h.innerHTML = ''; h.appendChild(cv);
     var bl = root.querySelector('.sc-bl'); // nền mờ lấy từ chính ảnh thẻ
     if (bl) { var t = document.createElement('canvas'); t.width = 48; t.height = Math.max(1, Math.round(48 * img.height / img.width)); t.getContext('2d').drawImage(img, 0, 0, t.width, t.height); bl.style.backgroundImage = 'url(' + t.toDataURL('image/jpeg', 0.7) + ')'; }
+    var hf = h.parentNode, old = hf.querySelector('.sc-mini'); if (old) old.remove();
+    if (img.height > img.width) buildMini(h, img);
     paintHero(h);
     if (n > 1) {
       var nb = document.createElement('button'); nb.className = 'sc-next'; nb.setAttribute('aria-label', 'Next'); nb.innerHTML = NEXT_SVG;
@@ -1580,6 +1636,26 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     fui.x = w <= g.W ? (g.W - w) / 2 : Math.max(g.W - w, Math.min(0, fui.x));
     fui.y = t <= g.F ? (g.F - t) / 2 : Math.max(g.F - t, Math.min(0, fui.y));
     g.cv.style.transform = 'translate(' + fui.x + 'px,' + fui.y + 'px) scale(' + fui.z + ')';
+    var v = g.mv; // khung đỏ trên hình thu nhỏ = phần đang hiện trên ảnh to
+    if (v) { v.style.left = (-fui.x / w * 100) + '%'; v.style.top = (-fui.y / t * 100) + '%'; v.style.width = Math.min(100, g.W / w * 100) + '%'; v.style.height = Math.min(100, g.F / t * 100) + '%'; }
+  }
+  /* Thẻ dọc: hình thẻ thu nhỏ; kéo (hoặc chạm) trên đó thì ảnh to chạy theo */
+  function buildMini(h, img) {
+    var m = el('<div class="sc-mini"><canvas></canvas><i></i></div>'), c = m.firstChild;
+    c.width = 120; c.height = Math.round(120 * img.height / img.width); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    m.style.aspectRatio = img.width + '/' + img.height;
+    h.parentNode.appendChild(m); h._ctx.mv = m.lastChild;
+    function go(e) {
+      var r = m.getBoundingClientRect(), g = h._ctx;
+      fui.x = g.W / 2 - (e.clientX - r.left) / r.width * g.dw * fui.z;
+      fui.y = g.F / 2 - (e.clientY - r.top) / r.height * g.dh * fui.z;
+      paintHero(h);
+    }
+    var on = false;
+    m.addEventListener('pointerdown', function (e) { on = true; try { m.setPointerCapture(e.pointerId); } catch (x) {} go(e); });
+    m.addEventListener('pointermove', function (e) { if (on) go(e); });
+    ['pointerup', 'pointercancel'].forEach(function (k) { m.addEventListener(k, function () { on = false; }); });
+    m.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
   }
 
   function clean(c) {
@@ -1634,6 +1710,10 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     else if (id && SH.contacts) SH.contacts.open(id);
     if (SH.contacts && SH.contacts.refresh) SH.contacts.refresh();
   }
+  function leave() {
+    keepState(); saved = 0; close(); if (SH.show) SH.show('contacts');
+    if (SH.contacts && SH.contacts.refresh) SH.contacts.refresh();
+  }
   function write(c, finals, link) {
     if (saving) return; saving = true;
     if (!c.id) { c.id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); c.createdAt = Date.now(); }
@@ -1680,8 +1760,18 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     s.querySelector('[data-a=new]').onclick = function () { s.close(); write(x, finals, link); };
   }
 
+  // Còn thẻ duyệt dở mà bấm quét mới: hỏi trước, vì quét mới sẽ thay chỗ các thẻ đang chờ
+  function open() {
+    var args = arguments;
+    draftInfo().then(function (d) {
+      if (!d) return start.apply(null, args);
+      var s = SH.sheet('<h2>' + T('Còn ' + d.left + ' thẻ chưa duyệt', d.left + ' cards not reviewed yet', '未確認の名刺が' + d.left + '枚あります') + '</h2><div class="sc-ft in"><button class="btnp" data-a="go">' + T('Duyệt tiếp', 'Continue reviewing', '確認を続ける') + '</button><button class="sc-ghost" data-a="new">' + T('Bỏ, quét mới', 'Discard and scan new', '破棄して新規スキャン') + '</button></div>');
+      s.querySelector('[data-a=go]').onclick = function () { s.close(); resumeDraft(); };
+      s.querySelector('[data-a=new]').onclick = function () { s.close(); dropDraft(); start.apply(null, args); };
+    });
+  }
   SH.scan = {
-    open: start,
+    open: open, draftInfo: draftInfo, resume: resumeDraft, dropDraft: dropDraft,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(splitCert(JSON.parse(JSON.stringify(c))), null, true); } },
     _test: { looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };

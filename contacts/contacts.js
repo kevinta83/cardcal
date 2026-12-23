@@ -117,7 +117,25 @@
 
   function hdrVar() { var h = document.querySelector('.hero'); if (h) document.documentElement.style.setProperty('--ct-hh', h.offsetHeight + 'px'); }
   if (window.ResizeObserver) { var ro = new ResizeObserver(hdrVar); document.addEventListener('DOMContentLoaded', function () { var h = document.querySelector('.hero'); if (h) ro.observe(h); }); if (document.readyState !== 'loading') { var hh = document.querySelector('.hero'); if (hh) ro.observe(hh); } }
+  // Còn thẻ quét duyệt dở: nhắc ở đầu danh bạ
+  function draftBar(view) {
+    if (!SH.scan || !SH.scan.draftInfo) return;
+    SH.scan.draftInfo().then(function (d) {
+      var old = view.querySelector('.sc-draft'); if (old) old.remove();
+      if (!d) return;
+      var b = document.createElement('div'); b.className = 'sc-draft';
+      b.innerHTML = '<span>⚠️ ' + T('Còn ' + d.left + '/' + d.total + ' thẻ chưa duyệt', d.left + '/' + d.total + ' cards not reviewed', '未確認 ' + d.left + '/' + d.total + '枚') + '</span><button class="go">' + T('Duyệt tiếp', 'Continue', '続ける') + '</button><button class="no" aria-label="' + T('Bỏ', 'Discard', '破棄') + '">✕</button>';
+      b.querySelector('.go').onclick = function () { SH.scan.resume(); };
+      b.querySelector('.no').onclick = function () {
+        var s = SH.sheet('<h2>' + T('Bỏ ' + d.left + ' thẻ chưa duyệt?', 'Discard ' + d.left + ' pending cards?', '未確認の' + d.left + '枚を破棄しますか？') + '</h2><div class="sc-ft in"><button class="btnp" data-a="yes">' + T('Bỏ', 'Discard', '破棄') + '</button><button class="sc-ghost" data-a="no">' + T('Giữ lại', 'Keep', '残す') + '</button></div>');
+        s.querySelector('[data-a=yes]').onclick = function () { s.close(); SH.scan.dropDraft(); b.remove(); };
+        s.querySelector('[data-a=no]').onclick = function () { s.close(); };
+      };
+      view.insertBefore(b, view.firstChild);
+    });
+  }
   function render(view) {
+    draftBar(view);
     hdrVar();
     curView = view; setTimeout(function () { selBar(view); }, 0);
     var list = SH.contactStore.all();
