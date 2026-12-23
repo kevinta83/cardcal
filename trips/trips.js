@@ -6,7 +6,7 @@
   'use strict';
   var DEMO = location.hash.indexOf('trips/demo') >= 0;
   var KEY = DEMO ? 'sh.trips.demo' : 'sh.trips.v1';
-  var KC = { flight: '#1A73E0', move: '#B07A12', hotel: '#7B4FC9', meet: '#1C9A5B', meal: '#E0701A', other: '#0E93A3' };
+  var KC = { flight: '#D9362B', move: '#B07A12', hotel: '#7B4FC9', meet: '#1C9A5B', meal: '#E0701A', other: '#0E93A3' };
   var DAYC = ['#E8392B', '#1A6FD6', '#0F8B7B', '#C27A00', '#6B4FBB', '#D6336C'];
   var DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   var KINDS0 = [{ k: 'flight', e: '✈️', n: 'Bay' }, { k: 'move', e: '🚗', n: 'Di chuyển' }, { k: 'hotel', e: '🏨', n: 'Khách sạn' },
