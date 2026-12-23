@@ -95,10 +95,10 @@
 
   /* ---------- sheets ---------- */
   function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = null; } }
-  function sheet(html) {
+  function sheet(html, mid) {
     closeSheet();
-    var o = document.createElement('div'); o.className = 'tr-ov';
-    o.innerHTML = '<div class="tr-sh"><div class="grab"></div>' + html + '</div>';
+    var o = document.createElement('div'); o.className = 'tr-ov' + (mid ? ' mid' : '');
+    o.innerHTML = '<div class="tr-sh' + (mid ? ' mid' : '') + '"><div class="grab"></div>' + html + '</div>';
     o.addEventListener('click', function (e) { if (e.target === o) closeSheet(); });
     document.body.appendChild(o); sheetEl = o; return $('.tr-sh', o);
   }
@@ -576,7 +576,7 @@
         (multi ? '<div class="tr-dots"><i class="' + (page ? '' : 'on') + '"></i><i class="' + (page ? 'on' : '') + '"></i></div>' : '') +
         '<div class="tr-att" id="ex_at"></div>' +
         '<div class="tr-save"><label class="tr-clip" aria-label="Đính kèm">' + SVG.clip + (e.att.length + files.length ? '<b>' + (e.att.length + files.length) + '</b>' : '') + '<input type="file" id="ex_f" multiple accept="image/*,application/pdf" hidden></label><button class="tr-btn" id="ex_sv">Lưu</button></div>' +
-        (ed ? '<button class="tr-del" id="ex_dl">Xoá khoản chi này</button>' : ''));
+        (ed ? '<button class="tr-del" id="ex_dl">Xoá khoản chi này</button>' : ''), true);
       var at = $('#ex_at', s);
       e.att.forEach(function (f) { var d = document.createElement('div'); d.innerHTML = (f.type || '').indexOf('image') === 0 ? '' : 'PDF'; fget(f.id).then(function (b) { if (b && (f.type || '').indexOf('image') === 0) d.innerHTML = '<img src="' + URL.createObjectURL(b) + '">'; }); d.insertAdjacentHTML('beforeend', '<i data-rm="' + f.id + '">✕</i>'); at.appendChild(d); });
       files.forEach(function (f, i) { var d = document.createElement('div'); d.innerHTML = f.file.type.indexOf('image') === 0 ? '<img src="' + URL.createObjectURL(f.file) + '">' : 'PDF'; d.insertAdjacentHTML('beforeend', '<i data-rn="' + i + '">✕</i>'); at.appendChild(d); });

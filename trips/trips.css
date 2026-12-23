@@ -256,3 +256,7 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 .tr-pe .tr-in{background:#fff;border:1.5px solid #CFC6C6;color:var(--ink);font-weight:600}
 .tr-pe .tr-in:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px rgba(218,37,29,.14)}
 .tr-pe label{color:#5E5656}
+
+/* cửa sổ chi phí: nằm giữa màn hình, chiều cao cố định để bàn phím không làm cửa sổ giật */
+.tr-ov.mid{align-items:center;padding:12px}
+body .tr-sh.mid{height:min(700px,calc(100dvh - 24px));max-height:none;margin:0 auto;border-radius:26px;padding:8px 16px 16px;overflow-y:auto;overscroll-behavior:contain}
