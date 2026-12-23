@@ -567,9 +567,9 @@
     function draw() {
       var cs = cats(), pg = cs.slice(page * 5, page * 5 + 5), multi = cs.length > 5;
       var s = sheet('<h2>' + (ed ? 'Sửa chi phí' : 'Thêm chi phí') + '</h2>' +
-        '<div class="tr-2" style="align-items:center"><div class="tr-d"><button data-s="-1">‹</button><input type="date" id="ex_d" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"><button data-s="1">›</button></div>' +
-        '<button class="tr-slider ' + e.payer + '" data-pay="1"><i class="k"></i><span class="' + (e.payer === 'co' ? 'on' : '') + '">Công ty</span><span class="' + (e.payer === 'me' ? 'on' : '') + '">Cá nhân</span></button></div>' +
-        '<div class="tr-big"><input id="ex_a" inputmode="' + (e.cur === 'USD' ? 'decimal' : 'numeric') + '" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1">' + CUR[e.cur] + '</button>' +
+        '<div class="tr-ex1"><div class="tr-d"><button data-s="-1">‹</button><label class="tr-dl"><span>' + dl(e.date) + '/' + e.date.slice(0, 4) + '</span><input type="date" id="ex_d" aria-label="Ngày" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></label><button data-s="1">›</button></div>' +
+        '<div class="tr-slider ' + e.payer + '" data-pay="1" role="button" tabindex="0"><i class="k"></i><span class="' + (e.payer === 'co' ? 'on' : '') + '">Công ty</span><span class="' + (e.payer === 'me' ? 'on' : '') + '">Cá nhân</span></div></div>' +
+        '<div class="tr-big"><input id="ex_a" aria-label="Số tiền" autocomplete="off" inputmode="' + (e.cur === 'USD' ? 'decimal' : 'numeric') + '" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1" aria-label="Đổi loại tiền"><b>' + CUR[e.cur] + '</b><small>' + e.cur + ' ▾</small></button>' +
         (pop ? '<div class="tr-pop">' + ['VND', 'JPY', 'USD'].map(function (c) { return '<button data-c="' + c + '" class="' + (e.cur === c ? 'on' : '') + '"><span>' + CUR[c] + ' ' + c + '</span></button>'; }).join('') + '</div>' : '') + '</div>' +
         '<div class="tr-f"><input class="tr-in" id="ex_n" placeholder="Ghi chú" value="' + esc(e.note) + '"></div>' +
         '<div class="tr-cats">' + pg.map(function (c) { return '<button class="tr-cat ' + (e.cat === c.k ? 'on' : '') + '" data-cat="' + c.k + '"><span class="e">' + esc(c.e) + '</span><span class="t">' + esc(c.n) + '</span></button>'; }).join('') + (multi ? '<button class="tr-arr" data-pg="1">' + (page ? '‹' : '›') + '</button>' : '<span></span>') + '</div>' +
@@ -581,10 +581,15 @@
       e.att.forEach(function (f) { var d = document.createElement('div'); d.innerHTML = (f.type || '').indexOf('image') === 0 ? '' : 'PDF'; fget(f.id).then(function (b) { if (b && (f.type || '').indexOf('image') === 0) d.innerHTML = '<img src="' + URL.createObjectURL(b) + '">'; }); d.insertAdjacentHTML('beforeend', '<i data-rm="' + f.id + '">✕</i>'); at.appendChild(d); });
       files.forEach(function (f, i) { var d = document.createElement('div'); d.innerHTML = f.file.type.indexOf('image') === 0 ? '<img src="' + URL.createObjectURL(f.file) + '">' : 'PDF'; d.insertAdjacentHTML('beforeend', '<i data-rn="' + i + '">✕</i>'); at.appendChild(d); });
       var amt = $('#ex_a', s);
-      amt.addEventListener('input', function () { var raw = amt.value.replace(e.cur === 'USD' ? /[^\d.]/g : /\D/g, ''); e.amount = raw; amt.value = shown(raw); });
+      // Cỡ chữ co theo độ dài để số tiền luôn hiện đủ
+      function fitAmt() { var px = 38; function set() { amt.style.setProperty('font-size', px + 'px', 'important'); } set(); while (px > 16 && amt.scrollWidth > amt.clientWidth) { px -= 2; set(); } }
+      amt.addEventListener('input', function () { var raw = amt.value.replace(e.cur === 'USD' ? /[^\d.]/g : /\D/g, ''); e.amount = raw; amt.value = shown(raw); fitAmt(); });
+      fitAmt();
+      $('#ex_d', s).onchange = function () { sync(s); draw(); };
+      $('#ex_d', s).onclick = function () { try { this.showPicker(); } catch (er) { } };
       $('#ex_f', s).onchange = function (ev) { sync(s); Array.prototype.forEach.call(ev.target.files, function (f) { files.push({ id: uid(), file: f }); }); draw(); };
       s.addEventListener('click', function (ev) {
-        var b = ev.target.closest('button,i'); if (!b) return;
+        var b = ev.target.closest('[data-pay],button,i'); if (!b) return;
         var ds = b.dataset;
         if (ds.s) { sync(s); var nd = addD(e.date, +ds.s); if (nd >= t.start && nd <= t.end) e.date = nd; draw(); }
         else if (ds.pay) { sync(s); e.payer = e.payer === 'co' ? 'me' : 'co'; draw(); }
