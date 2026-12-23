@@ -479,15 +479,37 @@
     }
     draw();
   }
+  var PEN = '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+  function pkRow(x, i, open) {
+    return '<div class="tr-it" style="grid-template-columns:22px 44px 34px 1fr 36px"><input type="checkbox" ' + (x._off ? '' : 'checked ') + 'data-i="' + i + '" aria-label="Chọn mục"><div class="tm">' + esc(x.start || '--:--') + (x.end ? '<br><span style="font-weight:400;opacity:.7">' + esc(x.end) + '</span>' : '') + '</div><div class="ic">' + kindOf(x.kind).e + '</div><div><b>' + esc(x.title) + '</b>' + (x.loc ? '<div class="s">' + esc(x.loc) + '</div>' : '') + '</div>' +
+      '<button type="button" class="tr-pen' + (open ? ' on' : '') + '" data-pen="' + i + '" aria-label="Sửa mục này">' + PEN + '</button></div>' +
+      (open ? '<div class="tr-pe"><div class="tr-ty">' + kinds().map(function (k) { return '<button type="button" data-k="' + k.k + '" class="' + (x.kind === k.k ? 'on' : '') + '"><i>' + esc(k.e) + '</i>' + esc(k.n) + '</button>'; }).join('') + '</div>' +
+        '<input class="tr-in" data-f="title" value="' + esc(x.title) + '" placeholder="Tiêu đề"><div class="tr-2"><div><label>Bắt đầu</label><input class="tr-in" type="time" data-f="start" value="' + esc(x.start || '') + '"></div><div><label>Kết thúc</label><input class="tr-in" type="time" data-f="end" value="' + esc(x.end || '') + '"></div></div></div>' : '');
+  }
   function aiPick(t, list, retry) {
     if (!list.length) { toast('Không tìm thấy lịch trình trong ảnh'); return; }
     var last = '', s = sheet('<h2>Chọn mục muốn thêm</h2>' + list.map(function (x, i) {
       var h = x.date !== last ? (last ? '</div>' : '') + '<div class="tr-dh">' + (/^\d{4}-\d\d-\d\d$/.test(x.date) ? dl(x.date) : 'Chưa rõ ngày') + '</div><div class="tr-card">' : ''; last = x.date;
-      return h + '<label class="tr-it" style="grid-template-columns:22px 44px 34px 1fr"><input type="checkbox" checked data-i="' + i + '"><div class="tm">' + esc(x.start || '--:--') + (x.end ? '<br><span style="font-weight:400;opacity:.7">' + esc(x.end) + '</span>' : '') + '</div><div class="ic">' + kindOf(x.kind).e + '</div><div><b>' + esc(x.title) + '</b>' + (x.loc ? '<div class="s">' + esc(x.loc) + '</div>' : '') + '</div></label>';
-    }).join('') + '</div><div class="tr-save"><button class="tr-btn" id="aiok">Thêm các mục đã chọn</button></div>' + (retry ? '<button class="tr-del" id="aire" style="color:var(--ink3)">Chưa đúng? Đọc lại bằng AI</button>' : ''));
+      return h + '<div class="tr-pk" data-r="' + i + '">' + pkRow(x, i) + '</div>';
+    }).join('') + '</div><div class="tr-save"><button class="tr-btn" id="aiok">Tạo lịch trình công tác từ mục đã chọn</button></div>' + (retry ? '<button class="tr-del" id="aire" style="color:var(--ink3)">Chưa đúng? Đọc lại bằng AI</button>' : ''));
     if (retry) $('#aire', s).onclick = retry;
+    var openI = -1;
+    function redraw(i) { var r = s.querySelector('[data-r="' + i + '"]'); if (r) r.innerHTML = pkRow(list[i], i, openI === i); }
+    s.addEventListener('change', function (ev) { var c = ev.target; if (c.type === 'checkbox') list[+c.dataset.i]._off = !c.checked; });
+    s.addEventListener('input', function (ev) {
+      var f = ev.target.dataset.f; if (!f) return; var r = ev.target.closest('[data-r]'), x = list[+r.dataset.r];
+      x[f] = f === 'title' ? ev.target.value : ev.target.value;
+      var tm = r.querySelector('.tm'), b = r.querySelector('.tr-it b');
+      if (tm) tm.innerHTML = esc(x.start || '--:--') + (x.end ? '<br><span style="font-weight:400;opacity:.7">' + esc(x.end) + '</span>' : '');
+      if (b) b.textContent = x.title;
+    });
+    s.addEventListener('click', function (ev) {
+      var pen = ev.target.closest('[data-pen]'), kb = ev.target.closest('.tr-pe [data-k]');
+      if (pen) { var i = +pen.dataset.pen, prev = openI; openI = openI === i ? -1 : i; if (prev >= 0 && prev !== i) redraw(prev); redraw(i); var ti = s.querySelector('[data-r="' + i + '"] input[data-f=title]'); if (ti && openI === i) ti.focus(); }
+      else if (kb) { var r = kb.closest('[data-r]'), j = +r.dataset.r; list[j].kind = kb.dataset.k; redraw(j); }
+    });
     $('#aiok', s).onclick = function () {
-      var pick = []; s.querySelectorAll('input[type=checkbox]').forEach(function (c) { if (c.checked) pick.push(list[+c.dataset.i]); });
+      var pick = []; list.forEach(function (x) { if (!x._off) pick.push(x); });
       if (!pick.length) { toast('Chọn ít nhất một mục'); return; }
       list = pick;
       // Ngày trên ảnh quyết định ngày của chuyến, phải đặt trước khi thêm mục (nếu không mục bị dồn về ngày tạm)
