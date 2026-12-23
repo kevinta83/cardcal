@@ -195,9 +195,12 @@ textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;r
 /* Chạm nhanh 2 lần vào nút không được phóng to cả màn hình */
 .sc-ov button,.sc-ov .sc-b,.sc-ov [role=button]{touch-action:manipulation}
 
-/* Thẻ dọc: hình thu nhỏ bên trái, khung đỏ là phần đang hiện */
+/* Thẻ dọc: hình thu nhỏ sát trái, ảnh to bên phải, không đè nhau; khung đỏ là phần đang hiện */
 .sc-hf{position:relative}
-.sc-mini{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:54px;max-height:calc(100% - 12px);z-index:3;border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 0 0 2px #fff,0 6px 16px rgba(0,0,0,.5);touch-action:none;cursor:grab}
+.sc-hw.tall{padding-left:12px;padding-right:12px}
+.sc-hw.tall .sc-hf{display:flex;align-items:center;gap:12px}
+.sc-hw.tall .sc-hero{flex:1;min-width:0;aspect-ratio:auto;height:calc((min(100vw,430px) - 64px)*55/91)}
+.sc-mini{position:relative;order:-1;flex:none;width:64px;border-radius:6px;overflow:hidden;background:#fff;box-shadow:0 0 0 2px #fff,0 6px 16px rgba(0,0,0,.5);touch-action:none;cursor:grab}
 .sc-mini canvas{display:block;width:100%;height:100%}
 .sc-mini i{position:absolute;box-sizing:border-box;border:2px solid #DA251D;background:rgba(218,37,29,.14);pointer-events:none}
 /* Nhắc còn thẻ duyệt dở ở đầu danh bạ */

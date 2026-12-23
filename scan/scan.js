@@ -1568,17 +1568,18 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   function buildHero(finals) {
     var h = root.querySelector('.sc-hero'); if (!h) return;
     var n = finals.length; if (fui.hi >= n) fui.hi = 0;
-    var img = finals[fui.hi], W = h.clientWidth || 360, F = h.clientHeight || 218;
+    var img = finals[fui.hi]; h.parentNode.parentNode.classList.toggle('tall', img.height > img.width); // đổi bố cục trước khi đo
+    var old = h.parentNode.querySelector('.sc-mini'), mv = null; if (old) old.remove();
+    if (img.height > img.width) mv = buildMini(h, img);
+    var W = h.clientWidth || 360, F = h.clientHeight || 218;
     var k = img.width >= img.height ? Math.min(W / img.width, F / img.height) : W / img.width; // ảnh dọc: rộng hết khung, kéo để xem phần dưới
     var cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
     cv.getContext('2d').drawImage(img, 0, 0);
-    var g = h._ctx = { cv: cv, dw: img.width * k, dh: img.height * k, W: W, F: F };
+    var g = h._ctx = { cv: cv, dw: img.width * k, dh: img.height * k, W: W, F: F, mv: mv };
     cv.style.width = g.dw + 'px'; cv.style.height = g.dh + 'px';
     h.innerHTML = ''; h.appendChild(cv);
     var bl = root.querySelector('.sc-bl'); // nền mờ lấy từ chính ảnh thẻ
     if (bl) { var t = document.createElement('canvas'); t.width = 48; t.height = Math.max(1, Math.round(48 * img.height / img.width)); t.getContext('2d').drawImage(img, 0, 0, t.width, t.height); bl.style.backgroundImage = 'url(' + t.toDataURL('image/jpeg', 0.7) + ')'; }
-    var hf = h.parentNode, old = hf.querySelector('.sc-mini'); if (old) old.remove();
-    if (img.height > img.width) buildMini(h, img);
     paintHero(h);
     if (n > 1) {
       var nb = document.createElement('button'); nb.className = 'sc-next'; nb.setAttribute('aria-label', 'Next'); nb.innerHTML = NEXT_SVG;
@@ -1645,7 +1646,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     var m = el('<div class="sc-mini"><canvas></canvas><i></i></div>'), c = m.firstChild;
     c.width = 120; c.height = Math.round(120 * img.height / img.width); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
     m.style.aspectRatio = img.width + '/' + img.height;
-    h.parentNode.appendChild(m); h._ctx.mv = m.lastChild;
+    h.parentNode.appendChild(m);
     function go(e) {
       var r = m.getBoundingClientRect(), g = h._ctx;
       fui.x = g.W / 2 - (e.clientX - r.left) / r.width * g.dw * fui.z;
@@ -1657,6 +1658,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     m.addEventListener('pointermove', function (e) { if (on) go(e); });
     ['pointerup', 'pointercancel'].forEach(function (k) { m.addEventListener(k, function () { on = false; }); });
     m.addEventListener('touchmove', function (e) { e.preventDefault(); }, { passive: false });
+    return m.lastChild;
   }
 
   function clean(c) {
