@@ -1,0 +1,67 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;background:#E9E4E4;font:14px/1.4 Inter,system-ui,sans-serif;color:#1A1212}
+.sheet{display:flex;gap:30px;padding:24px;align-items:flex-start;flex-wrap:wrap}
+.cap{font-weight:700;font-size:15px;margin-bottom:4px}.cap small{display:block;font-weight:500;color:#7a6b6b;font-size:12px}
+.col{display:grid;gap:8px;justify-items:start}
+.ph{width:340px;height:640px;background:#F4F2F2;border-radius:36px;overflow:hidden;position:relative;box-shadow:0 0 0 8px #1b1b1b}
+.hero{background:linear-gradient(135deg,#FF6B57,#E2261C 45%,#A3101A);color:#fff;padding:36px 14px 12px}
+.hero b{font-size:20px}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);background:#fff;border-top:1px solid #F0EAEA;height:52px}
+.d{text-align:center;padding-top:4px;font-size:14px;font-weight:600}
+.d i{display:block;font-style:normal;font-size:8.5px;color:#9A8F8F;font-weight:600}
+.d.hol{background:#FCDCDC}.d.sel{box-shadow:inset 0 0 0 2px #DA251D;border-radius:6px}
+.pop{position:absolute;left:24px;right:24px;top:170px;background:#fff;border-radius:20px;padding:14px 16px;box-shadow:0 14px 40px rgba(0,0,0,.3);font-size:13px}
+.pop .r{display:grid;grid-template-columns:28px 1fr;gap:6px;padding:7px 0;border-top:1px solid #F0EAEA}
+.card{position:absolute;left:12px;right:12px;top:14px;bottom:14px;background:#fff;border-radius:18px;padding:14px;font-size:13px}
+.f{display:grid;grid-template-columns:90px 1fr;gap:8px;padding:8px 0;border-top:1px solid #F0EAEA;align-items:center}
+.f span:first-child{color:#7a6b6b;font-size:12px}
+.in{background:#F4F2F2;border-radius:10px;padding:8px 10px}
+.sw{float:right;width:38px;height:22px;border-radius:999px;background:#DDD5D5;position:relative}.sw.on{background:#34C759}
+.sw:after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff}.sw.on:after{left:18px}
+.sec{font-size:11px;font-weight:700;color:#7a6b6b;letter-spacing:.4px;margin:10px 0 2px;text-transform:uppercase}
+.btn{background:#DA251D;color:#fff;text-align:center;border-radius:12px;padding:10px;font-weight:700;margin-top:10px}
+</style></head><body><div class="sheet">
+
+<div class="col"><div class="cap">M1 · Ô ngày và popup có lục diệu, tiết khí<small>Ô chỉ viết tắt nhỏ, bấm ngày mới hiện đủ</small></div>
+<div class="ph"><div class="hero"><b>Lịch</b></div>
+<div style="padding:12px 8px"><div class="wk"><div class="d">2<i>Tốc khấu</i></div><div class="d">3<i>Tiểu cát</i></div><div class="d sel">4<i>Không vong</i></div><div class="d">5<i>Phật diệt</i></div><div class="d">6<i>Đại an</i></div></div>
+<div class="wk"><div class="d">2<i>節分前</i></div><div class="d">3<i>節分</i></div><div class="d">4<i>立春</i></div><div class="d">5<i>彼岸</i></div><div class="d">6<i>—</i></div></div></div>
+<div class="pop"><b style="font-size:15px">Thứ sáu 4/2/2027</b>
+<div class="r"><span>🀄</span><div>Lục diệu: Không vong (Không Vong)<br><span style="color:#7a6b6b">Hợp việc cúng bái, không nên khởi việc lớn</span></div></div>
+<div class="r"><span>⛩</span><div>Tiết khí: Lập xuân (立春), 4/2</div></div>
+<div class="r"><span>🇯🇵</span><div>Ngày tiết ngoài nước: 節分 là 3/2</div></div>
+<div class="r"><span>☾</span><div>Âm lịch: 23/12 · năm Đinh Hợi</div></div>
+<div class="btn">+ Thêm sự kiện</div></div>
+</div></div>
+
+<div class="col"><div class="cap">M2 · Sinh nhật thành viên SESV<small>Chỉ ngày và tháng, không có năm. Tên dữ liệu mẫu.</small></div>
+<div class="ph"><div class="card"><b style="font-size:15px">Sinh nhật thành viên</b>
+<div class="f"><span>Tên hiển thị</span><div class="in">Sinh nhật Mr. Minh</div></div>
+<div class="f"><span>Họ tên đầy đủ</span><div class="in">Nguyễn Văn Minh</div></div>
+<div class="f"><span>Ngày / tháng</span><div class="in">12 / 03</div></div>
+<div class="f"><span>Bật hiển thị</span><span class="sw on"></span></div>
+<div class="f"><span>Nhắc trước</span><div class="in">1 ngày</div></div>
+<div style="font-size:11.5px;color:#7a6b6b;margin-top:10px">Dữ liệu chỉ lưu trong máy, không đưa vào mã nguồn. Ô lịch chỉ hiện biểu tượng 🎂 nhỏ ở góc.</div>
+<div class="btn">Lưu</div></div></div></div>
+
+<div class="col"><div class="cap">M3 · Ngày riêng công ty<small>Điền sẵn theo lịch, sửa tên được. Ngày nghỉ quốc gia cố định.</small></div>
+<div class="ph"><div class="card"><b style="font-size:15px">Ngày riêng công ty</b>
+<div class="sec">Đã điền sẵn</div>
+<div class="f"><span>12/03 · SESV</span><div class="in">Thành lập SESV</div></div>
+<div class="f"><span>28/05 · 2027</span><div class="in">Kỷ niệm 100% vốn Sharp</div></div>
+<div class="f"><span>15/09 · SHARP</span><div class="in">Thành lập SHARP</div></div>
+<div class="sec">Ngày nghỉ quốc gia (cố định)</div>
+<div style="font-size:12px;color:#4A3F3F">2/9 Quốc khánh · 30/4–1/5 · 16–18/4 Giỗ Tổ Hùng Vương · 1/1 Tết Dương lịch · Tết Nguyên đán</div>
+<div class="btn" style="background:#fff;color:#DA251D;box-shadow:inset 0 0 0 1.5px #DA251D">+ Thêm ngày riêng</div></div></div></div>
+
+<div class="col"><div class="cap">M4 · Bánh răng ⚙ · kết nối lịch<small>Google và Microsoft là công tắc. Giữ nguyên cho cả hai phương án.</small></div>
+<div class="ph"><div class="card"><b style="font-size:15px">Lịch & kết nối</b>
+<div class="sec">Google Calendar</div>
+<div class="f" style="grid-template-columns:1fr auto"><span style="color:#1A1212;font-size:13px">Hiển thị lịch Google trong app</span><span class="sw on"></span></div>
+<div class="f" style="grid-template-columns:1fr auto"><span style="color:#1A1212;font-size:13px">Đẩy sự kiện app lên Google</span><span class="sw on"></span></div>
+<div class="sec">Microsoft Outlook</div>
+<div class="f" style="grid-template-columns:1fr auto"><span style="color:#1A1212;font-size:13px">Hiển thị lịch Outlook trong app</span><span class="sw"></span></div>
+<div class="f" style="grid-template-columns:1fr auto"><span style="color:#1A1212;font-size:13px">Đẩy sự kiện app lên Outlook</span><span class="sw"></span></div>
+<div style="font-size:11.5px;color:#7a6b6b;margin-top:10px">Sự kiện đã đẩy lên sẽ được đánh dấu để không hiện trùng hai lần.</div></div></div></div>
+
+</div></body></html>
