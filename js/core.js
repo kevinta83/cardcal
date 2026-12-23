@@ -283,7 +283,11 @@
   function b64Blob(s, type) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: type || '' }); }
   SH.backup = {
     // Trả về {data, files, counts} theo định dạng gói .cardcal
+    // Sinh nhật, ngày riêng, lịch nghỉ: lấy bản chính trên localStorage, thiếu thì lấy bản sao trong IndexedDB sh-cal
     collect: function () {
+      return idbAll('sh-cal', 'kv').then(function (m) { return SH.backup.collectNow(m || {}); });
+    },
+    collectNow: function (mirror) {
       var cal = jget('calData', { leaves: [], events: [], trips: [] });
       var tr = jget('sh.trips.v1', { trips: [], items: [], exps: [], icons: null });
       var set = jget('salesHub.settings', {});
@@ -293,7 +297,7 @@
         trips: tr.trips || [], tripItems: tr.items || [], expenses: tr.exps || [],
         settings: {
           app: set, tripIcons: tr.icons || null, lang: SH.lang(),
-          cal: { birthdays: jget('saleshub.cal.birthdays', null), companyDays: jget('saleshub.cal.companyDays', null), bdRemind: jget('saleshub.cal.bdRemind', null) }
+          cal: { birthdays: (jget('saleshub.cal.birthdays', null) != null ? jget('saleshub.cal.birthdays', null) : (mirror['saleshub.cal.birthdays'] != null ? mirror['saleshub.cal.birthdays'] : null)), companyDays: (jget('saleshub.cal.companyDays', null) != null ? jget('saleshub.cal.companyDays', null) : (mirror['saleshub.cal.companyDays'] != null ? mirror['saleshub.cal.companyDays'] : null)), bdRemind: (jget('saleshub.cal.bdRemind', null) != null ? jget('saleshub.cal.bdRemind', null) : (mirror['saleshub.cal.bdRemind'] != null ? mirror['saleshub.cal.bdRemind'] : null)), holidays: (jget('saleshub.cal.holidays', null) != null ? jget('saleshub.cal.holidays', null) : (mirror['saleshub.cal.holidays'] != null ? mirror['saleshub.cal.holidays'] : null)) }
         }
       };
       var types = {};
@@ -327,6 +331,7 @@
       var cx = st.cal || {};
       if (Array.isArray(cx.birthdays) && cx.birthdays.length) jset('saleshub.cal.birthdays', cx.birthdays);
       if (Array.isArray(cx.companyDays)) jset('saleshub.cal.companyDays', cx.companyDays);
+      if (cx.holidays && typeof cx.holidays === 'object') jset('saleshub.cal.holidays', cx.holidays);
       if (typeof cx.bdRemind === 'number') jset('saleshub.cal.bdRemind', cx.bdRemind);
       var map = {};
       Object.keys(r.files || {}).forEach(function (k) {

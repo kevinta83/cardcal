@@ -4,7 +4,7 @@
   var MARKUP = "<div id=\"calRoot\"><div class=\"main\">\n    <div class=\"fbar\">\n      <div class=\"mwrap\"><button class=\"mar l\" id=\"prev\" aria-label=\"prev\">‹</button><button class=\"mpill\" id=\"monthLabel\"></button><button class=\"mar r\" id=\"next\" aria-label=\"next\">›</button></div>\n      <button class=\"tdy\" id=\"today\"><svg viewBox=\"0 0 24 24\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v5h5\"/></svg></button>\n      <button class=\"tdy\" id=\"yrBtn\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z\"/></svg></button>\n      <div class=\"lgd\" id=\"lgd\"></div>\n    </div>\n    <div id=\"gcTop\"></div><div id=\"bdTop\"></div><div class=\"cal\">\n      <div class=\"dow\"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>\n      <div id=\"grid\"></div>\n    </div><div id=\"yearGrid\" hidden></div>\n    <section class=\"st\">\n      <div class=\"sth\"><b>Thiếu chấm công</b><em id=\"missingTotal\"></em></div>\n      <div id=\"missingRows\"></div>\n      <div class=\"note\">Chỉ tính ngày làm việc, đã trừ T7, CN và ngày nghỉ công ty.</div>\n    </section>\n    <section class=\"st\" style=\"margin-top:10px\">\n      <div class=\"sth\"><b>Khác</b></div>\n      <div id=\"otherRows\"></div>\n      <div class=\"note\">Không tính vào Thiếu chấm công.</div>\n    </section>\n  </div><div class=\"ov\" id=\"ov\" hidden></div>\n<div class=\"dlg\" id=\"dlg\" hidden>\n  <div class=\"grab\"></div>\n  <h2 id=\"dlgTitle\"></h2>\n  <div class=\"seg\" id=\"calTabs\">\n    <span data-tab=\"event\">Sự kiện</span><span data-tab=\"trip\">Công tác</span><span data-tab=\"leave\" class=\"on\">Ngày nghỉ</span>\n  </div>\n  <div id=\"formLeave\">\n    <div class=\"fl\"><label>Loại</label>\n      <div class=\"seg sm\" id=\"leaveType\"><span data-v=\"paid\" class=\"on\">Có phép</span><span data-v=\"unpaid\">Không phép</span></div></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"lvStart\"><input type=\"date\" class=\"inp\" id=\"lvEnd\"></div></div>\n    <div class=\"fl\"><label>Thời gian</label>\n      <div class=\"seg sm\" id=\"leavePart\"><span data-v=\"full\" class=\"on\">Cả ngày</span><span data-v=\"am\">Sáng</span><span data-v=\"pm\">Chiều</span></div></div>\n    <textarea class=\"inp nt\" id=\"leaveNote\" placeholder=\"Ghi chú (lý do, người duyệt...)\"></textarea>\n  </div>\n  <div id=\"formEvent\" hidden></div>\n  <div id=\"formTrip\" hidden>\n    <p class=\"hint-txt\">Tạo chuyến công tác nhập tay. Mục Lịch trình và Chi phí sẽ nằm ở tab Công tác.</p>\n    <div class=\"fl\"><label>Tên</label><input class=\"inp\" id=\"trName\" placeholder=\"Khảo sát nhà máy A HN-HCM\"></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"trStart\"><input type=\"date\" class=\"inp\" id=\"trEnd\"></div></div>\n  </div>\n  <button class=\"save\" id=\"save\">✓ LƯU</button>\n</div>\n\n</div>";
   var KEY = 'calLayers', DATA = 'calData';
   // Ngày nghỉ công ty (SNES 2026, SESV 2027). Chỉ là dữ liệu đã xác nhận từ lịch PDF; ngày "est." cần kiểm tra.
-  var COMPANY = {
+  var CO_BASE = {
     '2026-01-01':'Tết Dương lịch','2026-01-02':'Tết Dương lịch','2026-01-03':'Tết Dương lịch','2026-01-04':'Tết Dương lịch',
     '2026-02-14':'Tết Nguyên đán','2026-02-15':'Tết Nguyên đán','2026-02-16':'Tết Nguyên đán','2026-02-17':'Tết Nguyên đán','2026-02-18':'Tết Nguyên đán','2026-02-19':'Tết Nguyên đán','2026-02-20':'Tết Nguyên đán','2026-02-21':'Tết Nguyên đán','2026-02-22':'Tết Nguyên đán',
     
@@ -19,6 +19,15 @@
     '2027-09-02':'Quốc khánh','2027-09-03':'Quốc khánh','2027-09-04':'Quốc khánh','2027-09-05':'Quốc khánh',
     '2027-09-23':'Ngày Thu phân (Autumnal Equinox)','2027-11-24':'Ngày Di sản văn hóa VN','2027-12-30':'Nghỉ cuối năm','2027-12-31':'Nghỉ cuối năm'
   };
+  // Lịch nghỉ tạo từ file (⚙ → Lịch công ty SESV): { '2028': { '2028-01-01': 'Tết Dương lịch', ... } }. Năm nào có ở đây thì thay hẳn lịch gốc năm đó.
+  var HOL_KEY = 'saleshub.cal.holidays', COMPANY = {};
+  function holidays() { var o = jl(HOL_KEY, null); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
+  function loadCompany() {
+    var o = holidays(), out = {};
+    Object.keys(CO_BASE).forEach(function (k) { if (!o[k.slice(0, 4)]) out[k] = CO_BASE[k]; });
+    Object.keys(o).forEach(function (y) { Object.keys(o[y] || {}).forEach(function (k) { out[k] = o[y][k]; }); });
+    COMPANY = out;
+  }
   // Ngày lễ Nhật Bản (CẦN đối chiếu nguồn chính thức trước khi phát hành)
   // Ngày lễ Nhật Bản 2026–2027 (theo luật 国民の祝日; xuân/thu phân theo công bố của 国立天文台)
   var JP = {
@@ -63,7 +72,7 @@
     return ok;
   }
   function healLists() {
-    [CD_KEY, BD_KEY, BDR_KEY].forEach(function (k) {
+    [CD_KEY, BD_KEY, BDR_KEY, HOL_KEY].forEach(function (k) {
       var v = jl(k, null);
       if (v !== null) { calDb('readwrite', function (st) { st.put(v, k); }); return; }
       calDb('readonly', function (st) { return st.get(k); }).then(function (b) {
@@ -248,7 +257,7 @@
   window.addEventListener('resize', function () { setTimeout(fitRows, 50); });
   document.addEventListener('sh:rotate', function () { setTimeout(fitRows, 80); });
   function render() {
-    readLayers(); drawStrip();
+    loadCompany(); readLayers(); drawStrip();
     document.body.classList.toggle('cal-yr', !!(state.yr && document.getElementById('calRoot')));
     drawBdBanner();
     var lg = LG(), MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -665,6 +674,85 @@
       '<button class="gear-row" id="coDays"><span>⭐</span><div>' + T('Chỉnh sửa ngày đặc biệt', 'Edit special days', '特別な日を編集') + '</div><em>›</em></button>' +
       '<button class="gear-row" id="coFile"><span>📄</span><div>' + T('Tạo lịch từ file', 'Create calendar from a file', 'ファイルから作成') + '</div><em>›</em></button>';
     ed.querySelector('#coDays').onclick = function () { openList('cd'); };
+    ed.querySelector('#coFile').onclick = pickCoFile;
+  }
+
+  /* ---------- tạo / cập nhật lịch công ty từ file ---------- */
+  function pickCoFile() {
+    var i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf,image/*'; i.style.display = 'none';
+    i.onchange = function () { var f = i.files[0]; i.remove(); if (f) readCoFile(f); };
+    document.body.appendChild(i); i.click();
+  }
+  function fileLine(f) { return '<div class="hf-f"><svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h6"/></svg><span>' + esc(f.name || '') + '</span></div>'; }
+  function readCoFile(f, ai) {
+    closeEd(); var ed = mkEd(), gone = false;
+    ed.innerHTML = '<div class="grab"></div><h2>' + T('Tạo lịch từ file', 'Create calendar from a file', 'ファイルから作成') + '</h2>' + fileLine(f) + '<div class="hf-b"><i></i><span></span></div><button class="save ghost">' + T('Hủy', 'Cancel', 'キャンセル') + '</button>';
+    var msg = ed.querySelector('.hf-b span'), alive = function () { return !gone && ed.isConnected; };
+    ed.querySelector('.save').onclick = function () { gone = true; openCompany(); };
+    SalesHub.coFile.read(f, { ai: ai, busy: function (k) { msg.textContent = k === 'ai' ? T('Gemini đang đọc…', 'Gemini is reading…', 'Geminiで読み取り中…') : T('Đang đọc trên máy…', 'Reading on this phone…', '端末で読み取り中…'); } }).then(function (r) {
+      if (alive()) reviewCo(f, r);
+    }).catch(function (e) {
+      if (!alive()) return;
+      ed.querySelector('.hf-b').className = 'hf-b err'; msg.textContent = (e && e.message) || T('Không đọc được file này', 'Could not read this file', '読み取れませんでした');
+    });
+  }
+  // Gom các đoạn ngày liền nhau: 04/02 – 10/02
+  function spans(days) {
+    var out = [];
+    days.forEach(function (s) { var l = out[out.length - 1]; if (l && Math.round((dayOf(s) - dayOf(l[1])) / 864e5) === 1) l[1] = s; else out.push([s, s]); });
+    function dm(s) { return s.slice(8) + '/' + s.slice(5, 7); }
+    return out.map(function (x) { return dm(x[0]) + (x[1] !== x[0] ? ' – ' + dm(x[1]) : ''); }).join(', ');
+  }
+  function coDiff(old, now) {
+    var a = {}, b = {}, out = [], used = {};
+    old.forEach(function (g) { a[g.key] = g; }); now.forEach(function (g) { b[g.key] = g; });
+    var same = function (x, y) { return x.days.join() === y.days.join(); };
+    now.forEach(function (g) {
+      var o = a[g.key];
+      // cùng ngày nhưng khác cách gọi tên thì không phải thay đổi
+      if (!o) { o = old.filter(function (x) { return !b[x.key] && !used[x.key] && same(x, g); })[0]; if (o) used[o.key] = 1; }
+      if (!o) out.push({ t: 'add', g: g }); else if (!same(o, g)) out.push({ t: 'chg', g: g, o: o });
+    });
+    old.forEach(function (o) { if (!b[o.key] && !used[o.key]) out.push({ t: 'del', o: o, g: o }); });
+    return out.sort(function (x, y) { return x.g.days[0] < y.g.days[0] ? -1 : 1; });
+  }
+  function reviewCo(f, r) {
+    loadCompany();
+    var y = String(r.year), cur = {}, list = [];
+    Object.keys(COMPANY).sort().forEach(function (k) { if (k.slice(0, 4) === y) { cur[k] = COMPANY[k]; list.push({ name: COMPANY[k], days: [k] }); } });
+    var fresh = !list.length, rows = fresh ? r.groups.map(function (g) { return { t: 'new', g: g }; }) : coDiff(SalesHub.coFile.group(list), r.groups);
+    rows.forEach(function (x) { x.on = true; });
+    var L = { add: T('Thêm', 'Add', '追加'), chg: T('Đổi ngày', 'Changed', '変更'), del: T('Bỏ', 'Remove', '削除') };
+    closeEd(); var ed = mkEd();
+    function nm(n) { return LG() === 'vi' ? n : (COMPANY_EN[n] || n); }
+    function draw() {
+      var on = rows.filter(function (x) { return x.on; }), n = on.reduce(function (a, x) { return a + x.g.days.length; }, 0);
+      ed.innerHTML = '<div class="grab"></div><h2>' + T('Lịch ' + y, 'Calendar ' + y, y + '年カレンダー') + '</h2>' + fileLine(f) +
+        '<div class="hf-h"><b>' + (fresh ? T(on.length + ' kỳ nghỉ · ' + n + ' ngày', on.length + ' holidays · ' + n + ' days', on.length + '件 · ' + n + '日') :
+          rows.length ? T(rows.length + ' thay đổi so với lịch đang có', rows.length + ' changes from the current calendar', '現在のカレンダーとの差分 ' + rows.length + '件') : T('Giống hệt lịch đang có', 'Same as the current calendar', '現在のカレンダーと同じです')) + '</b>' +
+        (fresh ? '<span class="hf-t add">' + T('Năm mới', 'New year', '新規') + '</span>' : rows.length ? '<span class="hf-t chg">' + T('Cập nhật', 'Update', '更新') + '</span>' : '') + '</div><div class="hf-l">' +
+        rows.map(function (x, i) {
+          return '<button class="hf-r' + (x.on ? ' on' : '') + '" data-i="' + i + '"><i>' + (x.on ? '✓' : '') + '</i><span><b>' + esc(nm(x.g.name)) + '</b><small>' + (x.t === 'chg' ? '<s>' + spans(x.o.days) + '</s> → ' : '') + spans(x.g.days) + '</small></span>' + (L[x.t] ? '<span class="hf-t ' + x.t + '">' + L[x.t] + '</span>' : '') + '</button>';
+        }).join('') + '</div>' +
+        (r.ai || !SalesHub.geminiKey() ? '' : '<button class="hf-ai">' + T('Đọc lại bằng AI', 'Read again with AI', 'AIで再読み取り') + '</button>') +
+        '<div class="hf-2' + (rows.length ? '' : ' one') + '"><button class="save ghost" id="hfNo">' + (rows.length ? T('Hủy', 'Cancel', 'キャンセル') : T('Đóng', 'Close', '閉じる')) + '</button>' +
+        (rows.length ? '<button class="save" id="hfOk"' + (on.length ? '' : ' disabled') + '>' + (fresh ? T('Tạo lịch ' + y, 'Create ' + y, y + '年を作成') : T('Cập nhật lịch', 'Update calendar', '更新する')) + '</button>' : '') + '</div>';
+      ed.querySelectorAll('.hf-r').forEach(function (b) { b.onclick = function () { var t = ed.querySelector('.hf-l').scrollTop; rows[+b.dataset.i].on = !rows[+b.dataset.i].on; draw(); ed.querySelector('.hf-l').scrollTop = t; }; });
+      ed.querySelector('#hfNo').onclick = function () { closeEd(); render(); };
+      var a = ed.querySelector('.hf-ai'); if (a) a.onclick = function () { readCoFile(f, true); };
+      var ok = ed.querySelector('#hfOk'); if (ok) ok.onclick = save;
+    }
+    function save() {
+      var out = {}; Object.keys(cur).forEach(function (k) { out[k] = cur[k]; });
+      var on = rows.filter(function (x) { return x.on; });
+      on.forEach(function (x) { if (x.o) x.o.days.forEach(function (d) { if (x.t === 'del' || x.g.days.indexOf(d) < 0) delete out[d]; }); });
+      on.forEach(function (x) { if (x.t !== 'del') x.g.days.forEach(function (d) { if (!out[d] || x.t === 'add') out[d] = x.g.name; }); });
+      var all = holidays(); all[y] = out;
+      if (!keep(HOL_KEY, all)) return;
+      closeEd(); state.yr = false; state.y = +y; state.m = fresh ? 0 : +on[0].g.days[0].slice(5, 7) - 1; render();
+      SalesHub.toast(fresh ? T('Đã tạo lịch ' + y, 'Calendar ' + y + ' created', y + '年を作成しました') : T('Đã cập nhật lịch ' + y, 'Calendar ' + y + ' updated', y + '年を更新しました'));
+    }
+    draw();
   }
   function mkEd() {
     var root = document.getElementById('calRoot'), ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'edOv';
