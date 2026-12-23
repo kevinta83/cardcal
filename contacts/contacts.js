@@ -78,6 +78,31 @@
   }
   function short2(c) { return [(c.phones || []).filter(Boolean)[0], (c.emails || []).filter(Boolean)[0]].filter(Boolean).join(' · '); }
   function addr1(c) { var a = (c.addresses || []).filter(function (x) { return pick(x); })[0]; return a ? pick(a) : ''; }
+  // Thanh chữ cái A-Z bên phải: gần như trong suốt, chạm vào thì trượt ra và hiện rõ cùng bong bóng chữ
+  function alphaIndex(view) {
+    var heads = {}, hs = view.querySelectorAll('.ct-h > span:first-child');
+    Array.prototype.forEach.call(hs, function (sp) {
+      var t = (sp.textContent || '').trim().toUpperCase(), k = /^[A-Z]$/.test(t) ? t : '#';
+      if (!heads[k]) heads[k] = sp.parentNode;
+    });
+    var letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
+    var el = document.createElement('div'); el.className = 'ct-idx';
+    el.innerHTML = '<div class="ct-ipill">' + letters.map(function (l) { return '<i' + (heads[l] ? ' class="has"' : '') + '>' + l + '</i>'; }).join('') + '</div><b class="ct-ibub" hidden></b>';
+    view.appendChild(el);
+    var pill = el.firstChild, bub = el.lastChild, cur = '';
+    function go(y) {
+      var r = pill.getBoundingClientRect(), i = Math.max(0, Math.min(letters.length - 1, Math.floor((y - r.top) / r.height * letters.length)));
+      var l = letters[i], tgt = null, j;
+      for (j = i; j < letters.length && !tgt; j++) tgt = heads[letters[j]];
+      for (j = i - 1; j >= 0 && !tgt; j--) tgt = heads[letters[j]];
+      bub.textContent = l; bub.style.top = Math.max(0, Math.min(r.height - 56, y - r.top - 28)) + 'px'; bub.hidden = false;
+      if (tgt && l !== cur) { cur = l; window.scrollTo(0, Math.max(0, tgt.getBoundingClientRect().top + window.pageYOffset - 10)); }
+    }
+    el.addEventListener('pointerdown', function (e) { e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('on'); cur = ''; go(e.clientY); });
+    el.addEventListener('pointermove', function (e) { if (el.classList.contains('on')) go(e.clientY); });
+    var end = function () { el.classList.remove('on'); bub.hidden = true; cur = ''; };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
   function head(t, n) { var d = document.createElement('div'); d.className = 'ct-h'; d.innerHTML = '<span>' + esc(t) + '</span>' + (n ? '<em>' + n + '</em>' : ''); return d; }
 
   function render(view) {
@@ -103,6 +128,7 @@
         if (k !== last) { view.appendChild(head(k)); last = k; }
         view.appendChild(row(c, short2(c), addr1(c)));
       });
+      alphaIndex(view);
     } else {
       var g = {};
       list.forEach(function (c) { var n = first(c.company) || T('Chưa rõ công ty', 'No company', '会社不明'); var k = SH.norm(n).replace(/[^a-z0-9\u3040-\u9fff]/g, ''); (g[k] = g[k] || { n: n, l: [] }).l.push(c); });

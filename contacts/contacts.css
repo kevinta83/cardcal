@@ -95,3 +95,13 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
 .ct-opt b{display:block;font-size:16px}.ct-opt small{display:block;font-size:13px;color:#7A6E6E;margin-top:2px}
 
 .ct-tx small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Thanh chữ cái A-Z */
+.ct-idx{position:fixed;right:0;top:186px;bottom:130px;width:56px;z-index:20;touch-action:none;user-select:none;-webkit-user-select:none}
+.ct-ipill{position:absolute;right:0;top:0;bottom:0;width:22px;border-radius:11px 0 0 11px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:4px 0;background:rgba(255,255,255,.1);transition:transform .15s,background .15s,box-shadow .15s}
+.ct-ipill i{font:700 10.5px/1 Inter,system-ui,sans-serif;font-style:normal;color:rgba(130,120,120,.5)}
+.ct-ipill i.has{color:rgba(192,29,22,.65)}
+.ct-idx.on .ct-ipill{transform:translateX(-18px);width:26px;border-radius:13px;background:rgba(255,255,255,.96);box-shadow:0 0 0 1px #E0D6D6,0 4px 14px rgba(0,0,0,.18)}
+.ct-idx.on .ct-ipill i{color:rgba(110,100,100,.95)}.ct-idx.on .ct-ipill i.has{color:#C01D16}
+.ct-ibub{position:absolute;right:62px;width:56px;height:56px;border-radius:16px;background:#C01D16;color:#fff;font:700 32px/56px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 6px 16px rgba(120,10,10,.4)}
+.ct-ibub[hidden]{display:none}

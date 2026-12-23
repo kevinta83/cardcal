@@ -151,4 +151,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body .ct-sel3{flex:1}
   body .ct-sel3 .ct-round{width:44px;height:44px}
   body .ct-sel3 .ct-it em{font-size:11px}
+  body .ct-idx{top:58px;bottom:8px}
+  body .ct-ipill i{font-size:8px}
 }
