@@ -90,6 +90,7 @@ body{background:#E9E4E4}
 .sh-res button{display:grid;grid-template-columns:28px 1fr;gap:8px;align-items:start;text-align:left;background:none;border:0;border-top:1px solid #F3EFEF;padding:11px 2px;font:14.5px Inter,system-ui,sans-serif;color:var(--ink)}
 .sh-res button small{display:block;color:var(--ink3);font-size:12.5px}
 .sh-res .none{color:var(--ink3);text-align:center;padding:18px 0;font-size:14px}
+.b#hSel.on{background:rgba(255,255,255,.34);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8)}.selcnt{font-size:13px;font-weight:600;color:#fff;margin:-4px 0 6px 2px}
 </style>
 </head>
 <body>
@@ -100,9 +101,11 @@ body{background:#E9E4E4}
       <div class="top">
         <div class="t" id="title">Danh bạ</div>
         <button class="b" id="hSearch" aria-label="Tìm kiếm" hidden><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg></button>
+        <button class="b" id="hSel" aria-label="Chọn nhiều" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M8.5 12.3l2.6 2.7 4.6-5.2"/></svg></button>
         <button class="b" id="hDl" aria-label="Tải chứng từ" hidden><svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><path d="M12 10v6"/><path d="m15 13-3 3-3-3"/></svg></button>
         <button class="lang" id="hLang" aria-haspopup="listbox" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span id="hLangTxt">VI</span> ▾</button>
       </div>
+      <div class="selcnt" id="hSelCnt" hidden></div>
       <div class="g2" id="hTiles">
         <div class="glass"><div class="k" id="tile1k">Danh thiếp</div><div class="v" id="tile1v">0</div></div>
         <div class="glass"><div class="k" id="tile2k">Công ty</div><div class="v" id="tile2v">0</div></div>

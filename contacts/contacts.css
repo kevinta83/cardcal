@@ -7,8 +7,8 @@
 .ct-b.sec{background:linear-gradient(180deg,#FBFBFB,#E2E2E2);color:#444;border:1px solid #CFC8C8;box-shadow:0 3px 0 #B9B2B2}
 .ct-b.pri{background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;box-shadow:0 3px 0 #A8150F}
 .ct-b:disabled{opacity:.45}
-.ct-cb{width:24px;height:24px;border-radius:7px;border:2px solid #DA251D;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:800;flex:none;margin-right:8px}
-.ct-cb.on{background:#DA251D}
+.ct-cb{width:24px;height:24px;border-radius:50%;border:2px solid #2E9E4F;box-sizing:border-box;transition:background .15s,box-shadow .15s;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:800;flex:none;margin-right:8px}
+.ct-cb.on{background:#2E9E4F;box-shadow:0 0 0 3px rgba(46,158,79,.3),0 0 10px rgba(46,158,79,.6)}
 .ct-row.sel{background:#FDE9E7}
 .ct-qrov{position:fixed;inset:0;background:rgba(20,16,16,.45);z-index:60;display:flex;align-items:flex-end;justify-content:center}
 .ct-qrsheet{width:100%;max-width:430px;background:#fff;border-radius:18px 18px 0 0;padding:14px 16px calc(env(safe-area-inset-bottom,0px) + 20px);text-align:center;display:flex;flex-direction:column;gap:10px}
@@ -63,17 +63,18 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
 
 /* Chi tiết: ảnh thẻ nổi trên tấm kim loại xám vân xước (phương án A, tên nằm trên tấm kim loại) */
 .ct-card{position:relative;z-index:2;margin-top:44px;box-shadow:0 0 0 1px #E6DEDE,0 10px 18px rgba(30,10,10,.24)}
-.ct-metal{position:relative;z-index:1;margin:-12px 6px 0;padding:24px 16px 16px;border-radius:0 0 16px 16px;color:#1F2428;
-  background:repeating-linear-gradient(90deg,rgba(255,255,255,.22) 0 1px,rgba(255,255,255,0) 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.028) 0 2px,rgba(0,0,0,0) 2px 5px),linear-gradient(180deg,#EEF0F2,#CDD2D7);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(0,0,0,.08),0 6px 14px rgba(40,44,50,.18)}
-.ct-mn{display:block;font-size:19px;font-weight:700;padding-right:40px;overflow-wrap:anywhere}
-.ct-mc{display:block;font-size:14.5px;font-weight:600;margin-top:3px;padding-right:40px;overflow-wrap:anywhere}
-.ct-ms{display:block;font-size:13px;color:#4A5159;margin-top:2px;padding-right:40px;overflow-wrap:anywhere}
-.ct-q{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:14px;padding-right:40px}
-.ct-q span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ct-q .ct-qp{font-weight:700;font-size:15.5px;color:#A8150F}
-.ct-qb{width:36px;height:36px;border-radius:50%;background:linear-gradient(#FFFFFF,#F1F3F5);border:1px solid #BFC6CD;color:#C01D16;display:grid;place-items:center;flex:none;text-decoration:none;box-shadow:0 1px 2px rgba(0,0,0,.14)}
-.ct-tab{position:absolute;right:-6px;bottom:-7px;width:48px;height:48px;border-radius:16px 6px 16px 6px;border:1px solid #BFC6CD;background:linear-gradient(#FBFCFD,#DEE3E8);color:#C01D16;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 3px 7px rgba(40,44,50,.28)}
+.ct-metal{position:relative;z-index:1;margin:-12px 6px 0;padding:36px 16px 22px;border-radius:0 0 16px 16px;color:#1F2428;
+  background:repeating-linear-gradient(90deg,rgba(255,255,255,.28) 0 1px,rgba(255,255,255,0) 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.025) 0 2px,rgba(0,0,0,0) 2px 5px),linear-gradient(180deg,#EFF1F3,#CBD0D5);
+  box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,0,0,.08),0 6px 14px rgba(40,44,50,.2)}
+.ct-mn{display:block;font-size:20px;font-weight:700;padding-right:132px;overflow-wrap:anywhere;margin-bottom:6px}
+.ct-ln{font-size:14.5px;margin-top:5px;padding-right:44px;overflow-wrap:anywhere}
+.ct-ln.ct-qp{font-weight:700;color:#A8150F}
+.ct-ln.ct-ad{font-size:13.5px;line-height:1.35}
+.ct-qs{position:absolute;right:14px;top:28px;display:flex;border-radius:12px;overflow:hidden;border:1px solid #B9C0C7}
+.ct-qb{width:40px;height:34px;display:grid;place-items:center;flex:none;text-decoration:none;background:linear-gradient(#FFFFFF,#EEF0F2);color:#B3170F}
+.ct-qb+.ct-qb{border-left:1px solid #B9C0C7}
+.ct-qb.off{opacity:.35}
+.ct-tab{position:absolute;right:-6px;bottom:-8px;width:46px;height:46px;border-radius:15px 5px 15px 5px;border:1px solid #B9C0C7;background:linear-gradient(#FFFFFF,#EEF0F2);color:#B3170F;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 3px 7px rgba(40,44,50,.3)}
 .ct-tab svg{transition:transform .15s}.ct-tab.open svg{transform:rotate(180deg)}
 .ct-metal+.ct-more{padding-top:14px}
 .ct-fm>div{flex:1;min-width:0}

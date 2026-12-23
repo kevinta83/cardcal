@@ -47,6 +47,8 @@
     v.hidden = view === 'calendar'; cal.hidden = view !== 'calendar';
     setTiles(view);
     $('#hSearch').hidden = !(view === 'calendar' || view === 'trips' || (view === 'contacts' && contacts().length));
+    $('#hSel').hidden = !(view === 'contacts' && contacts().length);
+    $('#hSelCnt').hidden = true;
     $('#hLang').hidden = view !== 'more';
     if (view !== 'trips') $('#hDl').hidden = true;
     if (view === 'contacts') renderContacts(v);
@@ -121,6 +123,7 @@
     $('#tabs').addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) show(b.dataset.view); });
     $('#camBtn').addEventListener('click', openScan);
     $('#hSearch').addEventListener('click', openSearch);
+    $('#hSel').addEventListener('click', function () { if (SH.contacts && SH.contacts.toggleSel) SH.contacts.toggleSel(); });
     $('#hLang').addEventListener('click', openLang);
     document.addEventListener('sh:lang', applyLang);
     window.addEventListener('hashchange', function () {

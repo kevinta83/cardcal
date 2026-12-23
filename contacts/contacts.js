@@ -89,8 +89,7 @@
       view.querySelector('#emptyScan').onclick = function () { SH.scan.open(); };
       return;
     }
-    view.innerHTML = '<div class="ct-tools"><label class="ct-imp">📥 ' + T('Add từ Data', 'Add from Data', 'データから追加') + '<input type="file" accept=".cardcal,application/json" hidden></label><button type="button" class="ct-selbtn">' + (selSet ? T('Xong', 'Done', '完了') : T('Chọn', 'Select', '選択')) + '</button></div><div class="ct-seg"><button data-m="az">' + T('Tên khách hàng', 'Customer name', '顧客名') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
-    view.querySelector('.ct-selbtn').onclick = function () { selSet = selSet ? null : new Set(); render(view); };
+    view.innerHTML = '<div class="ct-tools"><label class="ct-imp">📥 ' + T('Add từ Data', 'Add from Data', 'データから追加') + '<input type="file" accept=".cardcal,application/json" hidden></label></div><div class="ct-seg"><button data-m="az">' + T('Tên khách hàng', 'Customer name', '顧客名') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
     var inp = view.querySelector('.ct-imp input'); if (inp) inp.onchange = function () { if (inp.files && inp.files[0]) importPkg(inp.files[0]); inp.value = ''; };
     view.querySelectorAll('.ct-seg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.m === mode);
@@ -195,12 +194,13 @@
     var qb = function (href, ic, lab, ext) { return '<a class="ct-qb" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + ' aria-label="' + lab + '">' + ic + '</a>'; };
     var h = '<div class="ct-top"><button type="button" class="ct-x" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + X_SVG + '</button></div>' +
       '<div class="ct-card" data-a="zoom"></div>' +
-      '<div class="ct-metal"><b class="ct-mn">' + esc(listName(c)) + '</b>' +
-      (pick(c.company) ? '<span class="ct-mc">' + esc(pick(c.company)) + '</span>' : '') +
-      (pick(c.title) ? '<span class="ct-ms">' + esc(pick(c.title)) + '</span>' : '') +
-      (ph ? '<div class="ct-q"><span class="ct-qp">' + esc(ph) + '</span>' + qb('tel:' + ph.replace(/[^\d+]/g, ''), IC.call, T('Gọi', 'Call', '電話')) + '</div>' : '') +
-      (em ? '<div class="ct-q"><span>' + esc(em) + '</span>' + qb('mailto:' + em, IC.mail, T('Soạn email', 'Write email', 'メール作成')) + '</div>' : '') +
-      (ad ? '<div class="ct-q"><span>' + esc(pick(ad)) + '</span>' + qb(mapUrl(pick(ad)), IC.pin, 'Google Maps', true) + '</div>' : '') +
+      '<div class="ct-metal"><div class="ct-qs">' + (em ? qb('mailto:' + em, IC.mail, T('Soạn email', 'Write email', 'メール作成')) : '<span class="ct-qb off">' + IC.mail + '</span>') +
+      (ph ? qb('tel:' + ph.replace(/[^\d+]/g, ''), IC.call, T('Gọi', 'Call', '電話')) : '<span class="ct-qb off">' + IC.call + '</span>') +
+      (ad ? qb(mapUrl(pick(ad)), IC.pin, 'Google Maps', true) : '<span class="ct-qb off">' + IC.pin + '</span>') + '</div>' +
+      '<b class="ct-mn">' + esc(listName(c)) + '</b>' +
+      (ph ? '<div class="ct-ln ct-qp">' + esc(ph) + '</div>' : '') +
+      (em ? '<div class="ct-ln">' + esc(em) + '</div>' : '') +
+      (ad ? '<div class="ct-ln ct-ad">' + esc(pick(ad)) + '</div>' : '') +
       '<button type="button" class="ct-tab" data-a="more" aria-label="' + T('Mở rộng', 'Expand', '展開') + '">' + DOWN_SVG + '</button></div>' +
       '<div class="ct-more" hidden>' +
       multi(T('Tên', 'Name', '氏名'), c.name) + multi(T('Chức danh', 'Title', '役職'), c.title) + multi(T('Chứng chỉ', 'Qualification', '資格'), c.cert || {}) + multi(T('Công ty', 'Company', '会社'), c.company) +
@@ -281,7 +281,7 @@
   }
   function refresh() { if (SH.currentView && SH.currentView() === 'contacts') SH.show('contacts', { keepScroll: true }); }
 
-  SH.contacts = { render: render, open: detail };
+  SH.contacts = { render: render, open: detail, toggleSel: toggleSel };
   SH.search = SH.search || {};
   SH.search.contacts = function (q) {
     return SH.contactStore.all().filter(function (c) {
@@ -300,7 +300,14 @@
     var u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name;
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
   }
+  function syncHdr() {
+    var b = document.getElementById('hSel'), c = document.getElementById('hSelCnt'); if (!b) return;
+    b.classList.toggle('on', !!selSet); b.setAttribute('aria-pressed', selSet ? 'true' : 'false');
+    if (c) { c.hidden = !selSet; if (selSet) c.textContent = T('Đã chọn ' + selSet.size, selSet.size + ' selected', selSet.size + ' 件選択'); }
+  }
+  function toggleSel() { selSet = selSet ? null : new Set(); render(curView || document.getElementById('view')); }
   function selBar(view) {
+    syncHdr();
     var bar = document.getElementById('ctSelBar');
     if (!selSet) { if (bar) bar.remove(); return; }
     if (!bar) { bar = document.createElement('div'); bar.id = 'ctSelBar'; bar.className = 'ct-selbar'; document.body.appendChild(bar); }
@@ -309,9 +316,7 @@
     var PH = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.5h2"/></svg>',
       UP = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
       BIN = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
-    bar.innerHTML = '<div class="ct-selhd"><span>' + T('Đã chọn ' + n, n + ' selected', n + ' 件選択') + '</span><button data-x="cancel">' + T('Hủy', 'Cancel', '取消') + '</button></div>' +
-      '<div class="ct-sel3">' + it('vcf', PH, T('Lưu iPhone', 'To iPhone', 'iPhoneへ')) + it('share', UP, T('Chia sẻ', 'Share', '共有')) + it('del', BIN, T('Xóa', 'Delete', '削除'), ' del') + '</div>';
-    bar.querySelector('[data-x=cancel]').onclick = function () { selSet = null; render(curView || view); };
+    bar.innerHTML = '<div class="ct-sel3">' + it('vcf', PH, T('Lưu iPhone', 'To iPhone', 'iPhoneへ')) + it('share', UP, T('Chia sẻ', 'Share', '共有')) + it('del', BIN, T('Xóa', 'Delete', '削除'), ' del') + '</div>';
     bar.querySelector('[data-x=vcf]').onclick = function () { manyToPhone(selList()); };
     bar.querySelector('[data-x=share]').onclick = function () { shareSheet(selList()); };
     bar.querySelector('[data-x=del]').onclick = function () { var l = selList(); confirmMany(l, function () { l.forEach(function (c) { SH.contactStore.remove(c.id); }); selSet = null; render(curView || view); if (SH.setTiles) SH.setTiles(); }); };
