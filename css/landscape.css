@@ -128,6 +128,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body .sc-b2{height:44px}
   body .sc-lightbox{padding:14px calc(60px + var(--ir)) 14px calc(24px + var(--il))}
   body .sc-prev-x{right:calc(12px + var(--ir))}
+  body .sc-lightbox{flex-direction:row;padding-right:calc(24px + var(--ir))}
+  body .sc-lightbox canvas{max-width:calc(100% - 210px);max-height:100%}
   /* xác nhận thông tin: ảnh thẻ + nút Lưu cố định bên trái, thông tin cuộn bên phải */
   body .sc-ov:has(>.sc-hw){grid-template-columns:minmax(0,46%) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
   body .sc-ov:has(>.sc-hw)>.sc-hd{grid-area:1/1;padding-right:12px}

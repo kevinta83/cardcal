@@ -697,10 +697,11 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   function preview(n) {
     var sh = shots[n], f = flatOf(sh);
     if (!f) return corners(n);
-    var ov = el('<div class="sc-lightbox"><button class="sc-prev-x" aria-label="Đóng">✕</button><canvas></canvas></div>');
+    var ov = el('<div class="sc-lightbox"><button class="sc-prev-x" aria-label="Đóng">✕</button><canvas></canvas><button class="sc-prev-c"><svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V6a2 2 0 0 1 2-2h3"/><path d="M15 4h3a2 2 0 0 1 2 2v3"/><path d="M20 15v3a2 2 0 0 1-2 2h-3"/><path d="M9 20H6a2 2 0 0 1-2-2v-3"/></svg>' + T('Chỉnh 4 góc', 'Edit corners', '四隅を調整') + '</button></div>');
     document.body.appendChild(ov);
     var c = ov.querySelector('canvas'), e = enhance(shrink(f, 1000), sh.adj);
     c.width = e.width; c.height = e.height; c.getContext('2d').drawImage(e, 0, 0);
+    ov.querySelector('.sc-prev-c').onclick = function () { ov.remove(); corners(n); };
     ov.querySelector('.sc-prev-x').onclick = function () { ov.remove(); };
     ov.onclick = function (ev) { if (ev.target === ov) ov.remove(); };
   }
