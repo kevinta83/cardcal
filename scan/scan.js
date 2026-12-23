@@ -31,7 +31,25 @@
     var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
   }
-  function addShot(c) { var sh = { src: c, adj: { c: 0, b: 0, s: 0 }, brk: true, seq: ++seqN }; sortEnd = Date.now() + 8000; sh.pts = detect(c); sh.auto = !!sh.pts; shots.push(sh); ocrShot(sh); return sh; }
+  function addShot(c) { var sh = { src: c, adj: { c: 0, b: 0, s: 0 }, brk: true, seq: ++seqN }; sortEnd = Date.now() + 8000; shots.push(sh); look(sh); ocrShot(sh); return sh; }
+  /* Tìm 4 góc và hướng thẻ, lần lượt từng ảnh. Trong lúc chờ, sh.pend khác null và màn hình hiện ảnh gốc.
+   * Mô hình chưa tải xong (lần đầu, mạng chậm) thì dùng cách dò mép và đọc thử như trước. */
+  var lookQ = Promise.resolve(), LOOK_WAIT = 5000;
+  function look(sh) {
+    var until = Date.now() + LOOK_WAIT, left = function () { return Math.max(1, until - Date.now()); };
+    var mine = sh.pend = lookQ = lookQ.then(function () {
+      if (sh.pend !== mine || shots.indexOf(sh) < 0) return;
+      return SH.vision.corners(sh.src, left()).then(function (ext) {
+        if (sh.pend !== mine) return;
+        var pts = detect(sh.src, false, ext), w = warp(sh.src, pts || fullPts(sh.src));
+        return SH.vision.turn(w || sh.src, left()).then(function (t) {
+          if (sh.pend !== mine) return;                    // người dùng đã tự chỉnh góc trong lúc chờ
+          sh.pts = pts; sh.auto = !!pts; sh.turn = t; sh.flat = finishFlat(sh, w || sh.src);
+        });
+      });
+    }).catch(function () { }).then(function () { if (sh.pend === mine) { sh.pend = null; redraw(); } });
+  }
+  function fullPts(c) { return [[0, 0], [c.width, 0], [c.width, c.height], [0, c.height]]; }
 
   /* ---------- 1a. chọn ảnh có sẵn (chọn được nhiều ảnh) hoặc camera hệ thống ---------- */
   function pick(camera, done) {
@@ -55,7 +73,7 @@
   function fromSystemCamera() { pick(true, function (cs) { cs.forEach(addShot); review(); }); }
 
   /* ---------- 1b. camera trong app: chụp liên tiếp, viền xanh khi thấy thẻ ---------- */
-  function start() { close(); quickWorker().catch(function () { }); camera(); }   // nạp sẵn bộ đọc nhanh trong lúc chụp hoặc chọn ảnh
+  function start() { close(); SH.vision.preload(); quickWorker().catch(function () { }); camera(); }   // nạp sẵn bộ đọc nhanh trong lúc chụp hoặc chọn ảnh
   function camera() {
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return fallbackStart();
     page(SH.t('scan'),
@@ -93,16 +111,23 @@
       var W = wrap.clientWidth, H = wrap.clientHeight, vw = v.videoWidth, vh = v.videoHeight;
       var k = Math.min(W / vw, H / vh); return { k: k, x: (W - vw * k) / 2, y: (H - vh * k) / 2, W: W, H: H };
     }
+    var liveBusy = false;
     function live() {
       if (!root || !root.contains(v)) return clearInterval(timer);
       if (!v.videoWidth) return;
       var b = box(), dpr = window.devicePixelRatio || 1;
-      ov.width = b.W * dpr; ov.height = b.H * dpr; ov.style.width = b.W + 'px'; ov.style.height = b.H + 'px';
-      var g = ov.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, b.W, b.H);
+      if (ov.width !== Math.round(b.W * dpr) || ov.height !== Math.round(b.H * dpr)) { ov.width = Math.round(b.W * dpr); ov.height = Math.round(b.H * dpr); ov.style.width = b.W + 'px'; ov.style.height = b.H + 'px'; }
+      var g = ov.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
       var q = Math.min(1, 200 / Math.max(v.videoWidth, v.videoHeight));
       small.width = Math.round(v.videoWidth * q); small.height = Math.round(v.videoHeight * q);
       small.getContext('2d').drawImage(v, 0, 0, small.width, small.height);
-      var p = detect(small, true); if (!p) return;
+      if (liveBusy) return; liveBusy = true;
+      (SH.vision.cornersReady ? SH.vision.corners(small) : Promise.resolve(null)).then(function (ext) {
+        liveBusy = false; g.clearRect(0, 0, b.W, b.H);
+        var p = detect(small, true, ext); if (p) outline(g, b, q, p);
+      });
+    }
+    function outline(g, b, q, p) {
       g.beginPath(); p.forEach(function (pt, n) { var x = b.x + pt[0] / q * b.k, y = b.y + pt[1] / q * b.k; if (n) g.lineTo(x, y); else g.moveTo(x, y); });
       g.closePath(); g.fillStyle = 'rgba(46,204,113,.15)'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2ECC71'; g.stroke();
     }
@@ -130,8 +155,9 @@
   /* ---------- 2. tự tìm 4 góc thẻ ----------
    * Thu nhỏ ảnh, tạo nhiều phương án tứ giác (tách theo màu khác nền, theo độ trắng, và theo đường biên),
    * chấm điểm từng phương án bằng việc 4 cạnh có nằm đúng trên đường biên thật hay không,
-   * rồi nắn từng cạnh của phương án tốt nhất cho khít mép thẻ. Không chắc chắn thì trả null. */
-  function detect(src, fast) {
+   * rồi nắn từng cạnh của phương án tốt nhất cho khít mép thẻ. Không chắc chắn thì trả null.
+   * ext: khung do mô hình khoanh (có thể null), được xét như một phương án. */
+  function detect(src, fast, ext) {
     var M = fast ? 200 : 420, q = Math.min(1, M / Math.max(src.width, src.height));
     var w = Math.max(16, Math.round(src.width * q)), h = Math.max(16, Math.round(src.height * q)), N = w * h, i, x, y;
     var c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -162,7 +188,8 @@
     var sorted = Float32Array.from(GM).sort(), gMed = sorted[N >> 1];
     var edgeT = Math.max(8, Math.min(40, gMed * 2.2 + 4));
 
-    var cands = [];
+    var cands = [], hint = ext && order(ext.map(function (e) { return [e[0] * q, e[1] * q]; }));
+    if (hint) cands.push({ p: hint, fill: 1 });
     function morph(a, keep) {
       var o = new Uint8Array(N);
       for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
@@ -349,7 +376,12 @@
       var r = { p: refine(refine(cd.p, fast ? 4 : 9), fast ? 2 : 4), fill: cd.fill }; r.s = score(r);
       [r, cd].forEach(function (o) { if (o.s > 0 && o.ok && (!best || o.s > best.s)) best = o; });
     });
-    if (!best) return null;
+    if (!best) {
+      // nền rối, không khung nào khớp mép: tin khung của mô hình, trừ khi thẻ gần kín ảnh (cắt theo sẽ mất chữ ở rìa)
+      var ha = hint ? polyArea(hint) / N : 0;
+      if (!hint || !shapeOk(hint) || ha < 0.06 || ha > 0.75) return null;
+      best = { p: hint };
+    }
     return order(best.p.map(function (p) { return [Math.max(0, Math.min(src.width, p[0] / q)), Math.max(0, Math.min(src.height, p[1] / q))]; }));
   }
   function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
@@ -382,11 +414,12 @@
   /* ---------- 3. xem lại các ảnh đã chụp ---------- */
   // Ảnh sau khi nắn: tự xoay nếu người dùng chưa xoay tay, rồi áp các lần xoay nhanh (quarter)
   function finishFlat(sh, w) {
-    if (!sh.userRot) w = uprightFlat(w);
+    if (sh.turn) for (var t = 0; t < sh.turn.k; t++) w = rot90(w);
+    else w = uprightFlat(w);
     for (var k = 0; k < (sh.quarter || 0) % 4; k++) w = rot90(w);
     return w;
   }
-  function flatOf(sh) { if (!sh.flat) sh.flat = finishFlat(sh, warp(sh.src, sh.pts || [[0, 0], [sh.src.width, 0], [sh.src.width, sh.src.height], [0, sh.src.height]])); return sh.flat; }
+  function flatOf(sh) { if (sh.pend && !sh.flat) return sh.src; if (!sh.flat) sh.flat = finishFlat(sh, warp(sh.src, sh.pts || fullPts(sh.src))); return sh.flat; }
   // Thu nhỏ ảnh (để xem nhanh và gửi Gemini nhanh hơn)
   function shrink(c, max) {
     var k = Math.min(1, max / Math.max(c.width, c.height)); if (k >= 1) return c;
@@ -529,7 +562,7 @@
           if (sh.flat !== f) return;
           // người dùng đã tự xoay thì giữ nguyên ý người dùng
           var first = { f: f, r: r, s: readScore(r) };
-          return (sh.quarter || first.s >= GOOD_READ ? Promise.resolve(first) : bestTurn(w, sh, f, first)).then(function (b) {
+          return (sh.quarter || (sh.turn && sh.turn.sure) || first.s >= GOOD_READ ? Promise.resolve(first) : bestTurn(w, sh, f, first)).then(function (b) {
             if (sh.flat !== f) return;
             var turned = b.f !== f;
             if (turned) sh.flat = f = b.f;
@@ -796,7 +829,7 @@
     function commit(next) {
       var f = warp(src, pts);
       if (!f) return SH.toast(T('4 góc chưa hợp lệ, kéo lại giúp', 'Invalid corners, please adjust', '四隅を調整してください'));
-      S.pts = pts; S.auto = false; S.flat = finishFlat(S, f); next();
+      S.pend = null; S.pts = pts; S.auto = false; S.flat = finishFlat(S, f); next();
     }
     root.querySelector('[data-a=done]').onclick = function () { commit(review); };
     root.querySelector('[data-a=adj]').onclick = function () { commit(function () { adjust(n); }); };
@@ -1050,6 +1083,7 @@
   // Đọc chữ một ảnh: kết quả lưu trong ảnh; có chữ Nhật thì mới cần Gemini
   function ocrShot(sh) {
     if (sh.ocrBusy) return sh.ocrBusy;
+    if (sh.pend) return sh.pend.then(function () { return ocrShot(sh); });
     var f = flatOf(sh); quickRead(sh);
     // Mọi lượt đọc xếp hàng chung một worker, vì lượt 2 đổi chế độ quét trang
     sh.ocrBusy = ocrQ = ocrQ.catch(function () { }).then(function () { return quickQ; }).then(function () { f = flatOf(sh); return ocrWorker(); }).then(function (w) {
@@ -1579,6 +1613,6 @@
   SH.scan = {
     open: start,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(splitCert(JSON.parse(JSON.stringify(c))), null, true); } },
-    _test: { keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();
