@@ -51,7 +51,7 @@
     $('#hSel').hidden = !(view === 'contacts' && contacts().length);
     $('#hSelCnt').hidden = true;
     $('#hLang').hidden = view !== 'more';
-    if (view !== 'trips') $('#hDl').hidden = true;
+    if (view !== 'trips') $('#hTrSet').hidden = true;
     if (view === 'contacts') renderContacts(v);
     if (view === 'calendar' && SH.calendar) SH.calendar.mount(cal);
     var cs = $('#calStrip'); if (cs) cs.hidden = view !== 'calendar';

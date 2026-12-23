@@ -40,6 +40,8 @@
     return evs().concat(tripItems()).filter(function (e) { return (e.contactIds || []).indexOf(id) >= 0; }).sort(byTime).reverse();
   }
   function ofTrip(id) { return evs().filter(function (e) { return e.tripId === id; }).sort(byTime); }
+  // Sự kiện trùng ngày của chuyến mà chưa thuộc chuyến nào
+  function loose(t) { return evs().filter(function (e) { return !trip(e.tripId) && e.date >= t.start && e.date <= t.end; }); }
   // Sự kiện gần thời điểm hiện tại nhất đứng đầu
   function nearest() {
     var now = Date.now();
@@ -272,5 +274,5 @@
     };
   }
 
-  SH.meet = { find: find, forContact: forContact, ofTrip: ofTrip, nearest: nearest, attach: attach, people: people, names: names, icon: icon, badges: badges, rowHTML: rowHTML, dateBox: dateBox, extra: extra, form: form, edit: edit, remove: remove, open: open, linkSheet: linkSheet, follows: follows, followSync: followSync, followClear: followClear, drawFollow: drawFollow, today: function () { return ymd(new Date()); } };
+  SH.meet = { find: find, forContact: forContact, ofTrip: ofTrip, loose: loose, nearest: nearest, attach: attach, people: people, names: names, icon: icon, badges: badges, rowHTML: rowHTML, dateBox: dateBox, extra: extra, form: form, edit: edit, remove: remove, open: open, linkSheet: linkSheet, follows: follows, followSync: followSync, followClear: followClear, drawFollow: drawFollow, today: function () { return ymd(new Date()); } };
 })();
