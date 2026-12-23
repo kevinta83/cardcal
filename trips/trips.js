@@ -95,10 +95,10 @@
 
   /* ---------- sheets ---------- */
   function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = null; } }
-  function sheet(html) {
+  function sheet(html, mid) {
     closeSheet();
-    var o = document.createElement('div'); o.className = 'tr-ov';
-    o.innerHTML = '<div class="tr-sh"><div class="grab"></div>' + html + '</div>';
+    var o = document.createElement('div'); o.className = 'tr-ov' + (mid ? ' mid' : '');
+    o.innerHTML = '<div class="tr-sh' + (mid ? ' mid' : '') + '"><div class="grab"></div>' + html + '</div>';
     o.addEventListener('click', function (e) { if (e.target === o) closeSheet(); });
     document.body.appendChild(o); sheetEl = o; return $('.tr-sh', o);
   }
@@ -186,6 +186,7 @@
           var has = S.trips.some(function (t) { return t.start.slice(0, 7) === q.year + '-' + pad(m) || t.end.slice(0, 7) === q.year + '-' + pad(m); });
           return '<button data-mo="' + m + '" class="' + (q.scope === 'month' && q.month === m ? 'on' : '') + (has ? '' : ' dis') + '">T' + m + '</button>';
         }).join('') + '</div>' +
+      '<div class="tr-f"><label>Tên chuyến</label><input class="tr-in" id="tn" placeholder="Khảo sát nhà máy A HN-HCM" value="' + esc(t ? t.name : '') + '"></div>' +
         '<div class="tr-save"><button class="tr-btn" id="pk-ok">Xem thống kê</button></div>');
       s.addEventListener('click', function (ev) {
         var b = ev.target.closest('button'); if (!b) return;
@@ -385,7 +386,6 @@
   function tripSheet(t) {
     var d0 = today(), d1 = addD(d0, 2), held = !t && S.draft && S.draft.aiPending;
     var s = sheet('<h2>' + (t ? 'Sửa chuyến công tác' : 'Chuyến công tác mới') + '</h2>' +
-      '<div class="tr-f"><label>Tên chuyến</label><input class="tr-in" id="tn" placeholder="Khảo sát nhà máy A HN-HCM" value="' + esc(t ? t.name : '') + '"></div>' +
       '<div class="tr-f tr-2"><div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY ĐI</label><input class="tr-in" type="date" id="ts" value="' + (t ? t.start : d0) + '"></div>' +
       '<div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY VỀ</label><input class="tr-in" type="date" id="te" value="' + (t ? t.end : d1) + '"></div></div>' +
       (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">Lưu</button></div><button class="tr-del" id="tdl">Xoá chuyến này</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tai" style="height:50px">📷 Tạo chuyến từ ảnh</button>' + (held ? '<button class="tr-btn ghost" id="thl" style="height:50px">↻ Thử lại với ảnh đã giữ</button>' : '') + '<button class="tr-btn ghost" id="tman" style="height:50px">Tạo chuyến thủ công</button></div>'));
@@ -567,24 +567,30 @@
     function draw() {
       var cs = cats(), pg = cs.slice(page * 5, page * 5 + 5), multi = cs.length > 5;
       var s = sheet('<h2>' + (ed ? 'Sửa chi phí' : 'Thêm chi phí') + '</h2>' +
-        '<div class="tr-2" style="align-items:center"><div class="tr-d"><button data-s="-1">‹</button><input type="date" id="ex_d" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"><button data-s="1">›</button></div>' +
-        '<button class="tr-slider ' + e.payer + '" data-pay="1"><i class="k"></i><span class="' + (e.payer === 'co' ? 'on' : '') + '">Công ty</span><span class="' + (e.payer === 'me' ? 'on' : '') + '">Cá nhân</span></button></div>' +
-        '<div class="tr-big"><input id="ex_a" inputmode="' + (e.cur === 'USD' ? 'decimal' : 'numeric') + '" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1">' + CUR[e.cur] + '</button>' +
+        '<div class="tr-ex1">' +
+        '<div class="tr-slider ' + e.payer + '" data-pay="1" role="button" tabindex="0"><i class="k"></i><span class="' + (e.payer === 'co' ? 'on' : '') + '">Công ty</span><span class="' + (e.payer === 'me' ? 'on' : '') + '">Cá nhân</span></div>' +
+        '<div class="tr-d"><button data-s="-1">‹</button><label class="tr-dl"><span>' + dl(e.date) + '/' + e.date.slice(0, 4) + '</span><input type="date" id="ex_d" aria-label="Ngày" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></label><button data-s="1">›</button></div></div>' +
+        '<div class="tr-big"><input id="ex_a" aria-label="Số tiền" autocomplete="off" inputmode="' + (e.cur === 'USD' ? 'decimal' : 'numeric') + '" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1" aria-label="Đổi loại tiền"><b>' + CUR[e.cur] + '</b><small>' + e.cur + ' ▾</small></button>' +
         (pop ? '<div class="tr-pop">' + ['VND', 'JPY', 'USD'].map(function (c) { return '<button data-c="' + c + '" class="' + (e.cur === c ? 'on' : '') + '"><span>' + CUR[c] + ' ' + c + '</span></button>'; }).join('') + '</div>' : '') + '</div>' +
-        '<div class="tr-f"><input class="tr-in" id="ex_n" placeholder="Ghi chú" value="' + esc(e.note) + '"></div>' +
         '<div class="tr-cats">' + pg.map(function (c) { return '<button class="tr-cat ' + (e.cat === c.k ? 'on' : '') + '" data-cat="' + c.k + '"><span class="e">' + esc(c.e) + '</span><span class="t">' + esc(c.n) + '</span></button>'; }).join('') + (multi ? '<button class="tr-arr" data-pg="1">' + (page ? '‹' : '›') + '</button>' : '<span></span>') + '</div>' +
         (multi ? '<div class="tr-dots"><i class="' + (page ? '' : 'on') + '"></i><i class="' + (page ? 'on' : '') + '"></i></div>' : '') +
         '<div class="tr-att" id="ex_at"></div>' +
+        '<div class="tr-f"><input class="tr-in" id="ex_n" placeholder="Ghi chú" value="' + esc(e.note) + '"></div>' +
         '<div class="tr-save"><label class="tr-clip" aria-label="Đính kèm">' + SVG.clip + (e.att.length + files.length ? '<b>' + (e.att.length + files.length) + '</b>' : '') + '<input type="file" id="ex_f" multiple accept="image/*,application/pdf" hidden></label><button class="tr-btn" id="ex_sv">Lưu</button></div>' +
-        (ed ? '<button class="tr-del" id="ex_dl">Xoá khoản chi này</button>' : ''));
+        (ed ? '<button class="tr-del" id="ex_dl">Xoá khoản chi này</button>' : ''), true);
       var at = $('#ex_at', s);
       e.att.forEach(function (f) { var d = document.createElement('div'); d.innerHTML = (f.type || '').indexOf('image') === 0 ? '' : 'PDF'; fget(f.id).then(function (b) { if (b && (f.type || '').indexOf('image') === 0) d.innerHTML = '<img src="' + URL.createObjectURL(b) + '">'; }); d.insertAdjacentHTML('beforeend', '<i data-rm="' + f.id + '">✕</i>'); at.appendChild(d); });
       files.forEach(function (f, i) { var d = document.createElement('div'); d.innerHTML = f.file.type.indexOf('image') === 0 ? '<img src="' + URL.createObjectURL(f.file) + '">' : 'PDF'; d.insertAdjacentHTML('beforeend', '<i data-rn="' + i + '">✕</i>'); at.appendChild(d); });
       var amt = $('#ex_a', s);
-      amt.addEventListener('input', function () { var raw = amt.value.replace(e.cur === 'USD' ? /[^\d.]/g : /\D/g, ''); e.amount = raw; amt.value = shown(raw); });
+      // Cỡ chữ co theo độ dài để số tiền luôn hiện đủ
+      function fitAmt() { var px = 38; function set() { amt.style.setProperty('font-size', px + 'px', 'important'); } set(); while (px > 16 && amt.scrollWidth > amt.clientWidth) { px -= 2; set(); } }
+      amt.addEventListener('input', function () { var raw = amt.value.replace(e.cur === 'USD' ? /[^\d.]/g : /\D/g, ''); e.amount = raw; amt.value = shown(raw); fitAmt(); });
+      fitAmt();
+      $('#ex_d', s).onchange = function () { sync(s); draw(); };
+      $('#ex_d', s).onclick = function () { try { this.showPicker(); } catch (er) { } };
       $('#ex_f', s).onchange = function (ev) { sync(s); Array.prototype.forEach.call(ev.target.files, function (f) { files.push({ id: uid(), file: f }); }); draw(); };
       s.addEventListener('click', function (ev) {
-        var b = ev.target.closest('button,i'); if (!b) return;
+        var b = ev.target.closest('[data-pay],button,i'); if (!b) return;
         var ds = b.dataset;
         if (ds.s) { sync(s); var nd = addD(e.date, +ds.s); if (nd >= t.start && nd <= t.end) e.date = nd; draw(); }
         else if (ds.pay) { sync(s); e.payer = e.payer === 'co' ? 'me' : 'co'; draw(); }
