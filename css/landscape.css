@@ -71,8 +71,11 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body .tr-mb{min-height:44px;padding:4px 10px}
   body .tr-mb svg{width:24px;height:24px}
   body .tr-rt{top:8px}
-  body .tr-wrap{padding-bottom:64px}
-  body .tr-stats{margin-top:0}
+  body .tr-wrap{padding-bottom:72px}
+  body .tr-bar{left:auto;transform:none;right:calc(16px + var(--ir));bottom:calc(10px + var(--ib));width:min(360px,44vw);padding:0}
+  body .ta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:14px;align-items:start}
+  body .tr-sw.ta-hero,body .ta-scope{margin-top:0}
+  body .ta-sec:first-child{margin-top:0}
   body .tr-fab{right:calc(16px + var(--ir));bottom:calc(14px + var(--ib))}
 
   /* ---- Khóa PIN: chữ bên trái, bàn phím bên phải ---- */

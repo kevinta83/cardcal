@@ -139,33 +139,79 @@
   }
   function vnd(list) { var v = 0; list.forEach(function (e) { if (e.cur === 'VND') v += +e.amount || 0; }); return v; }
   function mv(v) { return (v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }); }
+  // ---- Màn danh sách: thẻ vé cho chuyến đáng chú ý nhất, dải số liệu, các chuyến còn lại ----
+  var CITY = { HAN: ['Hà Nội', 'ha noi|noi bai'], SGN: ['TP. HCM', 'ho chi minh|tp\\.? ?hcm|hcm|sai gon|tan son nhat'], DAD: ['Đà Nẵng', 'da nang'], HPH: ['Hải Phòng', 'hai phong|cat bi'],
+    VII: ['Vinh', 'vinh|nghe an'], VCA: ['Cần Thơ', 'can tho'], HUI: ['Huế', 'hue|phu bai'], CXR: ['Nha Trang', 'nha trang|cam ranh'], DLI: ['Đà Lạt', 'da lat|lien khuong'], PQC: ['Phú Quốc', 'phu quoc'],
+    THD: ['Thanh Hóa', 'thanh hoa|tho xuan'], UIH: ['Quy Nhơn', 'quy nhon|phu cat'], BMV: ['Buôn Ma Thuột', 'buon ma thuot'], PXU: ['Pleiku', 'pleiku'], VDH: ['Đồng Hới', 'dong hoi'], VDO: ['Vân Đồn', 'van don'],
+    VCL: ['Chu Lai', 'chu lai'], TBB: ['Tuy Hòa', 'tuy hoa'], DIN: ['Điện Biên', 'dien bien'], VCS: ['Côn Đảo', 'con dao'], VKG: ['Rạch Giá', 'rach gia'], CAH: ['Cà Mau', 'ca mau'],
+    NRT: ['Tokyo', 'narita'], HND: ['Tokyo', 'haneda'], KIX: ['Osaka', 'osaka|kansai'], NGO: ['Nagoya', 'nagoya'], FUK: ['Fukuoka', 'fukuoka'], BKK: ['Bangkok', 'bangkok'], SIN: ['Singapore', 'singapore'], ICN: ['Seoul', 'seoul|incheon'], TPE: ['Đài Bắc', 'taipei'], HKG: ['Hong Kong', 'hong ?kong'] };
+  var PLANE = '<svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>';
+  function plain(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D'); }
+  // Chỉ vẽ đường bay khi mục "Bay" đầu tiên nêu đủ hai đầu (mã sân bay hoặc tên thành phố)
+  function route(its) {
+    var f = its.filter(function (i) { return i.kind === 'flight'; }).sort(function (a, b) { return (a.date + (a.start || '')) < (b.date + (b.start || '')) ? -1 : 1; })[0];
+    if (!f) return null;
+    var raw = plain((f.title || '') + ' · ' + (f.loc || '')), low = raw.toLowerCase(), hit = [];
+    Object.keys(CITY).forEach(function (c) {
+      var a = new RegExp('\\b' + c + '\\b').exec(raw), b = new RegExp('\\b(?:' + CITY[c][1] + ')\\b').exec(low);
+      if (a) hit.push({ c: c, at: a.index }); if (b) hit.push({ c: c, at: b.index });
+    });
+    hit.sort(function (a, b) { return a.at - b.at; });
+    var from = hit[0], to = from && hit.filter(function (h) { return CITY[h.c][0] !== CITY[from.c][0]; })[0];
+    return to ? [from.c, to.c] : null;
+  }
+  function destName(t) { return String(t.name || '').replace(/\s*[·–-]\s*\d{1,2}\/\d{1,2}(\/\d{2,4})?(\s*[–-]\s*\d{1,2}\/\d{1,2}(\/\d{2,4})?)?\s*$/, '') || t.name; }
+  function span(t) {
+    var y = +t.end.slice(0, 4), tail = y === new Date().getFullYear() ? '' : '/' + y;
+    return (t.start === t.end ? dm(t.start) : dm(t.start) + ' – ' + dm(t.end)) + tail;
+  }
+  function kvnd(v) { return Math.round(v / 1000).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+  function swRow(t, cls, inner) {
+    return '<div class="tr-sw ' + cls + '"><div class="tr-act"><button class="sh" data-a="share" data-id="' + t.id + '">Chia sẻ</button><button class="rm" data-a="deltrip" data-id="' + t.id + '">Xoá</button></div><button class="tr-trip" data-a="opentrip" data-id="' + t.id + '">' + inner + '</button></div>';
+  }
+  function heroHTML(t) {
+    var st = state(t), now = today(), n = diff(t.start, t.end) + 1, its = allOf(t.id), r = route(its), name = destName(t);
+    var ago = diff(t.end, now);
+    var pill = st === 'live' ? 'Ngày ' + (diff(t.start, now) + 1) + '/' + n : st === 'future' ? (diff(now, t.start) === 1 ? 'Ngày mai' : 'Còn ' + diff(now, t.start) + ' ngày') : (ago === 1 ? 'Hôm qua' : ago + ' ngày trước');
+    var label = st === 'live' ? 'Đang công tác' : st === 'future' ? 'Chuyến sắp tới' : 'Chuyến gần nhất';
+    var body = r ? '<span class="ta-route"><span><b>' + r[0] + '</b><i>' + CITY[r[0]][0] + '</i></span><span class="ta-fly">' + PLANE + '</span><span><b>' + r[1] + '</b><i>' + CITY[r[1]][0] + '</i></span></span>' + (new RegExp('^(?:' + CITY[r[1]][1] + ')$').test(plain(name).toLowerCase()) ? '' : '<span class="ta-sub">' + esc(name) + '</span>')
+      : '<span class="ta-dest' + (name.length > 14 ? ' long' : '') + '">' + esc(name) + '</span><span class="ta-sub">' + dl(t.start) + (n > 1 ? ' – ' + dl(t.end) : '') + '</span>';
+    return swRow(t, 'ta-hero ' + st, '<span class="ta-top"><span class="ta-head"><span class="ta-pill">' + pill + '</span><em>' + label + '</em></span>' + body + '</span>' +
+      '<span class="ta-cut"></span><span class="ta-bot"><span><small>Thời gian</small><b>' + span(t) + '</b></span><span><small>Số ngày</small><b>' + n + ' ngày</b></span><span><small>Sự kiện</small><b>' + its.length + ' mục</b></span></span>');
+  }
+  function rowHTML(t, payer) {
+    var st = state(t), n = diff(t.start, t.end) + 1;
+    var cost = vnd(expsOf(t.id).filter(function (e) { return e.payer === payer; }));
+    return swRow(t, 'ta-row', '<span class="ta-day"><b>' + pd(t.start).getDate() + '</b><small>THG ' + (pd(t.start).getMonth() + 1) + '</small></span>' +
+      '<span class="ta-t"><b>' + esc(destName(t)) + '</b><span>' + n + ' ngày · ' + span(t) + '</span></span>' +
+      (st === 'live' ? '<span class="tr-play" title="Đang diễn ra" aria-label="Đang diễn ra"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span>' : '<span class="ta-c"><b>' + kvnd(cost) + '</b><small>K.VND</small></span>'));
+  }
   function statsHTML() {
     var pf = R.stat.payer || '', now = today(), dayN = 0;
     var trips = S.trips.filter(inScopeTrip).filter(function (t) { return !pf || expsOf(t.id).some(function (e) { return e.payer === pf && inScopeDay(e.date); }); });
-    function pex(t) { return expsOf(t.id).filter(function (e) { return !pf || e.payer === pf; }); }
     trips.forEach(function (t) { dayN += days(t).filter(inScopeDay).length; });
     var exps = S.exps.filter(function (e) { return inScopeDay(e.date) && trips.some(function (t) { return t.id === e.tripId; }); });
-    var co = vnd(exps.filter(function (e) { return e.payer === 'co'; })), me = vnd(exps.filter(function (e) { return e.payer === 'me'; }));
-    var live = trips.filter(function (t) { return state(t) === 'live'; }).length, soon = trips.filter(function (t) { return state(t) === 'future'; }).length;
-    var tiles = '<div class="tr-stats">' +
-      '<div class="tr-tile t1"><div class="k">Số chuyến</div><div class="v">' + trips.length + '</div><div class="s">chuyến</div></div>' +
-      '<div class="tr-tile t2"><div class="k">Số ngày</div><div class="v">' + dayN + '</div><div class="s">ngày CT</div></div>' +
-      '<div class="tr-tile t3' + (pf === 'co' ? ' sel' : pf ? ' dim' : '') + '" data-a="payer" data-p="co" role="button" aria-pressed="' + (pf === 'co') + '"><div class="k">CPhí Công ty</div><div class="v">' + mv(co).replace(',', '.') + '</div><div class="s">M.VND</div></div>' +
-      '<div class="tr-tile t4' + (pf === 'me' ? ' sel' : pf ? ' dim' : '') + '" data-a="payer" data-p="me" role="button" aria-pressed="' + (pf === 'me') + '"><div class="k">CPhí Cá nhân</div><div class="v">' + mv(me).replace(',', '.') + '</div><div class="s">M.VND</div></div>' +
-      '</div>';
-    var sorted = trips.slice().sort(function (x, y) { var d = x.start < y.start ? -1 : x.start > y.start ? 1 : 0; return R.stat.sort === 'desc' ? -d : d; });
-    var newest = trips.reduce(function (m, t) { return !m || t.start > m.start ? t : m; }, null);
-    var oldest = trips.reduce(function (m, t) { return !m || t.start < m.start ? t : m; }, null);
-    var head = '<div class="tr-lb"><span>' + esc(scopeLabel()) + (pf ? ' · ' + (pf === 'co' ? 'Công ty' : 'Cá nhân') : '') + ' · ' + trips.length + ' chuyến</span><span style="display:flex;gap:8px;align-items:center">' +
-      '<button class="tr-sortb" data-a="sort" aria-label="Đổi thứ tự" title="Đổi thứ tự"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button></div>';
-    if (!trips.length) return tiles + head + '<div class="tr-empty">Không có chuyến công tác trong kỳ này.</div>';
-    return tiles + head + '<div class="tr-card">' + sorted.map(function (t) {
-      var st = state(t), n = diff(t.start, t.end) + 1, ic = t === newest ? '🆕' : t === oldest && oldest !== newest ? '🕰️' : '✈️';
-      var cost = pf === 'me' ? ['Chi phí Cá nhân', 'me'] : ['Chi phí Công ty', 'co'];
-      var kv = Math.round(vnd(expsOf(t.id).filter(function (e) { return e.payer === cost[1]; })) / 1000).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' K.VND';
-      var play = st === 'live' ? '<span class="tr-play" title="Đang diễn ra" aria-label="Đang diễn ra"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span>' : '<span></span>';
-      return '<div class="tr-sw"><div class="tr-act"><button class="sh" data-a="share" data-id="' + t.id + '">Chia sẻ</button><button class="rm" data-a="deltrip" data-id="' + t.id + '">Xoá</button></div><button class="tr-trip" data-a="opentrip" data-id="' + t.id + '"><span class="tr-bdg ' + (ic === '🆕' ? 'new' : ic === '🕰️' ? 'old' : '') + '">' + ic + '</span><div><b>' + esc(t.name) + '</b><span class="s"><em>' + dm(t.start) + ' – ' + dm(t.end) + '</em> · ' + n + ' ngày</span><span class="s tr-cp">' + cost[0] + ': ' + kv + '</span></div>' + play + '</button></div>';
-    }).join('') + '</div>';
+    function money(p, label) {
+      var v = mv(vnd(exps.filter(function (e) { return e.payer === p; }))).replace(',', '.');
+      return '<div class="tr-tile ' + p + (pf === p ? ' sel' : pf ? ' dim' : '') + '" data-a="payer" data-p="' + p + '" role="button" aria-pressed="' + (pf === p) + '"><b>' + v + '</b><small>' + label + ' · M</small></div>';
+    }
+    var tiles = '<div class="tr-stats"><div class="tr-tile"><b>' + trips.length + '</b><small>Chuyến</small></div><div class="tr-tile"><b>' + dayN + '</b><small>Ngày CT</small></div>' + money('co', 'Công ty') + money('me', 'Cá nhân') + '</div>';
+    function byStart(x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; }
+    var upcoming = trips.filter(function (t) { return t.end >= now; }).sort(byStart);
+    var past = trips.filter(function (t) { return t.end < now; }).sort(byStart);
+    // Điểm nhấn: chuyến đang đi, rồi chuyến sắp tới gần nhất; không có thì chuyến vừa đi gần đây nhất
+    var hero = upcoming[0] || past.reduce(function (m, t) { return !m || t.end > m.end ? t : m; }, null);
+    upcoming = upcoming.filter(function (t) { return t !== hero; });
+    past = past.filter(function (t) { return t !== hero; });
+    if (R.stat.sort === 'desc') past.reverse();
+    var scope = (R.stat.scope === 'all' ? '' : scopeLabel()) + (pf ? (R.stat.scope === 'all' ? '' : ' · ') + (pf === 'co' ? 'Công ty' : 'Cá nhân') : '');
+    var sortBtn = '<button class="tr-sortb" data-a="sort" aria-label="Đổi thứ tự" title="Đổi thứ tự"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>';
+    function section(title, list, btn) {
+      return list.length ? '<div class="tr-lb ta-sec"><span>' + title + '</span>' + (btn || '') + '</div>' + list.map(function (t) { return rowHTML(t, pf || 'co'); }).join('') : '';
+    }
+    var top = (scope ? '<div class="tr-lb ta-scope"><span>' + esc(scope) + '</span></div>' : '') + (hero ? heroHTML(hero) : '') + tiles;
+    var rest = trips.length ? section('Sắp tới', upcoming) + section('Đã đi', past, past.length > 1 ? sortBtn : '') : '<div class="tr-empty">Không có chuyến công tác trong kỳ này.</div>';
+    return '<div class="ta"><div>' + top + '</div><div>' + rest + '</div></div>';
   }
   function listHTML() {
     if (!S.trips.length) return '<div class="tr-empty">Chưa có chuyến công tác nào.<br>Nhấn “Tạo công tác” để tạo, hoặc “Nạp Data” để nhận lịch trình từ đồng nghiệp.</div>';
