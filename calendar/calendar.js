@@ -28,6 +28,7 @@
     Object.keys(o).forEach(function (y) { Object.keys(o[y] || {}).forEach(function (k) { out[k] = o[y][k]; }); });
     COMPANY = out;
   }
+  loadCompany();
   // Ngày lễ Nhật Bản (CẦN đối chiếu nguồn chính thức trước khi phát hành)
   // Ngày lễ Nhật Bản 2026–2027 (theo luật 国民の祝日; xuân/thu phân theo công bố của 国立天文台)
   var JP = {
