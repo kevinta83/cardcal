@@ -526,29 +526,13 @@
     stopCam();
     var show = pages.slice(), seq = pages.slice(0, had), k = basis(pages);
     page(T('Thứ tự trang', 'Page order', 'ページ順'),
-      '<div class="dc-ob">' + '<button class="sc-ghost" data-a="time">' + (!k ? T('Đánh số hết', 'Number all', 'すべて番号付け') : k === 'time' ? T('Theo giờ chụp', 'By time', '撮影順') : T('Theo tên ảnh', 'By name', '名前順')) + '</button>' +
-      '<button class="sc-ghost" data-a="rev">' + T('Đảo ngược', 'Reverse', '逆順') + '</button><button class="sc-ghost" data-a="clr">' + T('Đánh số lại', 'Renumber', '番号を付け直す') + '</button></div><div class="dc-run"></div><div class="dc-grid dc-og"></div>',
+      '<div class="dc-grid dc-og"></div>',
       '<button class="btnp btn3d" data-a="ok"></button>', function () { grid(); });
-    var g = root.querySelector('.dc-og'), ok = root.querySelector('[data-a=ok]'), run = root.querySelector('.dc-run');
-    // thanh số: bấm ảnh thứ mấy thì số đó sáng lên, bỏ một ảnh thì các số sau dồn lại
-    run.innerHTML = show.map(function (p, i) { return '<button data-n="' + i + '">' + (i + 1) + '</button>'; }).join('');
-    function lights() {
-      var n = seq.length;
-      Array.prototype.forEach.call(run.children, function (b, i) { b.className = i < n ? (i === n - 1 ? 'on now' : 'on') : ''; });
-      var b = run.children[Math.max(0, n - 1)];
-      run.scrollTo({ left: b.offsetLeft - (run.clientWidth - b.offsetWidth) / 2, behavior: 'smooth' });
-    }
-    // chạm một số đang sáng: cuộn tới ảnh mang số đó
-    run.onclick = function (e) {
-      var b = e.target.closest('button'), p = b && seq[+b.dataset.n]; if (!p) return;
-      var c = g.children[show.indexOf(p)]; c.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit');
-    };
+    var g = root.querySelector('.dc-og'), ok = root.querySelector('[data-a=ok]');
     function nums() {
       show.forEach(function (p, i) {
         var c = g.children[i], n = seq.indexOf(p); c.classList.toggle('sel', n >= 0); c.querySelector('.dc-on').textContent = n >= 0 ? n + 1 : '';
       });
-      lights();
       ok.disabled = !seq.length;
       ok.textContent = T('Xong', 'Done', '完了') + ' · ' + seq.length + (seq.length < show.length ? ' / ' + show.length : '') + ' ' + T('trang', 'pages', 'ページ');
     }
@@ -566,9 +550,6 @@
       var c = e.target.closest('.dc-pg'); if (!c) return; var p = show[+c.dataset.i], n = seq.indexOf(p);
       if (n >= 0) seq.splice(n, 1); else seq.push(p); nums();
     };
-    root.querySelector('[data-a=time]').onclick = function () { show = sorted(show); seq = show.slice(); draw(); };
-    root.querySelector('[data-a=rev]').onclick = function () { var rest = show.filter(function (p) { return seq.indexOf(p) < 0; }); if (seq.length) { seq.reverse(); show = seq.concat(rest); } else show.reverse(); draw(); };
-    root.querySelector('[data-a=clr]').onclick = function () { seq = []; nums(); };
     // ảnh chưa đánh số: để cuối, không chọn (không mất ảnh)
     ok.onclick = function () {
       var rest = show.filter(function (p) { return seq.indexOf(p) < 0; });
