@@ -194,3 +194,13 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 /* iOS zooms the page when a field under 16px is focused: keep every field at 16px on phones */
 @media (max-width:600px){input,select,textarea{font-size:16px!important}}
 .tr-ln{white-space:nowrap}.tr-lb>span:first-child{min-width:0}
+
+.tr-bar{position:fixed;left:50%;transform:translateX(-50%);width:min(100%,430px);box-sizing:border-box;padding:0 16px;bottom:calc(92px + max(8px,env(safe-area-inset-bottom,0px) - 12px));display:grid;grid-template-columns:1fr 1fr;gap:16px;z-index:4}
+.tr-bar button{height:48px;border-radius:25px;font:700 15px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer;min-width:0}
+.tr-b2{border:1px solid #E6DEDE;background:#fff;color:#6B5E5E;font-weight:600!important;box-shadow:0 1px 3px rgba(40,12,12,.08)}
+.tr-trip .s em{font-style:normal;font-weight:800;color:var(--ink)}
+.tr-trip .tr-cp{display:block;margin-top:2px;font-size:13px;color:#4A3F3F}
+.tr-play{width:24px;height:24px;border-radius:50%;background:#E3EEFC;display:grid;place-items:center;animation:trpl 1.6s ease-in-out infinite}
+.tr-play svg{width:11px;height:11px;fill:#1F6FD6;margin-left:1px}
+@keyframes trpl{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(31,111,214,.45)}50%{opacity:.45;box-shadow:0 0 0 6px rgba(31,111,214,0)}}
+.tr-tile{padding:9px 6px!important}.tr-tile .k{font-size:9.5px!important;letter-spacing:-.15px}.tr-tile .v{margin-top:6px}.tr-tile .s{font-size:11px!important;font-weight:700;opacity:.95}
