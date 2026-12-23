@@ -140,3 +140,15 @@
 #calRoot .gear-row .gsw.on{background:#34C759}
 #calRoot .gear-row .gsw.on:after{left:20px}
 #gGc{grid-template-columns:30px 1fr 42px!important}
+
+/* thông báo nhanh khi bật/tắt lớp lịch (phương án 2: phía trên thanh dưới) */
+#calToast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 108px);transform:translate(-50%,8px);opacity:0;transition:opacity .25s,transform .25s;display:flex;gap:10px;align-items:center;max-width:calc(100% - 32px);padding:10px 16px 10px 12px;border-radius:16px;background:rgba(32,22,22,.92);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:60;pointer-events:none}
+#calToast.show{opacity:1;transform:translate(-50%,0)}
+#calToast i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none}
+#calToast i.on{background:#34C759}#calToast i.off{background:#8A7F7F}
+#calToast i svg{width:15px;height:15px;stroke:#fff;fill:none;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+#calToast b{font-size:13.5px;display:block;font-weight:700}
+#calToast small{display:block;font-size:11px;color:#D9CFCF;margin-top:1px}
+#calToast{width:max-content;max-width:calc(100vw - 20px)}
+#calToast>div{min-width:0}
+#calToast b,#calToast small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

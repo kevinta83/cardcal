@@ -362,7 +362,34 @@
     var m = Object.assign({}, state.layers);
     if (id === 'all') { var all = LAYER_IDS.every(function (k) { return m[k]; }); LAYER_IDS.forEach(function (k) { m[k] = !all; }); }
     else m[id] = !m[id];
-    writeLayers(m); render();
+    var nowOn = id === 'all' ? LAYER_IDS.every(function (k) { return m[k]; }) : !!m[id];
+    writeLayers(m); render(); layerToast(id, nowOn);
+  }
+  // Thông báo nhanh (vị trí phía trên thanh dưới) cho biết vừa bật hay tắt lịch nào; chữ theo ngôn ngữ app
+  var toastTimer = null;
+  function layerToast(id, on) {
+    var title, sub = '';
+    if (id === 'all') title = on ? T('Đã bật tất cả lịch', 'All calendars on', 'すべての暦をオン') : T('Đã tắt tất cả lịch', 'All calendars off', 'すべての暦をオフ');
+    else {
+      title = (on ? T('Đã bật: ', 'On: ', 'オン：') : T('Đã tắt: ', 'Off: ', 'オフ：')) + chipLabel(id);
+      var S = {
+        co: [['Hiện ngày nghỉ và ngày riêng công ty', 'Showing company holidays and company days', '会社休業日と記念日を表示'], ['Ẩn ngày nghỉ và ngày riêng công ty', 'Company holidays and company days hidden', '会社休業日と記念日を非表示']],
+        lu: [['Hiện mùng 1 và rằm trên ô ngày', 'Showing the 1st and 15th on day cells', '1日と15日を日付に表示'], ['Ẩn âm lịch', 'Lunar dates hidden', '旧暦を非表示']],
+        jp: [['Hiện 六曜, tiết khí và ngày lễ Nhật', 'Showing rokuyo, solar terms and Japan holidays', '六曜・二十四節気・祝日を表示'], ['Ẩn 六曜, tiết khí và ngày lễ Nhật', 'Rokuyo, solar terms and Japan holidays hidden', '六曜・二十四節気・祝日を非表示']],
+        bd: [['Hiện sinh nhật thành viên', 'Showing member birthdays', 'メンバーの誕生日を表示'], ['Ẩn sinh nhật thành viên', 'Member birthdays hidden', 'メンバーの誕生日を非表示']],
+        tr: [['Hiện chuyến công tác', 'Showing trips', '出張を表示'], ['Ẩn chuyến công tác', 'Trips hidden', '出張を非表示']],
+        ev: [['Hiện sự kiện', 'Showing events', '予定を表示'], ['Ẩn sự kiện', 'Events hidden', '予定を非表示']]
+      }[id];
+      if (S) { var r = S[on ? 0 : 1]; sub = T(r[0], r[1], r[2]); }
+    }
+    var old = document.getElementById('calToast'); if (old) old.remove();
+    clearTimeout(toastTimer);
+    var el = document.createElement('div'); el.id = 'calToast'; el.setAttribute('role', 'status');
+    el.innerHTML = '<i class="' + (on ? 'on' : 'off') + '"><svg viewBox="0 0 24 24"><path d="' + (on ? 'm5 12.5 4.5 4.5L19 7.5' : 'M6 6l12 12M18 6 6 18') + '"/></svg></i><div><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>';
+    document.body.appendChild(el);
+    requestAnimationFrame(function () { el.classList.add('show'); });
+    if (window.__holdToast) return;
+    toastTimer = setTimeout(function () { el.classList.remove('show'); setTimeout(function () { el.remove(); }, 300); }, 1600);
   }
   function ensureHeader() {
     var inn = document.querySelector('.hero .in');
