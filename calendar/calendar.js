@@ -41,6 +41,38 @@
   function companyDays() { var a = jl(CD_KEY, null); return Array.isArray(a) ? a : CD_DEFAULT; }
   function birthdays() { var a = jl(BD_KEY, []); return Array.isArray(a) ? a : []; }
   function bdRemind() { var v = jl(BDR_KEY, 1); return typeof v === 'number' ? v : 1; }
+  // Bản sao thứ hai của sinh nhật và ngày riêng công ty trong IndexedDB: bản chính (localStorage) mất hoặc hỏng thì lấy lại từ đây
+  function calDb(mode, fn) {
+    return new Promise(function (res) {
+      try {
+        var q = indexedDB.open('sh-cal', 1);
+        q.onupgradeneeded = function () { q.result.createObjectStore('kv'); };
+        q.onerror = function () { res(); };
+        q.onsuccess = function () {
+          var db = q.result, tx = db.transaction('kv', mode), r = fn(tx.objectStore('kv'));
+          tx.oncomplete = function () { db.close(); res(r && r.result); };
+          tx.onerror = tx.onabort = function () { db.close(); res(); };
+        };
+      } catch (e) { res(); }
+    });
+  }
+  function keep(k, v) {
+    var ok = true;
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { ok = false; window.SalesHub.toast(T('Chưa lưu được: bộ nhớ của app đã đầy', 'Not saved: app storage is full', '保存できません：容量不足です')); }
+    calDb('readwrite', function (st) { st.put(v, k); });
+    return ok;
+  }
+  function healLists() {
+    [CD_KEY, BD_KEY, BDR_KEY].forEach(function (k) {
+      var v = jl(k, null);
+      if (v !== null) { calDb('readwrite', function (st) { st.put(v, k); }); return; }
+      calDb('readonly', function (st) { return st.get(k); }).then(function (b) {
+        if (b == null || jl(k, null) !== null) return;
+        try { localStorage.setItem(k, JSON.stringify(b)); } catch (e) { return; }
+        render();
+      });
+    });
+  }
   function p2(n) { return String(n).padStart(2, '0'); }
   function special(s) {
     var m = +s.slice(5, 7), d = +s.slice(8, 10), r = null;
@@ -619,7 +651,7 @@
   }
   function mkEd() {
     var root = document.getElementById('calRoot'), ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'edOv';
-    ov.onclick = closeEd;
+    ov.onclick = function () { closeEd(); render(); };
     var ed = document.createElement('div'); ed.className = 'dlg ed'; ed.id = 'ed';
     root.appendChild(ov); root.appendChild(ed); return ed;
   }
@@ -629,9 +661,21 @@
   function openList(kind) {
     var lg = LG(), isBd = kind === 'bd', rows, rem = bdRemind();
     rows = (isBd ? birthdays() : companyDays()).map(function (r) {
-      return { id: r.id || uid(), m: r.m, d: r.d, text: isBd ? (r.name || '') : (lg === 'vi' ? (r.vi || r.en || '') : (r.en || r.vi || '')), c: r.c, k: r.k, vi: r.vi, en: r.en };
+      return { id: r.id || uid(), m: r.m, d: r.d, old: isBd ? (r.name || '') : '', text: isBd ? (r.name || '') : (lg === 'vi' ? (r.vi || r.en || '') : (r.en || r.vi || '')), c: r.c, k: r.k, vi: r.vi, en: r.en };
     });
     closeEd(); var ed = mkEd();
+    // Mọi thay đổi được lưu ngay, đóng cửa sổ mà chưa bấm LƯU cũng không mất
+    function persist(final) {
+      if (isBd) {
+        var out = rows.map(function (r) { return { id: r.id, m: r.m, d: r.d, name: String(r.text).trim() || (final ? '' : r.old || '') }; }).filter(function (r) { return r.name; });
+        var ok = keep(BD_KEY, out); keep(BDR_KEY, rem); return ok;
+      }
+      return keep(CD_KEY, rows.filter(function (r) { return String(r.text).trim(); }).map(function (r) {
+        var o = { id: r.id, m: r.m, d: r.d, c: r.c || '#D9CCF0', k: r.k || '#5B3E96', vi: r.vi || r.text.trim(), en: r.en || r.text.trim() };
+        if (lg === 'vi') o.vi = r.text.trim(); else o.en = r.text.trim();
+        return o;
+      }));
+    }
     function sortRows() { rows.sort(function (a, b) { return (a.m * 100 + a.d) - (b.m * 100 + b.d); }); }
     function draw() {
       sortRows();
@@ -647,34 +691,33 @@
         '<button class="save" id="edSave">' + T('LƯU', 'SAVE', '保存') + '</button>';
       ed.querySelectorAll('.ln').forEach(function (ln) {
         var i = +ln.dataset.i;
-        ln.querySelector('.nm').addEventListener('input', function (e) { rows[i].text = e.target.value; });
-        ln.querySelector('.dt').onclick = function () { pickDate(ed, rows[i].m, rows[i].d, function (m, d) { rows[i].m = m; rows[i].d = d; draw(); }); };
-        ln.querySelector('.tr').onclick = function () { rows.splice(i, 1); draw(); };
+        ln.querySelector('.nm').addEventListener('input', function (e) { rows[i].text = e.target.value; if (isBd) persist(); });
+        ln.querySelector('.dt').onclick = function () { pickDate(ed, rows[i].m, rows[i].d, function (m, d) { rows[i].m = m; rows[i].d = d; if (isBd) persist(); draw(); }); };
+        ln.querySelector('.tr').onclick = function () {
+          if (isBd && rows[i].text.trim() && !confirm(T('Xóa sinh nhật của ', 'Delete the birthday of ', '誕生日を削除しますか：') + rows[i].text.trim() + '?')) return;
+          rows.splice(i, 1); if (isBd) persist(); draw();
+        };
       });
       ed.querySelector('#edAdd').onclick = function () { var t = new Date(); rows.push({ id: uid(), m: t.getMonth() + 1, d: t.getDate(), text: '', c: '#D9CCF0', k: '#5B3E96' }); draw(); var ins = ed.querySelectorAll('.nm'); ins[ins.length - 1].focus(); };
       if (isBd) ed.querySelector('#edPaste').onclick = function () {
         pasteList(ed, function (list) {
-          list.forEach(function (n) { if (!rows.some(function (r) { return r.m === n.m && r.d === n.d && r.text === n.name; })) rows.push({ id: uid(), m: n.m, d: n.d, text: n.name }); });
-          draw();
+          list.forEach(function (n) { if (!rows.some(function (r) { return r.m === n.m && r.d === n.d && r.text === n.name; })) rows.push({ id: uid(), m: n.m, d: n.d, text: n.name, old: n.name }); });
+          var ok = persist();
+          if (!state.layers.bd) { var ly = Object.assign({}, state.layers); ly.bd = true; writeLayers(ly); }
+          render(); draw();
+          if (ok) window.SalesHub.toast(T('Đã lưu ' + birthdays().length + ' sinh nhật', birthdays().length + ' birthdays saved', birthdays().length + '件の誕生日を保存しました'));
         });
       };
       if (isBd) ed.querySelector('#edRem').onclick = function (e) {
         var f = ed.querySelector('#edRem'), old = f.querySelector('.dd'); if (old) { old.remove(); return; }
         var dd = document.createElement('div'); dd.className = 'dd';
         dd.innerHTML = [-1, 0, 1, 3, 7].map(function (v) { return '<div data-v="' + v + '" class="' + (v === rem ? 'on' : '') + '">' + remLabel(v) + (v === rem ? '<span>✓</span>' : '') + '</div>'; }).join('');
-        dd.onclick = function (ev) { var o = ev.target.closest('[data-v]'); if (!o) return; ev.stopPropagation(); rem = +o.dataset.v; draw(); };
+        dd.onclick = function (ev) { var o = ev.target.closest('[data-v]'); if (!o) return; ev.stopPropagation(); rem = +o.dataset.v; persist(); draw(); };
         f.appendChild(dd);
       };
       ed.querySelector('#edSave').onclick = function () {
         sortRows();
-        var out = rows.filter(function (r) { return String(r.text).trim(); });
-        if (isBd) { localStorage.setItem(BD_KEY, JSON.stringify(out.map(function (r) { return { id: r.id, m: r.m, d: r.d, name: r.text.trim() }; }))); localStorage.setItem(BDR_KEY, JSON.stringify(rem)); }
-        else localStorage.setItem(CD_KEY, JSON.stringify(out.map(function (r) {
-          var o = { id: r.id, m: r.m, d: r.d, c: r.c || '#D9CCF0', k: r.k || '#5B3E96', vi: r.vi || r.text.trim(), en: r.en || r.text.trim() };
-          if (lg === 'vi') o.vi = r.text.trim(); else o.en = r.text.trim();
-          return o;
-        })));
-        closeEd(); render();
+        if (persist(true)) { closeEd(); render(); }
       };
     }
     draw();
@@ -753,7 +796,7 @@
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) { }
     if (!host.querySelector("#calRoot")) host.innerHTML = MARKUP;
     ensureHeader();
-    if (!wired) { wire(); wired = true; }
+    if (!wired) { wire(); wired = true; healLists(); }
     render();
   }
   function wire() {
