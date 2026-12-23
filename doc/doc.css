@@ -9,9 +9,14 @@
 .dc-auto{position:absolute;top:12px;left:50%;transform:translateX(-50%);height:34px;padding:0 14px;border-radius:999px;border:0;background:rgba(255,255,255,.18);color:#fff;font:700 13px Inter,system-ui,sans-serif;display:flex;align-items:center;gap:7px;z-index:2}
 .dc-auto i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.6)}
 .dc-auto.on{background:rgba(255,214,77,.95);color:#4a3600}.dc-auto.on i{background:#4a3600}
-.dc-modes{display:flex;justify-content:center;gap:26px;padding:2px 0 4px}
-.dc-modes button{border:0;background:none;color:#9a9a9a;font:700 13px Inter,system-ui,sans-serif;letter-spacing:.6px;padding:6px 2px}
-.dc-modes button.on{color:#FFD24D}
+/* nút chuyển Danh thiếp / Tài liệu (phương án A, gọn để không che khung chụp) */
+.dc-modes{display:flex;align-self:center;flex:none;background:#fff;border-radius:999px;padding:3px}
+.dc-modes button{display:flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 14px;border:0;border-radius:999px;background:none;color:#4A3F3F;font:700 13.5px Inter,system-ui,sans-serif;white-space:nowrap;text-transform:none}
+.dc-modes button.on{background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;box-shadow:0 2px 0 #A8150F}
+.dc-modes button::before{content:"";flex:none;width:17px;height:17px;background:currentColor;-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat}
+.dc-modes button:first-child{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x=\'3\' y=\'5\' width=\'18\' height=\'14\' rx=\'2.5\'/%3E%3Ccircle cx=\'9\' cy=\'11\' r=\'2\'/%3E%3Cpath d=\'M6 16c.5-1.5 1.7-2 3-2s2.5.5 3 2M14.5 10H18M14.5 13.5H18\'/%3E%3C/svg%3E")}
+.dc-modes button:last-child{--ic:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d=\'M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5\'/%3E%3C/svg%3E")}
+.sc-ov.dark>.sc-ft:has(.dc-modes){padding-top:8px;gap:8px}
 
 /* lưới trang */
 .dc-cnt{text-align:right;font:700 13px Inter,system-ui,sans-serif;color:#C01D16;margin:2px 2px 10px}
@@ -96,6 +101,8 @@
 
 @media (orientation:landscape) and (max-height:520px){
   body .dc-grid{grid-template-columns:repeat(6,1fr)}
+  body .dc-modes{flex-direction:column;align-self:stretch;border-radius:19px}
+  body .dc-modes button{padding:0 4px;font-size:12.5px}
   body .dc-edit{flex-direction:row}
   body .dc-looks{flex-direction:column;width:120px;padding:8px}
   body .dc-lt{height:44px}

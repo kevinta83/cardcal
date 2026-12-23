@@ -324,7 +324,7 @@
     page(T('Quét tài liệu', 'Scan documents', '書類スキャン'),
       '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div>' +
       '<button class="dc-auto' + (autoOn ? ' on' : '') + '" data-a="auto"><i></i>' + T('Tự chụp', 'Auto', '自動撮影') + '</button></div>',
-      (cap ? '' : '<div class="dc-modes"><button data-a="card">' + T('DANH THIẾP', 'CARDS', '名刺') + '</button><button class="on">' + T('TÀI LIỆU', 'DOCUMENTS', '書類') + '</button></div>') +
+      (cap ? '' : '<div class="dc-modes"><button data-a="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button class="on">' + T('Tài liệu', 'Documents', '書類') + '</button></div>') +
       '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Thư viện', 'Library', '写真') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="Chụp"><i></i></button>' +
       '<button class="sc-ghost sc-done" data-a="done"><span class="sc-stack"></span>' + T('Xong', 'Done', '完了') + ' <b>0</b></button></div>',
