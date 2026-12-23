@@ -30,6 +30,7 @@
     cup: '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M11 3v3"/>',
     flag: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="12" cy="12" r="4"/>',
     pin: '<path d="M9 3h6l-1 6 3 3H7l3-3zM12 12v9"/>',
+    doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/>',
     moon: '<path d="M19 14.5A8 8 0 1 1 9.5 5a6.5 6.5 0 0 0 9.5 9.5z"/>'
   };
   var screen = 'main', host = null, pkgFile = null, lockEl = null, hiddenAt = 0;
@@ -111,7 +112,9 @@
   }
   function mainHTML() {
     var sec = jget(SEC_KEY), on = layers().filter(function (l) { return l.on; }).length;
-    return '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
+    return '<div class="sx-sec">' + L('Tài liệu', 'Documents', '書類') + '</div><div class="sx-g">' +
+      row('sx-red', 'doc', L('Tài liệu PDF', 'PDF documents', 'PDF書類'), '<span id="sxDocN"></span>' + CHEV, 'data-a="docs"') + '</div>' +
+      '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
       '<div class="sx-g">' + accountHTML() +
       row('sx-purple', 'key', 'Gemini API Key', keyValue(KEY_STORE), 'data-a="gemini" style="border-top:1px solid #F3EFEF"') +
       row('sx-orange', 'key', 'Groq API Key', keyValue('saleshub.groqKey'), 'data-a="groq"') +
@@ -479,6 +482,11 @@
   }
 
   /* ---------- vẽ ---------- */
+  function docCount() {
+    var d = sh().docs; if (!d) return;
+    d.list().then(function (a) { var e = document.getElementById('sxDocN'); if (e) e.textContent = a.length + ' file '; }).catch(function () { });
+  }
+  document.addEventListener('sh:docs', docCount);
   function render(view) {
     if (!view) return;
     host = view; document.body.classList.add('sx-on');
@@ -489,11 +497,13 @@
     if (screen === 'cal') return wireLayers();
     if (screen === 'export') return wireExport();
     if (screen === 'import') return wireImport();
+    docCount();
     var sel = view.querySelector('#sxLockSel');
     sel.addEventListener('change', function () { upd(SET_KEY, function (o) { o.lockSec = Number(sel.value); }); render(host); });
     view.querySelector('.sx').addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
+      if (a === 'docs') { if (sh().docs) sh().docs.openList(); return; }
       if (a === 'google') googleTap(); else if (a === 'gemini') keyTap(KEYS.gemini); else if (a === 'groq') keyTap(KEYS.groq); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();
       else go(a);
     });
