@@ -15,7 +15,7 @@
   var relay = null; // màn đang mở tự tính kích thước: gọi lại khi xoay máy
   document.addEventListener('sh:rotate', function () { if (root && relay) relay(); });
   function stopCam() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
-  function close() { stopCam(); if (root) { root.remove(); root = null; } shots = []; queue = null; prefilled = false; document.body.style.overflow = ''; }
+  function close() { stopCam(); quickStop(); if (root) { root.remove(); root = null; } shots = []; queue = null; prefilled = false; document.body.style.overflow = ''; }
   function page(title, body, foot, back, cls) {
     if (!root) { root = el('<div class="sc-ov"></div>'); document.body.appendChild(root);
       ['selectstart', 'contextmenu'].forEach(function (k) { root.addEventListener(k, function (e) { if (!/^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) e.preventDefault(); }); }); // giữ ngón tay trên màn: không bôi đen/hiện menu Copy của iOS
@@ -31,7 +31,7 @@
     var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
   }
-  function addShot(c) { var sh = { src: c, adj: { c: 0, b: 0, s: 0 } }; sh.pts = detect(c); sh.auto = !!sh.pts; shots.push(sh); ocrShot(sh); return sh; }
+  function addShot(c) { var sh = { src: c, adj: { c: 0, b: 0, s: 0 }, brk: true, seq: ++seqN }; sh.pts = detect(c); sh.auto = !!sh.pts; shots.push(sh); ocrShot(sh); return sh; }
 
   /* ---------- 1a. chọn ảnh có sẵn (chọn được nhiều ảnh) hoặc camera hệ thống ---------- */
   function pick(camera, done) {
@@ -268,7 +268,89 @@
     var sc = textScore(f);
     return sc.rows >= sc.cols ? f : rot90(f);
   }
-  // Các nhóm ảnh theo ranh giới người dùng đánh dấu: [[0,1],[2],[3,4]]
+  /* ---------- Tự xếp hai mặt vào một thẻ, không dùng AI ----------
+   * Mặc định mỗi ảnh một thẻ (brk = ảnh mở đầu một thẻ). Đọc nhanh số điện thoại và email trên máy:
+   * trùng di động hoặc email riêng là cùng một thẻ. Số bàn, email chung (info@…) thì đồng nghiệp cũng in giống nhau,
+   * nên chỉ gộp khi hai ảnh liền nhau và không có tên, email, di động trái nhau. */
+  var seqN = 0, held = false, late = false, quickP = null, quickQ = Promise.resolve();
+  var SHARED = /^(info|sales?|contact|office|admin|hr|support|hello|mail|service|marketing|inquiry|enquiry|company|general)\d*@/;
+  function normTel(t) {
+    var d = t.replace(/\(0\)/g, '').replace(/\D/g, '').replace(/^00/, '');
+    return /^8[14]\d{9,10}$/.test(d) ? '0' + d.slice(2) : d;
+  }
+  function keysOf(text) {
+    var k = { mob: [], tel: [], em: [], shared: [] };
+    function add(a, v) { if (a.indexOf(v) < 0) a.push(v); }
+    String(text || '').normalize('NFKC').split('\n').forEach(function (ln) {
+      (ln.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || []).forEach(function (e) {
+        e = e.toLowerCase();
+        // chữ máy hay đọc lẫn nhau được coi là một: l/i/1, o/0, rn/m
+        add(SHARED.test(e) ? k.shared : k.em, e.replace(/rn/g, 'm').replace(/[il]/g, '1').replace(/o/g, '0'));
+      });
+      var re = /\+?\d[\d ().\-‐‑–]{6,}\d/g, m;
+      while ((m = re.exec(ln))) {
+        if (/(fax|f\s*[:.]|ファックス|ファクス|tax|mst|税|registration|thuế)[^\d+]*$/i.test(ln.slice(Math.max(0, m.index - 24), m.index))) continue;
+        var d = normTel(m[0]);
+        if (!/^0\d{8,10}$/.test(d)) continue;
+        add(/^0([35789]\d{8}|[789]0\d{8})$/.test(d) ? k.mob : k.tel, d);
+      }
+    });
+    return k;
+  }
+  function shotKeys(sh) {
+    var f = flatOf(sh), q = sh.quickFor === f ? sh.quick : '', t = hasText(sh) ? sh.text : '';
+    if (sh.kFor !== f || sh.kLen !== q.length + t.length) { sh.k = keysOf(q + '\n' + t); sh.kFor = f; sh.kLen = q.length + t.length; }
+    return sh.k;
+  }
+  function samePair(a, b) {
+    var x = shotKeys(a), y = shotKeys(b);
+    if (share(x.mob, y.mob) || share(x.em, y.em)) return true;
+    if (Math.abs(a.seq - b.seq) !== 1 || !hasText(a) || !hasText(b)) return false;
+    if ((x.mob.length && y.mob.length) || (x.em.length && y.em.length)) return false;
+    // mặt sau chỉ có logo hoặc khẩu hiệu: rất ít chữ, không có số nào
+    if ((x.mob.length || x.tel.length || x.em.length) && b.seq > a.seq && !/\d{3}|@/.test(b.text) && b.text.replace(/[^\p{L}\p{N}]/gu, '').length < 40) return true;
+    var n = parseText(a.text).name, m = parseText(b.text).name;
+    if (LG.some(function (l) { return n[l] && m[l] && SH.norm(n[l]) !== SH.norm(m[l]); })) return false;
+    return share(x.tel, y.tel) || share(x.shared, y.shared);
+  }
+  function autoGroup() {
+    if (held) { late = true; return false; }
+    late = false;
+    var gs = shotGroups().map(function (g) { return g.map(function (i) { return shots[i]; }); }), hit = false;
+    function man(g) { return g.some(function (x) { return x.man; }); }
+    for (var i = 0; i < gs.length; i++) for (var j = i + 1; j < gs.length; j++) {
+      if (man(gs[i]) && man(gs[j])) continue;      // người dùng đã tự tách hoặc kéo thì giữ nguyên
+      if (!gs[i].some(function (a) { return gs[j].some(function (b) { return a.seq < b.seq ? samePair(a, b) : samePair(b, a); }); })) continue;
+      gs[i] = gs[i].concat(gs[j]); gs.splice(j, 1); hit = true; j = i;
+    }
+    if (!hit) return false;
+    shots = [];
+    gs.forEach(function (g) { g.forEach(function (x, n) { x.brk = !n; shots.push(x); }); });
+    return true;
+  }
+  function regroup() {
+    if (!shots.length || !autoGroup()) return;
+    chips();
+    var sc = root && root.querySelector('.sc-gs') && root.querySelector('.sc-bd'); if (!sc) return;
+    var st = sc.scrollTop; sliderFor = null; review(); sc = root.querySelector('.sc-bd'); if (sc) sc.scrollTop = st;
+  }
+  // Lượt đọc nhanh: chỉ bộ chữ Latin, chạy song song với lượt đọc đầy đủ, đủ để lấy số và email
+  function quickWorker() {
+    if (!quickP) quickP = loadTess().then(function (Ts) { return Ts.createWorker(['eng'], 1); }).catch(function (e) { quickP = null; throw e; });
+    return quickP;
+  }
+  function quickRead(sh) {
+    var f = flatOf(sh);
+    quickQ = quickQ.catch(function () { }).then(function () {
+      if (shots.indexOf(sh) < 0 || sh.flat !== f || hasText(sh)) return null;
+      return quickWorker().then(function (w) { return w.recognize(shrink(f, 1600)); }).then(function (r) {
+        if (sh.flat !== f) return;
+        sh.quick = (r && r.data && r.data.text) || ''; sh.quickFor = f; regroup();
+      });
+    }).catch(function () { });
+  }
+  function quickStop() { var q = quickP; quickP = null; if (q) quickQ.catch(function () { }).then(function () { return q; }).then(function (w) { return w.terminate(); }).catch(function () { }); }
+  // Các nhóm ảnh, mỗi nhóm một thẻ: [[0,1],[2],[3,4]]
   function shotGroups() {
     var out = [], cur = [];
     shots.forEach(function (sh, i) { if (sh.brk && cur.length) { out.push(cur); cur = []; } cur.push(i); });
@@ -281,6 +363,7 @@
     var groups = shotGroups(), tg = groups[t];
     if (!tg || tg.indexOf(x) >= 0) return review();
     var L = Math.max.apply(null, tg), sh = shots[x];
+    groups.forEach(function (g) { if (g.indexOf(x) >= 0) g.forEach(function (i) { shots[i].man = true; }); });
     // ảnh đang đứng đầu thẻ: ảnh sau nó thành đầu thẻ mới
     if (sh.brk && x + 1 < shots.length) shots[x + 1].brk = true;
     shots.splice(x, 1);
@@ -300,11 +383,20 @@
     ov.querySelector('.sc-prev-x').onclick = function () { ov.remove(); };
     ov.onclick = function (ev) { if (ev.target === ov) ov.remove(); };
   }
+  // Kéo ảnh vào ô "Tách thành thẻ mới" (chỉ hiện lúc đang kéo): ảnh thành một thẻ riêng, đứng ngay sau thẻ cũ
+  function splitShot(x) {
+    var g = shotGroups().filter(function (q) { return q.indexOf(x) >= 0; })[0], sh = shots[x], L = g[g.length - 1];
+    g.forEach(function (i) { shots[i].man = true; });
+    if (sh.brk && g.length > 1) shots[x + 1].brk = true;
+    shots.splice(x, 1); sh.brk = true; shots.splice(L, 0, sh);
+    review();
+  }
   function startDrag(e, n, cellEl) {
-    var sx = e.clientX, sy = e.clientY, drag = false, ghost = null, over = null, timer = null;
+    var sx = e.clientX, sy = e.clientY, drag = false, ghost = null, over = null, timer = null, nw = null;
     function tm(ev) { if (drag) ev.preventDefault(); }
+    held = true;
     function cleanup() {
-      clearTimeout(timer);
+      clearTimeout(timer); held = false; if (late) setTimeout(regroup, 0);
       document.removeEventListener('pointermove', mv);
       document.removeEventListener('pointerup', up);
       document.removeEventListener('pointercancel', up);
@@ -315,7 +407,7 @@
       ev.preventDefault();
       ghost.style.left = (ev.clientX - 45) + 'px'; ghost.style.top = (ev.clientY - 30) + 'px';
       var el = document.elementFromPoint(ev.clientX, ev.clientY);
-      var g = el && el.closest ? el.closest('.sc-grp') : null;
+      var g = el && el.closest ? el.closest('.sc-grp,.sc-new') : null;
       if (over && over !== g) over.classList.remove('sc-drop');
       if (g) g.classList.add('sc-drop');
       over = g;
@@ -328,7 +420,8 @@
       if (ghost) ghost.remove();
       cellEl.classList.remove('sc-src');
       if (over) over.classList.remove('sc-drop');
-      if (target && target.dataset.gi !== undefined) moveShot(n, +target.dataset.gi); else review();
+      if (nw) nw.remove();
+      if (target && target === nw) splitShot(n); else if (target && target.dataset.gi !== undefined) moveShot(n, +target.dataset.gi); else review();
     }
     timer = setTimeout(function () {
       drag = true;
@@ -337,6 +430,9 @@
       c2.width = cv.width; c2.height = cv.height; c2.getContext('2d').drawImage(cv, 0, 0);
       ghost = document.createElement('div'); ghost.className = 'sc-ghost-drag'; ghost.appendChild(c2);
       document.body.appendChild(ghost);
+      if (cellEl.closest('.sc-grp').classList.contains('wide')) {
+        nw = el('<div class="sc-new">＋ ' + T('Tách thành thẻ mới', 'Split into a new card', '別の名刺に分ける') + '</div>'); root.appendChild(nw);
+      }
     }, 250);
     document.addEventListener('pointermove', mv, { passive: false });
     document.addEventListener('pointerup', up);
@@ -356,8 +452,7 @@
     var cell = function (sh, n) {
       return '<div class="sc-cell" data-n="' + n + '"><div class="sc-img"><canvas></canvas><span class="sc-no">#' + (n + 1) + '</span>' +
         '<span class="sc-auto' + (sh.auto ? '' : ' man') + '">' + (sh.auto ? 'Auto' : 'Manual') + '</span>' + (sliderFor === n ? sliderHtml(sh) : '') + '</div>' +
-        '<div class="sc-tools">' + (n > 0 ? '<button class="sc-t' + (sh.brk ? ' on' : '') + '" data-brk="' + n + '" aria-label="Tách thẻ">✂️</button>' : '<span class="sc-t0"></span>') +
-        '<button class="sc-t sc-rot" data-rot="' + n + '" aria-label="Xoay"><svg viewBox="0 0 24 24"><defs><linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A85"/><stop offset="1" stop-color="#D8281E"/></linearGradient></defs><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="#7A7A7A" stroke-width="3.6" stroke-linecap="round" transform="translate(.4 .6)" opacity=".5"/><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="url(#gA)" stroke-width="3.2" stroke-linecap="round"/><polyline points="20.6 3.5 20.6 7.6 16.5 7.6" fill="none" stroke="#C81E16" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+        '<div class="sc-tools">' + '<button class="sc-t sc-rot" data-rot="' + n + '" aria-label="Xoay"><svg viewBox="0 0 24 24"><defs><linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A85"/><stop offset="1" stop-color="#D8281E"/></linearGradient></defs><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="#7A7A7A" stroke-width="3.6" stroke-linecap="round" transform="translate(.4 .6)" opacity=".5"/><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="url(#gA)" stroke-width="3.2" stroke-linecap="round"/><polyline points="20.6 3.5 20.6 7.6 16.5 7.6" fill="none" stroke="#C81E16" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
         '<button class="sc-t' + (sh.enh ? ' on' : '') + '" data-enh="' + n + '" aria-label="Làm đẹp ảnh"><svg viewBox="0 0 24 24"><defs><linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE4FF"/><stop offset="1" stop-color="#6EC1FF"/></linearGradient><linearGradient id="gG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE27A"/><stop offset="1" stop-color="#FF9F0A"/></linearGradient></defs><rect x="2.5" y="5" width="17" height="14" rx="2.4" fill="url(#gS)" stroke="#2B7DE9" stroke-width="1.4"/><circle cx="8" cy="10" r="1.7" fill="#fff"/><path d="M3.5 17.5l4.6-4.6 3.4 3.4 2.6-2.6 5 5" fill="none" stroke="#2B7DE9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.2 0.5L20.6 4.6L24.4 6L20.6 7.4L19.2 11.5L17.8 7.4L14 6L17.8 4.6Z" fill="url(#gG)" stroke="#E08600" stroke-width=".6" stroke-linejoin="round"/></svg></button>' +
         '<button class="sc-t" data-del="' + n + '" aria-label="Hủy"><svg viewBox="0 0 24 24"><defs><linearGradient id="gR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6B57"/><stop offset="1" stop-color="#DA251D"/></linearGradient></defs><circle cx="12.5" cy="12.8" r="9" fill="#8E120C"/><circle cx="12" cy="12" r="9" fill="url(#gR)"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></button></div></div>';
     };
@@ -379,7 +474,7 @@
       autoEl.onclick = function (ev) { ev.stopPropagation(); if (suppressClick) return; corners(n); };
       imgEl.addEventListener('pointerdown', function (e) { startDrag(e, n, cellEl); });
     });
-    root.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { shots.splice(+b.dataset.del, 1); review(); }; });
+    root.querySelectorAll('[data-del]').forEach(function (b) { b.onclick = function () { var n = +b.dataset.del; if (shots[n].brk && shots[n + 1]) shots[n + 1].brk = true; shots.splice(n, 1); review(); }; });
     /* Vẽ lại danh sách nhưng giữ nút vừa bấm đúng chỗ cũ trên màn hình (ảnh đổi chiều cao thì không bị trượt) */
     function keepPos(sel, fn) {
       var sc = root.querySelector('.sc-bd'), btn = root.querySelector(sel);
@@ -388,7 +483,6 @@
       var sc2 = root.querySelector('.sc-bd'), b2 = root.querySelector(sel);
       if (sc2) { sc2.scrollTop = st; if (b2) sc2.scrollTop += b2.getBoundingClientRect().top - top; }
     }
-    root.querySelectorAll('[data-brk]').forEach(function (b) { b.onclick = function () { keepPos('[data-brk="' + b.dataset.brk + '"]', function () { var sh = shots[+b.dataset.brk]; sh.brk = !sh.brk; }); }; });
     root.querySelectorAll('[data-rot]').forEach(function (b) { b.onclick = function () { keepPos('[data-rot="' + b.dataset.rot + '"]', function () { var sh = shots[+b.dataset.rot]; sh.quarter = ((sh.quarter || 0) + 1) % 4; sh.flat = null; ocrShot(sh); }); }; });
     root.querySelectorAll('[data-enh]').forEach(function (b) {
       var timer = null, long = false;
@@ -567,18 +661,11 @@
     'NEVER translate or transliterate; leave a language empty if it is not printed. One entry per distinct office in addresses, label = office name if printed (e.g. head office, Hanoi office). ' +
     'title = ONLY the job position in the company (e.g. Director, Sales Manager, 取締役, 部長, Giám đốc). cert = professional licences, qualifications and academic degrees (e.g. First-Class Architect, 一級建築士, 技術士, PMP, MBA, Ph.D.); never put these in title, even when they are printed closer to the name than the position. ' +
     'In addresses, tel = the landline printed with that office; do not repeat it in phones. Mobile number first in phones; do not include fax. tax = tax code if printed. website = web address if printed.';
-  // Ranh giới do người dùng đánh dấu: [1,2] [3] [4,5] nghĩa là ảnh 1-2 cùng thẻ, 3 thẻ riêng, 4-5 cùng thẻ
-  function groupsHint() {
-    var out = [], cur = [];
-    shots.forEach(function (sh, i) { if (sh.brk && cur.length) { out.push(cur); cur = []; } cur.push(i + 1); });
-    if (cur.length) out.push(cur);
-    return out.length > 1 ? out.map(function (g) { return '[' + g.join(',') + ']'; }).join(' ') : '';
-  }
   function prompt(n, hint) {
     if (n === 1) return 'This image is a business card. Read it and return ONLY JSON: ' + FIELDS + '. ' + RULES;
     return 'You get ' + n + ' photos of business cards, numbered 1 to ' + n + ' in the order given. Some photos may be the front and the back of the SAME card ' +
       '(usually taken one after the other; the back often has the same person or company in another language, or only a logo). Group the photos into cards. ' +
-      (hint ? 'The user marked card boundaries as: ' + hint + '. Photos inside one bracket belong to the same card; each bracket is a separate card unless the text clearly contradicts this. ' : '') +
+      (hint ? 'The card boundaries are already known: ' + hint + '. Photos inside one bracket belong to the same card and each bracket is a separate card. Follow this exactly. ' : '') +
       'Return ONLY JSON: {"cards":[{"photos":[1,2],"card":' + FIELDS + '}]}. Every photo number must appear in exactly one card; photos[0] is the front. ' + RULES;
   }
   function str(v) { return typeof v === 'string' ? v.trim() : ''; }
@@ -745,7 +832,7 @@
   // Đọc chữ một ảnh: kết quả lưu trong ảnh; có chữ Nhật thì mới cần Gemini
   function ocrShot(sh) {
     if (sh.ocrBusy) return sh.ocrBusy;
-    var f = flatOf(sh);
+    var f = flatOf(sh); quickRead(sh);
     // Mọi lượt đọc xếp hàng chung một worker, vì lượt 2 đổi chế độ quét trang
     sh.ocrBusy = ocrQ = ocrQ.catch(function () { }).then(function () { return ocrWorker(); }).then(function (w) {
       return w.recognize(f).then(function (r) {
@@ -760,7 +847,7 @@
       });
     }).then(function (t) {
       sh.text = t; sh.textFor = f; sh.ja = (t.match(CJK) || []).length >= 2; return t;
-    }).catch(function () { return null; }).then(function (t) { sh.ocrBusy = null; chips(); return t; });
+    }).catch(function () { return null; }).then(function (t) { sh.ocrBusy = null; chips(); regroup(); return t; });
     chips();
     return sh.ocrBusy;
   }
@@ -778,26 +865,16 @@
     if (hasText(sh)) return Promise.resolve();
     return ocrShot(sh).then(function () { return hasText(sh) || !sh.textFor ? null : ocrShot(sh); }); // ảnh vừa chỉnh góc/xoay trong lúc đọc thì đọc lại
   }
-  /* Chia ảnh thành thẻ: anh đã đánh dấu ✂ thì theo đúng dấu. Chưa đánh dấu thì mỗi ảnh một thẻ,
-   * trừ khi ảnh sau cùng email / số di động với ảnh trước, hoặc là mặt sau không có thông tin người. */
+  // Chia ảnh thành thẻ đúng như màn xem ảnh đang hiện; thẻ nào có chữ Nhật thì cần Gemini
   function plan() {
-    var user = shots.some(function (sh) { return sh.brk; }), groups = [];
-    if (user) groups = shotGroups();
-    else {
-      var last = null;
-      shots.forEach(function (sh, i) {
-        var p = hasText(sh) ? parseText(sh.text) : null, em = p ? p.emails.filter(Boolean) : [], ph = p ? p.phones.filter(Boolean).map(digits) : [];
-        var same = last && p && (em.some(function (e) { return last.em.indexOf(e) >= 0; }) || ph.some(function (d) { return last.ph.indexOf(d) >= 0; }) || (!em.length && !ph.length && !any(p.name).length));
-        if (same) { groups[groups.length - 1].push(i); last.em = last.em.concat(em); last.ph = last.ph.concat(ph); }
-        else { groups.push([i]); last = { em: em, ph: ph }; }
-      });
-    }
+    held = false; autoGroup();
+    var groups = shotGroups();
     var gem = [], hint = [];
     groups.forEach(function (g) {
       if (!g.some(function (i) { return !hasText(shots[i]) || shots[i].ja; })) return;
       hint.push('[' + g.map(function (i) { return gem.push(i); }).join(',') + ']');
     });
-    return { groups: groups, gem: gem, hint: user && hint.length > 1 ? hint.join(' ') : '' };
+    return { groups: groups, gem: gem, hint: gem.length > 1 ? hint.join(' ') : '' };
   }
   // Gọi Gemini một lần cho mỗi bộ ảnh; chạy ngầm khi đang xem ảnh, bấm "Tạo danh thiếp" thì dùng lại kết quả
   var gemC = null, gemT = 0, flatN = 0;
@@ -1283,6 +1360,6 @@
   SH.scan = {
     open: start,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(splitCert(JSON.parse(JSON.stringify(c))), null, true); } },
-    _test: { splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, groupsHint: groupsHint, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();

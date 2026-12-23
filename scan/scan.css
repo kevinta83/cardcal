@@ -181,3 +181,7 @@ textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;r
 /* Màn Chỉnh ảnh: thanh kéo nằm dưới ảnh (không đè lên tiêu đề như ô chỉnh nhanh trên ảnh) */
 .sc-bd>.sc-sl{position:static;background:#fff;color:#1A1212;border-radius:16px;padding:6px 14px;margin-top:12px}
 .sc-bd>.sc-sl label{grid-template-columns:120px 1fr;min-height:46px;font:500 14px Inter,system-ui,sans-serif}
+
+/* Ô thả để tách ảnh thành thẻ riêng, chỉ hiện lúc đang kéo */
+.sc-new{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);height:72px;z-index:6;border:2px dashed #C01D16;border-radius:16px;background:#FFF6F5;color:#C01D16;display:grid;place-items:center;font:700 15px Inter,system-ui,sans-serif}
+.sc-new.sc-drop{background:#C01D16;color:#fff}
