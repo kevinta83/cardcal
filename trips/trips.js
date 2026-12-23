@@ -6,7 +6,7 @@
   'use strict';
   var DEMO = location.hash.indexOf('trips/demo') >= 0;
   var KEY = DEMO ? 'sh.trips.demo' : 'sh.trips.v1';
-  var KC = { flight: '#1A6FD6', move: '#6B4FBB', hotel: '#0F8B7B', meet: '#DA251D', meal: '#E08A00', other: '#6E6464' };
+  var KC = { flight: '#1A6FD6', move: '#64748B', hotel: '#0E8F7E', meet: '#4650B4', meal: '#B87408', other: '#8D5A86' };
   var DAYC = ['#E8392B', '#1A6FD6', '#0F8B7B', '#C27A00', '#6B4FBB', '#D6336C'];
   var DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
   var KINDS0 = [{ k: 'flight', e: '✈️', n: 'Bay' }, { k: 'move', e: '🚗', n: 'Di chuyển' }, { k: 'hotel', e: '🏨', n: 'Khách sạn' },
@@ -20,7 +20,7 @@
     clip: '<svg viewBox="0 0 24 24"><path d="m21.4 11.6-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg>'
   };
   var S, R = { trip: null, mode: 'sch', near: false, selDay: null, open: {}, flt: { co: true, me: true }, stat: { scope: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1, sort: 'desc' } };
-  var view, saved = null, active = false, sheetEl = null, tagT = 0;
+  var view, saved = null, active = false, sheetEl = null;
 
   /* ---------- helpers ---------- */
   function $(s, r) { return (r || document).querySelector(s); }
@@ -201,7 +201,7 @@
   function looseEv(t) { return window.SalesHub.meet.loose(t).filter(function (e) { return (t.skipEv || []).indexOf(e.id) < 0; }); }
   function detailHTML(t) {
     var head = '<div class="tr-hd"><button class="tr-back" data-a="back" aria-label="Về List công tác"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' +
-      '<button class="tr-nm" data-a="edittrip" aria-label="Sửa tên và ngày"><b>' + esc(t.name) + '</b><span>' + dm(t.start) + ' – ' + dm(t.end) + '</span></button></div>';
+      '<button class="tr-nm" data-a="edittrip" aria-label="Sửa tên và ngày"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button></div>';
     return head + (R.mode === 'sch' ? schHTML(t) : expHTML(t));
   }
 
@@ -209,37 +209,50 @@
   function nextItem(its, now) { for (var i = 0; i < its.length; i++) if (!isDone(its[i], now)) return its[i]; return null; }
   // Bề rộng thật của khung nội dung (dọc hay ngang đều đúng)
   function boxW() { var cs = getComputedStyle(view); return Math.max(280, view.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 28); }
+  // Số ngày hiện cùng lúc khi phóng to
+  function nearN(n) { return Math.min(n, boxW() > 520 ? 3 : 2); }
   function tlHTML(t, its, live) {
-    var ds = days(t), n = ds.length, near = R.near, now = new Date();
-    var W = boxW(), cw = near ? W / (W > 520 ? 3 : 2) : W / n, tot = cw * n;
-    var tw = near ? Math.min(120, cw * .62) : Math.max(54, Math.min(96, cw * .94));
-    var rt = live && S.rt, nx = live ? nextItem(its, now) : (its[0] || null);
-    var lanes = [], tags = '', bars = '', stems = '';
+    var ds = days(t), n = ds.length, near = R.near, now = new Date(), W = boxW();
+    var cw = near ? W / nearN(n) : Math.max(44, W / n), tot = cw * n, top0 = 28, LH = 35, TH = 31;
+    // Cột đủ rộng thì tag nằm gọn trong ngày của nó, nên cuộn theo ngày không bao giờ cắt tag
+    var fit = cw >= 80, tw = fit ? Math.min(cw - 8, 172) : 84;
+    var rt = live && S.rt, nx = live ? nextItem(its, now) : null, up = [], dn = [], list = [];
+    function free(side, l, left) { return !(side[l] || []).some(function (z) { return left < z + tw + 4 && z < left + tw + 4; }); }
     its.forEach(function (it) {
       var di = diff(t.start, it.date); if (di < 0 || di >= n) return;
-      var x = di * cw + frac(it.start) * cw, c = KC[it.kind] || KC.other, done = rt && isDone(it, now), hi = nx && nx.id === it.id;
-      var left = Math.max(0, Math.min(tot - tw, x - tw / 2)), ln = 0;
-      while (lanes[ln] !== undefined && lanes[ln] + 4 > left) ln++;
-      lanes[ln] = left + tw;
-      var bw = Math.max(8, (frac(it.end || it.start) - frac(it.start)) * cw), top = 56 + ln * 40;
-      var col = done ? '#B8B0B0' : c;
-      bars += '<div class="bar" style="left:' + x + 'px;top:30px;width:' + bw + 'px;background:' + col + '"></div>';
-      stems += '<div style="position:absolute;left:' + x + 'px;top:46px;width:1.5px;height:' + (top - 46) + 'px;background:' + col + ';opacity:.5"></div>';
-      var st = done ? 'background:#F1EDED;border-color:#D7D0D0;color:#A09898' : hi ? 'background:' + c + ';border-color:' + c : 'background:' + c + '1F;border-color:' + c + ';color:' + c;
-      tags += '<div class="tag two ' + (hi && !done ? 'hi' : '') + '" data-a="it" data-id="' + it.id + '" style="left:' + left + 'px;top:' + top + 'px;width:' + tw + 'px;height:34px;' + st + '"><b>' + esc(it.title) + '</b><span>' + esc(it.start || '') + '</span></div>' +
-        (done ? '<div class="chk" style="left:' + (left + tw - 9) + 'px;top:' + (top - 6) + 'px">✓</div>' : '');
+      var x = di * cw + 6 + frac(it.start) * (cw - 12), lo = fit ? di * cw + 4 : 2, hi = fit ? (di + 1) * cw - tw - 4 : tot - tw - 2;
+      var left = Math.max(lo, Math.min(hi, x - tw / 2)), l = 0, side;
+      for (; ; l++) { if (free(up, l, left)) { side = up; break; } if (free(dn, l, left)) { side = dn; break; } }
+      (side[l] = side[l] || []).push(left);
+      list.push({ it: it, x: x, left: left, l: l, up: side === up, w: Math.max(9, (frac(it.end || it.start) - frac(it.start)) * (cw - 12)) });
     });
-    var H = 56 + Math.max(1, lanes.length) * 40 + 8, cols = '', lbl = '';
+    var ax = top0 + 8 + Math.max(1, up.length) * LH + 9, H = ax + 13 + Math.max(up.length ? 1 : 0, dn.length) * LH + (rt ? 18 : 6);
+    var tags = '', bars = '', stems = '', cols = '', lbl = '';
+    list.forEach(function (o) {
+      var it = o.it, done = rt && isDone(it, now), hi = nx && nx.id === it.id && !done, c = done ? '#A9A6AE' : KC[it.kind] || KC.other;
+      var top = o.up ? ax - 13 - (o.l + 1) * LH + (LH - TH) : ax + 13 + o.l * LH;
+      bars += '<div class="bar" style="left:' + o.x + 'px;top:' + (ax - 5) + 'px;width:' + o.w + 'px;background:' + c + '"></div>';
+      stems += '<div class="stm" style="left:' + (o.x + 4) + 'px;top:' + (o.up ? top + TH : ax) + 'px;height:' + (o.up ? ax - top - TH : top - ax) + 'px;background:' + c + '"></div>';
+      tags += '<div class="tag' + (hi ? ' hi' : '') + (done ? ' dn' : '') + '" data-a="tag" data-id="' + it.id + '" style="--c:' + c + ';left:' + o.left + 'px;top:' + top + 'px;width:' + tw + 'px;height:' + TH + 'px"><b><i>' + esc(it.title) + '</i></b>' + (it.start || done ? '<span>' + esc(it.start || '') + (near && it.end ? ' – ' + esc(it.end) : '') + (done ? ' ✓' : '') + '</span>' : '') + '</div>';
+    });
     ds.forEach(function (d, i) {
-      cols += '<div class="col" style="left:' + i * cw + 'px;width:' + cw + 'px;height:' + H + 'px;background:' + (i % 2 ? '#fff' : '#FAF5F5') + ';border-left:1.5px solid #E6DCDC"></div>';
-      lbl += '<div class="dl ' + (d === today() ? 'today' : '') + '" style="left:' + i * cw + 'px;width:' + cw + 'px;top:7px">' + dl(d) + '</div>';
+      cols += '<div class="col' + (i % 2 ? ' z' : '') + '" style="left:' + i * cw + 'px;width:' + cw + 'px;height:' + H + 'px"></div>';
+      lbl += '<div class="dl' + (d === today() ? ' today' : '') + '" style="left:' + i * cw + 'px;width:' + cw + 'px">' + (cw < 50 ? dm(d) : dl(d)) + '</div>';
     });
     var nowX = '', di = diff(t.start, today());
-    if (rt && di >= 0 && di < n) { var nx2 = di * cw + frac(pad(now.getHours()) + ':' + pad(now.getMinutes())) * cw; nowX = '<div class="now" style="left:' + nx2 + 'px;top:21px;height:' + (H - 21) + 'px"><b>Bây giờ</b></div>'; }
+    if (rt && di >= 0 && di < n) { var nx2 = di * cw + 6 + frac(pad(now.getHours()) + ':' + pad(now.getMinutes())) * (cw - 12); nowX = '<div class="now' + (nx2 > tot - 50 ? ' r' : '') + '" style="left:' + nx2 + 'px;top:' + top0 + 'px;height:' + (H - top0) + 'px"><b>Bây giờ</b></div>'; }
     var mini = '';
-    if (near && n > 2) mini = '<div class="tl-mini" id="trMini">' + ds.map(function (d) { return '<i>' + dm(d) + '</i>'; }).join('') + '<div class="win"></div></div>';
-    return '<div class="tl ' + (rt ? 'glow' : '') + '" id="trTl" data-cw="' + cw + '" data-tot="' + tot + '" data-w="' + W + '"><div class="tl-sc"><div class="tl-in" style="width:' + tot + 'px;height:' + H + 'px">' +
-      cols + lbl + '<div class="axis" style="top:34px"></div>' + bars + stems + tags + nowX + '</div></div>' + mini + '</div>';
+    if (near && n > nearN(n)) mini = '<div class="tl-mini" id="trMini">' + ds.map(function (d) { return '<i>' + dm(d) + '</i>'; }).join('') + '<div class="win"></div></div>';
+    return '<div class="tl' + (rt ? ' glow' : '') + (near ? ' near' : '') + '" id="trTl" data-cw="' + cw + '" data-tot="' + tot + '" data-w="' + W + '"><div class="tl-sc"><div class="tl-in" style="width:' + tot + 'px;height:' + H + 'px">' +
+      cols + lbl + '<div class="axis" style="top:' + (ax - 1.5) + 'px"></div>' + stems + bars + nowX + tags + '</div></div>' + mini + '</div>';
+  }
+  // Tag dài hơn ô: chạm để chữ chạy ngang đến hết rồi trở về
+  function runTag(tag) {
+    var b = $('b', tag), i = $('i', tag), over = i.offsetWidth - b.clientWidth + 8;
+    if (over <= 8 || !i.animate || tag.classList.contains('run')) return;
+    tag.classList.add('run'); var ms = over * 15, all = ms + 1500;
+    i.animate([{ transform: 'none', offset: 0 }, { transform: 'none', offset: 250 / all }, { transform: 'translateX(' + -over + 'px)', offset: (250 + ms) / all }, { transform: 'translateX(' + -over + 'px)', offset: (1150 + ms) / all }, { transform: 'none', offset: 1 }], { duration: all })
+      .onfinish = function () { tag.classList.remove('run'); };
   }
   function schHTML(t) {
     var its = allOf(t.id), M = window.SalesHub.meet, live = liveNow(t), now = new Date(), rt = live && S.rt, out = '';
@@ -249,9 +262,13 @@
     if (!its.length) out += '<div class="tr-new"><button data-a="addphoto"><i>📷</i><b>Từ ảnh</b></button><button data-a="addit"><i>✍️</i><b>Nhập tay</b></button></div>';
     var nx = live ? nextItem(its, now) : null;
     if (nx) out += '<div class="nxt"><div class="h">SẮP TỚI<em>' + dm(nx.date) + ' · ' + esc(nx.start || '') + '</em></div><b>' + esc(nx.title) + '</b><span>' + esc(kindOf(nx.kind).e + ' ' + (nx.loc || kindOf(nx.kind).n)) + '</span></div>';
+    return out + '<div id="trList">' + schList(t, its, rt, now) + '</div>';
+  }
+  function schList(t, its, rt, now) {
+    var M = window.SalesHub.meet, out = '', only = R.near && days(t).length > nearN(days(t).length) ? days(t).slice(R.first || 0, (R.first || 0) + nearN(days(t).length)) : null;
     var by = {}; its.forEach(function (i) { (by[i.date] = by[i.date] || []).push(i); });
     var xb = {}; expsOf(t.id).forEach(function (e) { (xb[e.date] = xb[e.date] || []).push(e); });
-    days(t).concat(Object.keys(by), Object.keys(xb)).filter(function (d, i, l) { return l.indexOf(d) === i; }).sort().forEach(function (d) {
+    days(t).concat(Object.keys(by), Object.keys(xb)).filter(function (d, i, l) { return l.indexOf(d) === i && (!only || only.indexOf(d) >= 0); }).sort().forEach(function (d) {
       var a = by[d] || [], xs = xb[d] || []; if (!its.length && !xs.length) return;
       out += '<div class="tr-dh add">' + dl(d) + '<span>' + (xs.length ? xs.length + ' khoản · ' + esc(sumStr(xs)) : '') + '</span><button class="tr-plus" data-a="addit" data-d="' + d + '" aria-label="Thêm lịch trình ngày ' + dm(d) + '">＋</button></div>';
       if (a.length || xs.length) out += '<div class="tr-card">' + a.map(function (i) {
@@ -316,13 +333,20 @@
     var tl = $('#trTl');
     if (tl) {
       var sc = $('.tl-sc', tl), cw = +tl.dataset.cw, W = +tl.dataset.w, tot = +tl.dataset.tot, mini = $('#trMini');
-      if (R.near) { var di = Math.max(0, diff(t.start, today())); sc.scrollLeft = R.scroll != null ? R.scroll : Math.min(di * cw, Math.max(0, tot - W)); }
-      var upd = function () { R.scroll = sc.scrollLeft; if (mini) { var w = $('.win', mini); w.style.left = (sc.scrollLeft / tot * 100) + '%'; w.style.width = Math.min(100, W / tot * 100) + '%'; } };
+      if (R.near) sc.scrollLeft = (R.first || 0) * cw;
+      var upd = function () {
+        var f = Math.round(sc.scrollLeft / cw);
+        if (R.near && f !== (R.first || 0)) { R.first = f; $('#trList').innerHTML = schList(t, allOf(t.id), liveNow(t) && S.rt, new Date()); }
+        if (mini) { var w = $('.win', mini); w.style.left = (sc.scrollLeft / tot * 100) + '%'; w.style.width = Math.min(100, W / tot * 100) + '%'; } };
       sc.addEventListener('scroll', upd); upd();
+      tl.querySelectorAll('.tag').forEach(function (g) { if ($('i', g).offsetWidth > $('b', g).clientWidth - 2) g.classList.add('of'); });
       var last = 0;
-      var flip = function () { clearTimeout(tagT); R.near = !R.near; R.scroll = null; render(); };
-      sc.addEventListener('dblclick', flip);
-      sc.addEventListener('touchend', function (e) { var n = Date.now(); if (n - last < 320) { e.preventDefault(); flip(); last = 0; } else last = n; });
+      var flip = function (px) { // phóng to đúng ngày vừa chạm
+        var n = days(t).length, d = Math.floor((px - sc.getBoundingClientRect().left + sc.scrollLeft) / cw);
+        R.near = !R.near; R.first = R.near ? Math.max(0, Math.min(n - nearN(n), d)) : 0; render();
+      };
+      sc.addEventListener('dblclick', function (e) { flip(e.clientX); });
+      sc.addEventListener('touchend', function (e) { var n = Date.now(); if (n - last < 320) { e.preventDefault(); flip(e.changedTouches[0].clientX); last = 0; } else last = n; });
     }
   }
 
@@ -331,12 +355,12 @@
     var rt = e.target.closest('[data-rt]');
     if (rt) { e.stopPropagation(); S.rt = !S.rt; save(); render(); return; }
     var el = e.target.closest('[data-a]'); if (!el) return;
-    if (el.dataset.a === 'it' && el.closest('.tl')) { clearTimeout(tagT); tagT = setTimeout(function () { onClick({ target: el.closest('.tag').querySelector('b') || el, _go: 1 }); }, 300); if (!e._go) return; }
     var a = el.dataset.a, t = R.trip && trip(R.trip);
-    if (a === 'back') { R.trip = null; render(); }
+    if (a === 'tag') runTag(el);
+    else if (a === 'back') { R.trip = null; render(); }
     else if (a === 'deltrip') delTrip(trip(el.dataset.id));
     else if (a === 'newtrip') tripSheet();
-    else if (a === 'opentrip') { R.trip = el.dataset.id; R.mode = 'sch'; R.near = false; R.scroll = null; R.selDay = null; render(); }
+    else if (a === 'opentrip') { R.trip = el.dataset.id; R.mode = 'sch'; R.near = false; R.first = 0; R.selDay = null; render(); }
     else if (a === 'edittrip') tripSheet(t);
     else if (a === 'addit') itemSheet(t, null, 'man', null, el.dataset.d);
     else if (a === 'addphoto') { if (t.aiPending) itemSheet(t, null, 'ai'); else pickPhotoFor(t); }
@@ -375,7 +399,7 @@
       var nt = { id: uid(), name: n || 'Chuyến công tác mới', start: a, end: b, autoName: !n && fromAI };
       if (fromAI) { nt.autoDate = a === d0 && b === d1; closeSheet(); R.mode = 'sch'; pickPhotoFor(nt); return; } // chưa tạo chuyến, chờ xác nhận các mục
       S.trips.push(nt); save(); closeSheet();
-      R.trip = nt.id; R.mode = 'sch'; R.near = false; render();
+      R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render();
       itemSheet(nt, null);
     }
     if (t) $('#tsv', s).onclick = function () { create(); };
@@ -406,7 +430,7 @@
   function itemSheet(t, it, startTab, startFile, day) {
     var tab = startTab || 'man', pendingFile = startFile || null, ed = !!it, X = null, old = { followUp: (it && it.followUp) || '' };
     var e = it ? JSON.parse(JSON.stringify(it)) : { id: null, tripId: t.id, kind: kinds()[0].k, title: '', date: clampDate(day || R.selDay || today(), t), start: '09:00', end: '10:00', loc: '', gcal: false };
-    function sync(s) { var g = function (id) { var x = $(id, s); return x ? x.value : null; }; if ($('#it_t', s)) { e.title = g('#it_t'); e.date = g('#it_d'); e.start = g('#it_s'); e.end = g('#it_e'); e.loc = g('#it_l'); if (X) X.write(e); } }
+    function sync(s) { var g = function (id) { var x = $(id, s); return x ? x.value : null; }; if ($('#it_t', s)) { e.title = g('#it_t'); e.date = g('#it_d'); e.start = g('#it_s'); e.end = g('#it_e'); e.loc = g('#it_l'); if (X) { X.write(e); e.gcal = X.gcal(); } } }
     function draw() {
       var s = sheet('<h2>' + (ed ? 'Sửa lịch trình' : 'Thêm lịch trình') + '</h2>' +
         (ed ? '' : '<div class="tr-seg"><button data-tab="ai" class="' + (tab === 'ai' ? 'on' : '') + '">Từ ảnh (AI)</button><button data-tab="man" class="' + (tab === 'man' ? 'on' : '') + '">Thủ công</button></div>') +
@@ -416,13 +440,11 @@
           '<div class="tr-f tr-3"><div><label>Ngày</label><input class="tr-in" type="date" id="it_d" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></div><div><label>Bắt đầu</label><input class="tr-in" type="time" id="it_s" value="' + esc(e.start) + '"></div><div><label>Kết thúc</label><input class="tr-in" type="time" id="it_e" value="' + esc(e.end) + '"></div></div>' +
           '<div class="tr-f"><label>Địa điểm</label><div style="display:flex;gap:8px"><input class="tr-in" id="it_l" value="' + esc(e.loc) + '" placeholder="Địa chỉ hoặc tên nơi"><button class="tr-btn ghost" id="it_m" style="height:44px;padding:0 12px">🗺️</button></div></div>' +
           '<div class="tr-f" id="it_x"></div>' +
-          '<div class="tr-tg"><span>🗓️</span><div>Thêm vào Google Calendar<small>Đẩy lịch hẹn này lên lịch Google</small></div><button class="sw ' + (e.gcal ? 'on' : '') + '" id="it_g" role="switch"></button></div>' +
           '<div class="tr-save"><button class="tr-btn" id="it_sv">Lưu</button></div>' + (ed ? '<button class="tr-del" id="it_dl">Xoá mục này</button>' : '')));
       s.addEventListener('click', function (ev) {
         var b = ev.target.closest('button'); if (!b) return;
         if (b.dataset.tab) { sync(s); tab = b.dataset.tab; draw(); }
         else if (b.dataset.k) { sync(s); e.kind = b.dataset.k; draw(); }
-        else if (b.id === 'it_g') { sync(s); e.gcal = !e.gcal; draw(); }
       });
       if (tab === 'ai') {
         $('#aip', s).onclick = function () {
@@ -461,13 +483,13 @@
         var rb = $('#air', s); if (rb) rb.onclick = function () { fget('aipend:' + t.id).then(function (f) { if (!f) { t.aiPending = false; save(); toast('Không còn ảnh đã giữ, hãy chọn lại ảnh'); draw(); return; } askAI(f); }); };
         return;
       }
-      X = window.SalesHub.meet.extra($('#it_x', s), e);
+      X = window.SalesHub.meet.extra($('#it_x', s), e, { gcal: !!e.gcal });
       var m = $('#it_m', s); m.onclick = function () { var q = $('#it_l', s).value.trim(); if (q) window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), '_blank'); };
       $('#it_sv', s).onclick = function () {
         sync(s); if (!e.title.trim()) { toast('Nhập nội dung'); return; }
         if (!e.date) { toast('Chọn ngày'); return; }
         if (ed) { Object.assign(it, e); } else { e.id = uid(); commitTrip(t); S.items.push(e); }
-        save(); closeSheet(); R.scroll = null; render();
+        save(); closeSheet(); render();
         window.SalesHub.meet.followSync(ed ? it : e, old);
         if (e.gcal) {
           var g = window.SalesHub && window.SalesHub.gcal;
@@ -650,7 +672,7 @@
           if (!ok(e.date) || !(+e.amount > 0)) return;
           S.exps.push({ id: uid(), tripId: nt.id, date: e.date, amount: +e.amount, cur: ['VND', 'JPY', 'USD'].indexOf(e.cur) >= 0 ? e.cur : 'VND', payer: e.payer === 'me' ? 'me' : 'co', cat: str(e.cat, 20) || 'other', note: str(e.note, 300), att: [], ts: Date.now() + k });
         });
-        save(); R.trip = nt.id; R.mode = 'sch'; R.near = false; render(); toast('Đã nhận ' + n + ' mục lịch trình');
+        save(); R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render(); toast('Đã nhận ' + n + ' mục lịch trình');
       };
       r.readAsText(f);
     };
@@ -729,11 +751,11 @@
     view = $('#view'); if (!view) return;
     active = true; saved = view.innerHTML; document.body.classList.add('view-trips');
     if (!$('#trFilter')) { var fb = document.createElement('button'); fb.className = 'b'; fb.id = 'trFilter'; fb.setAttribute('aria-label', 'Lọc thời gian'); fb.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M9 15h6M12 13v4"/></svg>'; fb.onclick = openPicker; var first = $('.hero .top .b'); if (first) first.parentNode.insertBefore(fb, first); else $('.hero .top').appendChild(fb); }
-    if (!R.rot) { R.rot = true; document.addEventListener('sh:rotate', function () { if (active) { R.scroll = null; render(); } }); }
+    if (!R.rot) { R.rot = true; document.addEventListener('sh:rotate', function () { if (active) { render(); } }); }
     if (!$('#trMode')) { var m = document.createElement('div'); m.className = 'tr-mode'; m.id = 'trMode'; $('.hero .in').appendChild(m); m.addEventListener('click', onMode); }
     render();
   }
-  function goTrip(id) { if (!active) { var b = $('#tabs .tab[data-view=trips]'); if (b) b.click(); } R.trip = id; R.mode = 'sch'; R.near = false; R.scroll = null; render(); window.scrollTo(0, 0); }
+  function goTrip(id) { if (!active) { var b = $('#tabs .tab[data-view=trips]'); if (b) b.click(); } R.trip = id; R.mode = 'sch'; R.near = false; R.first = 0; render(); window.scrollTo(0, 0); }
   function onMode(e) {
     if (e.target.closest('[data-rt]')) { e.stopPropagation(); S.rt = !S.rt; save(); render(); return; }
     var b = e.target.closest('[data-m]'); if (b) { R.mode = b.dataset.m; render(); }

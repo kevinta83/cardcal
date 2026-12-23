@@ -100,29 +100,56 @@
     draw();
   }
 
+  function svg(p) { return '<svg viewBox="0 0 24 24">' + p + '</svg>'; }
+  var IC = {
+    ct: svg('<circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 12-4.9M18 14v6M15 17h6"/>'),
+    mom: svg('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'),
+    fu: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/>'),
+    paste: svg('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0v2H9zM12 10v7M9 14l3 3 3-3"/>')
+  };
+  // Cửa sổ nhập MOM: chữ gõ tới đâu giữ tới đó, đóng cửa sổ không mất
+  function momSheet(v, cb) {
+    var s = SH.sheet('<div class="mt-mh"><h2>MOM</h2><button type="button" class="mt-pst" data-paste aria-label="' + T('Dán', 'Paste', '貼り付け') + '">' + IC.paste + '</button></div><textarea class="mt-in" rows="9" aria-label="MOM">' + esc(v) + '</textarea><button type="button" class="btnp mt-save" data-ok>' + T('Xong', 'Done', '完了') + '</button>');
+    var m = s.querySelector('textarea');
+    m.oninput = function () { cb(m.value); };
+    s.querySelector('[data-ok]').onclick = function () { s.close(); };
+    s.querySelector('[data-paste]').onclick = function () {
+      (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject()).then(function (t) { if (t) { m.value = m.value.trim() ? m.value + '\n\n' + t : t; cb(m.value); } })
+        .catch(function () { m.focus(); SH.toast(T('Chưa dán được, giữ vào ô MOM rồi chọn Dán', 'Could not paste. Hold the box and choose Paste', '貼り付けできません。入力欄を長押しして貼り付けてください')); });
+    };
+  }
+
   /* Khối khách + ghi chú + MOM + follow-up, dùng cho cả sự kiện của Lịch và mục lịch trình của chuyến */
   function extra(el, e, opt) {
     opt = opt || {};
     var ids = (e.contactIds || []).slice();
+    var mom = e.mom || '', g = !!opt.gcal;
     el.innerHTML = '<div class="mt-chips"></div><div class="mt-slot"></div>' +
-      '<label class="mt-lb">Ghi chú riêng<textarea class="mt-in mt-grow" data-f="note" rows="1">' + esc(e.note || '') + '</textarea></label>' +
-      '<div class="mt-lb mt-hd2"><span>MOM</span><button type="button" class="mt-sm" data-paste>📋 Dán</button></div><textarea class="mt-in mt-grow" data-f="mom" rows="2" aria-label="MOM">' + esc(e.mom || '') + '</textarea>' +
-      '<label class="mt-fu"><span>🔔 Follow-up</span><input class="mt-in" type="date" data-f="followUp" value="' + esc(e.followUp || '') + '"></label>';
-    var chips = el.querySelector('.mt-chips');
+      '<label class="mt-lb">' + T('Ghi chú riêng', 'Private note', '自分用メモ') + '<textarea class="mt-in mt-grow mt-note" data-f="note" rows="1">' + esc(e.note || '') + '</textarea></label>' +
+      '<div class="mt-acts"><button type="button" data-x="ct">' + IC.ct + '<span>' + T('Gắn contact', 'Add contact', '連絡先を追加') + '</span></button><button type="button" data-x="mom">' + IC.mom + '<span></span></button>' +
+      '<div class="mt-act" data-x="fu">' + IC.fu + '<span></span><input type="date" data-f="followUp" aria-label="' + T('Hẹn liên hệ lại', 'Follow-up date', '次回連絡日') + '" value="' + esc(e.followUp || '') + '"><button type="button" class="rm" aria-label="' + T('Xoá ngày hẹn', 'Clear date', '日付を消す') + '">✕</button></div>' +
+      '<button type="button" data-x="g" role="switch"' + (opt.gcalLock ? ' disabled' : '') + '><span>Google Calendar</span><i class="mt-ms"></i></button></div>';
+    var chips = el.querySelector('.mt-chips'), fuI = el.querySelector('[data-f=followUp]');
+    function act(k) { return el.querySelector('[data-x=' + k + ']'); }
+    function drawActs() {
+      act('mom').classList.toggle('on', !!mom.trim()); act('mom').querySelector('span').textContent = mom.trim() ? T('MOM đã có', 'MOM added', '議事録あり') : T('Chèn MOM', 'Add MOM', '議事録を追加');
+      act('fu').classList.toggle('on', !!fuI.value); act('fu').querySelector('span').textContent = fuI.value ? T('Hẹn ', 'Follow up ', '次回 ') + dm(fuI.value) : T('Hẹn liên hệ lại', 'Follow up', '次回連絡日');
+      act('g').classList.toggle('on', g); act('g').setAttribute('aria-checked', g);
+    }
     function drawChips() {
-      chips.innerHTML = ids.map(function (i) { var c = SH.contactStore.byId(i); return c ? chip(c, true) : ''; }).join('') + '<button type="button" class="mt-chip add">＋ Khách</button>';
+      chips.innerHTML = ids.map(function (i) { var c = SH.contactStore.byId(i); return c ? chip(c, true) : ''; }).join(''); chips.hidden = !chips.innerHTML;
     }
     chips.onclick = function (ev) {
       ev.preventDefault();
       var r = ev.target.closest('[data-rmc]');
       if (r) { ids = ids.filter(function (i) { return i !== r.dataset.rmc; }); drawChips(); }
-      else if (ev.target.closest('.add')) pickContacts(ids, function (l) { ids = l; drawChips(); });
     };
-    el.querySelector('[data-paste]').onclick = function () {
-      var m = el.querySelector('[data-f=mom]');
-      (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject()).then(function (t) { if (t) m.value = m.value.trim() ? m.value + '\n\n' + t : t; })
-        .catch(function () { m.focus(); SH.toast('Chưa dán được, giữ vào ô MOM rồi chọn Dán'); });
-    };
+    act('ct').onclick = function () { pickContacts(ids, function (l) { ids = l; drawChips(); }); };
+    act('mom').onclick = function () { momSheet(mom, function (v) { mom = v; drawActs(); }); };
+    act('g').onclick = function () { g = !g; drawActs(); };
+    fuI.onchange = drawActs; fuI.onclick = function () { try { fuI.showPicker(); } catch (er) { } };
+    act('fu').querySelector('.rm').onclick = function () { fuI.value = ''; drawActs(); };
+    drawActs();
     drawChips();
     function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
     function fit() { el.querySelectorAll('textarea.mt-grow').forEach(grow); }
@@ -130,11 +157,12 @@
     requestAnimationFrame(fit); setTimeout(fit, 300);
     return {
       slot: el.querySelector('.mt-slot'),
+      gcal: function () { return g; },
       write: function (o) {
-        var g = function (k) { return el.querySelector('[data-f=' + k + ']').value; };
+        var val = function (k) { return el.querySelector('[data-f=' + k + ']').value; };
         o.contactIds = ids.slice(); o.firstIds = (o.firstIds || []).filter(function (i) { return ids.indexOf(i) >= 0; });
-        o.note = g('note').trim(); o.mom = g('mom').trim();
-        var f = g('followUp'); if (f !== (o.followUp || '')) o.followDone = false;
+        o.note = val('note').trim(); o.mom = mom.trim();
+        var f = val('followUp'); if (f !== (o.followUp || '')) o.followDone = false;
         o.followUp = f;
       }
     };
@@ -145,10 +173,9 @@
     var tripId = trip(e.tripId) ? e.tripId : '';
     el.innerHTML = '<input class="mt-in" data-e="title" placeholder="Tên sự kiện" value="' + esc(e.title || '') + '">' +
       '<div class="mt-when"><input class="mt-in" type="date" data-e="date" aria-label="Ngày" value="' + esc(e.date) + '"><input class="mt-in" type="time" data-e="start" aria-label="Bắt đầu" value="' + esc(e.start == null ? '09:00' : e.start) + '"><input class="mt-in" type="time" data-e="end" aria-label="Kết thúc" value="' + esc(e.end == null ? '10:00' : e.end) + '"></div>' +
-      '<input class="mt-in" data-e="loc" placeholder="Địa điểm" value="' + esc(e.loc || '') + '"><div class="mt-ex"></div>' +
-      '<label class="mt-g"><input type="checkbox" data-e="g"' + (e.gcalId ? ' checked disabled' : '') + '> Google Calendar</label>';
+      '<input class="mt-in" data-e="loc" placeholder="Địa điểm" value="' + esc(e.loc || '') + '"><div class="mt-ex"></div>';
     var q = function (k) { return el.querySelector('[data-e=' + k + ']'); };
-    var x = extra(el.querySelector('.mt-ex'), e);
+    var x = extra(el.querySelector('.mt-ex'), e, { gcal: !!e.gcalId, gcalLock: !!e.gcalId });
     function drawTrip() {
       var d = q('date').value, l = tripId ? [trip(tripId)] : trips().filter(function (t) { return d && d >= t.start && d <= t.end; });
       x.slot.innerHTML = l.map(function (t) {
@@ -168,7 +195,7 @@
         x.write(e);
         if (!e.id) { e.id = uid(); cal().events.push(e); }
         changed();
-        var toG = q('g').checked;
+        var toG = x.gcal();
         (toG ? SH.gcal.upsertEvent(e).then(function (id) { e.gcalId = id; changed(); SH.toast('Đã lưu vào Google Calendar'); })
           .catch(function (er) { SH.toast('Chưa thêm được vào Google Calendar: ' + er.message); }) : Promise.resolve()).then(function () { followSync(e, old); });
         return true;
