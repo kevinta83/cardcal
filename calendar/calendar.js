@@ -702,7 +702,7 @@
     var ft = document.getElementById('formTrip');
     if (ft && !document.getElementById('tripManual')) {
       var bx = document.createElement('div'); bx.className = 'trip-btns';
-      bx.innerHTML = '<button class="save" id="tripManual">Tạo chuyến thủ công</button><button class="save ghost" id="tripAI">📷 Tạo chuyến từ ảnh (AI)</button>';
+      bx.innerHTML = '<button class="save" id="tripAI">📷 Tạo chuyến từ ảnh</button><button class="save ghost" id="tripManual">Tạo chuyến thủ công</button>';
       ft.appendChild(bx);
       document.getElementById('tripManual').onclick = function () { saveForm(); };
       document.getElementById('tripAI').onclick = function () {
