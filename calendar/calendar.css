@@ -184,7 +184,7 @@
 #calRoot .d.o{opacity:1;background:var(--outbg,#DDD7D7)}
 #calRoot .d.o>*{opacity:.5}
 #calRoot .d.o .tiers{opacity:.45;inset:0;border-radius:0}
-#calRoot .rb.o{opacity:.5}
+#calRoot .rb.o{filter:grayscale(.55) opacity(1)}
 /* lịch năm */
 #calRoot .mpill{padding:0 13px;min-width:0}
 #calRoot .fbar{gap:6px}
