@@ -161,6 +161,48 @@
       { transformOrigin: '0 0', transform: 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px) scale(' + a.width / b.width + ',' + a.height / b.height + ')', opacity: .3 },
       { transformOrigin: '0 0', transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }
+  // Chuyển tháng: cuộn góc giấy. Tháng sau = trang cũ cuốn đi; tháng trước = trang trước lật trở lại.
+  var curlStop = null;
+  function pageCurl(gEl, oldHtml, dir) {
+    if (curlStop) curlStop();
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var W = gEl.offsetWidth, H = gEl.offsetHeight; if (!W || !H) return;
+    function layer(cls, inner) { var e = document.createElement('div'); e.className = cls; if (inner) e.innerHTML = inner; return e; }
+    var box = layer('curl');
+    box.style.cssText = 'left:' + gEl.offsetLeft + 'px;top:' + gEl.offsetTop + 'px;width:' + W + 'px;height:' + H + 'px';
+    if (dir < 0) box.appendChild(layer('curl-pg', oldHtml));
+    var sheetHtml = dir > 0 ? oldHtml : gEl.innerHTML;
+    var shade = layer('curl-pg'), sheet = layer('curl-pg', sheetHtml), lift = layer('curl-lift'), flap = layer('curl-pg'), ghost = layer('curl-ghost', sheetHtml);
+    flap.appendChild(ghost); lift.appendChild(flap);
+    box.appendChild(shade); box.appendChild(sheet); box.appendChild(lift);
+    gEl.parentNode.appendChild(box);
+    function poly(q) { return 'polygon(' + q.map(function (v) { return v[0].toFixed(1) + 'px ' + v[1].toFixed(1) + 'px'; }).join(',') + ')'; }
+    function clip(e, q) { var c = poly(q); e.style.webkitClipPath = c; e.style.clipPath = c; }
+    function frame(p) {
+      // nếp gấp chạy từ (xt,0) tới (xb,H), góc dưới bên phải bong ra trước
+      var xb = W - p * (W + W * .62), xt = xb + W * .56 * (1 - p), dx = xb - xt, L = Math.hypot(dx, H), nx = H / L, ny = -dx / L;
+      function ref(x, y) { var d = (x - xt) * nx + y * ny; return [x - 2 * d * nx, y - 2 * d * ny]; }
+      clip(sheet, [[-W, 0], [xt, 0], [xb, H], [-W, H]]);
+      clip(shade, [[xt, 0], [2 * W, 0], [2 * W, H], [xb, H]]);
+      clip(flap, [[xt, 0], ref(W, 0), ref(W, H), [xb, H]]);
+      var ang = Math.atan2(nx, -ny), len = Math.abs(W * Math.sin(ang)) + Math.abs(H * Math.cos(ang));
+      var s0 = (xt - W / 2) * nx + (-H / 2) * ny + len / 2, sw = 14 + 36 * Math.sin(Math.PI * p);
+      shade.style.background = 'linear-gradient(' + ang + 'rad,transparent ' + s0 + 'px,rgba(40,10,10,.34) ' + s0 + 'px,rgba(40,10,10,0) ' + (s0 + sw) + 'px)';
+      var fw = Math.max(1, ((W - xt) + (W - xb)) / 2 * nx), back = ang + Math.PI, b0 = len - s0;
+      flap.style.background = 'linear-gradient(' + back + 'rad,#d8cfcc ' + b0 + 'px,#fff ' + (b0 + fw * .12) + 'px,#f4efed ' + (b0 + fw * .55) + 'px,#e2dad7 ' + (b0 + fw) + 'px)';
+      var k = 2 * xt * nx;
+      ghost.style.transform = 'matrix(' + [1 - 2 * nx * nx, -2 * nx * ny, -2 * nx * ny, 1 - 2 * ny * ny, k * nx, k * ny].join(',') + ')';
+    }
+    var t0 = null, raf = 0;
+    curlStop = function () { cancelAnimationFrame(raf); box.remove(); curlStop = null; };
+    frame(dir > 0 ? 0 : 1);
+    raf = requestAnimationFrame(function step(now) {
+      if (t0 === null) t0 = now;
+      var t = Math.min(1, (now - t0) / 700), e = t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      frame(dir > 0 ? e : 1 - e);
+      if (t < 1) raf = requestAnimationFrame(step); else curlStop();
+    });
+  }
   function render() {
     readLayers(); drawStrip();
     document.body.classList.toggle('cal-yr', !!(state.yr && document.getElementById('calRoot')));
@@ -229,18 +271,10 @@
       var tr = state.layers.tr ? tripBar(w, off) : '';
       html += '<div class="wk">' + cells + '<div class="rbs">' + rbs + '</div>' + tr + '</div>';
     }
-    document.getElementById('grid').innerHTML = html;
-    if (window.__flip) {
-      // Hiệu ứng lật trang sách khi chuyển tháng: trang mới xoay từ mép vào
-      var dir = window.__flip; window.__flip = 0;
-      var gEl = document.getElementById('grid');
-      if (gEl.animate && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
-        gEl.animate([
-          { transform: 'perspective(700px) rotateY(' + (dir > 0 ? 38 : -38) + 'deg)', transformOrigin: dir > 0 ? '0 50%' : '100% 50%', opacity: 0.25, filter: 'brightness(.93)' },
-          { transform: 'perspective(700px) rotateY(0deg)', transformOrigin: dir > 0 ? '0 50%' : '100% 50%', opacity: 1, filter: 'brightness(1)' }
-        ], { duration: 460, easing: 'cubic-bezier(.22,.7,.2,1)' });
-      }
-    }
+    var gEl = document.getElementById('grid'), flipDir = window.__flip || 0, oldHtml = flipDir ? gEl.innerHTML : '';
+    window.__flip = 0;
+    gEl.innerHTML = html;
+    if (flipDir && oldHtml) pageCurl(gEl, oldHtml, flipDir);
     renderStats();
     ensureGc();
   }
