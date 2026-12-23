@@ -1,0 +1,52 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+.ph{height:700px}
+.strip{display:flex;gap:7px;margin-top:10px}
+.bar{display:flex;align-items:center;padding:10px 10px 4px;gap:6px}
+.arr{width:22px;height:30px;display:grid;place-items:center;color:#DA251D;font-size:20px;font-weight:700}
+.pill{height:34px;padding:0 14px;border-radius:999px;background:#fff;border:1px solid #E6DEDE;font-weight:700;font-size:15px;display:flex;align-items:center;gap:4px}
+.pill svg{width:12px;height:12px;stroke:#9A8F8F;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.td{width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid #E6DEDE;display:grid;place-items:center;margin-left:6px}
+.td svg{width:18px;height:18px;stroke:#DA251D;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.td.off{opacity:.35}
+.lg{margin-left:auto;display:grid;gap:3px;font-size:10.5px;font-weight:700;color:#5b4d4d}.lg div{display:flex;align-items:center;gap:5px}.lg i{width:12px;height:12px;border-radius:4px;display:block}
+.wd{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;color:#9A8F8F;font-weight:700;padding:0 6px}
+.wk{margin:0 6px;height:78px}.cells{display:grid;grid-template-columns:repeat(7,1fr);height:100%}
+.c{background:#fff;border-top:1px solid #F0EAEA;text-align:center;padding-top:4px;font-size:14px;font-weight:600;min-width:0}
+.c.co{background:#FCDCDC}.c.jp{background:#D3EFDC}.c.out{opacity:.35}
+.c small{display:block;font-size:8.5px;font-weight:700;color:#9A8F8F}
+.dim{position:absolute;inset:0;background:rgba(20,10,10,.32)}
+.wheel{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:14px 18px 18px;box-shadow:0 -10px 30px rgba(0,0,0,.25)}
+.wh{display:grid;grid-template-columns:1fr 1fr;gap:12px;position:relative;height:180px;overflow:hidden;margin-top:6px}
+.band{position:absolute;left:0;right:0;top:72px;height:36px;background:#FDE9E7;border-radius:10px;box-shadow:inset 0 0 0 1.5px #DA251D}
+.wc{position:relative;text-align:center}.wc div{height:36px;line-height:36px;color:#B8A9A9;font-size:16px}.wc .n{color:#6b5d5d}.wc .c2{color:#1A1212;font-weight:800;font-size:19px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.card{position:absolute;left:12px;right:12px;top:14px;bottom:14px;background:#fff;border-radius:18px;padding:14px;font-size:13px;display:flex;flex-direction:column}
+.card h3{margin:0 0 6px;font-size:16px}
+.ln{display:grid;grid-template-columns:72px 1fr;gap:8px;padding:6px 0;border-bottom:1px solid #F4EEEE}
+.dt{background:#F4F2F2;border-radius:10px;padding:8px 0;text-align:center;font-weight:700}.nm{background:#F4F2F2;border-radius:10px;padding:8px 10px}
+.ta{background:#F4F2F2;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.7;height:230px;white-space:pre}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.sm{text-align:center;color:#DA251D;font-weight:700;padding:9px;border-radius:10px;box-shadow:inset 0 0 0 1.5px #E6B5B2}
+.col{width:380px}.sheet{flex-wrap:nowrap}</style></head><body><div class="sheet" id="s"></div>
+<script src="icons.js"></script><script>
+const SV={all:ICON.all,co:ICON.co,lu:ICON.mo_A,jp:ICON.jp,bd:ICON.bd_A,tr:ICON.tr_A,ev:ICON.ev_A};const ON={all:1,co:1,lu:0,jp:1,bd:1,tr:1,ev:1};
+const strip='<div class="strip">'+Object.keys(SV).map(k=>'<div class="chip'+(ON[k]?' on':'')+'">'+SV[k]+'</div>').join('')+'</div>';
+const CH='<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
+const TD='<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>';
+function bar(off){return '<div class="bar"><div class="arr">‹</div><div class="pill">2/2027 '+CH+'</div><div class="arr">›</div><div class="td'+(off?' off':'')+'">'+TD+'</div><div class="lg"><div><i style="background:#FCDCDC"></i>Nghỉ SESV</div><div><i style="background:#D3EFDC"></i>Lễ Nhật</div></div></div>'}
+function grid(){let h='<div class="wd"><div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div>CN</div></div>';
+for(let w=0;w<5;w++){let c='';for(let i=0;i<7;i++){const d=new Date(Date.UTC(2027,1,w*7+i+1)),dd=d.getUTCDate(),out=d.getUTCMonth()!==1;
+const cls=(!out&&dd>=4&&dd<=10)?' co':(!out&&(dd==11||dd==23)?' jp':'');c+='<div class="c'+cls+(out?' out':'')+'">'+dd+'<small>&nbsp;</small></div>'}
+h+='<div class="wk"><div class="cells">'+c+'</div></div>'}return h}
+const hero='<div class="hero"><div class="top"><span>Lịch</span></div>'+strip+'</div>';
+function wheelhtml(){const M=[10,11,12,1,2,3,4].map((m,i)=>'<div class="'+(i==4?'c2':(i==3||i==5?'n':''))+'">Tháng '+m+'</div>');const Y=[2025,2026,2027,2028,2029].map((y,i)=>'<div class="'+(i==2?'c2':(i==1||i==3?'n':''))+'">'+y+'</div>');
+return '<div class="wh"><div class="band"></div><div class="wc" style="top:-72px">'+M.join('')+'</div><div class="wc" style="top:0">'+Y.join('')+'</div></div>'}
+const S=[];
+S.push(['A · Lịch tháng','Vuốt trái = tháng sau, vuốt phải = tháng trước. Mũi tên nhỏ nổi hai bên ô tháng. Chú thích màu thay nút Thêm. Nút quay lại hôm nay chỉ sáng khi đang ở tháng khác',
+ '<div class="ph">'+hero+bar(0)+grid()+'</div>']);
+S.push(['B · Chạm ô 2/2027','Hiện thanh trượt chọn tháng và năm, chạm Chọn để nhảy tới',
+ '<div class="ph">'+hero+bar(0)+grid()+'<div class="dim"></div><div class="wheel"><b>Chọn tháng và năm</b>'+wheelhtml()+'<div class="acts"><div class="btn ghost">Huỷ</div><div class="btn">Chọn</div></div></div></div>']);
+S.push(['C · Sinh nhật: dán danh sách','Nút "Dán danh sách" nhận mỗi dòng "Tên: ngày/tháng". Dữ liệu chỉ lưu trên máy anh (tên mẫu trong hình)',
+ '<div class="ph"><div class="hero"><div class="top"><span>Lịch</span></div></div><div class="dim"></div><div class="card"><h3>Dán danh sách sinh nhật</h3><div class="ta">Mr. Sato (Sales): 5/1\nMs. Lan (HR): 14/3\nMr. Minh: 22/6\nMs. Mai (Accountant): 30/11</div><div class="row2"><div class="sm">Xem trước: 4 người</div><div class="sm">Thêm vào danh sách cũ</div></div><div style="flex:1"></div><div class="btn">Nhập</div></div></div>']);
+document.getElementById('s').innerHTML=S.map(s=>'<div class="col"><div class="cap">'+s[0]+'<small>'+s[1]+'</small></div>'+s[2]+'</div>').join('');
+</script></body></html>
