@@ -47,6 +47,7 @@
     v.hidden = view === 'calendar'; cal.hidden = view !== 'calendar';
     setTiles(view);
     $('#hSearch').hidden = !(view === 'calendar' || view === 'trips' || (view === 'contacts' && contacts().length));
+    $('#hImp').hidden = view !== 'contacts';
     $('#hSel').hidden = !(view === 'contacts' && contacts().length);
     $('#hSelCnt').hidden = true;
     $('#hLang').hidden = view !== 'more';
@@ -123,6 +124,8 @@
     $('#tabs').addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) show(b.dataset.view); });
     $('#camBtn').addEventListener('click', openScan);
     $('#hSearch').addEventListener('click', openSearch);
+    $('#hImp').addEventListener('click', function () { $('#hImpFile').click(); });
+    $('#hImpFile').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; if (f && SH.contacts && SH.contacts.importFile) SH.contacts.importFile(f); e.target.value = ''; });
     $('#hSel').addEventListener('click', function () { if (SH.contacts && SH.contacts.toggleSel) SH.contacts.toggleSel(); });
     $('#hLang').addEventListener('click', openLang);
     document.addEventListener('sh:lang', applyLang);

@@ -90,8 +90,7 @@
       view.querySelector('#emptyScan').onclick = function () { SH.scan.open(); };
       return;
     }
-    view.innerHTML = '<div class="ct-tools"><label class="ct-imp">📥 ' + T('Add từ Data', 'Add from Data', 'データから追加') + '<input type="file" accept=".cardcal,application/json" hidden></label></div><div class="ct-seg"><button data-m="az">' + T('Tên khách hàng', 'Customer name', '顧客名') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
-    var inp = view.querySelector('.ct-imp input'); if (inp) inp.onchange = function () { if (inp.files && inp.files[0]) importPkg(inp.files[0]); inp.value = ''; };
+    view.innerHTML = '<div class="ct-seg"><button data-m="az">' + T('Tên khách hàng', 'Customer name', '顧客名') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
     view.querySelectorAll('.ct-seg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.m === mode);
       b.onclick = function () { mode = b.dataset.m; render(view); };
@@ -282,7 +281,7 @@
   }
   function refresh() { if (SH.currentView && SH.currentView() === 'contacts') SH.show('contacts', { keepScroll: true }); }
 
-  SH.contacts = { render: render, open: detail, toggleSel: toggleSel };
+  SH.contacts = { render: render, open: detail, toggleSel: toggleSel, importFile: function (f) { importPkg(f); } };
   SH.search = SH.search || {};
   SH.search.contacts = function (q) {
     return SH.contactStore.all().filter(function (c) {
