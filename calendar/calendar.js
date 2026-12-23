@@ -230,6 +230,17 @@
       html += '<div class="wk">' + cells + '<div class="rbs">' + rbs + '</div>' + tr + '</div>';
     }
     document.getElementById('grid').innerHTML = html;
+    if (window.__flip) {
+      // Hiệu ứng lật trang sách khi chuyển tháng: trang mới xoay từ mép vào
+      var dir = window.__flip; window.__flip = 0;
+      var gEl = document.getElementById('grid');
+      if (gEl.animate && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        gEl.animate([
+          { transform: 'perspective(700px) rotateY(' + (dir > 0 ? 38 : -38) + 'deg)', transformOrigin: dir > 0 ? '0 50%' : '100% 50%', opacity: 0.25, filter: 'brightness(.93)' },
+          { transform: 'perspective(700px) rotateY(0deg)', transformOrigin: dir > 0 ? '0 50%' : '100% 50%', opacity: 1, filter: 'brightness(1)' }
+        ], { duration: 460, easing: 'cubic-bezier(.22,.7,.2,1)' });
+      }
+    }
     renderStats();
     ensureGc();
   }
@@ -716,8 +727,8 @@
       var inf = document.createElement('div'); inf.id = 'info'; inf.className = 'dlg'; inf.hidden = true;
       document.getElementById('calRoot').appendChild(inf);
     }
-  document.getElementById('prev').onclick = function () { if (state.yr) { state.y--; return render(); } state.m--; if (state.m < 0) { state.m = 11; state.y--; } render(); };
-  document.getElementById('next').onclick = function () { if (state.yr) { state.y++; return render(); } state.m++; if (state.m > 11) { state.m = 0; state.y++; } render(); };
+  document.getElementById('prev').onclick = function () { if (state.yr) { state.y--; return render(); } state.m--; if (state.m < 0) { state.m = 11; state.y--; } window.__flip = -1; render(); };
+  document.getElementById('next').onclick = function () { if (state.yr) { state.y++; return render(); } state.m++; if (state.m > 11) { state.m = 0; state.y++; } window.__flip = 1; render(); };
   document.getElementById('today').onclick = function () { var t = new Date(); state.y = t.getFullYear(); state.m = t.getMonth(); render(); };
   document.getElementById('monthLabel').onclick = pickMonth;
   document.getElementById('yrBtn').onclick = function () { state.yr = !state.yr; render(); };

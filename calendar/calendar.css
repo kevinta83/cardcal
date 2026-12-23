@@ -226,3 +226,5 @@ body.cal-yr{overflow:hidden}
 #calRoot .ym .wh em{font-size:6px;line-height:9px}
 #calRoot .ym span{grid-auto-rows:12px;align-content:start;height:auto;flex:none}
 #calRoot .ym i q{height:12px;min-height:12px;line-height:12px;font-size:8px}
+
+#calRoot #grid{will-change:transform,opacity}
