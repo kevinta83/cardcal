@@ -192,3 +192,5 @@ textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;r
 /* Tiêu đề mỗi thẻ: nền than xám chữ trắng để thấy rõ chỗ ngắt giữa các thẻ (phương án A) */
 .sc-gs .sc-glab{background:#3A3135;color:#fff;border-radius:10px;padding:7px 10px;margin:0 0 6px}
 .sc-gs .sc-grp,.sc-gs .sc-grp.wide{border-top:0;padding-top:0;margin-top:8px}
+/* Chạm nhanh 2 lần vào nút không được phóng to cả màn hình */
+.sc-ov button,.sc-ov .sc-b,.sc-ov [role=button]{touch-action:manipulation}
