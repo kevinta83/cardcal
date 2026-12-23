@@ -434,12 +434,24 @@
       for (r = 0; r < 14; r++) for (z = 0; z < 14 - r; z++) { j = at(C[0] + C[2] * A2 * (r + 0.4) / 14.5, C[1] + C[3] * B2 * (z + 0.4) / 14.5); all++; if (P[0][j] < ref[0] + 6 && Math.abs(P[0][j] - ref[0]) + Math.abs(P[1][j] - ref[1]) + Math.abs(P[2][j] - ref[2]) > (sure ? 6 : 14)) diff++; }
       if (diff <= all * (sure ? 0.7 : 0.9)) return null;
       // vạt giấy gập nằm đè lên trang (đối xứng qua đường gập): thấy rõ hai mép của nó thì xoá luôn, dưới vạt không có gì đọc được
-      var p1 = [C[0] + C[2] * A2, C[1]], p2 = [C[0], C[1] + C[3] * B2], e0 = Math.abs((p1[0] - C[0]) * best.nx), Q = [C[0] + 2 * e0 * best.nx, C[1] + 2 * e0 * best.ny], flap = [p1, p2].every(function (E) {
-        var dx = Q[0] - E[0], dy = Q[1] - E[1], l = Math.hypot(dx, dy) || 1, mx = -dy / l, my = dx / l, n = 0;
-        if (mx * ((p1[0] + p2[0]) / 2 - Q[0]) + my * ((p1[1] + p2[1]) / 2 - Q[1]) > 0) { mx = -mx; my = -my; } // hướng ra ngoài vạt
-        for (var i = 0; i < 16; i++) { var t = 0.12 + 0.76 * i / 15, m = 0; for (var o = -4; o <= 4; o += 2) { var x = E[0] + dx * t + mx * o, y = E[1] + dy * t + my * o; m = Math.max(m, P[0][at(x + mx * 3, y + my * 3)] - P[0][at(x - mx * 3, y - my * 3)]); } if (m > 5) n++; }
-        return n >= 12;
-      });
+      // chụp nghiêng làm đỉnh vạt lệch khỏi điểm đối xứng nên dò quanh đó
+      var p1 = [C[0] + C[2] * A2, C[1]], p2 = [C[0], C[1] + C[3] * B2], e0 = Math.abs(A2 * best.nx), flap = null, top = 23;
+      for (var gu = -6; gu <= 6; gu++) for (var gv = -6; gv <= 6; gv++) {
+        var Q = [C[0] + 2 * e0 * best.nx + gu * e0 * 0.09, C[1] + 2 * e0 * best.ny + gv * e0 * 0.09], tot = 0, low = 16;
+        [p1, p2].forEach(function (E) {
+          var dx = Q[0] - E[0], dy = Q[1] - E[1], l = Math.hypot(dx, dy) || 1, mx = -dy / l, my = dx / l, n = 0;
+          if (mx * ((p1[0] + p2[0]) / 2 - Q[0]) + my * ((p1[1] + p2[1]) / 2 - Q[1]) > 0) { mx = -mx; my = -my; } // hướng ra ngoài vạt
+          for (var i = 0; i < 16; i++) { var t = 0.1 + 0.8 * i / 15, x = E[0] + dx * t, y = E[1] + dy * t; if (P[0][at(x + mx * 3, y + my * 3)] - P[0][at(x - mx * 3, y - my * 3)] > 5) n++; }
+          tot += n; low = Math.min(low, n);
+        });
+        if (low >= 10 && tot - (gu * gu + gv * gv) * 0.02 > top) { top = tot - (gu * gu + gv * gv) * 0.02; flap = [(Q[0] - C[0]) * C[2] / M, (Q[1] - C[1]) * C[3] / M]; }
+      }
+      // mặt sau tờ giấy là mảng trơn, sẫm đều hơn giấy; có chữ lẫn bên trong thì đó là nội dung trang, không được xoá
+      if (flap) {
+        var fx = flap[0] * M, fy = flap[1] * M, V = []; for (r = 1; r < 12; r++) for (z = 1; z < 12 - r; z++) { var w1 = r / 12, w2 = z / 12, w3 = 1 - w1 - w2; V.push(P[0][at(C[0] + C[2] * (A2 * w1 + fx * w3), C[1] + C[3] * (B2 * w2 + fy * w3))]); }
+        V.sort(function (x, y) { return x - y; }); var vm = V[V.length >> 1], even = V.filter(function (x) { return Math.abs(x - vm) < 11; }).length; if (even < V.length * 0.85 || vm > ref[0] + 30) flap = null;
+        if (flap) { var pap = []; for (r = 0; r < 16; r++) pap.push(P[0][at(C[0] + C[2] * fx * (1.15 + r * 0.05), C[1] + C[3] * fy * (1.15 + r * 0.05))]); pap.sort(function (x, y) { return y - x; }); if (pap[4] - vm < 6) flap = null; }
+      }
       return [best.a, best.b, flap];
     });
   }
@@ -453,7 +465,9 @@
       // khoảng cách có dấu tới đường gập (âm = phần bị mất)
       function dist(x, y) {
         var u = k === 1 || k === 2 ? R - 1 - x : x, v = k > 1 ? R - 1 - y : y, e = (u * B + v * A - A * B) / len; if (!flap || e < 0) return e;
-        var u2 = u - 2 * e * B / len, v2 = v - 2 * e * A / len; return Math.max(-u2, -v2) - pad * 1.5; // điểm nằm trên vạt: gập ngược lại sẽ rơi vào phần góc bị mất
+        // nằm trong tam giác vạt (hai đầu đường gập và đỉnh vạt) thì cũng là phần cần tô
+        var qx = flap[0] * M, qy = flap[1] * M, d1 = ((u - A) * qy - v * (qx - A)) / Math.hypot(qx - A, qy), d2 = (u * (qy - B) - (v - B) * qx) / Math.hypot(qx, qy - B);
+        return Math.max(d1, -d2) - pad * 1.5;
       }
       // màu giấy quanh góc: lấy các điểm sáng, khớp mặt phẳng màu (để sáng tối chuyển dần tự nhiên)
       var pts = [], cell = Math.max(6, R / 16 | 0);
