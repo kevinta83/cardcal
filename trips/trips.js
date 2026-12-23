@@ -359,14 +359,19 @@
   /* ---------- expenses ---------- */
   function filtered(t) { return expsOf(t.id).filter(function (e) { return R.flt[e.payer]; }); }
   var CK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7l4.5-5"/></svg>';
-  // Dải ngày: mỗi ngày một ô gọn (ngày, tổng, ＋). Chạm ô để chỉ xem ngày đó, chạm lại để xem tất cả
+  // Bảng ngày: mỗi ngày một cột (ngày, tổng, ＋) và chuỗi khoản chi có icon bên dưới. Chạm đầu cột để chỉ xem ngày đó
   function exHTML(t, list) {
     var ds = days(t), PLUS = '<svg viewBox="0 0 12 12"><path d="M6 1.8v8.4M1.8 6h8.4"/></svg>';
     return '<div class="xb"><div class="xb-in" style="grid-template-columns:repeat(' + ds.length + ',minmax(98px,1fr))">' + ds.map(function (d, i) {
-      var a = list.filter(function (e) { return e.date === d; });
+      var a = list.filter(function (e) { return e.date === d; }).sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); });
+      var vis = R.open[d] ? a : a.slice(0, 3);
       return '<div class="xb-c' + (R.selDay === d ? ' on' : '') + '" style="--c:' + DAYC[i % DAYC.length] + '">' +
         '<button class="xb-d" data-a="selday" data-d="' + d + '" aria-pressed="' + (R.selDay === d) + '"><small>' + dl(d) + '</small><b class="' + (a.length ? '' : 'no') + '">' + esc(sumStr(a)) + '</b></button>' +
-        '<button class="xb-p" data-a="addex" data-d="' + d + '" aria-label="Thêm chi phí ' + dl(d) + '">' + PLUS + '</button></div>';
+        '<button class="xb-p" data-a="addex" data-d="' + d + '" aria-label="Thêm chi phí ' + dl(d) + '">' + PLUS + '</button>' +
+        (a.length ? '<div class="xb-l">' + vis.map(function (e) {
+          return '<button class="xb-e ' + e.payer + '" data-a="ex" data-id="' + e.id + '"><i>' + catOf(e.cat).e + '</i><span>' + fmt(e.amount, e.cur) + '</span></button>';
+        }).join('') + '</div>' : '') +
+        (a.length > 3 ? '<button class="xb-m" data-a="more" data-d="' + d + '">' + (R.open[d] ? 'Thu gọn' : '+' + (a.length - 3) + ' khoản') + '</button>' : '') + '</div>';
     }).join('') + '</div></div>';
   }
   function expHTML(t) {
