@@ -208,6 +208,7 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 .tr-sw .tr-trip{position:relative;transition:transform .2s ease;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .tr-sw.open .tr-trip{transform:translateX(-152px)}
 .tr-act{position:absolute;right:0;top:0;bottom:0;width:152px;display:grid;grid-template-columns:1fr 1fr}
+.tr-act{visibility:hidden;transition:visibility 0s .2s}.open>.tr-act,.drag>.tr-act{visibility:visible;transition:none}
 .tr-act button{border:0;color:#fff;font:700 14px Inter,system-ui,sans-serif;cursor:pointer;padding:0}
 .tr-act .sh{background:#1A448A}.tr-act .rm{background:#E0301F}
 .tr-nm{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;border:0;background:none;padding:10px 0;text-align:left;font:inherit;cursor:pointer}
