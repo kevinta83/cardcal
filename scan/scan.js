@@ -1173,7 +1173,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     return c;
   }
   // Quy định: chữ in hoa toàn bộ từ thẻ -> chữ tiêu đề; các chữ viết tắt thông dụng giữ nguyên (xem channel memory display-rules)
-  var KEEPCAP = /^(p|tp)$/;
+  var KEEPCAP = /^(tnhh|sx|tm|jsc|ltd|hcm|hcmc|tp|p|vn|mst|sesv|kd|vp|co)$/i;
   function capWords(s) {
     if (!s || /\p{Ll}/u.test(s) || !/\p{Lu}{2}/u.test(s)) return s;
     return s.replace(/\p{L}+/gu, function (w) {
@@ -1182,7 +1182,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     });
   }
   function caseFix(c) {
-    ['name', 'title', 'cert', 'company'].forEach(function (k) { if (c[k]) ['en', 'vi'].forEach(function (l) { c[k][l] = capWords(c[k][l]); if (k === 'title' || k === 'company') c[k][l] = c[k][l].replace(/\bKD\b/g, 'Kinh Doanh'); }); });
+    ['name', 'title', 'cert', 'company'].forEach(function (k) { if (c[k]) ['en', 'vi'].forEach(function (l) { c[k][l] = capWords(c[k][l]); }); });
     (c.addresses || []).forEach(function (a) { if (a) { a.label = capWords(a.label); ['en', 'vi'].forEach(function (l) { a[l] = capWords(a[l]); }); } });
     return c;
   }
@@ -1472,6 +1472,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
         });
         return;
       }
+      if ((m = s.match(/^add\s*[:：]?\s+(\d.*)$/i))) { open(latLang(m[1]) === 'en' ? 'Head office' : 'Trụ sở'); add(m[1]); return; }
       m = s.match(/^(.{2,45}?)\s*[:：]\s*(.*)$/);
       if (m && HEADL.test(plain(m[1]).trim())) { open(latLang(m[2] || '') === 'en' ? 'Head office' : 'Trụ sở'); if (m[2]) add(m[2]); return; }
       if (m && OFF.test(m[1]) && !CO.test(m[1])) { open(m[1]); if (m[2]) add(m[2]); return; }
@@ -1491,7 +1492,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       left.push({ s: s, i: i });
     });
     // Tên người: 2-5 từ viết hoa chữ đầu; ưu tiên dòng sát chức danh, dòng in hoa, dòng khớp với email
-    var user = plain((c.emails[0] || '').split('@')[0]), best = 1;
+    var user = plain((c.emails[0] || '').split('@')[0]), bestV = 1, bestE = 1;
     left.forEach(function (x) {
       var h = halves(x.s), w = h.lat.split(' '), near = Math.min.apply(null, titles.map(function (k) { return Math.abs(k - x.i); }).concat(9)), pt = near === 1 ? 3 : near === 2 ? 1 : 0;
       if (h.ja && h.ja.length <= 9 && /^[\u3400-\u9fff]{1,4} ?[\u3040-\u30ff\u3400-\u9fff]{1,5}$/.test(h.ja) && !c.name.ja) c.name.ja = h.ja;
@@ -1499,8 +1500,8 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if (h.lat === h.lat.toUpperCase()) pt += 2;
       if (VI.test(h.lat)) pt += 1;
       if (user && w.some(function (k) { return k.length > 1 && user.indexOf(plain(k)) >= 0; })) pt += 4;
-      if (pt > best) {
-        best = pt; c.name.en = c.name.vi = '';
+      if (VI.test(h.lat) ? pt > bestV : pt > bestE) {
+        if (VI.test(h.lat)) bestV = pt; else bestE = pt;
         if (VI.test(h.lat)) { var fam = HO[plain(w[0])]; if (fam) w[0] = w[0] === w[0].toUpperCase() ? fam.toUpperCase() : fam.charAt(0).toUpperCase() + fam.slice(1); c.name.vi = w.join(' '); }
         else c.name.en = h.lat;
       }
