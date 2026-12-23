@@ -363,16 +363,31 @@
       '<div class="ct-two"><button type="button" class="ct-ghost" data-close>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ct-ghost ct-danger" data-yes>' + T('Xóa', 'Delete', '削除') + '</button></div>');
     s.querySelector('[data-yes]').onclick = function () { s.close(); ok(); };
   }
-  // Chia sẻ: Mã QR (một liên hệ, không kèm ảnh) hoặc File Data (.cardcal, có ảnh thẻ)
+  // Gửi ảnh danh thiếp (JPG) qua bảng chia sẻ của iOS; trong app trên màn hình chính không tải file (Kevin 23/12)
+  function shareImages(list) {
+    var keys = []; list.forEach(function (c) { (c.images || []).forEach(function (k) { keys.push(k); }); });
+    if (!keys.length) return SH.toast(T('Không có ảnh danh thiếp để chia sẻ', 'No card photos to share', '共有する名刺画像がありません'), 3000);
+    var base = list.length === 1 ? String(listName(list[0])).replace(/[^\w.-]+/g, '_') || 'SalesHub' : 'SalesHub';
+    Promise.all(keys.map(function (k) { return SH.cardFiles.get(k); })).then(function (blobs) {
+      var files = [];
+      blobs.forEach(function (b, i) { if (b) files.push(new File([b], base + '-' + (i + 1) + '.jpg', { type: b.type || 'image/jpeg' })); });
+      if (!files.length) return SH.toast(T('Không đọc được ảnh danh thiếp', 'Cannot read card photos', '名刺画像を読み込めません'), 3000);
+      if (navigator.canShare && navigator.canShare({ files: files })) return navigator.share({ files: files }).catch(function (e) { if (e.name !== 'AbortError') SH.toast(e.message || String(e), 4000); });
+      if (navigator.standalone) return SH.toast(T('iPhone này chưa mở được bảng chia sẻ ảnh', 'This iPhone cannot open the share sheet for photos', 'この iPhone では共有シートを開けません'), 4000);
+      files.forEach(function (f) { dlBlob(f, f.name); });
+    });
+  }
+  // Chia sẻ: Mã QR (một liên hệ, không kèm ảnh), File Data (.cardcal, có ảnh thẻ) hoặc ảnh danh thiếp (JPG)
   function shareSheet(list) {
     list = list.filter(Boolean); if (!list.length) return;
     var opt = function (k, ic, t, sub) { return '<button type="button" class="ct-opt" data-s="' + k + '"><i>' + ic + '</i><span><b>' + t + '</b><small>' + sub + '</small></span></button>'; };
     var s = SH.sheet('<h2 class="ct-sht">' + T('Chia sẻ liên hệ', 'Share contact', '連絡先を共有') + '</h2>' +
       (list.length === 1 ? opt('qr', '▦', T('Mã QR', 'QR code', 'QRコード'), T('Nhanh, không kèm ảnh thẻ', 'Quick, no card photo', '名刺画像なし')) : '') +
+      (list.some(function (c) { return c.images && c.images.length; }) ? opt('img', '▣', T('Ảnh danh thiếp (JPG)', 'Card photos (JPG)', '名刺画像 (JPG)'), T('Gửi ảnh thẻ qua bảng chia sẻ', 'Send card photos via share sheet', '名刺画像を共有')) : '') +
       opt('pkg', '⇪', T('File Data (.cardcal)', 'Data file (.cardcal)', 'データファイル (.cardcal)'), T('Đủ thông tin và ảnh thẻ', 'All details and card photos', '全情報と名刺画像')));
     s.addEventListener('click', function (e) {
       var b = e.target.closest('[data-s]'); if (!b) return;
-      s.close(); if (b.dataset.s === 'qr') qrSheet(list); else packSel(list);
+      s.close(); if (b.dataset.s === 'qr') qrSheet(list); else if (b.dataset.s === 'img') shareImages(list); else packSel(list);
     });
   }
   function confirmMany(list, ok) {
