@@ -272,18 +272,24 @@
   function open(id) {
     var e = find(id); if (!e) return;
     var it = isItem(e), t = trip(e.tripId);
-    var s = SH.sheet('<h2 class="mt-h">' + esc(e.title) + '</h2><div class="mt-sub">' + esc(join([full(e.date), times(e), e.loc])) + '</div>' +
+    var s = SH.sheet('<button type="button" class="mt-x" data-xc aria-label="Đóng">✕</button><h2 class="mt-h">' + esc(e.title) + '</h2><div class="mt-sub">' + esc(join([full(e.date), times(e), e.loc])) + '</div>' +
       '<div class="mt-chips">' + people(e).map(function (c) { return chip(c); }).join('') + (t ? '<span class="mt-chip trip" data-trip>✈ ' + esc(t.name) + '</span>' : '') + '</div>' +
       (e.note ? '<div class="mt-card"><div class="mt-lb">Ghi chú riêng</div><div class="mt-txt">' + esc(e.note) + '</div></div>' : '') +
       (e.mom ? '<div class="mt-card"><div class="mt-hd"><span class="mt-lb">MOM</span><button type="button" class="mt-sm" data-copy>⧉ Chép</button></div><div class="mt-txt">' + esc(e.mom) + '</div></div>' : '') +
-      '<div class="mt-two"><button type="button" class="ct-ghost" data-edit>Sửa</button><button type="button" class="ct-ghost" data-go>' + (it ? 'Mở chuyến' : 'Mở trong Lịch') + '</button></div>');
+      '<div class="mt-two"><button type="button" class="ct-ghost" data-edit>Sửa</button><button type="button" class="ct-ghost mt-danger" data-del>Xoá</button></div>');
     s.addEventListener('click', function (ev) {
       var x = ev.target, c = x.closest('[data-c]');
       if (c) { closeAll(); SH.show('contacts'); SH.contacts.open(c.dataset.c); }
       else if (x.closest('[data-copy]')) (navigator.clipboard ? navigator.clipboard.writeText(e.mom) : Promise.reject()).then(function () { SH.toast('Đã chép MOM'); }).catch(function () { SH.toast('Không chép được'); });
       else if (x.closest('[data-edit]')) { if (it) { closeAll(); SH.trips.editItem(e.id); } else { s.close(); edit(e, function (n) { if (n) open(n.id); }); } }
-      else if (x.closest('[data-trip]') || (it && x.closest('[data-go]'))) { closeAll(); SH.trips.open(e.tripId); }
-      else if (x.closest('[data-go]')) { closeAll(); SH.show('calendar'); SH.calendar.goTo(e.date); }
+      else if (x.closest('[data-xc]')) s.close();
+      else if (x.closest('[data-del]')) {
+        // Mục của chuyến xoá ở cửa sổ sửa của Công tác; sự kiện Lịch xoá ngay tại đây
+        if (it) { closeAll(); SH.trips.editItem(e.id); return; }
+        if (!confirm('Xóa sự kiện này?')) return;
+        remove(e); s.close();
+      }
+      else if (x.closest('[data-trip]')) { closeAll(); SH.trips.open(e.tripId); }
     });
   }
   function closeAll() { document.querySelectorAll('.sh-sheet').forEach(function (s) { if (s.close) s.close(); }); }
