@@ -21,7 +21,7 @@
 /* lưới trang */
 .dc-cnt{text-align:right;font:700 13px Inter,system-ui,sans-serif;color:#C01D16;margin:2px 2px 10px}
 .dc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding-bottom:calc(env(safe-area-inset-bottom) + 40px)}
-.dc-pg{position:relative;border:0;background:none;padding:0;touch-action:none;transition:transform .08s}
+.dc-pg{position:relative;border:0;background:none;padding:0;touch-action:pan-y;transition:transform .08s}
 .dc-pg.drag{z-index:3;opacity:.92;transition:none}
 .dc-pg.tgt .dc-a4{box-shadow:0 0 0 3px #2F7BF5}
 .dc-a4{aspect-ratio:1/1.414;background:#fff;border-radius:5px;box-shadow:0 2px 6px rgba(0,0,0,.14);overflow:hidden;border:2px solid transparent;display:grid;place-items:center}
@@ -31,6 +31,16 @@
 .dc-pg.sel .dc-cb{background:#DA251D}
 .dc-no{text-align:center;font:600 12px Inter,system-ui,sans-serif;color:#8A7F7F;margin-top:4px}
 .dc-add .dc-a4{background:#F9EDEC;border:2px dashed #E7B9B5;color:#DA251D;font-size:30px;box-shadow:none}
+
+.dc-top2{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.dc-top2 .dc-cnt{margin:0 2px 0 auto}
+.dc-top2 .sc-ghost{height:36px;min-height:0;padding:0 14px;font-size:13.5px}
+/* thứ tự trang */
+.dc-ob{display:flex;gap:8px;margin-bottom:12px}
+.dc-ob .sc-ghost{flex:1;height:40px;min-height:0;padding:0 4px;font-size:13px;white-space:nowrap}
+.dc-og .dc-pg{font:inherit;touch-action:manipulation}
+.dc-on{position:absolute;top:7px;right:7px;min-width:34px;height:34px;padding:0 6px;box-sizing:border-box;border-radius:17px;border:2px solid #fff;background:rgba(0,0,0,.28);color:#fff;font:800 17px/30px Inter,system-ui,sans-serif;text-align:center}
+.dc-og .sel .dc-on{background:#DA251D;box-shadow:0 2px 5px rgba(0,0,0,.3)}
 
 /* chỉnh góc */
 .dc-ed .sc-bd{padding:0;overflow:hidden;display:flex}
@@ -101,6 +111,7 @@
 
 @media (orientation:landscape) and (max-height:520px){
   body .dc-grid{grid-template-columns:repeat(6,1fr)}
+  body .dc-og{grid-template-columns:repeat(4,1fr)}
   body .dc-modes{flex-direction:column;align-self:stretch;border-radius:19px}
   body .dc-modes button{padding:0 4px;font-size:12.5px}
   body .dc-edit{flex-direction:row}
