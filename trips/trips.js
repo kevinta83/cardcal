@@ -94,7 +94,8 @@
   function fdel(id) { return idb().then(function (db) { db.transaction('f', 'readwrite').objectStore('f').delete(id); }).catch(function () { }); }
 
   /* ---------- sheets ---------- */
-  function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = null; } }
+  function closeMenu() { var m = $('#trMenu'); if (m) m.remove(); }
+  function closeSheet() { closeMenu(); if (sheetEl) { sheetEl.remove(); sheetEl = null; } }
   function sheet(html, mid) {
     closeSheet();
     var o = document.createElement('div'); o.className = 'tr-ov' + (mid ? ' mid' : '');
@@ -110,7 +111,7 @@
     var t = R.trip && trip(R.trip);
     if (R.trip && !t) { R.trip = null; }
     var fbtn = $('#trFilter'); if (fbtn) fbtn.style.display = t ? 'none' : '';
-    var gear = $('#hTrSet'); if (gear) { gear.hidden = false; gear.onclick = iconSheet; }
+    var gear = $('#hTrSet'); if (gear) { gear.hidden = false; gear.onclick = gearMenu; }
     renderMode(t);
     view.innerHTML = '<div class="tr-wrap">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<div class="tr-bar"><button class="btn3d tr-b1" data-a="newtrip">＋ Tạo công tác</button><button class="tr-b2" data-a="recv">＋ Nạp Data</button></div>');
     afterRender(t);
@@ -258,7 +259,6 @@
           var has = S.trips.some(function (t) { return t.start.slice(0, 7) === q.year + '-' + pad(m) || t.end.slice(0, 7) === q.year + '-' + pad(m); });
           return '<button data-mo="' + m + '" class="' + (q.scope === 'month' && q.month === m ? 'on' : '') + (has ? '' : ' dis') + '">T' + m + '</button>';
         }).join('') + '</div>' +
-      '<div class="tr-f"><label>Tên chuyến</label><input class="tr-in" id="tn" placeholder="Khảo sát nhà máy A HN-HCM" value="' + esc(t ? t.name : '') + '"></div>' +
         '<div class="tr-save"><button class="tr-btn" id="pk-ok">Xem thống kê</button></div>');
       s.addEventListener('click', function (ev) {
         var b = ev.target.closest('button'); if (!b) return;
@@ -513,6 +513,7 @@
           '<div class="tr-f"><label>Nội dung</label><input class="tr-in" id="it_t" value="' + esc(e.title) + '" placeholder="VD: Họp với Packaging Co."></div>' +
           '<div class="tr-f tr-3"><div><label>Ngày</label><input class="tr-in" type="date" id="it_d" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></div><div><label>Bắt đầu</label><input class="tr-in" type="time" id="it_s" value="' + esc(e.start) + '"></div><div><label>Kết thúc</label><input class="tr-in" type="time" id="it_e" value="' + esc(e.end) + '"></div></div>' +
           '<div class="tr-f"><label>Địa điểm</label><div style="display:flex;gap:8px"><input class="tr-in" id="it_l" value="' + esc(e.loc) + '" placeholder="Địa chỉ hoặc tên nơi"><button class="tr-btn ghost" id="it_m" style="height:44px;padding:0 12px">🗺️</button></div></div>' +
+          '<div class="tr-f" id="it_al"></div>' +
           '<div class="tr-f" id="it_x"></div>' +
           '<div class="tr-save"><button class="tr-btn" id="it_sv">Lưu</button></div>' + (ed ? '<button class="tr-del" id="it_dl">Xoá mục này</button>' : '')));
       s.addEventListener('click', function (ev) {
@@ -557,11 +558,15 @@
         var rb = $('#air', s); if (rb) rb.onclick = function () { fget('aipend:' + t.id).then(function (f) { if (!f) { t.aiPending = false; save(); toast('Không còn ảnh đã giữ, hãy chọn lại ảnh'); draw(); return; } askAI(f); }); };
         return;
       }
-      X = window.SalesHub.meet.extra($('#it_x', s), e, { gcal: !!e.gcal });
+      var al = null;
+      X = window.SalesHub.meet.extra($('#it_x', s), e, { gcal: !!e.gcal, gcalLock: !!e.gcalId, onGcal: function (on) { if (!on && al && al.get() >= 0) { al.set(-1); e.alarm = -1; } } });
+      // Báo trước: chọn một mức thì bật luôn Google Calendar; mục đã đẩy từ trước giữ lời nhắc mặc định của Google
+      al = window.SalesHub.meet.alarmRow($('#it_al', s), typeof e.alarm === 'number' ? e.alarm : (e.gcalId ? undefined : -1), function (v) { e.alarm = v; if (v >= 0) X.setGcal(true); });
       var m = $('#it_m', s); m.onclick = function () { var q = $('#it_l', s).value.trim(); if (q) window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), '_blank'); };
       $('#it_sv', s).onclick = function () {
         sync(s); if (!e.title.trim()) { toast('Nhập nội dung'); return; }
         if (!e.date) { toast('Chọn ngày'); return; }
+        if (al.get() !== undefined) e.alarm = al.get();
         if (ed) { Object.assign(it, e); } else { e.id = uid(); commitTrip(t); S.items.push(e); }
         save(); closeSheet(); render();
         if (e.gcal) {
@@ -757,20 +762,30 @@
     };
     document.body.appendChild(inp); inp.click();
   }
-  function iconSheet() {
+  // Bánh răng: menu thả xuống ngay dưới nút, mỗi mục mở riêng một bộ icon
+  function gearMenu() {
+    if ($('#trMenu')) { closeMenu(); return; }
+    var r = $('#hTrSet').getBoundingClientRect(), o = document.createElement('div'); o.id = 'trMenu';
+    o.innerHTML = '<div class="tr-menu" role="menu" style="top:' + Math.round(r.bottom + 8) + 'px;right:' + Math.round(document.documentElement.clientWidth - r.right) + 'px">' +
+      '<button role="menuitem" data-g="k">' + SVG.sch + '<span>Sửa icon lịch trình</span></button>' +
+      '<button role="menuitem" data-g="c">' + SVG.exp + '<span>Sửa icon chi phí</span></button></div>';
+    o.addEventListener('click', function (e) { var b = e.target.closest('button'); closeMenu(); if (b) iconSheet(b.dataset.g); });
+    document.body.appendChild(o);
+  }
+  function iconSheet(g) {
     var K = kinds().map(function (x) { return Object.assign({}, x); }), C = cats().map(function (x) { return Object.assign({}, x); });
     function rows(a, g) {
       return a.map(function (x, i) { return '<div class="tr-ie"><input class="ib" data-g="' + g + '" data-i="' + i + '" data-f="e" value="' + esc(x.e) + '"><input data-g="' + g + '" data-i="' + i + '" data-f="n" value="' + esc(x.n) + '"><button data-mv="-1" data-g="' + g + '" data-i="' + i + '" ' + (i === 0 ? 'disabled' : '') + '>▲</button><button data-mv="1" data-g="' + g + '" data-i="' + i + '" ' + (i === a.length - 1 ? 'disabled' : '') + '>▼</button></div>'; }).join('');
     }
     function draw() {
-      var s = sheet('<h2>Sửa icon và tên</h2><div class="tr-lb">Lịch trình</div><div class="tr-card">' + rows(K, 'k') + '</div><div class="tr-lb">Chi phí</div><div class="tr-card">' + rows(C, 'c') + '</div>' +
+      var s = sheet('<h2>' + (g === 'k' ? 'Sửa icon lịch trình' : 'Sửa icon chi phí') + '</h2><div class="tr-card">' + rows(g === 'k' ? K : C, g) + '</div>' +
         '<div class="tr-note">Xoá icon cũ rồi gõ hoặc chèn emoji từ bàn phím iPhone. Xoá trống tên để bỏ mục.</div><div class="tr-save"><button class="tr-btn ghost" id="ie_r">Mặc định</button><button class="tr-btn" id="ie_s">Lưu</button></div>');
       function rd() { s.querySelectorAll('input[data-g]').forEach(function (inp) { var a = inp.dataset.g === 'k' ? K : C, x = a[+inp.dataset.i]; var v = inp.value.trim(); if (inp.dataset.f === 'e') { var g = (window.Intl && Intl.Segmenter) ? Array.from(new Intl.Segmenter().segment(v), function (z) { return z.segment; })[0] : Array.from(v)[0]; x.e = g || x.e; } else x.n = inp.value; }); }
       s.addEventListener('click', function (ev) {
         var b = ev.target.closest('button'); if (!b || !b.dataset.mv) return; rd();
         var a = b.dataset.g === 'k' ? K : C, i = +b.dataset.i, j = i + +b.dataset.mv, tmp = a[i]; a[i] = a[j]; a[j] = tmp; draw();
       });
-      $('#ie_r', s).onclick = function () { K = KINDS0.map(function (x) { return Object.assign({}, x); }); C = CATS0.map(function (x) { return Object.assign({}, x); }); draw(); };
+      $('#ie_r', s).onclick = function () { if (g === 'k') K = KINDS0.map(function (x) { return Object.assign({}, x); }); else C = CATS0.map(function (x) { return Object.assign({}, x); }); draw(); };
       $('#ie_s', s).onclick = function () {
         rd(); var fk = K.filter(function (x) { return x.n.trim(); }), fc = C.filter(function (x) { return x.n.trim(); });
         if (!fk.length || !fc.length) { toast('Cần giữ ít nhất một mục'); return; }
@@ -829,7 +844,7 @@
     if (active) return;
     view = $('#view'); if (!view) return;
     active = true; saved = view.innerHTML; document.body.classList.add('view-trips');
-    if (!$('#trFilter')) { var fb = document.createElement('button'); fb.className = 'b'; fb.id = 'trFilter'; fb.setAttribute('aria-label', 'Lọc thời gian'); fb.innerHTML = '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M9 15h6M12 13v4"/></svg>'; fb.onclick = openPicker; var first = $('.hero .top .b'); if (first) first.parentNode.insertBefore(fb, first); else $('.hero .top').appendChild(fb); }
+    if (!$('#trFilter')) { var fb = document.createElement('button'); fb.className = 'b'; fb.id = 'trFilter'; fb.setAttribute('aria-label', 'Lọc theo năm, tháng'); fb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8.2V19l-4 2v-7.8z"/></svg>'; fb.onclick = openPicker; var first = $('.hero .top .b'); if (first) first.parentNode.insertBefore(fb, first); else $('.hero .top').appendChild(fb); }
     if (!R.rot) { R.rot = true; document.addEventListener('sh:rotate', function () { if (active) { render(); } }); }
     if (!$('#trMode')) { var m = document.createElement('div'); m.className = 'tr-mode'; m.id = 'trMode'; $('.hero .in').appendChild(m); m.addEventListener('click', onMode); }
     render();
