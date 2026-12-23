@@ -119,3 +119,8 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
 .sh-sheet:has(.ct-dock){overflow-x:hidden;overflow-wrap:anywhere}
 /* Chức danh nhiều dòng: hiện đúng số dòng như trên thẻ */
 .ct-ml>span:first-child{white-space:pre-line}
+
+/* Danh bạ: tên to nhất, bỏ email, cỡ chữ theo mockup 40 */
+.ct-row .ct-tx b{font-size:19px!important;line-height:1.2}
+.ct-row .ct-tx small{font-size:13px!important}
+.ct-row .ct-tx small+small{font-size:15px!important}

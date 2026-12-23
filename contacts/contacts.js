@@ -104,7 +104,7 @@
     };
     return wrap;
   }
-  // Danh sách: tên, công ty (in hoa), số di động/cá nhân (ưu tiên), email đầu tiên. Không nhãn, không địa chỉ (Kevin 23/12)
+  // Danh sách: tên, công ty (in hoa), số di động/cá nhân (ưu tiên). Không email, không nhãn, không địa chỉ (Kevin 23/12)
   function isMobile(p) {
     var d = String(p).replace(/\D/g, '');
     if (/^84/.test(d)) return /^0?(3|5|7|8|9)/.test(d.slice(2));   // VN: 03x, 05x, 07x, 08x, 09x
@@ -115,7 +115,7 @@
     var co = (c.company && (c.company.en || c.company.vi)) || '';
     var ph = (c.phones || []).filter(Boolean);
     var mob = ph.filter(isMobile);
-    return [co.toLocaleUpperCase('vi'), mob[0] || ph[0], (c.emails || []).filter(Boolean)[0]];
+    return [co.toLocaleUpperCase('vi'), mob[0] || ph[0]];
   }
   function short2(c) { return [(c.phones || []).filter(Boolean)[0], (c.emails || []).filter(Boolean)[0]].filter(Boolean).join(' · '); }
   // Rút gọn: ưu tiên Hà Nội > HCM > nước ngoài (quy định Kevin 23/12)
