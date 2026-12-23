@@ -110,7 +110,7 @@
     var t = R.trip && trip(R.trip);
     if (R.trip && !t) { R.trip = null; }
     var fbtn = $('#trFilter'); if (fbtn) fbtn.style.display = t ? 'none' : '';
-    var dl = $('#hDl'); if (dl) { dl.hidden = !t; dl.onclick = t ? function () { exportReceipts(t); } : null; }
+    var gear = $('#hTrSet'); if (gear) { gear.hidden = false; gear.onclick = iconSheet; }
     renderMode(t);
     view.innerHTML = '<div class="tr-wrap">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<div class="tr-bar"><button class="btn3d tr-b1" data-a="newtrip">＋ Tạo công tác</button><button class="tr-b2" data-a="recv">＋ Nạp Data</button></div>');
     afterRender(t);
@@ -164,7 +164,7 @@
       var cost = pf === 'me' ? ['Chi phí Cá nhân', 'me'] : ['Chi phí Công ty', 'co'];
       var kv = Math.round(vnd(expsOf(t.id).filter(function (e) { return e.payer === cost[1]; })) / 1000).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' K.VND';
       var play = st === 'live' ? '<span class="tr-play" title="Đang diễn ra" aria-label="Đang diễn ra"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span>' : '<span></span>';
-      return '<div class="tr-sw"><button class="tr-swdel" data-a="deltrip" data-id="' + t.id + '">Xoá</button><button class="tr-trip" data-a="opentrip" data-id="' + t.id + '"><span class="tr-bdg ' + (ic === '🆕' ? 'new' : ic === '🕰️' ? 'old' : '') + '">' + ic + '</span><div><b>' + esc(t.name) + '</b><span class="s"><em>' + dm(t.start) + ' – ' + dm(t.end) + '</em> · ' + n + ' ngày</span><span class="s tr-cp">' + cost[0] + ': ' + kv + '</span></div>' + play + '</button></div>';
+      return '<div class="tr-sw"><div class="tr-act"><button class="sh" data-a="share" data-id="' + t.id + '">Chia sẻ</button><button class="rm" data-a="deltrip" data-id="' + t.id + '">Xoá</button></div><button class="tr-trip" data-a="opentrip" data-id="' + t.id + '"><span class="tr-bdg ' + (ic === '🆕' ? 'new' : ic === '🕰️' ? 'old' : '') + '">' + ic + '</span><div><b>' + esc(t.name) + '</b><span class="s"><em>' + dm(t.start) + ' – ' + dm(t.end) + '</em> · ' + n + ' ngày</span><span class="s tr-cp">' + cost[0] + ': ' + kv + '</span></div>' + play + '</button></div>';
     }).join('') + '</div>';
   }
   function listHTML() {
@@ -198,9 +198,10 @@
     }
     draw();
   }
+  function looseEv(t) { return window.SalesHub.meet.loose(t).filter(function (e) { return (t.skipEv || []).indexOf(e.id) < 0; }); }
   function detailHTML(t) {
-    var head = '<div class="tr-hd"><button class="tr-back" data-a="back">‹ List công tác</button><span><button class="tr-ln" data-a="share">Chia sẻ</button> <button class="tr-ln" data-a="iconedit">Sửa icon</button></span></div>' +
-      '<div class="tr-hd" style="margin-bottom:2px"><div><div class="nm">' + esc(t.name) + '</div><div class="dt">' + dm(t.start) + ' – ' + dm(t.end) + '</div></div><button class="tr-ln" data-a="edittrip">Sửa</button></div>';
+    var head = '<div class="tr-hd"><button class="tr-back" data-a="back" aria-label="Về List công tác"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' +
+      '<button class="tr-nm" data-a="edittrip" aria-label="Sửa tên và ngày"><b>' + esc(t.name) + '</b><span>' + dm(t.start) + ' – ' + dm(t.end) + '</span></button></div>';
     return head + (R.mode === 'sch' ? schHTML(t) : expHTML(t));
   }
 
@@ -243,21 +244,24 @@
   function schHTML(t) {
     var its = allOf(t.id), M = window.SalesHub.meet, live = liveNow(t), now = new Date(), rt = live && S.rt, out = '';
     out += tlHTML(t, its, live);
+    var le = looseEv(t);
+    if (le.length) out += '<div class="tr-link"><button data-a="linkev"><span>Có ' + le.length + ' sự kiện trong Lịch trùng ngày</span><b>Gắn vào</b></button><button class="x" data-a="skipev" aria-label="Bỏ qua">✕</button></div>';
+    if (!its.length) out += '<div class="tr-new"><button data-a="addphoto"><i>📷</i><b>Từ ảnh</b></button><button data-a="addit"><i>✍️</i><b>Nhập tay</b></button></div>';
     var nx = live ? nextItem(its, now) : null;
     if (nx) out += '<div class="nxt"><div class="h">SẮP TỚI<em>' + dm(nx.date) + ' · ' + esc(nx.start || '') + '</em></div><b>' + esc(nx.title) + '</b><span>' + esc(kindOf(nx.kind).e + ' ' + (nx.loc || kindOf(nx.kind).n)) + '</span></div>';
     var by = {}; its.forEach(function (i) { (by[i.date] = by[i.date] || []).push(i); });
     var xb = {}; expsOf(t.id).forEach(function (e) { (xb[e.date] = xb[e.date] || []).push(e); });
     days(t).concat(Object.keys(by), Object.keys(xb)).filter(function (d, i, l) { return l.indexOf(d) === i; }).sort().forEach(function (d) {
-      var a = by[d] || [], xs = xb[d] || []; if (!a.length && !xs.length) return;
-      out += '<div class="tr-dh">' + dl(d) + '<span>' + (xs.length ? xs.length + ' khoản · ' + esc(sumStr(xs)) : '') + '</span></div><div class="tr-card">' + a.map(function (i) {
+      var a = by[d] || [], xs = xb[d] || []; if (!its.length && !xs.length) return;
+      out += '<div class="tr-dh add">' + dl(d) + '<span>' + (xs.length ? xs.length + ' khoản · ' + esc(sumStr(xs)) : '') + '</span><button class="tr-plus" data-a="addit" data-d="' + d + '" aria-label="Thêm lịch trình ngày ' + dm(d) + '">＋</button></div>';
+      if (a.length || xs.length) out += '<div class="tr-card">' + a.map(function (i) {
         var done = rt && isDone(i, now), src = M.find(i.id), sb = [M.names(src), i.loc].filter(Boolean).join(' · '), bd = M.badges(src, { noTrip: true });
         var row = '<div class="tr-it ' + (done ? 'dn' : '') + '" data-a="it" data-id="' + i.id + '"><div class="tm">' + esc(i.start || '--:--') + '</div><div class="ic">' + kindOf(i.kind).e + '</div><div><b>' + esc(i.title) + '</b>' +
           (sb ? '<div class="s">' + esc(sb) + '</div>' : '') + '</div>' + (done && !bd ? '<span class="tr-ok">✓</span>' : bd ? '<span class="mt-bs">' + bd + '</span>' : '') + '</div>';
         return row;
       }).join('') + xs.map(function (e) { return '<div class="tr-ex" data-a="ex" data-id="' + e.id + '">' + catOf(e.cat).e + ' ' + esc(e.note || catOf(e.cat).n) + '<b>' + fmt(e.amount, e.cur) + '</b></div>'; }).join('') + '</div>';
     });
-    if (!its.length) out += '<div class="tr-empty">Chưa có lịch trình. Thêm bằng ảnh (AI) hoặc nhập tay.</div>';
-    return out + '<div class="tr-duo"><button class="tr-btn ghost" data-a="linkev">🔗 Gắn sự kiện</button><button class="tr-btn" data-a="addit">＋ Thêm lịch trình</button></div>';
+    return out;
   }
 
   /* ---------- expenses ---------- */
@@ -304,7 +308,8 @@
       }).join('') + '</div>';
     });
     if (!any) out += '<div class="tr-empty">Chưa có khoản chi nào.</div>';
-    return out + '<button class="tr-btn block" data-a="addex" data-d="">＋ Thêm chi phí</button>';
+    var na = all.reduce(function (n, e) { return n + (e.att || []).length; }, 0);
+    return out + '<div class="tr-duo"><button class="tr-btn ghost two" data-a="receipts"' + (na ? '' : ' disabled') + '><b>Xuất ảnh chứng từ</b><small>' + (na ? na + ' ảnh' : 'Chưa có ảnh') + '</small></button><button class="tr-btn" data-a="addex" data-d="">＋ Thêm chi phí</button></div>';
   }
 
   function afterRender(t) {
@@ -329,18 +334,13 @@
     if (el.dataset.a === 'it' && el.closest('.tl')) { clearTimeout(tagT); tagT = setTimeout(function () { onClick({ target: el.closest('.tag').querySelector('b') || el, _go: 1 }); }, 300); if (!e._go) return; }
     var a = el.dataset.a, t = R.trip && trip(R.trip);
     if (a === 'back') { R.trip = null; render(); }
-    else if (a === 'deltrip') {
-      var dt = S.trips.filter(function (x) { return x.id === el.dataset.id; })[0];
-      if (!dt || !confirm('Xoá chuyến này cùng lịch trình và chi phí?')) return;
-      S.exps.filter(function (e) { return e.tripId === dt.id; }).forEach(function (e) { (e.att || []).forEach(function (f) { fdel(f.id); }); });
-      var M = window.SalesHub.meet; itemsOf(dt.id).forEach(M.followClear); M.ofTrip(dt.id).forEach(function (e) { e.tripId = ''; }); window.SalesHub.calendar.save();
-      S.trips = S.trips.filter(function (x) { return x.id !== dt.id; }); S.items = S.items.filter(function (i) { return i.tripId !== dt.id; }); S.exps = S.exps.filter(function (e) { return e.tripId !== dt.id; });
-      save(); render();
-    }
+    else if (a === 'deltrip') delTrip(trip(el.dataset.id));
     else if (a === 'newtrip') tripSheet();
     else if (a === 'opentrip') { R.trip = el.dataset.id; R.mode = 'sch'; R.near = false; R.scroll = null; R.selDay = null; render(); }
     else if (a === 'edittrip') tripSheet(t);
-    else if (a === 'addit') itemSheet(t, null);
+    else if (a === 'addit') itemSheet(t, null, 'man', null, el.dataset.d);
+    else if (a === 'addphoto') { if (t.aiPending) itemSheet(t, null, 'ai'); else pickPhotoFor(t); }
+    else if (a === 'skipev') { t.skipEv = (t.skipEv || []).concat(looseEv(t).map(function (x) { return x.id; })); save(); render(); }
     else if (a === 'it') { var its = S.items.filter(function (i) { return i.id === el.dataset.id; })[0]; if (its) itemSheet(t, its); else window.SalesHub.meet.open(el.dataset.id); }
     else if (a === 'linkev') window.SalesHub.meet.linkSheet(t);
     else if (a === 'addex') expSheet(t, el.dataset.d || R.selDay || clampDate(today(), t), null);
@@ -348,8 +348,8 @@
     else if (a === 'selday') { R.selDay = R.selDay === el.dataset.d ? null : el.dataset.d; render(); }
     else if (a === 'flt') { R.flt[el.dataset.p] = !R.flt[el.dataset.p]; if (!R.flt.co && !R.flt.me) R.flt = { co: true, me: true }; render(); }
     else if (a === 'more') { R.open[el.dataset.d] = !R.open[el.dataset.d]; render(); }
-    else if (a === 'iconedit') iconSheet();
-    else if (a === 'share') shareSheet(t);
+    else if (a === 'receipts') exportReceipts(t);
+    else if (a === 'share') shareSheet(trip(el.dataset.id));
     else if (a === 'recv') recvTrip();
     else if (a === 'payer') { R.stat.payer = R.stat.payer === el.dataset.p ? '' : el.dataset.p; render(); }
     else if (a === 'sort') { R.stat.sort = R.stat.sort === 'desc' ? 'asc' : 'desc'; render(); }
@@ -357,11 +357,12 @@
   function clampDate(d, t) { return d < t.start ? t.start : d > t.end ? t.end : d; }
 
   function tripSheet(t) {
+    var d0 = today(), d1 = addD(d0, 2), held = !t && S.draft && S.draft.aiPending;
     var s = sheet('<h2>' + (t ? 'Sửa chuyến công tác' : 'Chuyến công tác mới') + '</h2>' +
       '<div class="tr-f"><label>Tên chuyến</label><input class="tr-in" id="tn" placeholder="Khảo sát nhà máy A HN-HCM" value="' + esc(t ? t.name : '') + '"></div>' +
-      '<div class="tr-f tr-2"><div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY ĐI</label><input class="tr-in" type="date" id="ts" value="' + (t ? t.start : today()) + '"></div>' +
-      '<div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY VỀ</label><input class="tr-in" type="date" id="te" value="' + (t ? t.end : addD(today(), 2)) + '"></div></div>' +
-      (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">Lưu</button></div><button class="tr-del" id="tdl">Xoá chuyến này</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tman" style="height:50px">Tạo chuyến thủ công</button><button class="tr-btn ghost" id="tai" style="height:50px">📷 Tạo chuyến từ ảnh (AI)</button></div>'));
+      '<div class="tr-f tr-2"><div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY ĐI</label><input class="tr-in" type="date" id="ts" value="' + (t ? t.start : d0) + '"></div>' +
+      '<div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY VỀ</label><input class="tr-in" type="date" id="te" value="' + (t ? t.end : d1) + '"></div></div>' +
+      (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">Lưu</button></div><button class="tr-del" id="tdl">Xoá chuyến này</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tman" style="height:50px">Tạo chuyến thủ công</button><button class="tr-btn ghost" id="tai" style="height:50px">📷 Tạo chuyến từ ảnh (AI)</button>' + (held ? '<button class="tr-btn ghost" id="thl" style="height:50px">↻ Thử lại với ảnh đã giữ</button>' : '') + '</div>'));
     function create(next) {
       var n = $('#tn', s).value.trim(), a = $('#ts', s).value, b = $('#te', s).value;
       var fromAI = next === 'ai';
@@ -371,20 +372,28 @@
         if (!a || !b || b < a) { toast('Ngày về phải sau ngày đi'); return; }
       }
       if (t) { t.name = n || t.name; t.start = a || t.start; t.end = b || t.end; save(); closeSheet(); render(); return; }
-      var nt = { id: uid(), name: n || 'Chuyến công tác mới', start: a, end: b, autoName: !n && fromAI }; S.trips.push(nt); save(); closeSheet();
+      var nt = { id: uid(), name: n || 'Chuyến công tác mới', start: a, end: b, autoName: !n && fromAI };
+      if (fromAI) { nt.autoDate = a === d0 && b === d1; closeSheet(); R.mode = 'sch'; pickPhotoFor(nt); return; } // chưa tạo chuyến, chờ xác nhận các mục
+      S.trips.push(nt); save(); closeSheet();
       R.trip = nt.id; R.mode = 'sch'; R.near = false; render();
-      if (next === 'man') itemSheet(nt, null);
-      else if (next === 'ai') pickPhotoFor(nt); // mở thẳng cửa sổ chọn ảnh, không qua bước Thêm lịch trình
+      itemSheet(nt, null);
     }
     if (t) $('#tsv', s).onclick = function () { create(); };
-    else { $('#tman', s).onclick = function () { create('man'); }; $('#tai', s).onclick = function () { create('ai'); }; }
-    if (t) $('#tdl', s).onclick = function () {
-      if (!confirm('Xoá chuyến này cùng lịch trình và chi phí?')) return;
-      S.exps.filter(function (e) { return e.tripId === t.id; }).forEach(function (e) { (e.att || []).forEach(function (f) { fdel(f.id); }); });
-      var M = window.SalesHub.meet; itemsOf(t.id).forEach(M.followClear); M.ofTrip(t.id).forEach(function (e) { e.tripId = ''; }); window.SalesHub.calendar.save();
-      S.trips = S.trips.filter(function (x) { return x.id !== t.id; }); S.items = S.items.filter(function (i) { return i.tripId !== t.id; }); S.exps = S.exps.filter(function (e) { return e.tripId !== t.id; });
-      save(); closeSheet(); R.trip = null; render();
-    };
+    else { $('#tman', s).onclick = function () { create('man'); }; $('#tai', s).onclick = function () { create('ai'); }; if (held) $('#thl', s).onclick = function () { itemSheet(S.draft, null, 'ai'); }; }
+    if (t) $('#tdl', s).onclick = function () { delTrip(t); };
+  }
+  function delTrip(t) {
+    if (!t || !confirm('Xoá chuyến này cùng lịch trình và chi phí?')) return;
+    S.exps.filter(function (e) { return e.tripId === t.id; }).forEach(function (e) { (e.att || []).forEach(function (f) { fdel(f.id); }); });
+    var M = window.SalesHub.meet; itemsOf(t.id).forEach(M.followClear); M.ofTrip(t.id).forEach(function (e) { e.tripId = ''; }); window.SalesHub.calendar.save();
+    S.trips = S.trips.filter(function (x) { return x.id !== t.id; }); S.items = S.items.filter(function (i) { return i.tripId !== t.id; }); S.exps = S.exps.filter(function (e) { return e.tripId !== t.id; });
+    save(); closeSheet(); R.trip = null; render();
+  }
+  // Chuyến từ ảnh chỉ là bản nháp cho tới khi có mục đầu tiên được lưu
+  function commitTrip(t) {
+    if (!trip(t.id)) S.trips.push(t);
+    if (S.draft && S.draft.id === t.id) S.draft = null;
+    R.trip = t.id;
   }
   // Chọn ảnh ngay trong cử chỉ chạm (iOS chỉ mở được bộ chọn file khi có chạm), rồi đọc luôn
   function pickPhotoFor(t) {
@@ -394,18 +403,9 @@
     inp.oncancel = function () { inp.remove(); };
     inp.click();
   }
-  function chooseAdd(t) {
-    var s = sheet('<h2>Thêm lịch trình</h2><button class="tr-opt pri" id="oa"><div class="e">📷</div><div><b>Từ ảnh (AI)</b><span>Chụp hoặc chọn ảnh lịch trình, AI tạo các mục</span></div></button>' +
-      '<button class="tr-opt" id="om"><div class="e">✍️</div><div><b>Nhập tay</b><span>Thêm từng mục lịch trình</span></div></button>' +
-      '<button class="tr-opt" id="ol"><div class="e">⏭️</div><div><b>Để sau</b><span>Quay lại chuyến công tác</span></div></button>');
-    $('#oa', s).onclick = function () { itemSheet(t, null, 'ai'); };
-    $('#om', s).onclick = function () { itemSheet(t, null); };
-    $('#ol', s).onclick = closeSheet;
-  }
-
-  function itemSheet(t, it, startTab, startFile) {
+  function itemSheet(t, it, startTab, startFile, day) {
     var tab = startTab || 'man', pendingFile = startFile || null, ed = !!it, X = null, old = { followUp: (it && it.followUp) || '' };
-    var e = it ? JSON.parse(JSON.stringify(it)) : { id: null, tripId: t.id, kind: kinds()[0].k, title: '', date: clampDate(R.selDay || today(), t), start: '09:00', end: '10:00', loc: '', gcal: false };
+    var e = it ? JSON.parse(JSON.stringify(it)) : { id: null, tripId: t.id, kind: kinds()[0].k, title: '', date: clampDate(day || R.selDay || today(), t), start: '09:00', end: '10:00', loc: '', gcal: false };
     function sync(s) { var g = function (id) { var x = $(id, s); return x ? x.value : null; }; if ($('#it_t', s)) { e.title = g('#it_t'); e.date = g('#it_d'); e.start = g('#it_s'); e.end = g('#it_e'); e.loc = g('#it_l'); if (X) X.write(e); } }
     function draw() {
       var s = sheet('<h2>' + (ed ? 'Sửa lịch trình' : 'Thêm lịch trình') + '</h2>' +
@@ -445,8 +445,10 @@
         function askAI(f) {
           if (!H.ai || !H.ai.extractItinerary || !hasKey()) { toast('Chưa có khóa AI. Vào tab Thêm để dán khóa Gemini hoặc Groq.'); draw(); return; }
           toast('AI đang đọc ảnh...');
-          t.aiPending = true; save(); fput('aipend:' + t.id, f);
-          Promise.resolve(H.ai.extractItinerary(f, t.autoName ? null : t)).then(function (list) {
+          t.aiPending = true;
+          if (!trip(t.id)) { if (S.draft && S.draft.id !== t.id) fdel('aipend:' + S.draft.id); S.draft = t; } // giữ bản nháp để Thử lại được cả khi đã đóng app
+          save(); fput('aipend:' + t.id, f);
+          Promise.resolve(H.ai.extractItinerary(f, t.autoName || t.autoDate ? null : t)).then(function (list) {
             t.aiPending = false; save(); fdel('aipend:' + t.id);
             if (!list || !list.length) { toast('AI không tìm thấy mục lịch trình nào trong ảnh'); draw(); return; }
             aiPick(t, list);
@@ -464,7 +466,7 @@
       $('#it_sv', s).onclick = function () {
         sync(s); if (!e.title.trim()) { toast('Nhập nội dung'); return; }
         if (!e.date) { toast('Chọn ngày'); return; }
-        if (ed) { Object.assign(it, e); } else { e.id = uid(); S.items.push(e); }
+        if (ed) { Object.assign(it, e); } else { e.id = uid(); commitTrip(t); S.items.push(e); }
         save(); closeSheet(); R.scroll = null; render();
         window.SalesHub.meet.followSync(ed ? it : e, old);
         if (e.gcal) {
@@ -491,16 +493,17 @@
       // Ngày trên ảnh quyết định ngày của chuyến, phải đặt trước khi thêm mục (nếu không mục bị dồn về ngày tạm)
       var n = pick.length, ds = pick.map(function (x) { return x.date; }).filter(Boolean).sort();
       if (ds.length) {
-        if (t.autoName) { t.start = ds[0]; t.end = ds[ds.length - 1]; }
+        if (t.autoName || t.autoDate) { t.start = ds[0]; t.end = ds[ds.length - 1]; }
         else { var a = ds[0] < t.start ? ds[0] : t.start, z = ds[ds.length - 1] > t.end ? ds[ds.length - 1] : t.end; if (diff(a, z) < 31) { t.start = a; t.end = z; } }
       }
+      commitTrip(t); delete t.autoDate;
       pick.forEach(function (x) { S.items.push({ id: uid(), tripId: t.id, kind: x.kind || 'other', title: x.title || 'Lịch trình', date: clampDate(x.date || t.start, t), start: x.start || '', end: x.end || '', loc: x.loc || '', note: x.note || '', gcal: false }); });
       if (t.autoName) {
         var place = (list.filter(function (x) { return x.loc; })[0] || {}).loc || '';
         t.name = (list[0] && list[0].tripName) || ((place ? place + ' · ' : '') + dm(t.start) + (t.end !== t.start ? ' – ' + dm(t.end) : ''));
         t.autoName = false;
       }
-      save(); closeSheet(); R.trip = t.id; render(); toast('Đã thêm ' + n + ' mục');
+      save(); closeSheet(); render(); toast('Đã thêm ' + n + ' mục');
     };
   }
 
@@ -720,31 +723,38 @@
     if (view && view.querySelector('.tr-wrap') && saved != null) view.innerHTML = saved;
     saved = null;
   }
-  // Vuốt: từ mép trái sang phải để quay lại danh sách; vuốt trái trên một mục để hiện Xoá
-  var swipe = { moved: false, at: 0 };
+  // Vuốt (hoặc kéo chuột): từ mép trái sang phải để về danh sách; sang trái trên một chuyến để hiện Chia sẻ và Xoá
+  var swipe = { at: 0 }, SW = 152;
   function bindSwipe(root) {
     var st = null;
-    root.addEventListener('touchstart', function (e) {
-      var t = e.touches[0], row = e.target.closest('.tr-trip'), wrap = row && row.parentElement;
-      st = { x: t.clientX, y: t.clientY, row: wrap && wrap.classList.contains('tr-sw') ? row : null, edge: t.clientX < 28 && !!R.trip };
-      if (st.row) { st.open = wrap.classList.contains('open'); }
-      document.querySelectorAll('.tr-sw.open').forEach(function (w) { if (!st.row || w !== st.row.parentElement) w.classList.remove('open'); });
-    }, { passive: true });
-    root.addEventListener('touchmove', function (e) {
-      if (!st) return; var t = e.touches[0], dx = t.clientX - st.x, dy = t.clientY - st.y;
-      if (Math.abs(dx) > 10 && Math.abs(dy) < Math.abs(dx) * 0.6) swipe.at = Date.now();
-      if (st.row && !st.edge && dx < 0 && Math.abs(dy) < 30) st.row.style.transform = 'translateX(' + Math.max(-84, dx + (st.open ? -84 : 0)) + 'px)';
-    }, { passive: true });
-    root.addEventListener('touchend', function (e) {
-      if (!st) return; var t = e.changedTouches[0], dx = t.clientX - st.x, dy = t.clientY - st.y, s0 = st; st = null;
+    function start(p, target) {
+      if (target.closest('.tr-act')) { st = null; return; } // đang bấm Chia sẻ hoặc Xoá, giữ hàng mở
+      var row = target.closest('.tr-sw .tr-trip'), wrap = row && row.parentElement;
+      st = { x: p.clientX, y: p.clientY, row: row, open: !!wrap && wrap.classList.contains('open'), edge: p.clientX < 28 && !!R.trip };
+      root.querySelectorAll('.tr-sw.open').forEach(function (w) { if (w !== wrap) w.classList.remove('open'); });
+    }
+    function move(p) {
+      if (!st) return; var dx = p.clientX - st.x, dy = p.clientY - st.y;
+      if (Math.abs(dx) <= 10 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+      swipe.at = Date.now();
+      if (st.row) st.row.style.transform = 'translateX(' + Math.min(0, Math.max(-SW, dx - (st.open ? SW : 0))) + 'px)';
+    }
+    function end(p) {
+      if (!st) return; var dx = p.clientX - st.x, dy = p.clientY - st.y, s0 = st; st = null;
       if (s0.edge && dx > 70 && Math.abs(dy) < 50) { swipe.at = Date.now(); R.trip = null; render(); return; }
-      if (s0.row) {
-        var w = s0.row.parentElement; s0.row.style.transform = '';
-        if (dx < -40 && Math.abs(dy) < 30) { w.classList.add('open'); swipe.at = Date.now(); }
-        else if (dx > 30 && s0.open) { w.classList.remove('open'); swipe.at = Date.now(); }
-        else if (s0.open && Math.abs(dx) < 10) { w.classList.remove('open'); }
-      }
-    }, { passive: true });
+      if (!s0.row) return;
+      var w = s0.row.parentElement, flat = Math.abs(dy) < 40; s0.row.style.transform = '';
+      if (s0.open) { if (dx > 30 || Math.abs(dx) < 10) { w.classList.remove('open'); swipe.at = Date.now(); } }
+      else if (dx < -40 && flat) { w.classList.add('open'); swipe.at = Date.now(); }
+    }
+    function cancel() { if (st && st.row) st.row.style.transform = ''; st = null; }
+    root.addEventListener('touchstart', function (e) { start(e.touches[0], e.target); }, { passive: true });
+    root.addEventListener('touchmove', function (e) { move(e.touches[0]); }, { passive: true });
+    root.addEventListener('touchend', function (e) { end(e.changedTouches[0]); }, { passive: true });
+    root.addEventListener('touchcancel', cancel, { passive: true });
+    root.addEventListener('mousedown', function (e) { if (e.button === 0 && Date.now() - swipe.at > 450) start(e, e.target); });
+    document.addEventListener('mousemove', function (e) { if (e.buttons & 1) move(e); });
+    document.addEventListener('mouseup', end);
   }
   function init() {
     load(); migrateCal(); view = $('#view');
