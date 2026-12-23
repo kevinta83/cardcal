@@ -64,7 +64,7 @@
   function row(c, sub, sub2) {
     var b = document.createElement('button'); var on = !!(selSet && selSet.has(c.id));
     b.className = 'ct-row' + (on ? ' sel' : '');
-    b.innerHTML = (selSet ? '<span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' : '') + '<span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="ct-tx"><b>' + esc(listName(c)) + '</b><small>' + esc(sub) + '</small>' + (sub2 ? '<small>' + esc(sub2) + '</small>' : '') + '</span>';
+    b.innerHTML = (selSet ? '<span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' : '') + '<span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="ct-tx"><b>' + esc(SH.capWords ? SH.capWords(listName(c)) : listName(c)) + '</b><small>' + esc(sub) + '</small>' + (sub2 ? '<small>' + esc(sub2) + '</small>' : '') + '</span>';
     var timer = 0, long = false;
     b.onpointerdown = function () { long = false; timer = setTimeout(function () { long = true; if (!selSet) selSet = new Set(); selSet.add(c.id); render(curView); }, 500); };
     b.onpointerup = b.onpointerleave = b.onpointercancel = function () { clearTimeout(timer); };
@@ -74,7 +74,27 @@
       else detail(c.id);
     };
     thumb(c, b.querySelector('.ct-th'));
-    return b;
+    // Vuốt từ phải sang trái để hiện nút Xoá
+    var wrap = document.createElement('div'); wrap.className = 'ct-wrap';
+    var del = document.createElement('button'); del.className = 'ct-del'; del.textContent = T('Xoá', 'Delete', '削除');
+    wrap.appendChild(del); wrap.appendChild(b); del.style.visibility = 'hidden';
+    var sx = 0, sy = 0, dx = 0, base = 0, shut = true, moved = false;
+    function place(x, anim) { b.style.transition = anim ? 'transform .2s' : 'none'; b.style.transform = 'translateX(' + x + 'px)'; del.style.visibility = x < 0 ? 'visible' : 'hidden'; }
+    b.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; moved = false; base = shut ? 0 : -88; }, { passive: true });
+    b.addEventListener('touchmove', function (e) {
+      dx = e.touches[0].clientX - sx;
+      if (!moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(e.touches[0].clientY - sy)) { moved = true; clearTimeout(timer); }
+      if (moved) place(Math.max(-88, Math.min(0, base + dx)), false);
+    }, { passive: true });
+    b.addEventListener('touchend', function () { if (!moved) return; shut = !(base + dx < -44); place(shut ? 0 : -88, true); });
+    del.onclick = function () { confirmDel(c, function () { SH.contactStore.remove(c.id); render(curView); }); };
+    var tap = b.onclick;
+    b.onclick = function () {
+      if (moved) { moved = false; return; }
+      if (!shut) { shut = true; place(0, true); return; }
+      tap();
+    };
+    return wrap;
   }
   function short2(c) { return [(c.phones || []).filter(Boolean)[0], (c.emails || []).filter(Boolean)[0]].filter(Boolean).join(' · '); }
   function addr1(c) { var a = (c.addresses || []).filter(function (x) { return pick(x); })[0]; return a ? pick(a) : ''; }
@@ -162,9 +182,9 @@
       alphaIndex(view);
     } else {
       var g = {};
-      list.forEach(function (c) { var n = first(c.company) || T('Chưa rõ công ty', 'No company', '会社不明'); var k = SH.norm(n).replace(/[^a-z0-9\u3040-\u9fff]/g, ''); (g[k] = g[k] || { n: n, l: [] }).l.push(c); });
-      Object.keys(g).sort(function (a, b) { return cmp(g[a].n, g[b].n); }).forEach(function (k) {
-        view.appendChild(head(g[k].n, g[k].l.length));
+      list.forEach(function (c) { var none = !first(c.company), n = none ? T('Chưa rõ công ty', 'No company', '会社不明') : first(c.company); var k = none ? '__none' : SH.norm(n).replace(/[^a-z0-9\u3040-\u9fff]/g, ''); (g[k] = g[k] || { n: n, l: [] }).l.push(c); });
+      Object.keys(g).sort(function (a, b) { if (a === '__none') return -1; if (b === '__none') return 1; return cmp(g[a].n, g[b].n); }).forEach(function (k) {
+        view.appendChild(head(SH.capWords ? SH.capWords(g[k].n) : g[k].n, g[k].l.length));
         g[k].l.sort(function (a, b) { return rank(a) - rank(b) || cmp(dispName(a), dispName(b)); }).forEach(function (c) {
           view.appendChild(row(c, short2(c), addr1(c)));
         });

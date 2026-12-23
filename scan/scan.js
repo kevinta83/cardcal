@@ -1594,6 +1594,16 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   /* ---------- 5. xác nhận / sửa ---------- */
   var fui = { c: null, open: {}, full: false, hi: 0, x: 0, y: 0, z: 1 };
   var NEXT_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
+  var rereadTried = new WeakSet();
+  function reread(c, finals, existing) {
+    rereadTried.add(c);
+    Promise.all(finals.map(function (f) { return toBlob(shrink(f, 1300)); }))
+      .then(function (bs) { return SH.gemini(prompt(bs.length, ''), bs, { fast: true, chunkPrompt: function (n) { return prompt(n, ''); } }); })
+      .then(function (r) {
+        var got = normalize(Array.isArray(r) ? r[0] : (r && r.cards ? (r.cards[0] || {}).card : r));
+        if (any(got.company).length && !any(c.company).length) { c.company = got.company; if (fui.c === c) form(c, finals, existing); }
+      }).catch(function () { });
+  }
   function form(c, finals, existing) {
     if (fui.c !== c) fui = { c: c, open: {}, full: false, hi: 0, x: 0, y: 0, z: 1 };
     var full = fui.full, open = fui.open;
@@ -1609,7 +1619,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     // Các dòng ngôn ngữ: chỉ hiện dòng có dữ liệu; bấm nhãn để mở đủ dòng, bấm lại để thu gọn
     function rows(key, obj) {
       var isOpen = full || open[key];
-      var blank = key === 'name' && !LG.some(function (l) { return str(obj[l]); }); // tên là trường quan trọng nhất: chưa đọc được thì vẫn hiện ô trống để nhập
+      var blank = (key === 'name' || key === 'company') && !LG.some(function (l) { return str(obj[l]); }); // tên và công ty là trường quan trọng: chưa đọc được thì vẫn hiện ô trống để nhập
       return LG.filter(function (l) { return isOpen || str(obj[l]) || (blank && l === 'en'); }).map(function (l) {
         return '<div class="sc-r"><button class="sc-lg' + (isOpen ? ' on' : '') + '" data-tog="' + key + '">' + l.toUpperCase() + '</button>' + inp(key + '.' + l, obj[l] || '', '—') + '</div>';
       }).join('');
@@ -1667,6 +1677,17 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     });
     root.querySelector('[data-a=expand]').onclick = function () { var y = bd.scrollTop; fui.full = !fui.full; form(c, finals, existing); root.querySelector('.sc-bd').scrollTop = y; };
     root.querySelector('[data-a=save]').onclick = function () { confirmSave(c, finals, existing); };
+    // Không có tên công ty: báo ngay khi nhập, không cho lưu; thẻ mới được Gemini đọc lại một lần để tìm công ty
+    var sv = root.querySelector('[data-a=save]'), cw = document.createElement('div');
+    cw.className = 'sc-cowarn'; cw.hidden = true; cw.textContent = T('Chưa có tên công ty', 'Company name missing', '会社名がありません');
+    bd.insertBefore(cw, bd.firstChild);
+    function coCheck() {
+      var has = Array.prototype.some.call(bd.querySelectorAll('[data-p^="company."]'), function (e) { return e.value.trim(); });
+      cw.hidden = has; sv.disabled = !has; sv.style.opacity = has ? '' : '.4';
+    }
+    bd.addEventListener('input', function (e) { if (/^company\./.test(e.target.dataset.p || '')) coCheck(); });
+    coCheck();
+    if (!existing && finals && finals.length && !any(c.company).length && !rereadTried.has(c)) reread(c, finals, existing);
   }
 
   /* Gắn thẻ vào sự kiện đã tạo: mặc định chưa gắn; bấm vòng tròn thì gợi ý sự kiện gần nhất, "Đổi" mở danh sách ngay bên dưới */
@@ -1874,7 +1895,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   function toastSkip() { SH.toast(T('Đã bỏ qua thẻ trùng, danh bạ không đổi', 'Duplicate skipped, contacts unchanged', '重複をスキップしました')); }
   function confirmSave(c, finals, existing) {
     var x = clean(JSON.parse(JSON.stringify(c)));
-    if (!any(x.name).length && !any(x.company).length) return SH.toast(T('Cần ít nhất tên hoặc công ty', 'Enter a name or company', '氏名か会社名を入力してください'));
+    if (!any(x.company).length) return SH.toast(T('Cần nhập tên công ty trước khi lưu', 'Enter the company name before saving', '保存前に会社名を入力してください'));
     var dup = existing ? null : findDup(x);
     if (!dup && !existing && !prefilled) {
       var cm = SH.contactStore.all().filter(function (y) { return y.id !== x.id && companyMatch(x, y); })[0];
@@ -1907,6 +1928,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       s.querySelector('[data-a=new]').onclick = function () { s.close(); dropDraft(); start.apply(null, args); };
     });
   }
+  SH.capWords = capWords;
   SH.scan = {
     open: open, draftInfo: draftInfo, resume: resumeDraft, dropDraft: dropDraft,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(splitCert(JSON.parse(JSON.stringify(c))), null, true); } },

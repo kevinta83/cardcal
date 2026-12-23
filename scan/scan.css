@@ -233,3 +233,9 @@ textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;r
 .sc-dpair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .sc-dpair button{height:46px;border-radius:14px;font:600 15px Inter,system-ui,sans-serif;min-width:0;padding:0 8px;cursor:pointer}
 .sc-dpair .sc-ghost{border:2px solid #E6DEDE;background:#fff;color:#DA251D}
+
+/* Danh bạ: vuốt để xoá; thẻ chưa có công ty báo ngay khi nhập */
+.ct-wrap{position:relative;border-radius:14px;overflow:hidden;margin:0 0 8px}
+.ct-wrap>.ct-row{position:relative;z-index:1;margin:0;touch-action:pan-y}
+.ct-del{position:absolute;right:0;top:0;bottom:0;width:88px;border:0;background:#D92D20;color:#fff;font-weight:600;font-size:16px;z-index:0}
+.sc-cowarn{color:#D92D20;font-size:15px;font-weight:600;padding:4px 2px 10px}
