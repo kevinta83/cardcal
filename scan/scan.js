@@ -977,10 +977,11 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
 
   /* ---------- 6. đọc chữ: Gemini (tự thử lại khi quá tải), lỗi thì đọc bằng máy ---------- */
   function toBlob(c) { return new Promise(function (res) { c.toBlob(res, 'image/jpeg', .86); }); }
-  var FIELDS = '{"name":{"en":"","ja":"","vi":""},"title":{"en":"","ja":"","vi":""},"cert":{"en":"","ja":"","vi":""},"company":{"en":"","ja":"","vi":""},' +
+  var FIELDS = '{"lines":["every printed text line, verbatim"],"name":{"en":"","ja":"","vi":""},"title":{"en":"","ja":"","vi":""},"cert":{"en":"","ja":"","vi":""},"company":{"en":"","ja":"","vi":""},' +
     '"addresses":[{"label":"","en":"","ja":"","vi":"","tel":""}],"phones":[""],"emails":[""],"tax":"","website":""}';
   var RULES = 'Rules: put each text exactly as printed into the field of its own language (Japanese into ja, Vietnamese with diacritics into vi, English or romanized into en). ' +
-    'NEVER translate or transliterate; leave a language empty if it is not printed. One entry per distinct office in addresses, label = office name if printed (e.g. head office, Hanoi office). ' +
+    'First fill lines with every line of text exactly as printed, in its original script; then fill the other fields using ONLY text that is in lines. ' +
+    'NEVER translate or transliterate, and never copy the same text into two languages; leave a language empty ("") if the card does not print it. A card printed only in Japanese has empty en fields. One entry per distinct office in addresses, label = office name if printed (e.g. head office, Hanoi office). ' +
     'title = ONLY the job position in the company (e.g. Director, Sales Manager, 取締役, 部長, Giám đốc). cert = professional licences, qualifications and academic degrees (e.g. First-Class Architect, 一級建築士, 技術士, PMP, MBA, Ph.D.); never put these in title, even when they are printed closer to the name than the position. ' +
     'In addresses, tel = the landline printed with that office; do not repeat it in phones. Mobile number first in phones; do not include fax. tax = tax code if printed. website = web address if printed.';
   function prompt(n, hint) {
@@ -1099,6 +1100,47 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   }
   function ml(v) { var o = {}; LG.forEach(function (l) { o[l] = str(v && v[l]); }); return o; }
   function blank() { return { name: ml(), title: ml(), cert: ml(), company: ml(), addresses: [{ label: '', en: '', ja: '', vi: '', tel: '' }], phones: [''], emails: [''], tax: '', website: '', note: '' }; }
+  /* AI đôi khi vẫn chép một chữ vào 2 ngôn ngữ hoặc tự dịch dù đã cấm, nên app tự kiểm tra lại:
+     fixLang = chữ nào về đúng ô ngôn ngữ đó, trùng thì bỏ; onlyPrinted = chữ không có trong các dòng in trên thẻ thì bỏ. */
+  function same(a, b) { return SH.norm(a).replace(/\s+/g, '') === SH.norm(b).replace(/\s+/g, ''); }
+  function langFields(c) { return [c.name, c.title, c.cert, c.company].concat(c.addresses || []).filter(Boolean); }
+  function fixLang(c) {
+    langFields(c).forEach(function (o) {
+      ['en', 'vi'].forEach(function (l) {
+        if (!o[l] || !JA.test(o[l])) return;
+        var h = halves(o[l]), both = o === c.name && /[a-z]{2}/i.test(h.lat); // "趙 宏碧 Annson Zhao": tên in 2 thứ tiếng trên một dòng
+        if (!o.ja) o.ja = both ? h.ja : o[l];
+        o[l] = both ? h.lat : '';
+      });
+      if (o.ja && !JA.test(o.ja)) { if (!o.en) o.en = o.ja; o.ja = ''; }   // ô JA mà không có chữ Nhật nào
+      if (o.en && o.vi && same(o.en, o.vi)) { if (VI.test(o.vi)) o.en = ''; else o.vi = ''; }
+    });
+    return c;
+  }
+  function onlyPrinted(c, lines) {
+    var txt = (Array.isArray(lines) ? lines : []).map(str).join('\n').replace(/\S*@\S*|\bwww\.\S*|https?:\S*/gi, ' ').normalize('NFKC').toLowerCase();
+    if (txt.replace(/\s/g, '').length < 12) return c;                      // AI không trả các dòng in: không có gì để đối chiếu
+    var words = {}, ja = txt.replace(/[^\u3040-\u30ff\u3400-\u9fff]/g, '');
+    (txt.match(/[\p{L}\p{M}]+/gu) || []).forEach(function (w) { words[w] = 1; });
+    function printed(v, l) {
+      v = v.normalize('NFKC').toLowerCase(); var t, hit;
+      if (l === 'ja') {
+        v = v.replace(/[^\u3040-\u30ff\u3400-\u9fff]/g, ''); t = [];
+        for (var i = 0; i < v.length - 1; i++) t.push(v.substr(i, 2));
+        hit = t.filter(function (x) { return ja.indexOf(x) >= 0; }).length;
+      } else {
+        t = (v.match(/[\p{L}\p{M}]+/gu) || []).filter(function (x) { return x.length > 1; });
+        hit = t.filter(function (x) { return words[x]; }).length;
+      }
+      return !t.length || hit / t.length >= 0.7;
+    }
+    langFields(c).forEach(function (o) {
+      var bad = LG.filter(function (l) { return o[l] && !printed(o[l], l); });
+      // cả ô chỉ có một ngôn ngữ thì giữ để anh xem lại, tránh mất chữ vì AI chép dòng bị sót
+      if (bad.length < LG.filter(function (l) { return o[l]; }).length) bad.forEach(function (l) { o[l] = ''; });
+    });
+    return c;
+  }
   function normalize(r) {
     r = r || {}; var c = blank();
     c.name = ml(r.name); c.title = ml(r.title); c.cert = ml(r.cert); c.company = ml(r.company);
@@ -1106,7 +1148,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     if (a.length) c.addresses = a;
     ['phones', 'emails'].forEach(function (k) { var l = (Array.isArray(r[k]) ? r[k] : []).map(str).filter(Boolean); if (l.length) c[k] = l; });
     c.tax = str(r.tax); c.website = str(r.website);
-    return applyPhones(splitCert(c));
+    return applyPhones(splitCert(onlyPrinted(fixLang(c), r.lines)));
   }
   // Kết quả Gemini -> danh sách thẻ, mỗi thẻ kèm các ảnh của nó; ảnh nào AI bỏ sót thành thẻ riêng
   function groupCards(r, finals) {
@@ -1455,6 +1497,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
         if (!st || st.i >= st.cards.length) return;
         return Promise.all(st.cards.map(function (c, i) {
           if (i < st.i) return { c: c, finals: [] };
+          fixLang(c); // thẻ đọc từ bản cũ có thể còn chữ nằm sai ô ngôn ngữ
           return Promise.all((imgs[i] || []).map(function (b) {
             return createImageBitmap(b).then(function (bm) { var cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0); return cv; });
           })).then(function (f) { return { c: c, finals: f }; });
@@ -1776,6 +1819,6 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   SH.scan = {
     open: open, draftInfo: draftInfo, resume: resumeDraft, dropDraft: dropDraft,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(splitCert(JSON.parse(JSON.stringify(c))), null, true); } },
-    _test: { looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { normalize: normalize, looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();
