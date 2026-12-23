@@ -120,11 +120,16 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
 /* Chức danh nhiều dòng: hiện đúng số dòng như trên thẻ */
 .ct-ml>span:first-child{white-space:pre-line}
 
-/* Danh bạ: tên to nhất, bỏ email, cỡ chữ theo mockup 40 */
-.ct-row .ct-tx b{font-size:19px!important;line-height:1.2}
-.ct-row .ct-tx small{font-size:13px!important}
-.ct-row .ct-tx small+small{font-size:15px!important}
-
-/* Ảnh thẻ trong danh sách: khung bo tròn, viền xám (mockup 41) */
-.ct-row .ct-th:has(img){border-radius:10px;border:1px solid #D9D4D4;background:#fff;width:72px;height:48px}
-.ct-row .ct-th img{border-radius:9px}
+/* Danh bạ: bố cục một dòng liên hệ (mockup 42). Cột ảnh rộng đúng bằng ảnh để khung không đè chữ */
+.ct-wrap>.ct-row{grid-template-columns:76px minmax(0,1fr);gap:12px;padding:10px 12px;min-height:72px}
+.ct-wrap>.ct-row:has(>.ct-cb){grid-template-columns:auto 76px minmax(0,1fr)}
+.ct-wrap>.ct-row>.ct-th{width:76px;height:48px;border-radius:8px}
+.ct-wrap>.ct-row>.ct-th:has(img){display:block;box-sizing:border-box;border:1px solid #DDD6D6;background:#fff}
+/* ảnh thẻ hiện trọn vẹn, không cắt mất chữ (kể cả thẻ dọc) */
+.ct-wrap>.ct-row>.ct-th img{display:block;width:100%;height:100%;object-fit:contain;border-radius:7px}
+.ct-wrap>.ct-row .ct-tx b{font-size:17px;line-height:1.25}
+.ct-wrap>.ct-row .ct-tx small{font-size:11.5px;line-height:1.3;margin-top:2px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.ct-wrap>.ct-row .ct-tx small+small{font-size:14px;color:#4A3F3F;margin-top:2px;white-space:nowrap;display:block}
+body[data-view=contacts] #view>.ct-wrap{margin-bottom:0}
+/* chừa lề cho thanh chữ cái A-Z, không đè lên thẻ */
+body[data-view=contacts] #view:has(.ct-seg [data-m=az].on)>.ct-wrap{margin-right:10px}

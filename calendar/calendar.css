@@ -287,3 +287,11 @@ body.cal-yr{overflow:hidden}
 #calRoot .hf-2{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
 #calRoot .hf-2.one{grid-template-columns:1fr}
 #calRoot .hf-2 .save:disabled{opacity:.45}
+
+/* Icon sinh nhật sáng nhấp nháy (ngày trong tháng đang xem) */
+#calRoot .d .bdi{top:2px;right:1px;width:14px;height:14px;color:#E0560A}
+#calRoot .d .bdi svg{position:relative;width:14px;height:14px;stroke-width:2.3}
+#calRoot .d .bdi::before{content:"";position:absolute;inset:-5px;border-radius:50%;background:radial-gradient(circle,rgba(255,196,0,.95) 0,rgba(255,170,0,.55) 45%,rgba(255,170,0,0) 72%);animation:bdGlow 1.2s ease-in-out infinite}
+#calRoot .d .bdi svg{animation:bdPop 1.2s ease-in-out infinite}
+@keyframes bdGlow{0%,100%{opacity:0;transform:scale(.6)}50%{opacity:1;transform:scale(1)}}
+@keyframes bdPop{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.12)}}
