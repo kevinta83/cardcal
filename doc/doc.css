@@ -54,6 +54,8 @@
 .dc-ic{width:58px;height:52px;display:grid;place-items:center;flex:none;padding:0}
 .dc-ic svg,.dc-tools svg,.dc-mini svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
+.dc-fx.on{background:#FDE9E7;border-color:#DA251D}
+
 /* bảng tạo PDF */
 .dc-lb{font:600 12.5px Inter,system-ui,sans-serif;color:#8A7F7F;margin:12px 2px 6px}
 .dc-fld{display:flex;align-items:center;gap:6px;background:#F4F1F1;border-radius:12px;padding-right:12px}

@@ -405,30 +405,77 @@
     run(H, function (i, k) { return i * W + k; }); run(H, function (i, k) { return i * W + W - 1 - k; });
   }
   // Trang đã căng phẳng + làm đẹp (lưu sẵn, chỉ tính lại khi đổi góc/kiểu/xoay)
-  /* Góc nội suy: phần tam giác bị gập để lộ mặt bàn. Loang từ góc vào các điểm tối hơn hẳn nền giấy rồi tô trắng. */
-  function patch(c, inf) {
-    if (!inf || !inf.some(Boolean)) return c;
-    var W = c.width, H = c.height, g = c.getContext('2d'), im = g.getImageData(0, 0, W, H), d = im.data, n = W * H, y = new Uint8Array(n), i;
-    for (i = 0; i < n; i++) y[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
-    var hs = new Uint32Array(256); for (i = 0; i < n; i += 7) hs[y[i]]++;
-    var tot = 0, half = 0, med = 255; for (i = 0; i < 256; i++) tot += hs[i]; for (i = 255; i >= 0; i--) { half += hs[i]; if (half > tot * 0.35) { med = i; break; } }
-    var thr = med * 0.78, R = Math.min(W, H) * 0.35, seen = new Uint8Array(n), st = new Int32Array(n);
-    [[0, 0], [W - 1, 0], [W - 1, H - 1], [0, H - 1]].forEach(function (c0, k) {
-      if (!inf[k]) return;
-      var sp = 0, s0 = c0[1] * W + c0[0]; if (y[s0] >= thr) return;
-      st[sp++] = s0; seen[s0] = 1;
-      while (sp) {
-        var q = st[--sp], x = q % W, yy = (q - x) / W;
-        d[q * 4] = d[q * 4 + 1] = d[q * 4 + 2] = med;
-        [q - 1, q + 1, q - W, q + W].forEach(function (r, j) {
-          if (r < 0 || r >= n || seen[r] || (j === 0 && x === 0) || (j === 1 && x === W - 1)) return;
-          var rx = r % W, ry = (r - rx) / W; if (Math.hypot(rx - c0[0], ry - c0[1]) > R || y[r] >= thr) return;
-          seen[r] = 1; st[sp++] = r;
-        });
-        void yy;
+  /* Góc bị gập (dập ghim) để lộ mặt bàn: tìm đường gập rồi tô phần ngoài bằng màu giấy nối tiếp từ vùng giấy quanh đó.
+   * Đường gập = đường chéo cắt góc, suốt chiều dài đều là ranh giới giấy | không phải giấy.
+   * Trả về cho từng góc [a, b]: chiều dài phần mất trên cạnh ngang và cạnh dọc (tỉ lệ theo cạnh ngắn), hoặc null. */
+  function foldsOf(c, inf) {
+    var I = planes(c, 520), w = I.w, h = I.h, M = Math.min(w, h), P = I.P;
+    function at(x, y) { x = x < 0 ? 0 : x > w - 1 ? w - 1 : Math.round(x); y = y < 0 ? 0 : y > h - 1 ? h - 1 : Math.round(y); return y * w + x; }
+    return [[0, 0, 1, 1], [w - 1, 0, -1, 1], [w - 1, h - 1, -1, -1], [0, h - 1, 1, -1]].map(function (C, k) {
+      var best = null, sure = inf && inf[k];
+      // góc đã biết là bị gập thì nhận cả góc nhỏ; góc khác chỉ sửa khi phần mất đủ lớn và cân, tránh tô nhầm mép giấy
+      var mn = sure ? 0.025 : 0.06, rt = sure ? 3.2 : 2.2;
+      for (var a = mn; a < 0.36; a *= 1.07) for (var b = Math.max(mn, a / rt); b < Math.min(0.36, a * rt); b *= 1.07) {
+        var A = a * M, B = b * M, L = Math.hypot(A, B), nx = B / L * C[2], ny = A / L * C[3], hit = 0, sum = 0, N = 24; // pháp tuyến hướng vào trong giấy
+        for (var i = 0; i < N; i++) {
+          var t = (i + 0.5) / N, x = C[0] + C[2] * A * t, y = C[1] + C[3] * B * (1 - t);
+          var i1 = at(x + nx * 3, y + ny * 3), i2 = at(x - nx * 3, y - ny * 3), l = P[0][i1] - P[0][i2], u = P[1][i1] - P[1][i2], v = P[2][i1] - P[2][i2], m = Math.sqrt(l * l + u * u + v * v);
+          if (l < -4) m = 0; if (m > 5) hit++; sum += Math.min(m, 30);
+        }
+        var s = sum / N; if (hit < N * (sure ? 0.7 : 0.85) || s < (sure ? 6 : 14)) continue;
+        s *= hit / N; if (!best || s > best.s) best = { s: s, a: a, b: b, nx: nx, ny: ny };
       }
+      if (!best) return null;
+      // phần ngoài đường gập phải khác giấy trên gần hết diện tích (chữ, con dấu hay đường kẻ chéo thì không)
+      var ref = [0, 0, 0], q = [], A2 = best.a * M, B2 = best.b * M, r, z, j;
+      for (r = 0; r < 20; r++) { z = (r + 0.5) / 20; j = at(C[0] + C[2] * A2 * z + best.nx * 7, C[1] + C[3] * B2 * (1 - z) + best.ny * 7); q.push([P[0][j], P[1][j], P[2][j]]); }
+      q.sort(function (x, y) { return y[0] - x[0]; }); q = q.slice(0, 12); q.forEach(function (x) { for (z = 0; z < 3; z++) ref[z] += x[z] / q.length; });
+      var diff = 0, all = 0;
+      for (r = 0; r < 14; r++) for (z = 0; z < 14 - r; z++) { j = at(C[0] + C[2] * A2 * (r + 0.4) / 14.5, C[1] + C[3] * B2 * (z + 0.4) / 14.5); all++; if (P[0][j] < ref[0] + 6 && Math.abs(P[0][j] - ref[0]) + Math.abs(P[1][j] - ref[1]) + Math.abs(P[2][j] - ref[2]) > (sure ? 6 : 14)) diff++; }
+      if (diff <= all * (sure ? 0.7 : 0.9)) return null;
+      // vạt giấy gập nằm đè lên trang (đối xứng qua đường gập): thấy rõ hai mép của nó thì xoá luôn, dưới vạt không có gì đọc được
+      var p1 = [C[0] + C[2] * A2, C[1]], p2 = [C[0], C[1] + C[3] * B2], e0 = Math.abs((p1[0] - C[0]) * best.nx), Q = [C[0] + 2 * e0 * best.nx, C[1] + 2 * e0 * best.ny], flap = [p1, p2].every(function (E) {
+        var dx = Q[0] - E[0], dy = Q[1] - E[1], l = Math.hypot(dx, dy) || 1, mx = -dy / l, my = dx / l, n = 0;
+        if (mx * ((p1[0] + p2[0]) / 2 - Q[0]) + my * ((p1[1] + p2[1]) / 2 - Q[1]) > 0) { mx = -mx; my = -my; } // hướng ra ngoài vạt
+        for (var i = 0; i < 16; i++) { var t = 0.12 + 0.76 * i / 15, m = 0; for (var o = -4; o <= 4; o += 2) { var x = E[0] + dx * t + mx * o, y = E[1] + dy * t + my * o; m = Math.max(m, P[0][at(x + mx * 3, y + my * 3)] - P[0][at(x - mx * 3, y - my * 3)]); } if (m > 5) n++; }
+        return n >= 12;
+      });
+      return [best.a, best.b, flap];
     });
-    g.putImageData(im, 0, 0); return c;
+  }
+  function mend(c, inf) {
+    var F = foldsOf(c, inf); if (!F.some(Boolean)) return c;
+    var W = c.width, H = c.height, M = Math.min(W, H), g = c.getContext('2d');
+    F.forEach(function (f, k) {
+      if (!f) return;
+      var A = f[0] * M, B = f[1] * M, flap = f[2], pad = Math.max(2, M * 0.007), R = Math.ceil(Math.min(M, Math.max(A, B) * 1.7 + M * 0.06)), ox = k === 1 || k === 2 ? W - R : 0, oy = k > 1 ? H - R : 0;
+      var im = g.getImageData(ox, oy, R, R), d = im.data, len = Math.hypot(A, B), x, y, i, ch, S = Math.max(1, R / 90 | 0);
+      // khoảng cách có dấu tới đường gập (âm = phần bị mất)
+      function dist(x, y) {
+        var u = k === 1 || k === 2 ? R - 1 - x : x, v = k > 1 ? R - 1 - y : y, e = (u * B + v * A - A * B) / len; if (!flap || e < 0) return e;
+        var u2 = u - 2 * e * B / len, v2 = v - 2 * e * A / len; return Math.max(-u2, -v2) - pad * 1.5; // điểm nằm trên vạt: gập ngược lại sẽ rơi vào phần góc bị mất
+      }
+      // màu giấy quanh góc: lấy các điểm sáng, khớp mặt phẳng màu (để sáng tối chuyển dần tự nhiên)
+      var pts = [], cell = Math.max(6, R / 16 | 0);
+      for (y = 0; y < R; y += cell) for (x = 0; x < R; x += cell) {
+        var cs = []; for (var yy = y; yy < Math.min(R, y + cell); yy += S) for (var xx = x; xx < Math.min(R, x + cell); xx += S) { if (dist(xx, yy) < pad * 2) continue; i = (yy * R + xx) * 4; cs.push([d[i] + d[i + 1] * 2 + d[i + 2], d[i], d[i + 1], d[i + 2]]); }
+        if (cs.length < 8) continue; cs.sort(function (p, q) { return p[0] - q[0]; }); var z = cs[Math.floor(cs.length * 0.75)]; pts.push([x + cell / 2, y + cell / 2, z[1], z[2], z[3], z[0]]);
+      }
+      if (pts.length < 6) return;
+      var srt = pts.map(function (p) { return p[5]; }).sort(function (p, q) { return p - q; }), mid = srt[Math.floor(srt.length * 0.6)];
+      pts = pts.filter(function (p) { return p[5] > mid * 0.82 && p[5] < mid * 1.2; });
+      var K = [2, 3, 4].map(function (c1) {
+        var N = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], Y = [0, 0, 0], lo = 255, hi = 0;
+        pts.forEach(function (p) { var v = [1, p[0] / R, p[1] / R], w = 1 / (0.15 + Math.abs(dist(p[0], p[1])) / R); for (var r = 0; r < 3; r++) { Y[r] += w * v[r] * p[c1]; for (var s = 0; s < 3; s++) N[r][s] += w * v[r] * v[s]; } lo = Math.min(lo, p[c1]); hi = Math.max(hi, p[c1]); });
+        N[1][1] += 0.05 * N[0][0]; N[2][2] += 0.05 * N[0][0]; var m = Y[0] / N[0][0]; var o = solve(N, Y) || [m, 0, 0]; o.lo = lo - 6; o.hi = hi + 6; return o;
+      });
+      for (y = 0; y < R; y++) for (x = 0; x < R; x++) {
+        var e = dist(x, y); if (e > pad * 2) continue; i = (y * R + x) * 4; var t = e < pad ? 1 : 2 - e / pad, n = (Math.random() - 0.5) * 3;
+        for (ch = 0; ch < 3; ch++) { var q = K[ch], v = q[0] + q[1] * x / R + q[2] * y / R; v = Math.max(q.lo, Math.min(q.hi, v)) + n; d[i + ch] = d[i + ch] * (1 - t) + v * t; }
+      }
+      g.putImageData(im, ox, oy);
+    });
+    c.mended = F; return c;
   }
   /* Tài liệu dài: mỗi ảnh lớn chiếm khoảng 17 MB khi mở, iPhone hết bộ nhớ sẽ cho ra trang trắng.
    * Vì vậy trang chỉ giữ ảnh gốc và ảnh thành phẩm ở dạng JPEG nén, khi cần mới mở ra rồi giải phóng ngay. */
@@ -449,7 +496,7 @@
     if (p.job) return p.job;
     var ver = p.ver, job = p.wait.then(function () { return srcOf(p); }).then(function (src) {
       return later(function () {
-        var w = warp(src, p.pts || fullPts(src)) || src, out = rotC(patch(beautify(w, p.look), p.inf), p.rot);
+        var w = warp(src, p.pts || fullPts(src)) || src, out = rotC(beautify(p.fix === false || w === src ? w : mend(w, p.inf), p.look), p.rot);
         if (src !== p.src && src !== out) free(src);
         return out;
       });
@@ -773,8 +820,9 @@
     srcOf(p).then(function (S) { busy(false); editPage(n, p, S); }, function () { busy(false); grid(); });
   }
   function editPage(n, p, S) {
-    var pts = (p.pts || fullPts(S)).map(function (q) { return q.slice(); }), inf = p.inf.slice(), look = p.look, rot = p.rot, touched = false;
+    var pts = (p.pts || fullPts(S)).map(function (q) { return q.slice(); }), inf = p.inf.slice(), look = p.look, rot = p.rot, fix = p.fix !== false, touched = false;
     var IC = {
+      fix: '<svg viewBox="0 0 24 24"><path d="M10 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M4 10l6-6" stroke-dasharray="2.5 2.5"/><path d="M12 10v6M9 13h6"/></svg>',
       rot: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
       del: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
     };
@@ -782,7 +830,7 @@
       '<div class="dc-edit"><div class="sc-stage"><canvas class="sc-src"></canvas><canvas class="sc-ovl"></canvas>' +
       [0, 1, 2, 3].map(function (i) { return '<div class="sc-h dc-h' + (inf[i] ? ' inf' : '') + '" data-i="' + i + '"></div>'; }).join('') + '<canvas class="sc-loupe" hidden></canvas></div>' +
       '<div class="dc-looks">' + LOOKS.map(function (k) { return '<button class="dc-lk' + (k === look ? ' on' : '') + '" data-k="' + k + '"><span class="dc-lt"></span>' + lookName(k) + '</button>'; }).join('') + '</div></div>',
-      '<div class="dc-eb"><button class="sc-ghost dc-ic" data-a="rot" aria-label="Xoay">' + IC.rot + '</button><button class="sc-ghost dc-ic" data-a="del" aria-label="Xoá">' + IC.del + '</button><button class="btnp btn3d" data-a="ok">✓ ' + T('Duyệt', 'Done', '確定') + '</button></div>',
+      '<div class="dc-eb"><button class="sc-ghost dc-ic dc-fx' + (fix ? ' on' : '') + '" data-a="fix" aria-label="' + T('Xoá góc gập', 'Repair folded corner', '折れ角を補修') + '">' + IC.fix + '</button><button class="sc-ghost dc-ic" data-a="rot" aria-label="Xoay">' + IC.rot + '</button><button class="sc-ghost dc-ic" data-a="del" aria-label="Xoá">' + IC.del + '</button><button class="btnp btn3d" data-a="ok">✓ ' + T('Duyệt', 'Done', '確定') + '</button></div>',
       function () { grid(); }, 'dc-ed');
     var st = root.querySelector('.sc-stage'), sc = root.querySelector('.sc-src'), ov = root.querySelector('.sc-ovl'), lp = root.querySelector('.sc-loupe');
     var hs = root.querySelectorAll('.dc-h'), B = null;
@@ -834,8 +882,9 @@
       setTimeout(function () {
         if (!root || !root.contains(st)) return;
         var sm = scaled(S, S.width, S.height, 700), k = sm.width / S.width;
-        var w = warp(sm, pts.map(function (q) { return [q[0] * k, q[1] * k]; }), 220); if (!w) return;
-        w = rotC(w, rot);
+        var w = warp(sm, pts.map(function (q) { return [q[0] * k, q[1] * k]; }), 560); if (!w) return;
+        if (fix) w = mend(w, inf);
+        w = rotC(scaled(w, w.width, w.height, 220), rot);
         root.querySelectorAll('.dc-lk').forEach(function (b) {
           var t = beautify(w, b.dataset.k), slot = b.querySelector('.dc-lt'); slot.innerHTML = ''; slot.appendChild(t);
         });
@@ -845,11 +894,15 @@
       var b = e.target.closest('.dc-lk'); if (!b) return; look = b.dataset.k;
       root.querySelectorAll('.dc-lk').forEach(function (x) { x.classList.toggle('on', x === b); });
     };
+    root.querySelector('[data-a=fix]').onclick = function (e) {
+      fix = !fix; e.currentTarget.classList.toggle('on', fix); chipThumbs();
+      SH.toast(fix ? T('Đã bật xoá góc gập', 'Folded corner repair on', '折れ角の補修：オン') : T('Đã tắt xoá góc gập', 'Folded corner repair off', '折れ角の補修：オフ'), 1400);
+    };
     root.querySelector('[data-a=rot]').onclick = function () { rot = (rot + 1) % 4; chipThumbs(); SH.toast(T('Đã xoay trang', 'Page rotated', '回転しました'), 1200); };
     root.querySelector('[data-a=del]').onclick = function () { pages.splice(n, 1); grid(); };
     root.querySelector('[data-a=ok]').onclick = function () {
-      var changed = look !== p.look || rot !== p.rot || JSON.stringify(pts) !== JSON.stringify(p.pts);
-      p.pts = pts; p.inf = inf; p.look = look; p.rot = rot; p.hold = false; if (changed) dirty(p);
+      var changed = fix !== (p.fix !== false) || look !== p.look || rot !== p.rot || JSON.stringify(pts) !== JSON.stringify(p.pts);
+      p.pts = pts; p.inf = inf; p.look = look; p.rot = rot; p.fix = fix; p.hold = false; if (changed) dirty(p);
       busy(true); make(p).then(grid, grid);
     };
     relay = lay;
@@ -1169,6 +1222,6 @@
       return new Promise(function (res) { close(); pages = []; cap = { external: true, resolve: res }; if (SH.vision) SH.vision.preload(); camera(); });
     },
     makePdf: makePdf,
-    _test: { detectDoc: detectDoc, find: find, warp: warp, beautify: beautify, makePdf: makePdf, fillPdf: fillPdf, pages: function () { return pages; }, comp: function () { return comp; } }
+    _test: { detectDoc: detectDoc, find: find, warp: warp, beautify: beautify, mend: mend, foldsOf: foldsOf, makePdf: makePdf, fillPdf: fillPdf, pages: function () { return pages; }, comp: function () { return comp; } }
   };
 })();
