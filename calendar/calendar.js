@@ -206,7 +206,16 @@
         else if (lay.jp && JP[s]) tag = '<div class="tag" lang="ja" style="color:#2E7D4F">' + esc(JP[s]) + '</div>';
         var tierHtml = tiers.length ? '<div class="tiers">' + tiers.map(function (b) { return '<i style="background:' + b + '"></i>'; }).join('') + '</div>' : '';
         var cake = lay.bd && bdOn(s).length ? '<em class="bdi">' + BDSVG + '</em>' : '';
-        cells += '<div class="' + cls + '" data-s="' + s + '">' + tierHtml + '<b>' + dt.getDate() + '</b>' + (fu[s] ? '<u>🔔</u>' : '') + cake + l2 + tag + '</div>';
+        var shd = '';
+        if (!inM) {
+          var nbM = function (dd) { return new Date(state.y, state.m, 1 - off + w * 7 + i + dd).getMonth() === state.m; }, sh = [];
+          if (i > 0 && nbM(-1)) sh.push('inset 7px 0 7px -5px rgba(45,15,15,.42)');
+          if (i < 6 && nbM(1)) sh.push('inset -7px 0 7px -5px rgba(45,15,15,.42)');
+          if (nbM(-7)) sh.push('inset 0 8px 7px -5px rgba(45,15,15,.42)');
+          if (nbM(7)) sh.push('inset 0 -8px 7px -5px rgba(45,15,15,.42)');
+          if (sh.length) shd = ' style="box-shadow:' + sh.join(',') + '"';
+        }
+        cells += '<div class="' + cls + '" data-s="' + s + '"' + shd + '>' + tierHtml + '<b>' + dt.getDate() + '</b>' + (fu[s] ? '<u>🔔</u>' : '') + cake + l2 + tag + '</div>';
         var es = evBy[s] || [];
         if (es.length) {
           var left = 'left:calc(100%/7*' + i + ' + 2px);width:calc(100%/7 - 4px);';
