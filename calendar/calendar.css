@@ -246,4 +246,5 @@ body.cal-yr{overflow:hidden}
 #calRoot .dow{padding:6px 0 5px;background:linear-gradient(135deg,#2A4C7C,#152743);color:#fff;font-weight:700;font-size:12px;border-radius:14px 14px 0 0;white-space:nowrap}
 #calRoot .dow span+span{box-shadow:inset 1px 0 0 rgba(255,255,255,.14)}
 #calRoot .dow span:nth-child(n+6){color:#FF9C93}
-#calRoot .dow span[data-jp]:not([data-jp=""])::after{content:"・" attr(data-jp);font-weight:600;opacity:.8}
+#calRoot .dow .dj{font-style:normal;font-weight:600;font-size:7px;margin:0 -1px;opacity:.7}
+#calRoot .dow .jp{font-weight:500;font-size:9px;opacity:.8}
