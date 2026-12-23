@@ -358,45 +358,46 @@
 
   /* ---------- expenses ---------- */
   function filtered(t) { return expsOf(t.id).filter(function (e) { return R.flt[e.payer]; }); }
+  var CK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7l4.5-5"/></svg>';
   function exHTML(t, list) {
-    var ds = days(t), L = 8, CW = Math.max(92, Math.floor((boxW() - L) / ds.length)), tot = ds.length * CW + L, maxv = 0, more = false, parts = '', sel = '';
-    var H0 = 74;
+    var ds = days(t), L = 8, CW = Math.max(108, Math.floor((boxW() - L) / ds.length)), tot = ds.length * CW + L, maxv = 0, more = false, parts = '', sel = '';
+    var H0 = 78, RH = 31;
     ds.forEach(function (d) {
       var a = list.filter(function (e) { return e.date === d; }).sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
       var vis = R.open[d] ? a.length : Math.min(3, a.length); maxv = Math.max(maxv, vis + (a.length > 3 ? 1 : 0));
     });
-    var H = H0 + maxv * 24 + 14;
+    var H = H0 + maxv * RH + 6;
     ds.forEach(function (d, i) {
       var x = L + i * CW, col = DAYC[i % DAYC.length];
       var a = list.filter(function (e) { return e.date === d; }).sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); });
       var vis = R.open[d] ? a : a.slice(0, 3);
       if (R.selDay === d) sel = '<div class="sel" style="left:' + (x - 3) + 'px;width:' + (CW - 2) + 'px;height:' + (H - 8) + 'px"></div>';
       parts += '<button class="seg" data-a="selday" data-d="' + d + '" style="left:' + x + 'px;width:' + (CW - 6) + 'px;background:' + col + '">' + dl(d) + '</button>' +
-        '<button class="addb" data-a="addex" data-d="' + d + '" aria-label="Thêm chi phí" style="left:' + (x + CW - 34) + 'px">＋</button>' +
-        '<div class="cnt" style="left:' + x + 'px;width:' + (CW - 6) + 'px">' + a.length + ' khoản</div>';
-      if (vis.length) parts += '<div class="stem" style="left:' + (x + 8) + 'px;top:60px;height:' + (vis.length * 24 + 6) + 'px;background:' + col + '"></div>';
+        '<button class="addb" data-a="addex" data-d="' + d + '" aria-label="Thêm chi phí ' + dl(d) + '" style="left:' + (x + CW - 36) + 'px"><svg viewBox="0 0 12 12"><path d="M6 2v8M2 6h8"/></svg></button>' +
+        '<div class="cnt' + (a.length ? '' : ' no') + '" style="left:' + x + 'px;width:' + (CW - 6) + 'px">' + a.length + ' khoản</div>';
+      if (vis.length) parts += '<div class="stem" style="left:' + (x + 8) + 'px;top:60px;height:' + ((vis.length - 1) * RH + H0 - 60 + 13) + 'px;background:' + col + '"></div>';
       vis.forEach(function (e, j) {
-        var cy = H0 + j * 24;
-        parts += '<div class="dot" style="left:' + (x + 8) + 'px;top:' + (cy + 5) + 'px;background:' + col + '"></div>' +
-          '<div class="amt ' + e.payer + '" data-a="ex" data-id="' + e.id + '" style="left:' + (x + 18) + 'px;top:' + cy + 'px">' + catOf(e.cat).e + ' ' + fmt(e.amount, e.cur) + '</div>';
+        var cy = H0 + j * RH;
+        parts += '<div class="dot" style="left:' + (x + 8) + 'px;top:' + (cy + 9) + 'px;background:' + col + '"></div>' +
+          '<div class="amt ' + e.payer + '" data-a="ex" data-id="' + e.id + '" style="left:' + (x + 18) + 'px;top:' + cy + 'px;max-width:' + (CW - 24) + 'px"><i>' + catOf(e.cat).e + '</i><span>' + fmt(e.amount, e.cur) + '</span></div>';
       });
-      if (a.length > 3) parts += '<button class="more" data-a="more" data-d="' + d + '" style="left:' + (x + 30) + 'px;top:' + (H0 + vis.length * 24) + 'px" aria-label="Xem thêm">' + (R.open[d] ? '▲' : '▼') + '</button>';
+      if (a.length > 3) parts += '<button class="more" data-a="more" data-d="' + d + '" style="left:' + (x + 30) + 'px;top:' + (H0 + vis.length * RH) + 'px" aria-label="Xem thêm">' + (R.open[d] ? '▲' : '▼') + '</button>';
     });
     return '<div class="ex"><div class="ex-sc"><div class="ex-in" style="width:' + tot + 'px;height:' + H + 'px">' + sel + parts + '</div></div>' +
-      '<div class="legend"><span>Chạm ngày để chọn · ＋ để thêm</span><span><i style="background:#1A448A"></i>Công ty &nbsp;<i style="background:#C27A00"></i>Cá nhân</span></div></div>';
+      '<div class="legend"><span><i style="background:#1A448A"></i>Công ty</span><span><i style="background:#C27A00"></i>Cá nhân</span></div></div>';
   }
   function expHTML(t) {
     var all = expsOf(t.id), co = all.filter(function (e) { return e.payer === 'co'; }), me = all.filter(function (e) { return e.payer === 'me'; });
-    var out = '<div class="tr-tot"><button class="tr-fc co ' + (R.flt.co ? 'on' : '') + '" data-a="flt" data-p="co"><span class="k">Công ty</span><span class="ck">' + (R.flt.co ? '✓' : '') + '</span><b>' + esc(sumStr(co)) + '</b><em>' + co.length + ' khoản</em></button>' +
-      '<button class="tr-fc me ' + (R.flt.me ? 'on' : '') + '" data-a="flt" data-p="me"><span class="k">Cá nhân</span><span class="ck">' + (R.flt.me ? '✓' : '') + '</span><b>' + esc(sumStr(me)) + '</b><em>' + me.length + ' khoản</em></button></div>';
+    var out = '<div class="tr-tot"><button class="tr-fc co ' + (R.flt.co ? 'on' : '') + '" data-a="flt" data-p="co"><span class="k">Công ty</span><span class="ck">' + (R.flt.co ? CK : '') + '</span><b>' + esc(sumStr(co)) + '</b><em>' + co.length + ' khoản</em></button>' +
+      '<button class="tr-fc me ' + (R.flt.me ? 'on' : '') + '" data-a="flt" data-p="me"><span class="k">Cá nhân</span><span class="ck">' + (R.flt.me ? CK : '') + '</span><b>' + esc(sumStr(me)) + '</b><em>' + me.length + ' khoản</em></button></div>';
     var list = filtered(t);
     out += exHTML(t, list);
     var by = {}; list.forEach(function (e) { (by[e.date] = by[e.date] || []).push(e); });
     var any = false;
-    days(t).forEach(function (d) {
+    days(t).forEach(function (d, di) {
       var a = by[d]; if (!a) return; any = true;
-      out += '<div class="tr-dh" ' + (R.selDay === d ? 'style="color:#DA251D"' : '') + '>' + dl(d) + '<span>' + esc(sumStr(a)) + '</span></div><div class="tr-card">' + a.sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); }).map(function (e) {
-        return '<div class="tr-row" data-a="ex" data-id="' + e.id + '"><div class="ic">' + catOf(e.cat).e + '</div><div><b>' + esc(e.note || catOf(e.cat).n) + '</b><span class="tg ' + e.payer + '">' + (e.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</span>' + (e.att && e.att.length ? ' <span class="tg" style="background:#F1EDED">📎 ' + e.att.length + '</span>' : '') + '</div><div class="v">' + fmt(e.amount, e.cur) + '</div></div>';
+      out += '<div class="tr-dh ex-dh' + (R.selDay === d ? ' on' : '') + '"><b><i style="background:' + DAYC[di % DAYC.length] + '"></i>' + dl(d) + '</b><span>' + esc(sumStr(a)) + '</span></div><div class="tr-card">' + a.sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); }).map(function (e) {
+        return '<div class="tr-sw"><div class="tr-act one"><button class="rm" data-a="delex" data-id="' + e.id + '">Xoá</button></div><div class="tr-row" data-a="ex" data-id="' + e.id + '"><div class="ic">' + catOf(e.cat).e + '</div><div><b>' + esc(e.note || catOf(e.cat).n) + '</b><span class="tg ' + e.payer + '">' + (e.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</span>' + (e.att && e.att.length ? ' <span class="tg" style="background:#F1EDED">📎 ' + e.att.length + '</span>' : '') + '</div><div class="v">' + fmt(e.amount, e.cur) + '</div></div></div>';
       }).join('') + '</div>';
     });
     if (!any) out += '<div class="tr-empty">Chưa có khoản chi nào.</div>';
@@ -444,6 +445,7 @@
     else if (a === 'linkev') window.SalesHub.meet.linkSheet(t);
     else if (a === 'addex') expSheet(t, el.dataset.d || R.selDay || clampDate(today(), t), null);
     else if (a === 'ex') expSheet(t, null, S.exps.filter(function (x) { return x.id === el.dataset.id; })[0]);
+    else if (a === 'delex') delExp(el.dataset.id);
     else if (a === 'selday') { R.selDay = R.selDay === el.dataset.d ? null : el.dataset.d; render(); }
     else if (a === 'flt') { R.flt[el.dataset.p] = !R.flt[el.dataset.p]; if (!R.flt.co && !R.flt.me) R.flt = { co: true, me: true }; render(); }
     else if (a === 'more') { R.open[el.dataset.d] = !R.open[el.dataset.d]; render(); }
@@ -630,6 +632,33 @@
     };
   }
 
+  // Xoá nhanh một khoản: xoá ngay, có 5 giây để hoàn tác; ảnh chứng từ chỉ xoá khi hết hạn hoàn tác
+  function delExp(id) {
+    var x = S.exps.filter(function (e) { return e.id === id; })[0]; if (!x) return;
+    S.exps = S.exps.filter(function (e) { return e.id !== id; }); save(); render();
+    document.querySelectorAll('.tr-undo').forEach(function (n) { n.remove(); });
+    var n = document.createElement('div'); n.className = 'tr-toast tr-undo';
+    n.innerHTML = '<span>Đã xoá ' + esc(x.note || catOf(x.cat).n) + '</span><button type="button">Hoàn tác</button>';
+    document.body.appendChild(n);
+    var tm = setTimeout(function () { n.remove(); (x.att || []).forEach(function (f) { fdel(f.id); }); }, 5000);
+    $('button', n).onclick = function () { clearTimeout(tm); n.remove(); S.exps.push(x); save(); render(); };
+  }
+  // Bàn phím số trong app: iPhone không cho thêm phím 000 vào bàn phím của máy
+  function padHTML(dec) {
+    var k = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000'].concat(dec ? ['.'] : [], ['0', 'del']);
+    return '<div class="tr-pad' + (dec ? ' dec' : '') + '">' + k.map(function (c) {
+      return '<button type="button" data-key="' + c + '"' + (c === 'del' ? ' aria-label="Xoá số"><svg viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/></svg>' : '>' + c) + '</button>';
+    }).join('') + '</div>';
+  }
+  function padKey(v, k) {
+    v = String(v == null ? '' : v);
+    if (k === 'del') return v.slice(0, -1);
+    if (k === '.') return v.indexOf('.') < 0 ? (v || '0') + '.' : v;
+    if (k === '000' && !(+v)) return v;
+    if ((v + k).replace('.', '').length > 12) return v;
+    return v === '0' ? k : v + k;
+  }
+
   function expSheet(t, date, ex) {
     var ed = !!ex, page = 0, pop = false, files = [];
     var e = ex ? JSON.parse(JSON.stringify(ex)) : { id: null, tripId: t.id, date: date, amount: '', cur: 'VND', payer: 'co', cat: cats()[0].k, note: '', att: [] };
@@ -647,12 +676,13 @@
         '<div class="tr-ex1">' +
         '<div class="tr-slider ' + e.payer + '" data-pay="1" role="button" tabindex="0"><i class="k"></i><span class="' + (e.payer === 'co' ? 'on' : '') + '">Công ty</span><span class="' + (e.payer === 'me' ? 'on' : '') + '">Cá nhân</span></div>' +
         '<div class="tr-d"><button data-s="-1">‹</button><label class="tr-dl"><span>' + dl(e.date) + '/' + e.date.slice(0, 4) + '</span><input type="date" id="ex_d" aria-label="Ngày" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></label><button data-s="1">›</button></div></div>' +
-        '<div class="tr-big"><input id="ex_a" aria-label="Số tiền" autocomplete="off" inputmode="' + (e.cur === 'USD' ? 'decimal' : 'numeric') + '" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1" aria-label="Đổi loại tiền"><b>' + CUR[e.cur] + '</b><small>' + e.cur + ' ▾</small></button>' +
+        '<div class="tr-big"><input id="ex_a" aria-label="Số tiền" autocomplete="off" inputmode="none" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1" aria-label="Đổi loại tiền"><b>' + CUR[e.cur] + '</b><small>' + e.cur + ' ▾</small></button>' +
         (pop ? '<div class="tr-pop">' + ['VND', 'JPY', 'USD'].map(function (c) { return '<button data-c="' + c + '" class="' + (e.cur === c ? 'on' : '') + '"><span>' + CUR[c] + ' ' + c + '</span></button>'; }).join('') + '</div>' : '') + '</div>' +
         '<div class="tr-cats">' + pg.map(function (c) { return '<button class="tr-cat ' + (e.cat === c.k ? 'on' : '') + '" data-cat="' + c.k + '"><span class="e">' + esc(c.e) + '</span><span class="t">' + esc(c.n) + '</span></button>'; }).join('') + (multi ? '<button class="tr-arr" data-pg="1">' + (page ? '‹' : '›') + '</button>' : '<span></span>') + '</div>' +
         (multi ? '<div class="tr-dots"><i class="' + (page ? '' : 'on') + '"></i><i class="' + (page ? 'on' : '') + '"></i></div>' : '') +
         '<div class="tr-att" id="ex_at"></div>' +
         '<div class="tr-f"><input class="tr-in" id="ex_n" placeholder="Ghi chú" value="' + esc(e.note) + '"></div>' +
+        padHTML(e.cur === 'USD') +
         '<div class="tr-save"><label class="tr-clip" aria-label="Đính kèm">' + SVG.clip + (e.att.length + files.length ? '<b>' + (e.att.length + files.length) + '</b>' : '') + '<input type="file" id="ex_f" multiple accept="image/*,application/pdf" hidden></label><button class="tr-btn" id="ex_sv">Lưu</button></div>' +
         (ed ? '<button class="tr-del" id="ex_dl">Xoá khoản chi này</button>' : ''), true);
       var at = $('#ex_at', s);
@@ -669,6 +699,7 @@
       s.addEventListener('click', function (ev) {
         var b = ev.target.closest('[data-pay],button,i'); if (!b) return;
         var ds = b.dataset;
+        if (ds.key) { e.amount = padKey(e.amount, ds.key); amt.value = shown(e.amount); fitAmt(); amt.focus({ preventScroll: true }); amt.setSelectionRange(amt.value.length, amt.value.length); return; }
         if (ds.s) { sync(s); var nd = addD(e.date, +ds.s); if (nd >= t.start && nd <= t.end) e.date = nd; draw(); }
         else if (ds.pay) { sync(s); e.payer = e.payer === 'co' ? 'me' : 'co'; draw(); }
         else if (ds.cur) { sync(s); pop = !pop; draw(); }
@@ -862,14 +893,14 @@
     if (view && view.querySelector('.tr-wrap') && saved != null) view.innerHTML = saved;
     saved = null;
   }
-  // Vuốt (hoặc kéo chuột): từ mép trái sang phải để về danh sách; sang trái trên một chuyến để hiện Chia sẻ và Xoá
-  var swipe = { at: 0 }, SW = 152;
+  // Vuốt (hoặc kéo chuột): từ mép trái sang phải để về danh sách; sang trái trên một chuyến hoặc một khoản chi để hiện nút
+  var swipe = { at: 0 };
   function bindSwipe(root) {
     var st = null;
     function start(p, target) {
       if (target.closest('.tr-act')) { st = null; return; } // đang bấm Chia sẻ hoặc Xoá, giữ hàng mở
-      var row = target.closest('.tr-sw .tr-trip'), wrap = row && row.parentElement;
-      st = { x: p.clientX, y: p.clientY, row: row, open: !!wrap && wrap.classList.contains('open'), edge: p.clientX < 28 && !!R.trip };
+      var row = target.closest('.tr-sw .tr-trip,.tr-sw .tr-row'), wrap = row && row.parentElement;
+      st = { x: p.clientX, y: p.clientY, row: row, w: wrap ? wrap.querySelector('.tr-act').offsetWidth : 0, open: !!wrap && wrap.classList.contains('open'), edge: p.clientX < 28 && !!R.trip };
       root.querySelectorAll('.tr-sw.open').forEach(function (w) { if (w !== wrap) w.classList.remove('open'); });
     }
     function move(p) {
@@ -877,7 +908,7 @@
       if (Math.abs(dx) <= 10 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
       swipe.at = Date.now();
       if (st.row) st.row.parentElement.classList.add('drag');
-      if (st.row) st.row.style.transform = 'translateX(' + Math.min(0, Math.max(-SW, dx - (st.open ? SW : 0))) + 'px)';
+      if (st.row) st.row.style.transform = 'translateX(' + Math.min(0, Math.max(-st.w, dx - (st.open ? st.w : 0))) + 'px)';
     }
     function end(p) {
       if (!st) return; var dx = p.clientX - st.x, dy = p.clientY - st.y, s0 = st; st = null;
