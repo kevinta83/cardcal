@@ -129,7 +129,7 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 .tr-ex1 .tr-d button{flex:none;width:30px}
 .tr-sh #ex_n{box-sizing:border-box;height:48px;padding:0 14px;border:1.5px solid transparent;border-radius:14px}
 .tr-sh #ex_n:focus{outline:none;background:#fff;border-color:var(--brand)}
-@media (max-width:359px){.tr-cats{gap:4px}.tr-cat .t{font-size:10px;letter-spacing:-.2px;white-space:normal;text-align:center}.tr-dl{font-size:13px}.tr-slider span{font-size:13px}}
+@media (max-width:359px){.tr-ex1 .tr-d button{width:24px}.tr-dl{font-size:12.5px;gap:0}.tr-slider span{padding:0 4px}.tr-cats{gap:4px}.tr-cat .t{font-size:10px;letter-spacing:-.2px;white-space:normal;text-align:center}.tr-dl{font-size:13px}.tr-slider span{font-size:13px}}
 .tr-slider{position:relative;display:flex;box-sizing:border-box;height:46px;padding:4px;background:#F7F4F4;border-radius:14px;cursor:pointer;-webkit-user-select:none;user-select:none}
 .tr-slider span{position:relative;z-index:1;flex:1;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;line-height:1;white-space:nowrap;color:var(--ink2)}
 .tr-slider span.on{color:#fff}
@@ -259,4 +259,4 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 
 /* cửa sổ chi phí: nằm giữa màn hình, chiều cao cố định để bàn phím không làm cửa sổ giật */
 .tr-ov.mid{align-items:center;padding:12px}
-body .tr-sh.mid{height:min(700px,calc(100dvh - 24px));max-height:none;margin:0 auto;border-radius:26px;padding:8px 16px 16px;overflow-y:auto;overscroll-behavior:contain}
+body .tr-sh.mid{height:min(540px,calc(100dvh - 24px));max-height:none;margin:0 auto;border-radius:26px;padding:8px 16px 16px;overflow-y:auto;overscroll-behavior:contain}
