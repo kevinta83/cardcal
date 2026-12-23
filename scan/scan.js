@@ -1172,6 +1172,20 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     });
     return c;
   }
+  // Quy định: chữ in hoa toàn bộ từ thẻ -> chữ tiêu đề; các chữ viết tắt thông dụng giữ nguyên (xem channel memory display-rules)
+  var KEEPCAP = /^(tnhh|sx|tm|jsc|ltd|hcm|hcmc|tp|p|vn|mst|sesv|kd|vp|co|ceo|cfo|coo|it|hr)$/i;
+  function capWords(s) {
+    if (!s || /\p{Ll}/u.test(s) || !/\p{Lu}{2}/u.test(s)) return s;
+    return s.replace(/\p{L}+/gu, function (w) {
+      if (KEEPCAP.test(w)) return w;
+      var l = w.toLocaleLowerCase('vi'); return l.charAt(0).toLocaleUpperCase('vi') + l.slice(1);
+    });
+  }
+  function caseFix(c) {
+    ['name', 'title', 'cert', 'company'].forEach(function (k) { if (c[k]) ['en', 'vi'].forEach(function (l) { c[k][l] = capWords(c[k][l]); }); });
+    (c.addresses || []).forEach(function (a) { if (a) { a.label = capWords(a.label); ['en', 'vi'].forEach(function (l) { a[l] = capWords(a[l]); }); } });
+    return c;
+  }
   function normalize(r) {
     r = r || {}; var c = blank();
     c.name = ml(r.name); c.title = ml(r.title); c.cert = ml(r.cert); c.company = ml(r.company);
@@ -1179,7 +1193,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     if (a.length) c.addresses = a;
     ['phones', 'emails'].forEach(function (k) { var l = (Array.isArray(r[k]) ? r[k] : []).map(str).filter(Boolean); if (l.length) c[k] = l; });
     c.tax = str(r.tax); c.website = str(r.website);
-    return applyPhones(splitCert(orderTitle(onlyPrinted(fixLang(c), r.lines), r.lines)));
+    return caseFix(applyPhones(splitCert(orderTitle(onlyPrinted(fixLang(c), r.lines), r.lines))));
   }
   // Kết quả Gemini -> danh sách thẻ, mỗi thẻ kèm các ảnh của nó; ảnh nào AI bỏ sót thành thẻ riêng
   function groupCards(r, finals) {
@@ -1506,7 +1520,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     c.phones = mob.concat(land).filter(function (v, i, a) { return a.findIndex(function (w) { return w.replace(/\D/g, '') === v.replace(/\D/g, ''); }) === i; });
     if (!c.phones.length) c.phones = [''];
     if (!c.emails.length) c.emails = [''];
-    return applyPhones(splitCert(c));
+    return caseFix(applyPhones(splitCert(c)));
   }
 
   /* Nhiều thẻ: lần lượt xác nhận từng thẻ */
