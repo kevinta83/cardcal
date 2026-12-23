@@ -392,7 +392,7 @@
     function draw() {
       var s = sheet('<h2>' + (ed ? 'Sửa lịch trình' : 'Thêm lịch trình') + '</h2>' +
         (ed ? '' : '<div class="tr-seg"><button data-tab="ai" class="' + (tab === 'ai' ? 'on' : '') + '">Từ ảnh (AI)</button><button data-tab="man" class="' + (tab === 'man' ? 'on' : '') + '">Thủ công</button></div>') +
-        (tab === 'ai' ? '<div class="tr-note">Chọn ảnh vé máy bay, lịch họp hoặc email lịch trình. AI đọc và tạo nhiều mục một lần, bạn chọn mục muốn thêm.</div>' + (t.aiPending ? '<div class="tr-note" style="color:#B3261E">AI đang bận nên ảnh vừa chọn đang được giữ lại.</div><button class="tr-btn block" id="air">↻ Thử lại với ảnh đã giữ</button>' : '') + '<button class="tr-btn ' + (t.aiPending ? 'ghost ' : '') + 'block" id="aip" style="margin-top:8px">📷 Chọn ảnh lịch trình' + (t.aiPending ? ' khác' : '') + '</button><input type="file" id="aif" accept="image/*" hidden>' :
+        (tab === 'ai' ? '<div class="tr-note">Chọn ảnh vé máy bay, lịch họp hoặc email lịch trình. App tự đọc trên máy, chỉ dùng AI khi máy không đọc được.</div>' + (t.aiPending ? '<div class="tr-note" style="color:#B3261E">AI đang bận nên ảnh vừa chọn đang được giữ lại.</div><button class="tr-btn block" id="air">↻ Thử lại với ảnh đã giữ</button>' : '') + '<button class="tr-btn ' + (t.aiPending ? 'ghost ' : '') + 'block" id="aip" style="margin-top:8px">📷 Chọn ảnh lịch trình' + (t.aiPending ? ' khác' : '') + '</button><input type="file" id="aif" accept="image/*" hidden>' :
           '<div class="tr-f"><label>Loại</label><div class="tr-ty">' + kinds().map(function (k) { return '<button data-k="' + k.k + '" class="' + (e.kind === k.k ? 'on' : '') + '"><i>' + esc(k.e) + '</i>' + esc(k.n) + '</button>'; }).join('') + '</div></div>' +
           '<div class="tr-f"><label>Nội dung</label><input class="tr-in" id="it_t" value="' + esc(e.title) + '" placeholder="VD: Họp với Packaging Co."></div>' +
           '<div class="tr-f tr-3"><div><label>Ngày</label><input class="tr-in" type="date" id="it_d" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></div><div><label>Bắt đầu</label><input class="tr-in" type="time" id="it_s" value="' + esc(e.start) + '"></div><div><label>Kết thúc</label><input class="tr-in" type="time" id="it_e" value="' + esc(e.end) + '"></div></div>' +
@@ -408,15 +408,26 @@
       });
       if (tab === 'ai') {
         $('#aip', s).onclick = function () {
-          var ai = window.SalesHub && window.SalesHub.ai;
-          if (!ai || !ai.extractItinerary) { toast('Chưa kết nối AI. Cài đặt ở mục Thêm.'); return; }
-          var hk = window.SalesHub; if (hk.geminiKey && !hk.geminiKey() && !(hk.groqKey && hk.groqKey())) { toast('Chưa có khóa AI. Vào tab Thêm để dán khóa Gemini hoặc Groq.'); return; }
           $('#aif', s).click();
         };
-        function readIt(f) {
-          toast('Đang đọc ảnh...');
+        var H = window.SalesHub; if (H.itin) H.itin.warm();
+        function readIt(f) { // máy tự đọc trước, chỉ hỏi AI khi máy không dựng được lịch trình
+          if (!H.itin) return askAI(f);
+          var b = $('#aip', s); b.disabled = true; b.textContent = 'Đang đọc ảnh trên máy...';
+          H.itin.read(f, function (i, n) { b.textContent = 'Đang đọc ô ' + i + '/' + n; }).then(function (r) {
+            if (!s.isConnected) return; // đã đóng cửa sổ
+            if (r.ok) aiPick(t, r.items, function () { askAI(f); });
+            else if (hasKey()) askAI(f);
+            else if (r.items.length) aiPick(t, r.items);
+            else { toast('Máy chưa đọc được lịch trình trong ảnh này. Dán khóa Gemini hoặc Groq ở tab Thêm để AI đọc giúp.', 5000); draw(); }
+          }, function () { if (s.isConnected) askAI(f); });
+        }
+        function hasKey() { return !!((H.geminiKey && H.geminiKey()) || (H.groqKey && H.groqKey())); }
+        function askAI(f) {
+          if (!H.ai || !H.ai.extractItinerary || !hasKey()) { toast('Chưa có khóa AI. Vào tab Thêm để dán khóa Gemini hoặc Groq.'); draw(); return; }
+          toast('AI đang đọc ảnh...');
           t.aiPending = true; save(); fput('aipend:' + t.id, f);
-          Promise.resolve(window.SalesHub.ai.extractItinerary(f, t.autoName ? null : t)).then(function (list) {
+          Promise.resolve(H.ai.extractItinerary(f, t.autoName ? null : t)).then(function (list) {
             t.aiPending = false; save(); fdel('aipend:' + t.id);
             if (!list || !list.length) { toast('AI không tìm thấy mục lịch trình nào trong ảnh'); draw(); return; }
             aiPick(t, list);
@@ -426,7 +437,7 @@
           });
         }
         $('#aif', s).onchange = function (ev) { var f = ev.target.files[0]; if (f) readIt(f); };
-        var rb = $('#air', s); if (rb) rb.onclick = function () { fget('aipend:' + t.id).then(function (f) { if (!f) { t.aiPending = false; save(); toast('Không còn ảnh đã giữ, hãy chọn lại ảnh'); draw(); return; } readIt(f); }); };
+        var rb = $('#air', s); if (rb) rb.onclick = function () { fget('aipend:' + t.id).then(function (f) { if (!f) { t.aiPending = false; save(); toast('Không còn ảnh đã giữ, hãy chọn lại ảnh'); draw(); return; } askAI(f); }); };
         return;
       }
       X = window.SalesHub.meet.extra($('#it_x', s), e);
@@ -447,19 +458,25 @@
     }
     draw();
   }
-  function aiPick(t, list) {
+  function aiPick(t, list, retry) {
     if (!list.length) { toast('Không tìm thấy lịch trình trong ảnh'); return; }
-    var s = sheet('<h2>Chọn mục muốn thêm</h2><div class="tr-card">' + list.map(function (x, i) {
-      return '<label class="tr-it" style="grid-template-columns:28px 44px 1fr"><input type="checkbox" checked data-i="' + i + '"><div class="tm">' + esc(x.start || '') + '</div><div><b>' + esc(x.title) + '</b><div class="s">' + esc((x.date || '') + ' ' + (x.loc || '')) + '</div></div></label>';
-    }).join('') + '</div><div class="tr-save"><button class="tr-btn" id="aiok">Thêm các mục đã chọn</button></div>');
+    var last = '', s = sheet('<h2>Chọn mục muốn thêm</h2>' + list.map(function (x, i) {
+      var h = x.date !== last ? (last ? '</div>' : '') + '<div class="tr-dh">' + (/^\d{4}-\d\d-\d\d$/.test(x.date) ? dl(x.date) : 'Chưa rõ ngày') + '</div><div class="tr-card">' : ''; last = x.date;
+      return h + '<label class="tr-it" style="grid-template-columns:22px 44px 34px 1fr"><input type="checkbox" checked data-i="' + i + '"><div class="tm">' + esc(x.start || '--:--') + (x.end ? '<br><span style="font-weight:400;opacity:.7">' + esc(x.end) + '</span>' : '') + '</div><div class="ic">' + kindOf(x.kind).e + '</div><div><b>' + esc(x.title) + '</b>' + (x.loc ? '<div class="s">' + esc(x.loc) + '</div>' : '') + '</div></label>';
+    }).join('') + '</div><div class="tr-save"><button class="tr-btn" id="aiok">Thêm các mục đã chọn</button></div>' + (retry ? '<button class="tr-del" id="aire" style="color:var(--ink3)">Chưa đúng? Đọc lại bằng AI</button>' : ''));
+    if (retry) $('#aire', s).onclick = retry;
     $('#aiok', s).onclick = function () {
-      var n = 0; s.querySelectorAll('input[type=checkbox]').forEach(function (c) {
-        if (!c.checked) return; var x = list[+c.dataset.i];
-        S.items.push({ id: uid(), tripId: t.id, kind: x.kind || 'other', title: x.title || 'Lịch trình', date: clampDate(x.date || t.start, t), start: x.start || '', end: x.end || '', loc: x.loc || '', gcal: false }); n++;
-      });
+      var pick = []; s.querySelectorAll('input[type=checkbox]').forEach(function (c) { if (c.checked) pick.push(list[+c.dataset.i]); });
+      if (!pick.length) { toast('Chọn ít nhất một mục'); return; }
+      list = pick;
+      // Ngày trên ảnh quyết định ngày của chuyến, phải đặt trước khi thêm mục (nếu không mục bị dồn về ngày tạm)
+      var n = pick.length, ds = pick.map(function (x) { return x.date; }).filter(Boolean).sort();
+      if (ds.length) {
+        if (t.autoName) { t.start = ds[0]; t.end = ds[ds.length - 1]; }
+        else { var a = ds[0] < t.start ? ds[0] : t.start, z = ds[ds.length - 1] > t.end ? ds[ds.length - 1] : t.end; if (diff(a, z) < 31) { t.start = a; t.end = z; } }
+      }
+      pick.forEach(function (x) { S.items.push({ id: uid(), tripId: t.id, kind: x.kind || 'other', title: x.title || 'Lịch trình', date: clampDate(x.date || t.start, t), start: x.start || '', end: x.end || '', loc: x.loc || '', note: x.note || '', gcal: false }); });
       if (t.autoName) {
-        var ds = list.map(function (x) { return x.date; }).filter(Boolean).sort();
-        if (ds.length) { t.start = ds[0]; t.end = ds[ds.length - 1]; }
         var place = (list.filter(function (x) { return x.loc; })[0] || {}).loc || '';
         t.name = (list[0] && list[0].tripName) || ((place ? place + ' · ' : '') + dm(t.start) + (t.end !== t.start ? ' – ' + dm(t.end) : ''));
         t.autoName = false;
