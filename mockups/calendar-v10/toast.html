@@ -1,0 +1,65 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><link rel="stylesheet" href="common.css"><style>
+.ph{height:700px}
+.strip{display:flex;gap:7px;margin-top:10px;overflow:hidden}
+.mh{display:flex;justify-content:space-between;align-items:center;padding:12px 14px 4px;font-weight:700;font-size:16px}
+.wd{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;color:#9A8F8F;font-weight:700;padding:0 6px}
+.wk{position:relative;margin:0 6px;height:88px}.cells{display:grid;grid-template-columns:repeat(7,1fr);height:100%}
+.c{background:#fff;border-top:1px solid #F0EAEA;text-align:center;padding-top:4px;font-size:14px;font-weight:600;min-width:0}
+.c.hol{background:#FCDCDC}.c.out{opacity:.35}
+.c small{display:block;font-size:8.5px;font-weight:700;color:#9A8F8F;margin-top:1px;white-space:nowrap}
+.ov{position:absolute;inset:0;pointer-events:none}
+.rb{position:absolute;height:17px;border-radius:5px;padding:0 4px;font-size:9px;font-weight:800;line-height:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+ background:var(--bg);color:var(--tx);border-top:1px solid var(--hi);box-shadow:0 1.5px 0 var(--sh),0 3px 3px rgba(40,20,0,.22)}
+.tb{position:absolute;bottom:3px;height:13px;border-radius:7px;background:linear-gradient(90deg,#2E8BC0,#1B6CA8);color:#fff;font-size:8.5px;font-weight:800;line-height:13px;padding:0 7px;white-space:nowrap;overflow:hidden}
+.more{position:absolute;height:15px;border-radius:8px;padding:0 6px;font-size:9px;font-weight:800;color:#6B5D5D;background:#EFEAEA;line-height:15px;box-shadow:inset 0 0 0 1px #D9CFCF}
+.tA{--bg:linear-gradient(180deg,#FFE28A,#F6BE3C);--hi:#FFF3C4;--sh:#B98512;--tx:#4A3200}
+.tB{--bg:linear-gradient(180deg,#FFB98A,#F27A30);--hi:#FFD9BF;--sh:#A84A12;--tx:#4A1E00}
+.tC{--bg:linear-gradient(180deg,#9BE7DA,#35B5A0);--hi:#D3F6F0;--sh:#1B7567;--tx:#05403A}
+.toast{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:10px;align-items:center;padding:10px 16px 10px 12px;border-radius:16px;background:rgba(32,22,22,.92);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35);white-space:nowrap;z-index:9}
+.toast.top{top:192px}.toast.bot{bottom:26px}
+.toast i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:none}.toast i.on{background:#34C759}.toast i.off{background:#8A7F7F}
+.toast i svg{width:15px;height:15px;stroke:#fff;fill:none;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.toast b{font-size:13.5px;display:block}.toast small{display:block;font-size:11px;color:#D9CFCF;margin-top:1px}
+.tbl table{border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;font-size:12px;box-shadow:0 2px 10px rgba(0,0,0,.08)}.tbl th,.tbl td{padding:7px 10px;border-bottom:1px solid #F0EAEA;text-align:left;vertical-align:top}.tbl th{background:#FDE9E7;color:#A8150F}
+.ph{height:720px}
+</style></head><body><div class="sheet" id="s"></div>
+<script src="icons.js"></script><script>
+// Vietnamese lunar calendar (Hồ Ngọc Đức algorithm), timezone +7
+const LUNAR=(()=>{const PI=Math.PI,TZ=7,INT=Math.floor;
+function jd(dd,mm,yy){const a=INT((14-mm)/12),y=yy+4800-a,m=mm+12*a-3;let j=dd+INT((153*m+2)/5)+365*y+INT(y/4)-INT(y/100)+INT(y/400)-32045;if(j<2299161)j=dd+INT((153*m+2)/5)+365*y+INT(y/4)-32083;return j}
+function newMoon(k){const T=k/1236.85,T2=T*T,T3=T2*T,dr=PI/180;let Jd1=2415020.75933+29.53058868*k+0.0001178*T2-0.000000155*T3;Jd1+=0.00033*Math.sin((166.56+132.87*T-0.009173*T2)*dr);
+const M=359.2242+29.10535608*k-0.0000333*T2-0.00000347*T3,Mpr=306.0253+385.81691806*k+0.0107306*T2+0.00001236*T3,F=21.2964+390.67050646*k-0.0016528*T2-0.00000239*T3;
+let C1=(0.1734-0.000393*T)*Math.sin(M*dr)+0.0021*Math.sin(2*dr*M)-0.4068*Math.sin(Mpr*dr)+0.0161*Math.sin(dr*2*Mpr)-0.0004*Math.sin(dr*3*Mpr)+0.0104*Math.sin(dr*2*F)-0.0051*Math.sin(dr*(M+Mpr))-0.0074*Math.sin(dr*(M-Mpr))+0.0004*Math.sin(dr*(2*F+M))-0.0004*Math.sin(dr*(2*F-M))-0.0006*Math.sin(dr*(2*F+Mpr))+0.0010*Math.sin(dr*(2*F-Mpr))+0.0005*Math.sin(dr*(2*Mpr+M));
+const dt=T<-11?0.001+0.000839*T+0.0002261*T2-0.00000845*T3-0.000000081*T*T3:-0.000278+0.000265*T+0.000262*T2;return Jd1+C1-dt}
+function sunLon(jdn){const T=(jdn-2451545.0)/36525,T2=T*T,dr=PI/180,M=357.52910+35999.05030*T-0.0001559*T2-0.00000048*T*T2;let DL=(1.914600-0.004817*T-0.000014*T2)*Math.sin(dr*M)+(0.019993-0.000101*T)*Math.sin(dr*2*M)+0.000290*Math.sin(dr*3*M);let L=(280.46645+36000.76983*T+0.0003032*T2+DL)*dr;L=L-PI*2*INT(L/(PI*2));return L}
+const nmDay=k=>INT(newMoon(k)+0.5+TZ/24),sl=d=>INT(sunLon(d-0.5-TZ/24)/PI*6);
+function m11(yy){const off=jd(31,12,yy)-2415021;const k=INT(off/29.530588853);let nm=nmDay(k);if(sl(nm)>=9)nm=nmDay(k-1);return nm}
+function leapOff(a11){const k=INT((a11-2415021.076998695)/29.530588853+0.5);let last,i=1,arc=sl(nmDay(k+i));do{last=arc;i++;arc=sl(nmDay(k+i))}while(arc!=last&&i<14);return i-1}
+return function(dd,mm,yy){const dn=jd(dd,mm,yy),k=INT((dn-2415021.076998695)/29.530588853);let ms=nmDay(k+1);if(ms>dn)ms=nmDay(k);
+let a11=m11(yy),b11=a11,ly;if(a11>=ms){ly=yy;a11=m11(yy-1)}else{ly=yy+1;b11=m11(yy+1)}const ld=dn-ms+1,diff=INT((ms-a11)/29);let leap=0,lm=diff+11;
+if(b11-a11>365){const lo=leapOff(a11);if(diff>=lo){lm=diff+10;if(diff==lo)leap=1}}if(lm>12)lm-=12;if(lm>=11&&diff<4)ly-=1;return {d:ld,m:lm,y:ly,leap}}})();
+
+const SV={all:ICON.all,co:ICON.co,lu:ICON.mo_A,jp:ICON.jp,bd:ICON.bd_A,tr:ICON.tr_A,ev:ICON.ev_A};
+const ON={all:1,co:1,lu:1,jp:0,bd:1,tr:1,ev:1};
+const strip=()=>'<div class="strip">'+Object.keys(SV).map(k=>'<div class="chip'+(ON[k]?' on':'')+'">'+SV[k]+'</div>').join('')+'</div>';
+const EV=[[0,2,1,0,'Báo giá'],[2,0,3,0,'Họp Daikin Osaka'],[2,1,1,1,'ABC'],[3,0,2,0,'Triển lãm PV'],[4,4,1,0,'Họp'],[4,4,1,1,'Review']];
+const MORE=[[2,2,1,'+1']],TRIP=[[2,0,3,'✈ Công tác Osaka']],HOL=[4,5,6,7,8,9,10];
+function grid(){let h='<div class="mh"><span>‹</span><span>Tháng 2/2027</span><span>›</span></div><div class="wd"><div>T2</div><div>T3</div><div>T4</div><div>T5</div><div>T6</div><div>T7</div><div>CN</div></div>';
+ for(let w=0;w<6;w++){let c='';for(let i=0;i<7;i++){const n=w*7+i;const d=new Date(Date.UTC(2027,1,n+1));const dd=d.getUTCDate(),mm=d.getUTCMonth()+1,out=mm!==2,l=LUNAR(dd,mm,2027);
+  let tag=l.d===1?(l.m===1?'Tết':'1/'+l.m):(l.d===15?'Rằm':'');c+='<div class="c'+(!out&&HOL.includes(dd)?' hol':'')+(out?' out':'')+'">'+dd+'<small>'+(tag||'&nbsp;')+'</small></div>'}
+  let ov='';EV.filter(e=>e[0]===w).forEach(e=>{ov+='<div class="rb" style="left:calc('+e[1]+'/7*100% + 3px);width:calc('+e[2]+'/7*100% - 6px);top:'+(30+e[3]*19)+'px">'+e[4]+'</div>'});
+  TRIP.filter(t=>t[0]===w).forEach(t=>{ov+='<div class="tb" style="left:calc('+t[1]+'/7*100% + 3px);width:calc('+t[2]+'/7*100% - 6px)">'+t[3]+'</div>'});
+  MORE.filter(m=>m[0]===w).forEach(m=>{ov+='<div class="more" style="left:calc('+m[1]+'/7*100% + 6px);top:'+(30+m[2]*19)+'px">'+m[3]+'</div>'});
+  h+='<div class="wk"><div class="cells">'+c+'</div><div class="ov">'+ov+'</div></div>'}return h}
+
+const TOASTSVG={on:'<svg viewBox="0 0 24 24"><path d="m5 12.5 4.500 4.500L19 7.500"/></svg>',off:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>'};
+function toast(kind,text,sub,pos){return '<div class="toast '+pos+'"><i class="'+kind+'">'+TOASTSVG[kind]+'</i><div><b>'+text+'</b>'+(sub?'<small>'+sub+'</small>':'')+'</div></div>'}
+function phone(title,subt,pos,kind,text,sub,on){ON.lu=on;
+ return '<div class="col"><div class="cap">'+title+'<small>'+subt+'</small></div><div class="ph tB"><div class="hero"><div class="top"><span>Lịch</span><div class="b">⌕</div><div class="b">⚙</div></div>'+strip()+'</div>'+grid()+toast(kind,text,sub,pos)+'</div></div>'}
+document.getElementById('s').innerHTML=
+ phone('Phương án 1 · Ngay dưới vùng đỏ','Hiện khoảng 1,6 giây rồi tự mờ đi, không chặn thao tác','top','on','Đã bật: Âm lịch','Hiện mùng 1 và rằm trên ô ngày',1)+
+ phone('Phương án 2 · Phía trên thanh dưới','Cùng nội dung, nằm gần ngón tay cái','bot','off','Đã tắt: Lịch Nhật','Ẩn 六曜, tiết khí và ngày lễ Nhật',0)+
+ '<div class="col"><div class="cap">Chữ theo ngôn ngữ app<small>Mỗi icon có một câu ngắn</small></div><div class="tbl" id="tbl"></div></div>';
+const ROWS=[['ALL','Đã bật tất cả lịch','Đã tắt tất cả lịch','All calendars on','All calendars off','すべての暦をオン','すべての暦をオフ'],['Lịch SESV','Đã bật: Lịch làm việc SESV','Đã tắt: Lịch làm việc SESV','On: SESV work calendar','Off: SESV work calendar','オン：SESV勤務カレンダー','オフ：SESV勤務カレンダー'],['Âm lịch','Đã bật: Âm lịch','Đã tắt: Âm lịch','On: Lunar calendar','Off: Lunar calendar','オン：旧暦','オフ：旧暦'],['Lịch Nhật','Đã bật: Lịch Nhật','Đã tắt: Lịch Nhật','On: Japan calendar','Off: Japan calendar','オン：日本の暦','オフ：日本の暦'],['Sinh nhật','Đã bật: Sinh nhật','Đã tắt: Sinh nhật','On: Birthdays','Off: Birthdays','オン：誕生日','オフ：誕生日'],['Công tác','Đã bật: Công tác','Đã tắt: Công tác','On: Trips','Off: Trips','オン：出張','オフ：出張'],['Sự kiện','Đã bật: Sự kiện','Đã tắt: Sự kiện','On: Events','Off: Events','オン：予定','オフ：予定']];
+document.getElementById('tbl').innerHTML='<table><tr><th></th><th>Tiếng Việt</th><th>English</th><th lang="ja">日本語</th></tr>'+ROWS.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'<br>'+r[2]+'</td><td>'+r[3]+'<br>'+r[4]+'</td><td lang="ja">'+r[5]+'<br>'+r[6]+'</td></tr>').join('')+'</table>';
+</script></body></html>
