@@ -1,7 +1,7 @@
 // SalesHub — tab Lịch (dữ liệu lưu trên máy; sao lưu qua gói dữ liệu ở tab Thêm)
 (function () {
   'use strict';
-  var MARKUP = "<div id=\"calRoot\"><div class=\"main\">\n    <div class=\"fbar\">\n      <button class=\"fbtn\" id=\"prev\">‹</button>\n      <span class=\"fbtn mid\" id=\"monthLabel\"></span>\n      <button class=\"fbtn\" id=\"next\">›</button>\n      <button class=\"fbtn\" id=\"today\" style=\"margin-left:auto\">Hôm nay</button>\n      <button class=\"fbtn on\" id=\"fab\" style=\"margin-left:8px\">+ Thêm</button>\n    </div>\n    <div id=\"bdTop\"></div><div id=\"fuTop\"></div><div class=\"cal\">\n      <div class=\"dow\"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>\n      <div id=\"grid\"></div>\n    </div>\n    <div id=\"fuBot\"></div><section class=\"st\">\n      <div class=\"sth\"><b>Thiếu chấm công</b><em id=\"missingTotal\"></em></div>\n      <div id=\"missingRows\"></div>\n      <div class=\"note\">Chỉ tính ngày làm việc, đã trừ T7, CN và ngày nghỉ công ty.</div>\n    </section>\n    <section class=\"st\" style=\"margin-top:10px\">\n      <div class=\"sth\"><b>Khác</b></div>\n      <div id=\"otherRows\"></div>\n      <div class=\"note\">Không tính vào Thiếu chấm công.</div>\n    </section>\n  </div><div class=\"ov\" id=\"ov\" hidden></div>\n<div class=\"dlg\" id=\"dlg\" hidden>\n  <div class=\"grab\"></div>\n  <h2 id=\"dlgTitle\"></h2>\n  <div class=\"seg\" id=\"calTabs\">\n    <span data-tab=\"event\">Sự kiện</span><span data-tab=\"trip\">Công tác</span><span data-tab=\"leave\" class=\"on\">Ngày nghỉ</span>\n  </div>\n  <div id=\"formLeave\">\n    <div class=\"fl\"><label>Loại</label>\n      <div class=\"seg sm\" id=\"leaveType\"><span data-v=\"paid\" class=\"on\">Có phép</span><span data-v=\"unpaid\">Không phép</span></div></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"lvStart\"><input type=\"date\" class=\"inp\" id=\"lvEnd\"></div></div>\n    <div class=\"fl\"><label>Thời gian</label>\n      <div class=\"seg sm\" id=\"leavePart\"><span data-v=\"full\" class=\"on\">Cả ngày</span><span data-v=\"am\">Sáng</span><span data-v=\"pm\">Chiều</span></div></div>\n    <textarea class=\"inp nt\" id=\"leaveNote\" placeholder=\"Ghi chú (lý do, người duyệt...)\"></textarea>\n  </div>\n  <div id=\"formEvent\" hidden></div>\n  <div id=\"formTrip\" hidden>\n    <p class=\"hint-txt\">Tạo chuyến công tác nhập tay. Mục Lịch trình và Chi phí sẽ nằm ở tab Công tác.</p>\n    <div class=\"fl\"><label>Tên</label><input class=\"inp\" id=\"trName\" placeholder=\"Khảo sát nhà máy A HN-HCM\"></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"trStart\"><input type=\"date\" class=\"inp\" id=\"trEnd\"></div></div>\n  </div>\n  <button class=\"save\" id=\"save\">✓ LƯU</button>\n</div>\n\n</div>";
+  var MARKUP = "<div id=\"calRoot\"><div class=\"main\">\n    <div class=\"fbar\">\n      <button class=\"fbtn\" id=\"prev\">‹</button>\n      <span class=\"fbtn mid\" id=\"monthLabel\"></span>\n      <button class=\"fbtn\" id=\"next\">›</button>\n      <button class=\"fbtn\" id=\"today\" style=\"margin-left:auto\">Hôm nay</button>\n      <button class=\"fbtn on\" id=\"fab\" style=\"margin-left:8px\">+ Thêm</button>\n    </div>\n    <div id=\"gcTop\"></div><div id=\"bdTop\"></div><div id=\"fuTop\"></div><div class=\"cal\">\n      <div class=\"dow\"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>\n      <div id=\"grid\"></div>\n    </div>\n    <div id=\"fuBot\"></div><section class=\"st\">\n      <div class=\"sth\"><b>Thiếu chấm công</b><em id=\"missingTotal\"></em></div>\n      <div id=\"missingRows\"></div>\n      <div class=\"note\">Chỉ tính ngày làm việc, đã trừ T7, CN và ngày nghỉ công ty.</div>\n    </section>\n    <section class=\"st\" style=\"margin-top:10px\">\n      <div class=\"sth\"><b>Khác</b></div>\n      <div id=\"otherRows\"></div>\n      <div class=\"note\">Không tính vào Thiếu chấm công.</div>\n    </section>\n  </div><div class=\"ov\" id=\"ov\" hidden></div>\n<div class=\"dlg\" id=\"dlg\" hidden>\n  <div class=\"grab\"></div>\n  <h2 id=\"dlgTitle\"></h2>\n  <div class=\"seg\" id=\"calTabs\">\n    <span data-tab=\"event\">Sự kiện</span><span data-tab=\"trip\">Công tác</span><span data-tab=\"leave\" class=\"on\">Ngày nghỉ</span>\n  </div>\n  <div id=\"formLeave\">\n    <div class=\"fl\"><label>Loại</label>\n      <div class=\"seg sm\" id=\"leaveType\"><span data-v=\"paid\" class=\"on\">Có phép</span><span data-v=\"unpaid\">Không phép</span></div></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"lvStart\"><input type=\"date\" class=\"inp\" id=\"lvEnd\"></div></div>\n    <div class=\"fl\"><label>Thời gian</label>\n      <div class=\"seg sm\" id=\"leavePart\"><span data-v=\"full\" class=\"on\">Cả ngày</span><span data-v=\"am\">Sáng</span><span data-v=\"pm\">Chiều</span></div></div>\n    <textarea class=\"inp nt\" id=\"leaveNote\" placeholder=\"Ghi chú (lý do, người duyệt...)\"></textarea>\n  </div>\n  <div id=\"formEvent\" hidden></div>\n  <div id=\"formTrip\" hidden>\n    <p class=\"hint-txt\">Tạo chuyến công tác nhập tay. Mục Lịch trình và Chi phí sẽ nằm ở tab Công tác.</p>\n    <div class=\"fl\"><label>Tên</label><input class=\"inp\" id=\"trName\" placeholder=\"Khảo sát nhà máy A HN-HCM\"></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"trStart\"><input type=\"date\" class=\"inp\" id=\"trEnd\"></div></div>\n  </div>\n  <button class=\"save\" id=\"save\">✓ LƯU</button>\n</div>\n\n</div>";
   var KEY = 'calLayers', DATA = 'calData';
   // Ngày nghỉ công ty (SNES 2026, SESV 2027). Chỉ là dữ liệu đã xác nhận từ lịch PDF; ngày "est." cần kiểm tra.
   var COMPANY = {
@@ -138,6 +138,8 @@
     document.getElementById('today').textContent = T('Hôm nay', 'Today', '今日'); document.getElementById('fab').textContent = T('+ Thêm', '+ Add', '＋ 追加');
     var evBy = {};
     if (state.layers.ev) state.data.events.forEach(function (e) { (evBy[e.date] = evBy[e.date] || []).push(e); });
+    var gcm = gcOn() && state.layers.ev ? gc.cache[state.y + '-' + state.m] : null;
+    if (gcm) Object.keys(gcm).forEach(function (k) { gcm[k].forEach(function (e) { (evBy[k] = evBy[k] || []).push(e); }); });
     Object.keys(evBy).forEach(function (k) { evBy[k].sort(function (a, b) { return (a.start || '99:99') < (b.start || '99:99') ? -1 : 1; }); });
     var first = new Date(state.y, state.m, 1), off = (first.getDay() + 6) % 7, html = '', todayS = ymd(new Date());
     for (var w = 0; w < 6; w++) {
@@ -176,6 +178,7 @@
     }
     document.getElementById('grid').innerHTML = html;
     renderStats();
+    ensureGc();
   }
   function tripBar(w, off) {
     var out = '';
@@ -190,6 +193,11 @@
   }
   // Thiếu chấm công: nghỉ (ngày làm việc, không phải ngày nghỉ công ty) + ngày công tác (ngày làm việc)
   function renderStats() {
+    var hs = document.querySelectorAll('#calRoot .st .sth b'), ns = document.querySelectorAll('#calRoot .st .note');
+    if (hs[0]) hs[0].textContent = T('Thiếu chấm công', 'Missing attendance', '打刻漏れ');
+    if (hs[1]) hs[1].textContent = T('Khác', 'Other', 'その他');
+    if (ns[0]) ns[0].textContent = T('Chỉ tính ngày làm việc, đã trừ T7, CN và ngày nghỉ công ty.', 'Working days only; weekends and company holidays are excluded.', '平日のみ集計。土日と会社休業日は除きます。');
+    if (ns[1]) ns[1].textContent = T('Không tính vào Thiếu chấm công.', 'Not counted in Missing attendance.', '打刻漏れには含みません。');
     var days = new Date(state.y, state.m + 1, 0).getDate(), paid = 0, unpaid = 0, paidRows = [], unpaidRows = [], tripDays = 0, tripRows = {};
     for (var d = 1; d <= days; d++) {
       var dt = new Date(state.y, state.m, d), s = ymd(dt);
@@ -202,22 +210,22 @@
       if (t) { tripDays += 1; tripRows[t.id] = tripRows[t.id] || { t: t, n: 0 }; tripRows[t.id].n += 1; }
     }
     var total = paid + unpaid + tripDays;
-    document.getElementById('missingTotal').innerHTML = fmt(total) + '<small style="font-size:13px;opacity:.9"> ngày</small>';
+    document.getElementById('missingTotal').innerHTML = fmt(total) + '<small style="font-size:13px;opacity:.9"> ' + T('ngày', 'days', '日') + '</small>';
     var rows = '';
-    rows += row('🌿', '#2E9E5B', 'Nghỉ có phép', fmt(paid), paidRows.map(sub));
-    rows += row('☕', '#F08A3C', 'Nghỉ không phép', fmt(unpaid), unpaidRows.map(sub));
-    rows += row('✈', '#1E88E5', 'Công tác', fmt(tripDays), Object.keys(tripRows).map(function (k) { var r = tripRows[k]; return '<div class="sr sub"><span></span><span>' + fmtD(r.t.start).slice(0, 5) + ' – ' + fmtD(r.t.end).slice(0, 5) + ' · ' + esc(r.t.name) + '</span><em>' + r.n + '</em></div>'; }));
+    rows += row('🌿', '#2E9E5B', T('Nghỉ có phép', 'Paid leave', '有給休暇'), fmt(paid), paidRows.map(sub));
+    rows += row('☕', '#F08A3C', T('Nghỉ không phép', 'Unpaid leave', '無給休暇'), fmt(unpaid), unpaidRows.map(sub));
+    rows += row('✈', '#1E88E5', T('Công tác', 'Trips', '出張'), fmt(tripDays), Object.keys(tripRows).map(function (k) { var r = tripRows[k]; return '<div class="sr sub"><span></span><span>' + fmtD(r.t.start).slice(0, 5) + ' – ' + fmtD(r.t.end).slice(0, 5) + ' · ' + esc(r.t.name) + '</span><em>' + r.n + '</em></div>'; }));
     document.getElementById('missingRows').innerHTML = rows;
     var oth = '';
     var co = [], ev = [];
     Object.keys(COMPANY).forEach(function (k) { if (k.slice(0, 7) === iso(state.y, state.m, 1).slice(0, 7)) co.push(k); });
-    oth += row('🏢', '#E5484D', 'Nghỉ công ty', String(co.length), co.map(function (k) { return '<div class="sr sub"><span></span><span>' + k.slice(8) + '/' + (state.m + 1) + ' · ' + COMPANY[k] + '</span><em></em></div>'; }));
+    oth += row('🏢', '#E5484D', T('Nghỉ công ty', 'Company holidays', '会社休業日'), String(co.length), co.map(function (k) { return '<div class="sr sub"><span></span><span>' + k.slice(8) + '/' + (state.m + 1) + ' · ' + esc(coName(k)) + '</span><em></em></div>'; }));
     var evs = state.data.events.filter(function (e) { return e.date.slice(0, 7) === iso(state.y, state.m, 1).slice(0, 7); });
     companyDays().forEach(function (x) { if (x.m === state.m + 1) { var k = iso(state.y, state.m, x.d); evs.push({ date: k, title: special(k).t }); } });
-    oth += row('📌', '#E0A100', 'Sự kiện', String(evs.length), evs.map(function (e) { return '<div class="sr sub"><span></span><span>' + e.date.slice(8) + '/' + (state.m + 1) + ' · ' + esc(e.title) + '</span><em></em></div>'; }));
+    oth += row('📌', '#E0A100', T('Sự kiện', 'Events', '予定'), String(evs.length), evs.map(function (e) { return '<div class="sr sub"><span></span><span>' + e.date.slice(8) + '/' + (state.m + 1) + ' · ' + esc(e.title) + '</span><em></em></div>'; }));
     document.getElementById('otherRows').innerHTML = oth;
   }
-  function sub(r) { return '<div class="sr sub"><span></span><span>' + (r[1] === 'full' || r[1] === undefined ? '' : r[1] === 'am' ? 'buổi sáng · ' : 'buổi chiều · ') + r[0].slice(8) + '/' + (state.m + 1) + '</span><em>' + fmt(r[2]) + '</em></div>'; }
+  function sub(r) { return '<div class="sr sub"><span></span><span>' + (r[1] === 'full' || r[1] === undefined ? '' : r[1] === 'am' ? T('buổi sáng · ', 'morning · ', '午前 · ') : T('buổi chiều · ', 'afternoon · ', '午後 · ')) + r[0].slice(8) + '/' + (state.m + 1) + '</span><em>' + fmt(r[2]) + '</em></div>'; }
   function row(ic, c, label, val, subs) {
     return '<div class="sr"><span style="width:24px;height:24px;border-radius:7px;background:' + c + ';color:#fff;display:grid;place-items:center;font-size:13px">' + ic + '</span><div>' + label + '</div><em>' + val + '</em></div>' + subs.join('');
   }
@@ -254,6 +262,7 @@
     state.data.events.filter(function (e) { return e.date === s; }).forEach(function (e) {
       rows.push([SalesHub.meet.icon(e), esc(e.title) + (e.start ? ' · ' + e.start + '–' + e.end : '') + (e.loc ? ' · ' + esc(e.loc) : '') + (e.gcalId ? ' · <span style="color:#1E88E5">Google ✓</span>' : ''), 'ev:' + e.id, e.id]);
     });
+    if (gcOn() && state.layers.ev) gcEvents(s).forEach(function (e) { rows.push(['📅', esc(e.title) + (e.start ? ' · ' + e.start + (e.end ? '–' + e.end : '') : '') + (e.loc ? ' · ' + esc(e.loc) : '') + ' · <span style="color:#1E88E5">Google</span>']); });
     SalesHub.meet.follows().filter(function (e) { return e.followUp === s; }).forEach(function (e) { rows.push(['🔔', 'Follow-up: ' + esc([SalesHub.meet.names(e), e.title].filter(Boolean).join(' · ')), '', e.id]); });
     var t = inTrip(s);
     if (t) rows.push(['✈', T('Công tác: ', 'Trip: ', '出張：') + esc(t.name)]);
@@ -400,15 +409,75 @@
     }).join('');
   }
 
+  // ---- Google Calendar: hiển thị lịch Google trong app (chỉ đọc; bỏ qua sự kiện app đã đẩy lên để không trùng) ----
+  var GC_KEY = 'saleshub.cal.gcalShow', GC_TOK = 'saleshub.tok';
+  var gc = { cache: {}, loading: {}, err: '' };
+  function gcOn() { return localStorage.getItem(GC_KEY) === '1'; }
+  function gcToken() { try { var t = JSON.parse(localStorage.getItem(GC_TOK)); return t && t.exp > Date.now() + 60000 ? t.v : null; } catch (e) { return null; } }
+  function knownGcalIds() {
+    var ids = {};
+    state.data.events.forEach(function (e) { if (e.gcalId) ids[e.gcalId] = 1; if (e.fuGcalId) ids[e.fuGcalId] = 1; });
+    try { var tr = JSON.parse(localStorage.getItem('sh.trips.v1')) || {}; (tr.items || []).forEach(function (i) { if (i.gcalId) ids[i.gcalId] = 1; if (i.fuGcalId) ids[i.fuGcalId] = 1; }); } catch (e) { }
+    return ids;
+  }
+  function gcRange() { var f = new Date(state.y, state.m, 1), off = (f.getDay() + 6) % 7, a = new Date(state.y, state.m, 1 - off), b = new Date(state.y, state.m, 1 - off + 42); return [a, b]; }
+  function gcEvents(s) { var key = state.y + '-' + state.m, c = gc.cache[key]; return c ? (c[s] || []) : []; }
+  function ensureGc() {
+    var el = document.getElementById('gcTop'); if (!el) return;
+    if (!gcOn()) { el.innerHTML = ''; return; }
+    var key = state.y + '-' + state.m, tok = gcToken();
+    if (!tok) {
+      el.innerHTML = '<button class="gcb" id="gcLogin">' + T('Lịch Google: chạm để đăng nhập lại', 'Google Calendar: tap to sign in again', 'Googleカレンダー：タップして再ログイン') + '</button>';
+      document.getElementById('gcLogin').onclick = function () {
+        SalesHub.token().then(function () { gc.err = ''; render(); }).catch(function (e) { gc.err = e.message || 'error'; ensureGc(); });
+      };
+      if (gc.err) el.innerHTML += '<div class="gcb err">' + esc(gc.err) + '</div>';
+      return;
+    }
+    el.innerHTML = gc.err ? '<div class="gcb err">' + esc(gc.err) + '</div>' : '';
+    if (gc.cache[key] || gc.loading[key]) return;
+    gc.loading[key] = 1;
+    var r = gcRange(), known = knownGcalIds();
+    var url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=' + encodeURIComponent(r[0].toISOString()) + '&timeMax=' + encodeURIComponent(r[1].toISOString()) + '&fields=items(id,summary,description,location,start,end,status)';
+    fetch(url, { headers: { Authorization: 'Bearer ' + tok } }).then(function (x) {
+      if (x.status === 401) { localStorage.removeItem(GC_TOK); throw new Error(T('Phiên Google hết hạn', 'Google session expired', 'Googleのセッションが切れました')); }
+      if (!x.ok) throw new Error(T('Google Calendar báo lỗi ', 'Google Calendar error ', 'Googleカレンダーのエラー ') + x.status);
+      return x.json();
+    }).then(function (j) {
+      var by = {};
+      (j.items || []).forEach(function (e) {
+        if (e.status === 'cancelled' || known[e.id] || /SalesHub/.test(e.description || '')) return;
+        var sd = e.start && (e.start.date || (e.start.dateTime || '').slice(0, 10)), ed = e.end && (e.end.date || (e.end.dateTime || '').slice(0, 10));
+        if (!sd) return;
+        var allDay = !!(e.start && e.start.date), n = 0;
+        for (var d = dayOf(sd); n < 14; d.setDate(d.getDate() + 1), n++) {
+          var k = ymd(d);
+          if (allDay ? k >= ed : (k > ed || (n > 0 && k === ed && (e.end.dateTime || '').slice(11, 16) === '00:00'))) break;
+          (by[k] = by[k] || []).push({ id: e.id, title: e.summary || '(…)', date: k, start: allDay ? '' : (e.start.dateTime || '').slice(11, 16), end: allDay ? '' : (e.end.dateTime || '').slice(11, 16), loc: e.location || '', gc: 1 });
+          if (!ed || ed === sd) break;
+        }
+      });
+      gc.cache[key] = by; gc.err = ''; delete gc.loading[key]; render();
+    }).catch(function (e) { delete gc.loading[key]; gc.err = e.message || 'error'; gc.cache[key] = {}; ensureGc(); });
+  }
+  function setGc(on) {
+    localStorage.setItem(GC_KEY, on ? '1' : '0'); gc.cache = {}; gc.err = '';
+    if (!on) { render(); return Promise.resolve(); }
+    return SalesHub.token().then(function () { render(); }).catch(function (e) { gc.err = e.message || 'error'; render(); });
+  }
+
   // ---- ⚙ menu và màn sửa: Sinh nhật thành viên, Ngày riêng công ty ----
   function openGear() {
     closeEd();
     var ed = mkEd();
     ed.innerHTML = '<div class="grab"></div><h2>' + T('Cài đặt lịch', 'Calendar settings', 'カレンダー設定') + '</h2>' +
       '<button class="gear-row" id="gBd"><span>🎂</span><div>' + T('Sinh nhật thành viên', 'Member birthdays', 'メンバーの誕生日') + '</div><em>›</em></button>' +
-      '<button class="gear-row" id="gCd"><span>🏢</span><div>' + T('Ngày riêng công ty', 'Company days', '会社の記念日') + '</div><em>›</em></button>';
+      '<button class="gear-row" id="gCd"><span>🏢</span><div>' + T('Ngày riêng công ty', 'Company days', '会社の記念日') + '</div><em>›</em></button>' +
+      '<button class="gear-row" id="gGc"><span>📅</span><div>' + T('Hiển thị lịch Google trong app', 'Show Google Calendar in the app', 'Googleカレンダーをアプリに表示') + '</div><i class="gsw' + (gcOn() ? ' on' : '') + '"></i></button>' +
+      '<p class="edn">' + T('Chỉ đọc. Sự kiện app đã đẩy lên Google không hiện lại lần hai. Dùng quyền Google đã cấp khi đăng nhập.', 'Read only. Events the app already pushed to Google are not shown twice. Uses the Google access you already granted.', '閲覧のみ。アプリから送信済みの予定は重複表示しません。ログイン時に許可済みのGoogle権限を使います。') + '</p>';
     ed.querySelector('#gBd').onclick = function () { openList('bd'); };
     ed.querySelector('#gCd').onclick = function () { openList('cd'); };
+    ed.querySelector('#gGc').onclick = function () { var on = !gcOn(); ed.querySelector('.gsw').classList.toggle('on', on); setGc(on); };
   }
   function mkEd() {
     var root = document.getElementById('calRoot'), ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'edOv';
