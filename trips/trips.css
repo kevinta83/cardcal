@@ -130,7 +130,7 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 .tr-ex1 .tr-d button{flex:none;width:30px}
 .tr-sh #ex_n{box-sizing:border-box;height:48px;padding:0 14px;border:1.5px solid transparent;border-radius:14px}
 .tr-sh #ex_n:focus{outline:none;background:#fff;border-color:var(--brand)}
-@media (max-width:359px){.tr-ex1{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:6px}.tr-ex1 .tr-d button{width:22px}.tr-dl{font-size:12.5px}.tr-dl span{padding:0 2px}.tr-slider span{padding:0;font-size:12px;letter-spacing:-.2px}.tr-cats{gap:4px}.tr-cat .t{font-size:10px;letter-spacing:-.2px;white-space:normal;text-align:center}.tr-dl{font-size:13px}.tr-slider span{font-size:13px}}
+@media (max-width:359px){.tr-ex1{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:6px}.tr-ex1 .tr-d button{width:16px;font-size:18px}.tr-dl{font-size:12px}.tr-dl span{padding:0 0 0 2px}.tr-slider span{padding:0;font-size:12px;letter-spacing:-.2px}.tr-cats{gap:4px}.tr-cat .t{font-size:10px;letter-spacing:-.2px;white-space:normal;text-align:center}.tr-dl{font-size:13px}.tr-slider span{font-size:13px}}
 .tr-slider{position:relative;display:flex;box-sizing:border-box;height:46px;padding:4px;background:#F7F4F4;border-radius:14px;cursor:pointer;-webkit-user-select:none;user-select:none}
 .tr-slider span{position:relative;z-index:1;flex:1;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;line-height:1;white-space:nowrap;color:var(--ink2)}
 .tr-slider span.on{color:#fff}
