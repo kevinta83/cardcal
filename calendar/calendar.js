@@ -149,6 +149,7 @@
   function ymd(dt) { return iso(dt.getFullYear(), dt.getMonth(), dt.getDate()); }
   // Chuyến công tác: lấy từ module Công tác (SalesHub.trips) nếu có, nếu không thì dùng kho tạm của Lịch
   function allTrips() { var m = window.SalesHub && window.SalesHub.trips; return (m && m.list) ? m.list() : state.data.trips; }
+  function tripItems(s) { var m = window.SalesHub && window.SalesHub.trips; return (m && m.allItems ? m.allItems() : []).filter(function (i) { return !s || i.date === s; }); }
   function inTrip(s) { return allTrips().find(function (t) { return s >= t.start && s <= t.end; }); }
 
   function leaveOn(s) { return state.data.leaves.filter(function (l) { return l.date === s; }); }
@@ -266,6 +267,8 @@
     
     var evBy = {};
     if (state.layers.ev) state.data.events.forEach(function (e) { (evBy[e.date] = evBy[e.date] || []).push(e); });
+    // Tắt lớp Công tác: các mục trong chuyến hiện như sự kiện bình thường. Bật: chỉ một đường xanh.
+    if (state.layers.ev && !state.layers.tr) tripItems().forEach(function (e) { (evBy[e.date] = evBy[e.date] || []).push(e); });
     var gcm = gcOn() && state.layers.ev ? gc.cache[state.y + '-' + state.m] : null;
     if (gcm) Object.keys(gcm).forEach(function (k) { gcm[k].forEach(function (e) { (evBy[k] = evBy[k] || []).push(e); }); });
     Object.keys(evBy).forEach(function (k) { evBy[k].sort(function (a, b) { return (a.start || '99:99') < (b.start || '99:99') ? -1 : 1; }); });
@@ -400,21 +403,27 @@
     leaveOn(s).forEach(function (l) {
       rows.push(['🌿', T('Nghỉ ', 'Leave: ', '休暇：') + (l.type === 'paid' ? T('có phép', 'paid', '有給') : T('không phép', 'unpaid', '無給')) + ' · ' + (l.part === 'full' ? T('cả ngày', 'full day', '終日') : l.part === 'am' ? T('buổi sáng', 'morning', '午前') : T('buổi chiều', 'afternoon', '午後')) + (l.note ? ' · ' + esc(l.note) : ''), 'lv:' + l.id]);
     });
-    var evRows = [], PIN_BLUE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="#2E9E4F" stroke="#2E9E4F" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l5 5-2.5 1-4 4 .5 3.5-1.5 1.5-3-3-5 5-1-1 5-5-3-3 1.5-1.5 3.5.5 4-4z"/></svg>';
-    state.data.events.filter(function (e) { return e.date === s; }).forEach(function (e) {
+    var dayTrips = allTrips().filter(function (t) { return s >= t.start && s <= t.end; }), evRows = [], PIN_BLUE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="#2E9E4F" stroke="#2E9E4F" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l5 5-2.5 1-4 4 .5 3.5-1.5 1.5-3-3-5 5-1-1 5-5-3-3 1.5-1.5 3.5.5 4-4z"/></svg>';
+    state.data.events.filter(function (e) { return e.date === s && !dayTrips.some(function (t) { return t.id === e.tripId; }); }).forEach(function (e) {
       evRows.push([PIN_BLUE, esc(e.title) + (e.start ? ' · ' + e.start + '–' + e.end : '') + (e.loc ? ' · ' + esc(e.loc) : '') + (e.note ? '<div class="evn">' + esc(e.note) + '</div>' : ''), 'ev:' + e.id, e.id]);
     });
     if (gcOn() && state.layers.ev) gcEvents(s).forEach(function (e) { rows.push(['📅', esc(e.title) + (e.start ? ' · ' + e.start + (e.end ? '–' + e.end : '') : '') + (e.loc ? ' · ' + esc(e.loc) : '') + ' · <span style="color:#1E88E5">Google</span>']); });
     rows = evRows.concat(rows); // sự kiện luôn ở đầu danh sách ngày
-    var t = inTrip(s);
-    if (t) rows.push(['✈', T('Công tác: ', 'Trip: ', '出張：') + esc(t.name)]);
+    // Ngày có công tác: chuyến ở trên cùng, dưới là các mục của chuyến trong ngày
+    var tripHtml = dayTrips.map(function (t) {
+      var n = Math.round((dayOf(s) - dayOf(t.start)) / 864e5) + 1, all = Math.round((dayOf(t.end) - dayOf(t.start)) / 864e5) + 1;
+      var its = tripItems(s).concat(state.data.events.filter(function (e) { return e.date === s; })).filter(function (e) { return e.tripId === t.id; }).sort(function (a, b) { return (a.start || '99') < (b.start || '99') ? -1 : 1; });
+      return '<div class="tpc"><button class="tph" data-trip="' + esc(t.id) + '"><svg viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></svg><span><b>' + esc(t.name) + '</b><small>' + fmtD(t.start) + ' – ' + fmtD(t.end) + ' · ' + T('Ngày ' + n + '/' + all, 'Day ' + n + '/' + all, n + '/' + all + '日目') + '</small></span><em>›</em></button>' +
+        its.map(function (e) { return '<button class="tpi" data-ev="' + esc(e.id) + '"><time>' + (e.start || '') + '</time><span><b>' + esc(e.title) + '</b>' + (e.loc ? '<small>' + esc(e.loc) + '</small>' : '') + '</span></button>'; }).join('') + '</div>';
+    }).join('');
     var el = document.getElementById('info');
     el.className = 'dlg pop';
     state.sel = s; render();
-    el.innerHTML = '<h2>' + dayTitle(dt) + '</h2>' +
+    el.innerHTML = '<h2>' + dayTitle(dt) + '</h2>' + tripHtml +
       rows.map(function (r) { return '<div class="ir' + (r[2] ? ' x' : '') + (r[2] && r[2].indexOf('ev:') === 0 ? ' evr' : '') + '"' + (r[3] ? ' data-ev="' + r[3] + '"' : '') + '><span>' + r[0] + '</span><div>' + r[1] + '</div>' + (r[2] ? '<button class="del" data-del="' + r[2] + '" aria-label="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>' : '') + '</div>'; }).join('') +
       '<button class="save pop-add" id="infoAdd">' + T('+ Thêm sự kiện', '+ Add event', '＋ 予定を追加') + '</button>';
     document.getElementById('infoAdd').onclick = function () { el.hidden = true; openDlg(s, 'event'); };
+    el.querySelectorAll('[data-trip]').forEach(function (r) { r.onclick = function () { closeDlg(); SalesHub.show('trips'); SalesHub.trips.open(r.dataset.trip); }; });
     el.querySelectorAll('[data-ev]').forEach(function (r) { r.onclick = function (e) { if (e.target.closest('.del')) return; closeDlg(); SalesHub.meet.open(r.dataset.ev); }; });
     el.querySelectorAll('[data-del]').forEach(function (b) {
       b.onclick = function () {
@@ -642,12 +651,20 @@
     var ed = mkEd();
     ed.innerHTML = '<div class="grab"></div><h2>' + T('Cài đặt lịch', 'Calendar settings', 'カレンダー設定') + '</h2>' +
       '<button class="gear-row" id="gBd"><span>🎂</span><div>' + T('Sinh nhật thành viên', 'Member birthdays', 'メンバーの誕生日') + '</div><em>›</em></button>' +
-      '<button class="gear-row" id="gCd"><span>🏢</span><div>' + T('Ngày riêng công ty', 'Company days', '会社の記念日') + '</div><em>›</em></button>' +
+      '<button class="gear-row" id="gCd"><span>🏢</span><div>' + T('Lịch công ty SESV', 'SESV company calendar', 'SESV会社カレンダー') + '</div><em>›</em></button>' +
       '<button class="gear-row" id="gGc"><span>📅</span><div>' + T('Hiển thị lịch Google trong app', 'Show Google Calendar in the app', 'Googleカレンダーをアプリに表示') + '</div><i class="gsw' + (gcOn() ? ' on' : '') + '"></i></button>' +
       '<p class="edn">' + T('Chỉ đọc. Sự kiện app đã đẩy lên Google không hiện lại lần hai. Dùng quyền Google đã cấp khi đăng nhập.', 'Read only. Events the app already pushed to Google are not shown twice. Uses the Google access you already granted.', '閲覧のみ。アプリから送信済みの予定は重複表示しません。ログイン時に許可済みのGoogle権限を使います。') + '</p>';
     ed.querySelector('#gBd').onclick = function () { openList('bd'); };
-    ed.querySelector('#gCd').onclick = function () { openList('cd'); };
+    ed.querySelector('#gCd').onclick = openCompany;
     ed.querySelector('#gGc').onclick = function () { var on = !gcOn(); ed.querySelector('.gsw').classList.toggle('on', on); setGc(on); };
+  }
+  function openCompany() {
+    closeEd();
+    var ed = mkEd();
+    ed.innerHTML = '<div class="grab"></div><h2>' + T('Lịch công ty SESV', 'SESV company calendar', 'SESV会社カレンダー') + '</h2>' +
+      '<button class="gear-row" id="coDays"><span>⭐</span><div>' + T('Chỉnh sửa ngày đặc biệt', 'Edit special days', '特別な日を編集') + '</div><em>›</em></button>' +
+      '<button class="gear-row" id="coFile"><span>📄</span><div>' + T('Tạo lịch từ file', 'Create calendar from a file', 'ファイルから作成') + '</div><em>›</em></button>';
+    ed.querySelector('#coDays').onclick = function () { openList('cd'); };
   }
   function mkEd() {
     var root = document.getElementById('calRoot'), ov = document.createElement('div'); ov.className = 'ov'; ov.id = 'edOv';
@@ -679,7 +696,7 @@
     function sortRows() { rows.sort(function (a, b) { return (a.m * 100 + a.d) - (b.m * 100 + b.d); }); }
     function draw() {
       sortRows();
-      ed.innerHTML = '<div class="grab"></div><h2>' + (isBd ? T('Sinh nhật thành viên', 'Member birthdays', 'メンバーの誕生日') : T('Ngày riêng công ty', 'Company days', '会社の記念日')) + '</h2>' +
+      ed.innerHTML = '<div class="grab"></div><h2>' + (isBd ? T('Sinh nhật thành viên', 'Member birthdays', 'メンバーの誕生日') : T('Chỉnh sửa ngày đặc biệt', 'Edit special days', '特別な日を編集')) + '</h2>' +
         '<div class="cols"><span>' + T('Ngày', 'Date', '日付') + '</span><span>' + (isBd ? T('Tên', 'Name', '名前') : T('Sự kiện', 'Event', 'イベント')) + '</span><span></span></div>' +
         '<div class="edrows">' + rows.map(function (r, i) {
           return '<div class="ln" data-i="' + i + '"><button class="dt" data-a="date">' + p2(r.d) + '/' + p2(r.m) + '</button><input class="nm" value="' + esc(r.text) + '" placeholder="' + (isBd ? 'Mr.' : '') + '"><button class="tr" data-a="del" aria-label="Delete">' + TRASH + '</button></div>';
