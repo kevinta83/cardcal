@@ -143,7 +143,7 @@
     };
     act('ct').onclick = function () { pickContacts(ids, function (l) { ids = l; drawChips(); }); };
     act('mom').onclick = function () { momSheet(mom, function (v) { mom = v; drawActs(); }); };
-    act('g').onclick = function () { g = !g; drawActs(); };
+    act('g').onclick = function () { g = !g; drawActs(); if (opt.onGcal) opt.onGcal(g); };
     drawActs();
     drawChips();
     function grow(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
@@ -153,6 +153,7 @@
     return {
       slot: el.querySelector('.mt-slot'),
       gcal: function () { return g; },
+      setGcal: function (v) { g = v; drawActs(); },
       write: function (o) {
         var val = function (k) { return el.querySelector('[data-f=' + k + ']').value; };
         o.contactIds = ids.slice(); o.firstIds = (o.firstIds || []).filter(function (i) { return ids.indexOf(i) >= 0; });
@@ -161,14 +162,72 @@
     };
   }
 
+  /* ---------- Báo trước: e.alarm = số phút trước giờ bắt đầu; -1 = không báo ---------- */
+  var BELL = '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>';
+  var UNITS = [{ m: 1, max: 59, vi: 'phút', en: 'min', ja: '分' }, { m: 60, max: 23, vi: 'giờ', en: 'hr', ja: '時間' }, { m: 1440, max: 28, vi: 'ngày', en: 'day', ja: '日' }];
+  function splitAlarm(v) { var u = v % 1440 === 0 ? 2 : v % 60 === 0 ? 1 : 0; return { u: u, n: v / UNITS[u].m }; }
+  function alarmText(v, long) {
+    if (v === undefined) return T('Mặc định Google', 'Google default', 'Googleの既定');
+    if (v < 0) return T('Không báo', 'None', '通知なし');
+    if (v === 0) return T('Đúng giờ', 'At start time', '開始時刻');
+    var a = splitAlarm(v), U = UNITS[a.u], t = T(a.n + ' ' + U.vi, a.n + ' ' + U.en + (U.en === 'day' && a.n > 1 ? 's' : ''), a.n + U.ja);
+    return long ? T(t + ' trước', t + ' before', t + '前') : t;
+  }
+  function alarmWheel(v, cb) {
+    var a = v > 0 ? splitAlarm(v) : { u: 1, n: 1 };
+    var w = document.createElement('div'); w.className = 'mt-wh';
+    w.innerHTML = '<div class="mt-whbg"></div><div class="mt-whbox"><b>' + T('Báo trước bao lâu', 'Remind me before', '何分前に通知') + '</b><div class="mt-whcols"><i class="mt-band"></i><div class="mt-col" data-c="n"></div><div class="mt-col" data-c="u"></div></div><div class="mt-whacts"><button type="button" data-no>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ok" data-yes>' + T('Xong', 'Done', '完了') + '</button></div></div>';
+    document.body.appendChild(w);
+    var cn = w.querySelector('[data-c=n]'), cu = w.querySelector('[data-c=u]');
+    function idx(c) { return Math.max(0, Math.min(c.children.length - 1, Math.round(c.scrollTop / 36))); }
+    function mark(c) { var k = idx(c); Array.prototype.forEach.call(c.children, function (x, i) { x.classList.toggle('c', i === k); }); return k; }
+    function fill(c, list, sel) { c.innerHTML = list.map(function (x) { return '<div>' + x + '</div>'; }).join(''); c.scrollTop = sel * 36; mark(c); }
+    function nums(u, n) { fill(cn, Array.apply(null, Array(UNITS[u].max)).map(function (_, i) { return i + 1; }), Math.min(n, UNITS[u].max) - 1); }
+    var unit = a.u, tm;
+    fill(cu, UNITS.map(function (U) { return T(U.vi, U.en, U.ja); }), unit); nums(unit, a.n);
+    cn.addEventListener('scroll', function () { mark(cn); });
+    cu.addEventListener('scroll', function () {
+      var k = mark(cu); clearTimeout(tm);
+      tm = setTimeout(function () { if (k !== unit) { var n = idx(cn) + 1; unit = k; nums(unit, n); } }, 120);
+    });
+    w.querySelector('.mt-whbg').onclick = w.querySelector('[data-no]').onclick = function () { w.remove(); };
+    w.querySelector('[data-yes]').onclick = function () { var u = idx(cu), n = Math.min(idx(cn) + 1, UNITS[u].max); w.remove(); cb(n * UNITS[u].m); };
+  }
+  function alarmRow(el, init, cb) {
+    var v = init;
+    el.innerHTML = '<button type="button" class="mt-in mt-al"><span>' + BELL + T('Báo trước', 'Reminder', '通知') + '</span><em></em></button>';
+    var btn = el.firstChild, em = btn.querySelector('em');
+    function draw() { em.textContent = alarmText(v) + ' ▾'; }
+    function set(x) { v = x; draw(); cb(v); }
+    btn.onclick = function () {
+      var old = el.querySelector('.mt-dd'); if (old) { old.remove(); return; }
+      var custom = v > 0 && v !== 30 && v !== 1440;
+      var dd = document.createElement('div'); dd.className = 'mt-dd';
+      dd.innerHTML = [-1, 0, 30, 1440, 'x'].map(function (o) {
+        var on = o === 'x' ? custom : o === v;
+        return '<button type="button" data-v="' + o + '" class="' + (on ? 'on' : '') + '"><span>' + (o === 'x' ? T('Tuỳ chọn…', 'Custom…', 'カスタム…') : alarmText(o, true)) + '</span>' + (on ? '<span>✓</span>' : '') + '</button>';
+      }).join('');
+      dd.onclick = function (ev) {
+        var b = ev.target.closest('[data-v]'); if (!b) return; ev.stopPropagation(); dd.remove();
+        if (b.dataset.v === 'x') alarmWheel(v, set); else set(+b.dataset.v);
+      };
+      el.appendChild(dd);
+    };
+    draw();
+    return { get: function () { return v; }, set: function (x) { v = x; draw(); } };
+  }
+
   /* ---------- form sự kiện của Lịch ---------- */
   function form(el, e) {
     var tripId = trip(e.tripId) ? e.tripId : '';
     el.innerHTML = '<input class="mt-in" data-e="title" placeholder="Tên sự kiện" value="' + esc(e.title || '') + '">' +
       '<div class="mt-when"><input class="mt-in" type="date" data-e="date" aria-label="Ngày" value="' + esc(e.date) + '"><input class="mt-in" type="time" data-e="start" aria-label="Bắt đầu" value="' + esc(e.start == null ? '09:00' : e.start) + '"><input class="mt-in" type="time" data-e="end" aria-label="Kết thúc" value="' + esc(e.end == null ? '10:00' : e.end) + '"></div>' +
-      '<input class="mt-in" data-e="loc" placeholder="Địa điểm" value="' + esc(e.loc || '') + '"><div class="mt-ex"></div>';
+      '<input class="mt-in" data-e="loc" placeholder="Địa điểm" value="' + esc(e.loc || '') + '"><div class="mt-alw"></div><div class="mt-ex"></div>';
     var q = function (k) { return el.querySelector('[data-e=' + k + ']'); };
-    var x = extra(el.querySelector('.mt-ex'), e, { gcal: !!e.gcalId, gcalLock: !!e.gcalId });
+    var al;
+    var x = extra(el.querySelector('.mt-ex'), e, { gcal: !!e.gcalId, gcalLock: !!e.gcalId, onGcal: function (on) { if (!on && al && al.get() >= 0) al.set(-1); } });
+    // Sự kiện đã đẩy lên Google từ trước, chưa chọn mức nào: giữ nguyên lời nhắc của Google
+    al = alarmRow(el.querySelector('.mt-alw'), typeof e.alarm === 'number' ? e.alarm : (e.gcalId ? undefined : -1), function (v) { if (v >= 0) x.setGcal(true); });
     function drawTrip() {
       var d = q('date').value, l = tripId ? [trip(tripId)] : trips().filter(function (t) { return d && d >= t.start && d <= t.end; });
       x.slot.innerHTML = l.map(function (t) {
@@ -184,6 +243,7 @@
         if (!d) { SH.toast('Chọn ngày'); return false; }
         if (q('start').value && q('end').value && q('end').value < q('start').value) { SH.toast('Giờ kết thúc phải sau giờ bắt đầu'); return false; }
         e.title = title; e.date = d; e.start = q('start').value; e.end = q('end').value; e.loc = q('loc').value.trim(); e.tripId = tripId;
+        if (al.get() !== undefined) e.alarm = al.get();
         x.write(e);
         if (!e.id) { e.id = uid(); cal().events.push(e); }
         changed();
