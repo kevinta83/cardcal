@@ -164,7 +164,7 @@
       var cost = pf === 'me' ? ['Chi phí Cá nhân', 'me'] : ['Chi phí Công ty', 'co'];
       var kv = Math.round(vnd(expsOf(t.id).filter(function (e) { return e.payer === cost[1]; })) / 1000).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' K.VND';
       var play = st === 'live' ? '<span class="tr-play" title="Đang diễn ra" aria-label="Đang diễn ra"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span>' : '<span></span>';
-      return '<button class="tr-trip" data-a="opentrip" data-id="' + t.id + '"><span class="tr-bdg ' + (ic === '🆕' ? 'new' : ic === '🕰️' ? 'old' : '') + '">' + ic + '</span><div><b>' + esc(t.name) + '</b><span class="s"><em>' + dm(t.start) + ' – ' + dm(t.end) + '</em> · ' + n + ' ngày</span><span class="s tr-cp">' + cost[0] + ': ' + kv + '</span></div>' + play + '</button>';
+      return '<div class="tr-sw"><button class="tr-swdel" data-a="deltrip" data-id="' + t.id + '">Xoá</button><button class="tr-trip" data-a="opentrip" data-id="' + t.id + '"><span class="tr-bdg ' + (ic === '🆕' ? 'new' : ic === '🕰️' ? 'old' : '') + '">' + ic + '</span><div><b>' + esc(t.name) + '</b><span class="s"><em>' + dm(t.start) + ' – ' + dm(t.end) + '</em> · ' + n + ' ngày</span><span class="s tr-cp">' + cost[0] + ': ' + kv + '</span></div>' + play + '</button></div>';
     }).join('') + '</div>';
   }
   function listHTML() {
@@ -251,8 +251,9 @@
       var a = by[d] || [], xs = xb[d] || []; if (!a.length && !xs.length) return;
       out += '<div class="tr-dh">' + dl(d) + '<span>' + (xs.length ? xs.length + ' khoản · ' + esc(sumStr(xs)) : '') + '</span></div><div class="tr-card">' + a.map(function (i) {
         var done = rt && isDone(i, now), src = M.find(i.id), sb = [M.names(src), i.loc].filter(Boolean).join(' · '), bd = M.badges(src, { noTrip: true });
-        return '<div class="tr-it ' + (done ? 'dn' : '') + '" data-a="it" data-id="' + i.id + '"><div class="tm">' + esc(i.start || '--:--') + '</div><div class="ic">' + kindOf(i.kind).e + '</div><div><b>' + esc(i.title) + '</b>' +
+        var row = '<div class="tr-it ' + (done ? 'dn' : '') + '" data-a="it" data-id="' + i.id + '"><div class="tm">' + esc(i.start || '--:--') + '</div><div class="ic">' + kindOf(i.kind).e + '</div><div><b>' + esc(i.title) + '</b>' +
           (sb ? '<div class="s">' + esc(sb) + '</div>' : '') + '</div>' + (done && !bd ? '<span class="tr-ok">✓</span>' : bd ? '<span class="mt-bs">' + bd + '</span>' : '') + '</div>';
+        return row;
       }).join('') + xs.map(function (e) { return '<div class="tr-ex" data-a="ex" data-id="' + e.id + '">' + catOf(e.cat).e + ' ' + esc(e.note || catOf(e.cat).n) + '<b>' + fmt(e.amount, e.cur) + '</b></div>'; }).join('') + '</div>';
     });
     if (!its.length) out += '<div class="tr-empty">Chưa có lịch trình. Thêm bằng ảnh (AI) hoặc nhập tay.</div>';
@@ -328,6 +329,14 @@
     if (el.dataset.a === 'it' && el.closest('.tl')) { clearTimeout(tagT); tagT = setTimeout(function () { onClick({ target: el.closest('.tag').querySelector('b') || el, _go: 1 }); }, 300); if (!e._go) return; }
     var a = el.dataset.a, t = R.trip && trip(R.trip);
     if (a === 'back') { R.trip = null; render(); }
+    else if (a === 'deltrip') {
+      var dt = S.trips.filter(function (x) { return x.id === el.dataset.id; })[0];
+      if (!dt || !confirm('Xoá chuyến này cùng lịch trình và chi phí?')) return;
+      S.exps.filter(function (e) { return e.tripId === dt.id; }).forEach(function (e) { (e.att || []).forEach(function (f) { fdel(f.id); }); });
+      var M = window.SalesHub.meet; itemsOf(dt.id).forEach(M.followClear); M.ofTrip(dt.id).forEach(function (e) { e.tripId = ''; }); window.SalesHub.calendar.save();
+      S.trips = S.trips.filter(function (x) { return x.id !== dt.id; }); S.items = S.items.filter(function (i) { return i.tripId !== dt.id; }); S.exps = S.exps.filter(function (e) { return e.tripId !== dt.id; });
+      save(); render();
+    }
     else if (a === 'newtrip') tripSheet();
     else if (a === 'opentrip') { R.trip = el.dataset.id; R.mode = 'sch'; R.near = false; R.scroll = null; R.selDay = null; render(); }
     else if (a === 'edittrip') tripSheet(t);
@@ -711,10 +720,37 @@
     if (view && view.querySelector('.tr-wrap') && saved != null) view.innerHTML = saved;
     saved = null;
   }
+  // Vuốt: từ mép trái sang phải để quay lại danh sách; vuốt trái trên một mục để hiện Xoá
+  var swipe = { moved: false, at: 0 };
+  function bindSwipe(root) {
+    var st = null;
+    root.addEventListener('touchstart', function (e) {
+      var t = e.touches[0], row = e.target.closest('.tr-trip'), wrap = row && row.parentElement;
+      st = { x: t.clientX, y: t.clientY, row: wrap && wrap.classList.contains('tr-sw') ? row : null, edge: t.clientX < 28 && !!R.trip };
+      if (st.row) { st.open = wrap.classList.contains('open'); }
+      document.querySelectorAll('.tr-sw.open').forEach(function (w) { if (!st.row || w !== st.row.parentElement) w.classList.remove('open'); });
+    }, { passive: true });
+    root.addEventListener('touchmove', function (e) {
+      if (!st) return; var t = e.touches[0], dx = t.clientX - st.x, dy = t.clientY - st.y;
+      if (Math.abs(dx) > 10 && Math.abs(dy) < Math.abs(dx) * 0.6) swipe.at = Date.now();
+      if (st.row && !st.edge && dx < 0 && Math.abs(dy) < 30) st.row.style.transform = 'translateX(' + Math.max(-84, dx + (st.open ? -84 : 0)) + 'px)';
+    }, { passive: true });
+    root.addEventListener('touchend', function (e) {
+      if (!st) return; var t = e.changedTouches[0], dx = t.clientX - st.x, dy = t.clientY - st.y, s0 = st; st = null;
+      if (s0.edge && dx > 70 && Math.abs(dy) < 50) { swipe.at = Date.now(); R.trip = null; render(); return; }
+      if (s0.row) {
+        var w = s0.row.parentElement; s0.row.style.transform = '';
+        if (dx < -40 && Math.abs(dy) < 30) { w.classList.add('open'); swipe.at = Date.now(); }
+        else if (dx > 30 && s0.open) { w.classList.remove('open'); swipe.at = Date.now(); }
+        else if (s0.open && Math.abs(dx) < 10) { w.classList.remove('open'); }
+      }
+    }, { passive: true });
+  }
   function init() {
     load(); migrateCal(); view = $('#view');
     var tabs = $('#tabs'); if (!tabs || !view) return;
-    view.addEventListener('click', function (e) { if (active) onClick(e); });
+    view.addEventListener('click', function (e) { if (Date.now() - swipe.at < 450) return; if (active) onClick(e); });
+    bindSwipe(view);
     tabs.addEventListener('click', function (e) {
       var b = e.target.closest('.tab'); if (!b) return;
       if (b.dataset.view === 'trips') { enter(); } else leave();
