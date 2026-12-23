@@ -199,7 +199,7 @@
     draw();
   }
   function detailHTML(t) {
-    var head = '<div class="tr-hd"><button class="tr-back" data-a="back">‹ Công tác</button><span><button class="tr-ln" data-a="share">Chia sẻ</button> <button class="tr-ln" data-a="iconedit">Sửa icon</button></span></div>' +
+    var head = '<div class="tr-hd"><button class="tr-back" data-a="back">‹ List công tác</button><span><button class="tr-ln" data-a="share">Chia sẻ</button> <button class="tr-ln" data-a="iconedit">Sửa icon</button></span></div>' +
       '<div class="tr-hd" style="margin-bottom:2px"><div><div class="nm">' + esc(t.name) + '</div><div class="dt">' + dm(t.start) + ' – ' + dm(t.end) + '</div></div><button class="tr-ln" data-a="edittrip">Sửa</button></div>';
     return head + (R.mode === 'sch' ? schHTML(t) : expHTML(t));
   }
