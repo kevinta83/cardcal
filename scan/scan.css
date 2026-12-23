@@ -129,7 +129,7 @@ textarea.sc-in{padding:10px}
 .sc-hw{position:relative;flex:none;overflow:hidden;padding:12px 32px;background:#2a2222}.sc-bl{position:absolute;inset:-24px;background-size:cover;background-position:center;filter:blur(18px) brightness(.42) saturate(1.5)}
 .sc-hero{position:relative;aspect-ratio:91/55;border-radius:10px;background:#fff;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.35),0 12px 28px rgba(0,0,0,.5);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .sc-hero canvas{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
-.sc-next{position:absolute;right:10px;bottom:10px;width:42px;height:42px;border-radius:50%;border:2px solid #fff;background:#DA251D;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.28);z-index:3}
+.sc-next{position:absolute;left:-21px;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:50%;border:2px solid #fff;background:#DA251D;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.28);z-index:3}
 .sc-pill{position:absolute;left:10px;bottom:10px;z-index:3;background:rgba(0,0,0,.45);color:#fff;font:600 11px Inter,system-ui,sans-serif;padding:3px 9px;border-radius:12px;pointer-events:none}
 .sc-next svg{width:22px;height:22px}
 .sc-g{margin-top:8px}
@@ -215,3 +215,12 @@ textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;r
 .sc-lightbox canvas{min-height:0;max-height:calc(100% - 170px)}
 .sc-prev-c{flex:none;display:flex;align-items:center;gap:10px;height:52px;padding:0 24px;border:0;border-radius:16px;background:#fff;color:#2A2020;font:700 16px Inter,system-ui,sans-serif;box-shadow:0 3px 0 #CFC8C8;cursor:pointer}
 .sc-prev-c svg{width:24px;height:24px}
+
+/* Thẻ dọc có 2 ảnh: nút chuyển ảnh nằm trong khe giữa hình thu nhỏ và ảnh to */
+.sc-hw.tall.two .sc-hf{gap:46px}
+.sc-hw.tall.two .sc-next{left:66px}
+/* Cảnh báo trùng: 3 nút xếp dọc đều nhau, nút bỏ qua màu đỏ viền, "Quay lại" là chữ */
+.sc-dupb{flex-direction:column;gap:10px}
+.sc-dupb>*{width:100%}
+.sc-dupb .sc-skip{color:#DA251D;border-color:#DA251D}
+.sc-dupb .sc-link{background:none;border:0;color:#7A6F6F;font:600 15px Inter,system-ui,sans-serif;padding:8px;cursor:pointer}

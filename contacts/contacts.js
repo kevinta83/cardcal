@@ -205,7 +205,7 @@
     var L = ['BEGIN:VCARD', 'VERSION:3.0', (sp.length === 2 ? 'N:' + vEsc(sp[0]) + ';' + vEsc(sp[1]) + ';;;' : 'N:;' + vEsc(n) + ';;;'), 'FN:' + vEsc(n)];
     if (vn.s) { L.push('NICKNAME:' + vEsc(vn.s)); L.push('X-PHONETIC-FIRST-NAME:' + vEsc(vn.s)); }  // phụ đề dưới tên
     if (first(c.company)) L.push('ORG:' + vEsc(first(c.company)));
-    if (first(c.title)) L.push('TITLE:' + vEsc(first(c.title)));
+    if (first(c.title)) L.push('TITLE:' + vEsc(first(c.title).replace(/\s*\n\s*/g, ' ')));
     (c.phones || []).forEach(function (p, i) { L.push('TEL;TYPE=' + (i ? 'WORK' : 'CELL') + ':' + vEsc(p)); });
     (c.emails || []).forEach(function (e) { L.push('EMAIL;TYPE=WORK:' + vEsc(e)); });
     (c.addresses || []).forEach(function (a) { var v = first(a); if (v) L.push('ADR;TYPE=WORK:;;' + vEsc(v) + ';;;;'); if (a.tel) L.push('TEL;TYPE=WORK,VOICE:' + vEsc(a.tel)); });
