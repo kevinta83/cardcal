@@ -61,10 +61,10 @@
       el.textContent = ''; el.appendChild(i);
     }).catch(function () { });
   }
-  function row(c, sub, sub2) {
+  function row(c, subs) {
     var b = document.createElement('button'); var on = !!(selSet && selSet.has(c.id));
     b.className = 'ct-row' + (on ? ' sel' : '');
-    b.innerHTML = (selSet ? '<span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' : '') + '<span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="ct-tx"><b>' + esc(SH.capWords ? SH.capWords(listName(c)) : listName(c)) + '</b><small>' + esc(sub) + '</small>' + (sub2 ? '<small>' + esc(sub2) + '</small>' : '') + '</span>';
+    b.innerHTML = (selSet ? '<span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' : '') + '<span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="ct-tx"><b>' + esc(SH.capWords ? SH.capWords(listName(c)) : listName(c)) + '</b>' + (subs || []).filter(Boolean).map(function (x) { return '<small>' + esc(x) + '</small>'; }).join('') + '</span>';
     var timer = 0, long = false;
     b.onpointerdown = function () { long = false; timer = setTimeout(function () { long = true; if (!selSet) selSet = new Set(); selSet.add(c.id); render(curView); }, 500); };
     b.onpointerup = b.onpointerleave = b.onpointercancel = function () { clearTimeout(timer); };
@@ -103,6 +103,19 @@
       tap();
     };
     return wrap;
+  }
+  // Danh sách: tên, công ty (in hoa), số di động/cá nhân (ưu tiên), email đầu tiên. Không nhãn, không địa chỉ (Kevin 23/12)
+  function isMobile(p) {
+    var d = String(p).replace(/\D/g, '');
+    if (/^84/.test(d)) return /^0?(3|5|7|8|9)/.test(d.slice(2));   // VN: 03x, 05x, 07x, 08x, 09x
+    if (/^81/.test(d)) return /^0?(70|80|90)/.test(d.slice(2));    // JP: 070, 080, 090
+    return /^0(3|5|7|8|9)/.test(d);
+  }
+  function listLines(c) {
+    var co = (c.company && (c.company.en || c.company.vi)) || '';
+    var ph = (c.phones || []).filter(Boolean);
+    var mob = ph.filter(isMobile);
+    return [co.toLocaleUpperCase('vi'), mob[0] || ph[0], (c.emails || []).filter(Boolean)[0]];
   }
   function short2(c) { return [(c.phones || []).filter(Boolean)[0], (c.emails || []).filter(Boolean)[0]].filter(Boolean).join(' · '); }
   // Rút gọn: ưu tiên Hà Nội > HCM > nước ngoài (quy định Kevin 23/12)
@@ -196,7 +209,7 @@
       list.slice().sort(function (a, b) { return cmp(listName(a), listName(b)); }).forEach(function (c) {
         var k = SH.norm(listName(c)).charAt(0).toUpperCase();
         if (k !== last) { view.appendChild(head(k)); last = k; }
-        view.appendChild(row(c, short2(c), addr1(c)));
+        view.appendChild(row(c, listLines(c)));
       });
       alphaIndex(view);
     } else {
@@ -205,7 +218,7 @@
       Object.keys(g).sort(function (a, b) { if (a === '__none') return -1; if (b === '__none') return 1; return cmp(g[a].n, g[b].n); }).forEach(function (k) {
         view.appendChild(head(g[k].n.toLocaleUpperCase('vi'), g[k].l.length));
         g[k].l.sort(function (a, b) { return rank(a) - rank(b) || cmp(dispName(a), dispName(b)); }).forEach(function (c) {
-          view.appendChild(row(c, short2(c), addr1(c)));
+          view.appendChild(row(c, listLines(c)));
         });
       });
     }
