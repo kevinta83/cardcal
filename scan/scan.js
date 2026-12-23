@@ -1173,7 +1173,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     return c;
   }
   // Quy định: chữ in hoa toàn bộ từ thẻ -> chữ tiêu đề; các chữ viết tắt thông dụng giữ nguyên (xem channel memory display-rules)
-  var KEEPCAP = /^(tnhh|sx|tm|jsc|ltd|hcm|hcmc|tp|p|vn|mst|sesv|kd|vp|co|ceo|cfo|coo|it|hr)$/i;
+  var KEEPCAP = /^(p|tp)$/;
   function capWords(s) {
     if (!s || /\p{Ll}/u.test(s) || !/\p{Lu}{2}/u.test(s)) return s;
     return s.replace(/\p{L}+/gu, function (w) {
@@ -1182,7 +1182,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     });
   }
   function caseFix(c) {
-    ['name', 'title', 'cert', 'company'].forEach(function (k) { if (c[k]) ['en', 'vi'].forEach(function (l) { c[k][l] = capWords(c[k][l]); }); });
+    ['name', 'title', 'cert', 'company'].forEach(function (k) { if (c[k]) ['en', 'vi'].forEach(function (l) { c[k][l] = capWords(c[k][l]); if (k === 'title' || k === 'company') c[k][l] = c[k][l].replace(/\bKD\b/g, 'Kinh Doanh'); }); });
     (c.addresses || []).forEach(function (a) { if (a) { a.label = capWords(a.label); ['en', 'vi'].forEach(function (l) { a[l] = capWords(a[l]); }); } });
     return c;
   }
