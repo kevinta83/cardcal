@@ -77,6 +77,7 @@
     return b;
   }
   function short2(c) { return [(c.phones || []).filter(Boolean)[0], (c.emails || []).filter(Boolean)[0]].filter(Boolean).join(' · '); }
+  function addr1(c) { var a = (c.addresses || []).filter(function (x) { return pick(x); })[0]; return a ? pick(a) : ''; }
   function head(t, n) { var d = document.createElement('div'); d.className = 'ct-h'; d.innerHTML = '<span>' + esc(t) + '</span>' + (n ? '<em>' + n + '</em>' : ''); return d; }
 
   function render(view) {
@@ -101,7 +102,7 @@
       list.slice().sort(function (a, b) { return cmp(listName(a), listName(b)); }).forEach(function (c) {
         var k = SH.norm(listName(c)).charAt(0).toUpperCase();
         if (k !== last) { view.appendChild(head(k)); last = k; }
-        view.appendChild(row(c, [pick(c.company), pick(c.title)].filter(Boolean).join(' · '), short2(c)));
+        view.appendChild(row(c, short2(c), addr1(c)));
       });
     } else {
       var g = {};
@@ -109,7 +110,7 @@
       Object.keys(g).sort(function (a, b) { return cmp(g[a].n, g[b].n); }).forEach(function (k) {
         view.appendChild(head(g[k].n, g[k].l.length));
         g[k].l.sort(function (a, b) { return rank(a) - rank(b) || cmp(dispName(a), dispName(b)); }).forEach(function (c) {
-          view.appendChild(row(c, pick(c.title), short2(c)));
+          view.appendChild(row(c, short2(c), addr1(c)));
         });
       });
     }
