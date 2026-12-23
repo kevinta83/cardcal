@@ -128,85 +128,229 @@
   }
 
   /* ---------- 2. tự tìm 4 góc thẻ ----------
-   * Thu nhỏ ảnh, lấy màu nền ở viền ảnh, tách vùng khác màu nền, chọn vùng lớn nhất,
-   * lấy bao lồi rồi tìm tứ giác lớn nhất nằm trong bao lồi. Không chắc chắn thì trả null. */
+   * Thu nhỏ ảnh, tạo nhiều phương án tứ giác (tách theo màu khác nền, theo độ trắng, và theo đường biên),
+   * chấm điểm từng phương án bằng việc 4 cạnh có nằm đúng trên đường biên thật hay không,
+   * rồi nắn từng cạnh của phương án tốt nhất cho khít mép thẻ. Không chắc chắn thì trả null. */
   function detect(src, fast) {
-    var M = fast ? 160 : 320, q = Math.min(1, M / Math.max(src.width, src.height));
-    var w = Math.max(8, Math.round(src.width * q)), h = Math.max(8, Math.round(src.height * q));
+    var M = fast ? 200 : 420, q = Math.min(1, M / Math.max(src.width, src.height));
+    var w = Math.max(16, Math.round(src.width * q)), h = Math.max(16, Math.round(src.height * q)), N = w * h, i, x, y;
     var c = document.createElement('canvas'); c.width = w; c.height = h;
-    var g = c.getContext('2d'); g.drawImage(src, 0, 0, w, h);
-    var d = g.getImageData(0, 0, w, h).data, N = w * h, i, x, y;
-    // màu nền = trung vị các điểm ở viền ảnh
-    var R = [], G = [], B = [];
-    function ring(x, y) { var j = (y * w + x) * 4; R.push(d[j]); G.push(d[j + 1]); B.push(d[j + 2]); }
-    for (x = 0; x < w; x++) { ring(x, 0); ring(x, 1); ring(x, h - 1); ring(x, h - 2); }
-    for (y = 2; y < h - 2; y++) { ring(0, y); ring(1, y); ring(w - 1, y); ring(w - 2, y); }
-    function med(a) { a.sort(function (m, n) { return m - n; }); return a[a.length >> 1]; }
-    var br = med(R), bgc = med(G), bb = med(B);
-    var dist = new Uint16Array(N), hist = new Uint32Array(256);
-    for (i = 0; i < N; i++) {
-      var j = i * 4, v = Math.abs(d[j] - br) + Math.abs(d[j + 1] - bgc) + Math.abs(d[j + 2] - bb);
-      dist[i] = v; hist[Math.min(255, v / 3 | 0)]++;
+    var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h);
+    var d = g.getImageData(0, 0, w, h).data;
+    // 3 kênh: độ sáng, đỏ-lục, vàng-lam (nền gỗ ngả vàng, thẻ thường trung tính), làm mờ nhẹ để bớt vân nền
+    function blur(a) {
+      var t = new Float32Array(N), o = new Float32Array(N), x, y, k;
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) { k = y * w + x; t[k] = (a[x ? k - 1 : k] + 2 * a[k] + a[x < w - 1 ? k + 1 : k]) / 4; }
+      for (y = 0; y < h; y++) for (x = 0; x < w; x++) { k = y * w + x; o[k] = (t[y ? k - w : k] + 2 * t[k] + t[y < h - 1 ? k + w : k]) / 4; }
+      return o;
     }
-    // ngưỡng Otsu
-    var sum = 0, sumB = 0, wB = 0, best = 0, thr = 0;
-    for (i = 0; i < 256; i++) sum += i * hist[i];
-    for (i = 0; i < 256; i++) {
-      wB += hist[i]; if (!wB) continue; var wF = N - wB; if (!wF) break;
-      sumB += i * hist[i]; var mB = sumB / wB, mF = (sum - sumB) / wF, bv = wB * wF * (mB - mF) * (mB - mF);
-      if (bv > best) { best = bv; thr = i; }
-    }
-    if (thr < 8) return null;
-    var m = new Uint8Array(N); for (i = 0; i < N; i++) m[i] = dist[i] > thr * 3 ? 1 : 0;
-    // mở ảnh (co rồi giãn) để bỏ đốm nhỏ trên nền
+    var Y = new Float32Array(N), U = new Float32Array(N), V = new Float32Array(N);
+    for (i = 0; i < N; i++) { var R = d[i * 4], G = d[i * 4 + 1], B = d[i * 4 + 2]; Y[i] = (R + G + B) / 3; U[i] = R - G; V[i] = (R + G) / 2 - B; }
+    Y = blur(blur(Y)); U = blur(blur(U)); V = blur(blur(V));
+    // đường biên: biến thiên mạnh nhất trong 3 kênh
+    var GX = new Float32Array(N), GY = new Float32Array(N), GM = new Float32Array(N);
+    [[Y, 1], [U, 1.6], [V, 1.6]].forEach(function (ch) {
+      var a = ch[0], s = ch[1];
+      for (var y = 1; y < h - 1; y++) for (var x = 1; x < w - 1; x++) {
+        var k = y * w + x;
+        var gx = (a[k - w + 1] + 2 * a[k + 1] + a[k + w + 1] - a[k - w - 1] - 2 * a[k - 1] - a[k + w - 1]) * s / 4;
+        var gy = (a[k + w - 1] + 2 * a[k + w] + a[k + w + 1] - a[k - w - 1] - 2 * a[k - w] - a[k - w + 1]) * s / 4;
+        var m = Math.abs(gx) + Math.abs(gy);
+        if (m > GM[k]) { GM[k] = m; GX[k] = gx; GY[k] = gy; }
+      }
+    });
+    var sorted = Float32Array.from(GM).sort(), gMed = sorted[N >> 1];
+    var edgeT = Math.max(8, Math.min(40, gMed * 2.2 + 4));
+
+    var cands = [];
     function morph(a, keep) {
       var o = new Uint8Array(N);
-      for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
-        var k = y * w + x, cnt = 0;
-        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
-          var yy = y + dy, xx = x + dx; if (yy >= 0 && yy < h && xx >= 0 && xx < w && a[yy * w + xx]) cnt++;
-        }
-        o[k] = keep ? (cnt === 9 ? 1 : 0) : (cnt ? 1 : 0);
+      for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+        var cnt = 0;
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { var yy = y + dy, xx = x + dx; if (yy >= 0 && yy < h && xx >= 0 && xx < w && a[yy * w + xx]) cnt++; }
+        o[y * w + x] = keep ? (cnt === 9 ? 1 : 0) : (cnt ? 1 : 0);
       }
       return o;
     }
-    m = morph(morph(m, true), false);
-    // vùng liền lớn nhất
-    var lab = new Int32Array(N), stack = new Int32Array(N), bestL = 0, bestA = 0, L = 0;
-    for (i = 0; i < N; i++) {
-      if (!m[i] || lab[i]) continue;
-      L++; var sp = 0, area = 0; stack[sp++] = i; lab[i] = L;
-      while (sp) {
-        var k2 = stack[--sp]; area++; var kx = k2 % w;
-        if (kx > 0 && m[k2 - 1] && !lab[k2 - 1]) { lab[k2 - 1] = L; stack[sp++] = k2 - 1; }
-        if (kx < w - 1 && m[k2 + 1] && !lab[k2 + 1]) { lab[k2 + 1] = L; stack[sp++] = k2 + 1; }
-        if (k2 >= w && m[k2 - w] && !lab[k2 - w]) { lab[k2 - w] = L; stack[sp++] = k2 - w; }
-        if (k2 < N - w && m[k2 + w] && !lab[k2 + w]) { lab[k2 + w] = L; stack[sp++] = k2 + w; }
+    // từ một mặt nạ "có thể là thẻ": lấy 2 vùng lớn nhất, bao lồi -> tứ giác
+    function fromMask(m) {
+      m = morph(morph(m, true), false);
+      var lab = new Int32Array(N), stack = new Int32Array(N), comps = [], L = 0;
+      for (var i = 0; i < N; i++) {
+        if (!m[i] || lab[i]) continue;
+        L++; var sp = 0, area = 0; stack[sp++] = i; lab[i] = L;
+        while (sp) {
+          var k = stack[--sp]; area++; var kx = k % w;
+          if (kx > 0 && m[k - 1] && !lab[k - 1]) { lab[k - 1] = L; stack[sp++] = k - 1; }
+          if (kx < w - 1 && m[k + 1] && !lab[k + 1]) { lab[k + 1] = L; stack[sp++] = k + 1; }
+          if (k >= w && m[k - w] && !lab[k - w]) { lab[k - w] = L; stack[sp++] = k - w; }
+          if (k < N - w && m[k + w] && !lab[k + w]) { lab[k + w] = L; stack[sp++] = k + w; }
+        }
+        if (area > N * 0.06 && area < N * 0.985) comps.push([area, L]);
       }
-      if (area > bestA) { bestA = area; bestL = L; }
+      comps.sort(function (a, b) { return b[0] - a[0]; });
+      comps.slice(0, 2).forEach(function (cp) {
+        var pts = [];
+        for (var y = 0; y < h; y++) {
+          var lo = -1, hi = -1;
+          for (var x = 0; x < w; x++) if (lab[y * w + x] === cp[1]) { if (lo < 0) lo = x; hi = x; }
+          if (lo >= 0) { pts.push([lo, y]); pts.push([hi + 1, y + 1]); pts.push([lo, y + 1]); pts.push([hi + 1, y]); }
+        }
+        var hull = convexHull(pts); if (hull.length < 4) return;
+        var hullA = polyArea(hull);
+        if (hull.length > 32) { var st = hull.length / 32, hs = []; for (var j = 0; j < 32; j++) hs.push(hull[Math.floor(j * st)]); hull = hs; }
+        var quad = maxQuad(hull); if (!quad) return;
+        var qa = polyArea(quad);
+        if (qa < hullA * 0.72 || cp[0] < qa * 0.5) return;
+        cands.push({ p: order(quad), fill: Math.min(1, cp[0] / qa) });
+      });
     }
-    if (bestA < N * 0.05 || bestA > N * 0.97) return null;
-    // điểm trái/phải nhất mỗi hàng -> bao lồi
-    var pts = [];
-    for (y = 0; y < h; y++) {
-      var lo = -1, hi = -1;
-      for (x = 0; x < w; x++) if (lab[y * w + x] === bestL) { if (lo < 0) lo = x; hi = x; }
-      if (lo >= 0) { pts.push([lo, y]); if (hi !== lo) pts.push([hi + 1, y]); }
+    function otsu(v) {
+      var hist = new Uint32Array(256), mx = 0, i;
+      for (i = 0; i < N; i++) if (v[i] > mx) mx = v[i];
+      var k = 255 / (mx || 1);
+      for (i = 0; i < N; i++) hist[Math.max(0, v[i] * k | 0)]++;
+      var sum = 0, sumB = 0, wB = 0, best = 0, thr = 0;
+      for (i = 0; i < 256; i++) sum += i * hist[i];
+      for (i = 0; i < 256; i++) {
+        wB += hist[i]; if (!wB) continue; var wF = N - wB; if (!wF) break;
+        sumB += i * hist[i]; var mB = sumB / wB, mF = (sum - sumB) / wF, bv = wB * wF * (mB - mF) * (mB - mF);
+        if (bv > best) { best = bv; thr = i; }
+      }
+      return thr / k;
     }
-    var hull = convexHull(pts); if (hull.length < 4) return null;
-    var hullA = polyArea(hull);
-    if (hull.length > 36) { var st = hull.length / 36, hs = []; for (i = 0; i < 36; i++) hs.push(hull[Math.floor(i * st)]); hull = hs; }
-    var quad = maxQuad(hull); if (!quad) return null;
-    var qa = polyArea(quad);
-    if (qa < hullA * 0.78 || bestA < hullA * 0.45) return null;
-    // không nhận nếu tứ giác méo quá (góc < 45°)
-    for (i = 0; i < 4; i++) {
-      var p0 = quad[(i + 3) % 4], p1 = quad[i], p2 = quad[(i + 1) % 4];
-      var ax = p0[0] - p1[0], ay = p0[1] - p1[1], bx = p2[0] - p1[0], by = p2[1] - p1[1];
-      var cos = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1);
-      if (Math.abs(cos) > 0.72) return null;
+    function threshold(v, factors) {
+      var t = otsu(v);
+      factors.forEach(function (f) { var m = new Uint8Array(N); for (var i = 0; i < N; i++) m[i] = v[i] > t * f ? 1 : 0; fromMask(m); });
     }
-    return order(quad.map(function (p) { return [Math.max(0, Math.min(src.width, p[0] / q)), Math.max(0, Math.min(src.height, p[1] / q))]; }));
+    // (a) khác màu nền (nền = trung vị viền ảnh)
+    var ring = [];
+    for (x = 0; x < w; x++) ring.push(x, w + x, (h - 1) * w + x, (h - 2) * w + x);
+    for (y = 2; y < h - 2; y++) ring.push(y * w, y * w + 1, y * w + w - 1, y * w + w - 2);
+    function med(a) { var v = ring.map(function (k) { return a[k]; }).sort(function (m, n) { return m - n; }); return v[v.length >> 1]; }
+    var bY = med(Y), bU = med(U), bV = med(V), dist = new Float32Array(N), white = new Float32Array(N);
+    for (i = 0; i < N; i++) {
+      dist[i] = Math.abs(Y[i] - bY) + 1.6 * (Math.abs(U[i] - bU) + Math.abs(V[i] - bV));
+      white[i] = Math.max(0, Y[i] - 1.5 * (Math.abs(U[i]) + Math.abs(V[i])) + 128);
+    }
+    threshold(dist, fast ? [1] : [0.7, 1, 1.4]);
+    // (b) vùng trắng/trung tính
+    threshold(white, fast ? [1] : [0.9, 1, 1.12]);
+    // (c) vùng bị đường biên bao kín: loang từ viền ảnh, dừng ở đường biên; phần không loang tới là thẻ
+    (fast ? [1] : [0.6, 1, 1.7]).forEach(function (f) {
+      var t = edgeT * f, wall = new Uint8Array(N), i;
+      for (i = 0; i < N; i++) wall[i] = GM[i] > t ? 1 : 0;
+      wall = morph(wall, false);
+      var out = new Uint8Array(N), st = new Int32Array(N), sp = 0;
+      ring.forEach(function (k) { if (!wall[k] && !out[k]) { out[k] = 1; st[sp++] = k; } });
+      while (sp) {
+        var k = st[--sp], kx = k % w, nb = [kx > 0 ? k - 1 : -1, kx < w - 1 ? k + 1 : -1, k - w, k + w];
+        for (var j = 0; j < 4; j++) { var n = nb[j]; if (n >= 0 && n < N && !out[n] && !wall[n]) { out[n] = 1; st[sp++] = n; } }
+      }
+      var m = new Uint8Array(N); for (i = 0; i < N; i++) m[i] = out[i] ? 0 : 1;
+      fromMask(m);
+    });
+
+    // hai bên cạnh (cách r điểm) phải khác màu: mép thẻ thật đổi màu, vạch kẻ trong thẻ thì không
+    function step(px, py, nx, ny, r) {
+      var ix = Math.round(px + nx * r), iy = Math.round(py + ny * r), ox = Math.round(px - nx * r), oy = Math.round(py - ny * r);
+      if (ix < 0 || iy < 0 || ix >= w || iy >= h || ox < 0 || oy < 0 || ox >= w || oy >= h) return true;
+      var a = iy * w + ix, b = oy * w + ox;
+      return Math.abs(Y[a] - Y[b]) + 1.6 * (Math.abs(U[a] - U[b]) + Math.abs(V[a] - V[b])) >= 9;
+    }
+    // tỉ lệ điểm trên một cạnh có đường biên chạy dọc đúng theo cạnh đó
+    function support(a, b) {
+      var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, hit = 0, n = 40, onBorder = 0;
+      for (var s = 0; s < n; s++) {
+        var t = 0.04 + 0.92 * s / (n - 1), px = a[0] + dx * t, py = a[1] + dy * t;
+        if (px < 3 || py < 3 || px > w - 4 || py > h - 4) { onBorder++; continue; }
+        if (!step(px, py, nx, ny, 6) || !step(px, py, nx, ny, 14)) continue;
+        for (var o = -3; o <= 3; o++) {
+          var k = (Math.round(py + ny * o) * w + Math.round(px + nx * o));
+          if (GM[k] > edgeT * 0.7 && Math.abs(GX[k] * nx + GY[k] * ny) > 0.82 * Math.hypot(GX[k], GY[k])) { hit++; break; }
+        }
+      }
+      // cạnh nằm sát mép ảnh (thẻ chụp tràn khung): tính điểm trung bình, không thưởng
+      return (hit + onBorder * 0.45) / n;
+    }
+    function shapeOk(p) {
+      for (var i = 0; i < 4; i++) {
+        var p0 = p[(i + 3) % 4], p1 = p[i], p2 = p[(i + 1) % 4];
+        var ax = p0[0] - p1[0], ay = p0[1] - p1[1], bx = p2[0] - p1[0], by = p2[1] - p1[1];
+        if (Math.abs((ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by) || 1)) > 0.65) return false;
+      }
+      var L = function (a, b) { return Math.hypot(p[a][0] - p[b][0], p[a][1] - p[b][1]); };
+      var A = (L(0, 1) + L(3, 2)) / 2, Bh = (L(0, 3) + L(1, 2)) / 2, r = Math.max(A, Bh) / (Math.min(A, Bh) || 1);
+      return r < 2.7;   // danh thiếp ~1,65; chừa chỗ cho phối cảnh
+    }
+    // cạnh nằm sát mép ảnh (thẻ chụp tràn ra ngoài khung): không có đường biên để chấm
+    function onFrame(a, b) {
+      var mx = w * 0.04, my = h * 0.04;
+      return (a[0] < mx && b[0] < mx) || (a[0] > w - mx && b[0] > w - mx) || (a[1] < my && b[1] < my) || (a[1] > h - my && b[1] > h - my);
+    }
+    // chỉ chấm các cạnh nằm trong ảnh; cần ít nhất 2 cạnh thật
+    function score(cd) {
+      var p = cd.p; if (!shapeOk(p)) return -1;
+      var area = polyArea(p) / N;
+      if (area < 0.06 || area > 0.97) return -1;
+      var s = [];
+      for (var i = 0; i < 4; i++) { var v = support(p[i], p[(i + 1) % 4]); if (v >= 0.5 || !onFrame(p[i], p[(i + 1) % 4])) s.push(v); }
+      if (s.length < 2) return -1;
+      cd.mean = s.reduce(function (a, b) { return a + b; }, 0) / s.length; cd.min = Math.min.apply(null, s);
+      cd.ok = s.length === 4 ? cd.mean >= 0.55 && cd.min >= 0.2 : cd.mean >= 0.62 && cd.min >= (s.length === 3 ? 0.3 : 0.55);
+      return (0.6 * cd.mean + 0.4 * cd.min) * (0.55 + 0.45 * cd.fill) * Math.pow(area, 0.22) * Math.pow(0.9, 4 - s.length);
+    }
+    // nắn mỗi cạnh theo đường biên mạnh gần đó (khớp đường thẳng, bỏ điểm lạc), rồi lấy giao điểm 2 cạnh kề
+    function fit(a, b, range) {
+      var dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, pts = [];
+      for (var s = 0; s < 48; s++) {
+        var t = 0.05 + 0.9 * s / 47, px = a[0] + dx * t, py = a[1] + dy * t, best = 0, bo = 0;
+        for (var o = -range; o <= range; o++) {
+          var X = Math.round(px + nx * o), Yy = Math.round(py + ny * o); if (X < 1 || Yy < 1 || X > w - 2 || Yy > h - 2) continue;
+          var k = Yy * w + X, al = Math.abs(GX[k] * nx + GY[k] * ny);
+          if (al < 0.8 * Math.hypot(GX[k], GY[k])) continue;
+          var v = al * (1 - 0.35 * Math.abs(o) / (range + 1));
+          if (v > best) { best = v; bo = o; }
+        }
+        if (best > edgeT * 0.6) pts.push([px + nx * bo, py + ny * bo]);
+      }
+      if (pts.length < 14) return [a, b];
+      var bestIn = [];
+      for (var i = 0; i < pts.length; i += 2) for (var j = i + 8; j < pts.length; j += 3) {
+        var ux = pts[j][0] - pts[i][0], uy = pts[j][1] - pts[i][1], l = Math.hypot(ux, uy); if (l < len * 0.2) continue;
+        var inl = pts.filter(function (p) { return Math.abs((p[0] - pts[i][0]) * uy - (p[1] - pts[i][1]) * ux) / l < 1.4; });
+        if (inl.length > bestIn.length) bestIn = inl;
+      }
+      if (bestIn.length < 12) return [a, b];
+      var mx = 0, my = 0, sxx = 0, sxy = 0, syy = 0;
+      bestIn.forEach(function (p) { mx += p[0]; my += p[1]; }); mx /= bestIn.length; my /= bestIn.length;
+      bestIn.forEach(function (p) { var u = p[0] - mx, v = p[1] - my; sxx += u * u; sxy += u * v; syy += v * v; });
+      var th = Math.atan2(2 * sxy, sxx - syy) / 2;
+      return [[mx, my], [mx + Math.cos(th), my + Math.sin(th)]];
+    }
+    function meet(l1, l2) {
+      var x1 = l1[0][0], y1 = l1[0][1], x2 = l1[1][0], y2 = l1[1][1], x3 = l2[0][0], y3 = l2[0][1], x4 = l2[1][0], y4 = l2[1][1];
+      var den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4); if (Math.abs(den) < 1e-6) return null;
+      var a = x1 * y2 - y1 * x2, b = x3 * y4 - y3 * x4;
+      return [(a * (x3 - x4) - (x1 - x2) * b) / den, (a * (y3 - y4) - (y1 - y2) * b) / den];
+    }
+    function refine(p, range) {
+      var lines = [0, 1, 2, 3].map(function (i) { return fit(p[i], p[(i + 1) % 4], range); });
+      return p.map(function (old, i) {
+        var m = meet(lines[(i + 3) % 4], lines[i]);
+        return m && Math.hypot(m[0] - old[0], m[1] - old[1]) < range * 2.5 ? m : old;
+      });
+    }
+    cands.forEach(function (cd) { cd.s = score(cd); });
+    cands.sort(function (a, b) { return b.s - a.s; });
+    var best = null;
+    cands.slice(0, fast ? 2 : 6).forEach(function (cd) {
+      if (cd.s < 0) return;
+      var r = { p: refine(refine(cd.p, fast ? 4 : 9), fast ? 2 : 4), fill: cd.fill }; r.s = score(r);
+      [r, cd].forEach(function (o) { if (o.s > 0 && o.ok && (!best || o.s > best.s)) best = o; });
+    });
+    if (!best) return null;
+    return order(best.p.map(function (p) { return [Math.max(0, Math.min(src.width, p[0] / q)), Math.max(0, Math.min(src.height, p[1] / q))]; }));
   }
   function cross(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
   function convexHull(p) {
@@ -380,11 +524,48 @@
     var f = flatOf(sh);
     quickQ = quickQ.catch(function () { }).then(function () {
       if (shots.indexOf(sh) < 0 || sh.flat !== f || hasText(sh)) return null;
-      return quickWorker().then(function (w) { return w.recognize(shrink(f, 1600)); }).then(function (r) {
-        if (sh.flat !== f) return;
-        sh.quick = (r && r.data && r.data.text) || ''; sh.quickFor = f; regroup();
+      return quickWorker().then(function (w) {
+        return w.recognize(shrink(f, 1600)).then(function (r) {
+          if (sh.flat !== f) return;
+          // người dùng đã tự xoay thì giữ nguyên ý người dùng
+          var first = { f: f, r: r, s: readScore(r) };
+          return (sh.quarter || first.s >= GOOD_READ ? Promise.resolve(first) : bestTurn(w, sh, f, first)).then(function (b) {
+            if (sh.flat !== f) return;
+            var turned = b.f !== f;
+            if (turned) sh.flat = f = b.f;
+            sh.quick = (b.r && b.r.data && b.r.data.text) || ''; sh.quickFor = f; regroup();
+            if (turned) redraw();
+          });
+        });
       });
     }).catch(function () { if (sh.flat === f) { sh.quick = ''; sh.quickFor = f; regroup(); } });
+  }
+  /* Xoay theo hướng chữ: đọc thử thẻ, đọc ra ít chữ rõ thì thử quay 180°, 90°, 270° và giữ hướng đọc được nhiều chữ rõ nhất.
+   * Chữ lộn ngược hay nằm dọc đọc ra độ tin cậy rất thấp nên phân biệt được rõ. */
+  var GOOD_READ = 45;
+  function readScore(r) {
+    var n = 0;
+    ((r && r.data && r.data.words) || []).forEach(function (w) {
+      var t = String(w.text || '').replace(/[^A-Za-z0-9\u00C0-\u1EF9]/g, '');
+      if (w.confidence >= 70 && t.length >= 3) n += t.length;
+    });
+    return n;
+  }
+  function bestTurn(w, sh, f, first) {
+    var best = first, turns = [2, 1, 3];
+    function next() {
+      var k = turns.shift();
+      if (!k || sh.flat !== f || best.s >= GOOD_READ) return Promise.resolve(best.f !== f && (best.s < 10 || best.s < first.s * 1.5) ? first : best);
+      var c = f; for (var i = 0; i < k; i++) c = rot90(c);
+      return w.recognize(shrink(c, 1100)).then(function (r) { var s = readScore(r); if (s > best.s) best = { f: c, r: r, s: s }; return next(); });
+    }
+    return next();
+  }
+  // Vẽ lại màn xem ảnh (nếu đang mở) sau khi một ảnh được tự xoay
+  function redraw() {
+    if (held) return;
+    var sc = root && root.querySelector('.sc-gs') && root.querySelector('.sc-bd'); if (!sc) return;
+    var st = sc.scrollTop; sliderFor = null; review(); sc = root.querySelector('.sc-bd'); if (sc) sc.scrollTop = st;
   }
   function quickStop() { var q = quickP; quickP = null; if (q) quickQ.catch(function () { }).then(function () { return q; }).then(function (w) { return w.terminate(); }).catch(function () { }); }
   // Các nhóm ảnh, mỗi nhóm một thẻ: [[0,1],[2],[3,4]]
@@ -871,7 +1052,7 @@
     if (sh.ocrBusy) return sh.ocrBusy;
     var f = flatOf(sh); quickRead(sh);
     // Mọi lượt đọc xếp hàng chung một worker, vì lượt 2 đổi chế độ quét trang
-    sh.ocrBusy = ocrQ = ocrQ.catch(function () { }).then(function () { return quickQ; }).then(function () { return ocrWorker(); }).then(function (w) {
+    sh.ocrBusy = ocrQ = ocrQ.catch(function () { }).then(function () { return quickQ; }).then(function () { f = flatOf(sh); return ocrWorker(); }).then(function (w) {
       return w.recognize(f).then(function (r) {
         var d = r && r.data, t = layoutText(d);
         // Chữ to đậm đứng riêng (thường là TÊN) đôi khi bị chế độ quét thường bỏ qua: chưa thấy tên thì quét lại kiểu "chữ rời rạc" và bù dòng còn thiếu
