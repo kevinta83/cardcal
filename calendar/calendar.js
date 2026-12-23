@@ -203,6 +203,17 @@
       if (t < 1) raf = requestAnimationFrame(step); else curlStop();
     });
   }
+  // Co hàng tuần để cả tháng (6 tuần) nằm gọn giữa dòng thứ và thanh tab dưới, không phải cuộn
+  function fitRows() {
+    var root = document.getElementById('calRoot'), g = document.getElementById('grid'), tb = document.querySelector('.tabbar');
+    if (!root || !g || !tb || !g.offsetParent) return;
+    var tTop = tb.getBoundingClientRect().top, gTop = g.getBoundingClientRect().top;
+    if (tTop < 200 || window.innerWidth > window.innerHeight) { root.style.removeProperty('--wkh'); return; } // ngang: thanh tab nằm bên trái
+    var h = Math.floor((tTop - gTop - 12) / 6);
+    root.style.setProperty('--wkh', Math.max(64, Math.min(86, h)) + 'px');
+  }
+  window.addEventListener('resize', function () { setTimeout(fitRows, 50); });
+  document.addEventListener('sh:rotate', function () { setTimeout(fitRows, 80); });
   function render() {
     readLayers(); drawStrip();
     document.body.classList.toggle('cal-yr', !!(state.yr && document.getElementById('calRoot')));
@@ -276,6 +287,7 @@
     if (flipDir && oldHtml) pageCurl(gEl, oldHtml, flipDir);
     renderStats();
     ensureGc();
+    fitRows(); setTimeout(fitRows, 0);
   }
   function tripBar(w, off) {
     var out = '';
