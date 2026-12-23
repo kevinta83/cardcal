@@ -513,6 +513,7 @@
           '<div class="tr-f"><label>Nội dung</label><input class="tr-in" id="it_t" value="' + esc(e.title) + '" placeholder="VD: Họp với Packaging Co."></div>' +
           '<div class="tr-f tr-3"><div><label>Ngày</label><input class="tr-in" type="date" id="it_d" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></div><div><label>Bắt đầu</label><input class="tr-in" type="time" id="it_s" value="' + esc(e.start) + '"></div><div><label>Kết thúc</label><input class="tr-in" type="time" id="it_e" value="' + esc(e.end) + '"></div></div>' +
           '<div class="tr-f"><label>Địa điểm</label><div style="display:flex;gap:8px"><input class="tr-in" id="it_l" value="' + esc(e.loc) + '" placeholder="Địa chỉ hoặc tên nơi"><button class="tr-btn ghost" id="it_m" style="height:44px;padding:0 12px">🗺️</button></div></div>' +
+          '<div class="tr-f" id="it_al"></div>' +
           '<div class="tr-f" id="it_x"></div>' +
           '<div class="tr-save"><button class="tr-btn" id="it_sv">Lưu</button></div>' + (ed ? '<button class="tr-del" id="it_dl">Xoá mục này</button>' : '')));
       s.addEventListener('click', function (ev) {
@@ -557,11 +558,15 @@
         var rb = $('#air', s); if (rb) rb.onclick = function () { fget('aipend:' + t.id).then(function (f) { if (!f) { t.aiPending = false; save(); toast('Không còn ảnh đã giữ, hãy chọn lại ảnh'); draw(); return; } askAI(f); }); };
         return;
       }
-      X = window.SalesHub.meet.extra($('#it_x', s), e, { gcal: !!e.gcal });
+      var al = null;
+      X = window.SalesHub.meet.extra($('#it_x', s), e, { gcal: !!e.gcal, gcalLock: !!e.gcalId, onGcal: function (on) { if (!on && al && al.get() >= 0) { al.set(-1); e.alarm = -1; } } });
+      // Báo trước: chọn một mức thì bật luôn Google Calendar; mục đã đẩy từ trước giữ lời nhắc mặc định của Google
+      al = window.SalesHub.meet.alarmRow($('#it_al', s), typeof e.alarm === 'number' ? e.alarm : (e.gcalId ? undefined : -1), function (v) { e.alarm = v; if (v >= 0) X.setGcal(true); });
       var m = $('#it_m', s); m.onclick = function () { var q = $('#it_l', s).value.trim(); if (q) window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), '_blank'); };
       $('#it_sv', s).onclick = function () {
         sync(s); if (!e.title.trim()) { toast('Nhập nội dung'); return; }
         if (!e.date) { toast('Chọn ngày'); return; }
+        if (al.get() !== undefined) e.alarm = al.get();
         if (ed) { Object.assign(it, e); } else { e.id = uid(); commitTrip(t); S.items.push(e); }
         save(); closeSheet(); render();
         if (e.gcal) {
