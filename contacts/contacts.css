@@ -105,3 +105,10 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
 .ct-idx.on .ct-ipill i{color:rgba(110,100,100,.95)}.ct-idx.on .ct-ipill i.has{color:#C01D16}
 .ct-ibub{position:absolute;right:62px;width:56px;height:56px;border-radius:16px;background:#C01D16;color:#fff;font:700 32px/56px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 6px 16px rgba(120,10,10,.4)}
 .ct-ibub[hidden]{display:none}
+
+/* Danh bạ (màn dọc): ghim khung đỏ và nút lọc, chỉ cuộn danh sách */
+@media (orientation:portrait){
+  body[data-view=contacts] .app{overflow:clip}
+  body[data-view=contacts] .hero{position:sticky;top:0;z-index:15}
+  body[data-view=contacts] #view>.ct-seg{position:sticky;top:calc(var(--ct-hh,170px) + 8px);z-index:14;box-shadow:0 0 0 8px var(--bg),0 10px 0 4px var(--bg)}
+}

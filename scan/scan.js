@@ -31,7 +31,7 @@
     var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
   }
-  function addShot(c) { var sh = { src: c, adj: { c: 0, b: 0, s: 0 }, brk: true, seq: ++seqN }; sh.pts = detect(c); sh.auto = !!sh.pts; shots.push(sh); ocrShot(sh); return sh; }
+  function addShot(c) { var sh = { src: c, adj: { c: 0, b: 0, s: 0 }, brk: true, seq: ++seqN }; sortEnd = Date.now() + 8000; sh.pts = detect(c); sh.auto = !!sh.pts; shots.push(sh); ocrShot(sh); return sh; }
 
   /* ---------- 1a. chọn ảnh có sẵn (chọn được nhiều ảnh) hoặc camera hệ thống ---------- */
   function pick(camera, done) {
@@ -55,7 +55,7 @@
   function fromSystemCamera() { pick(true, function (cs) { cs.forEach(addShot); review(); }); }
 
   /* ---------- 1b. camera trong app: chụp liên tiếp, viền xanh khi thấy thẻ ---------- */
-  function start() { close(); camera(); }
+  function start() { close(); quickWorker().catch(function () { }); camera(); }   // nạp sẵn bộ đọc nhanh trong lúc chụp hoặc chọn ảnh
   function camera() {
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return fallbackStart();
     page(SH.t('scan'),
@@ -328,8 +328,45 @@
     gs.forEach(function (g) { g.forEach(function (x, n) { x.brk = !n; shots.push(x); }); });
     return true;
   }
+  // Còn ảnh chưa đủ thông tin để xếp: chưa đọc nhanh xong, hoặc đứng riêng, không có di động/email và chưa đọc đầy đủ
+  function unsorted() {
+    return shotGroups().reduce(function (n, g) {
+      return n + g.filter(function (i) {
+        var sh = shots[i]; if (hasText(sh) || sh.man) return false;
+        if (sh.quickFor !== flatOf(sh)) return true;
+        var k = shotKeys(sh); return shots.length > 1 && g.length < 2 && !k.mob.length && !k.em.length;
+      }).length;
+    }, 0);
+  }
+  var sortEnd = 0, sortT = 0;
+  // Đồng hồ chờ trong lúc xếp thẻ, tối đa 8 giây; quá thì hiện ảnh và xếp tiếp ngầm
+  function sortWait() {
+    clearTimeout(sortT);
+    var gs = root && root.querySelector('.sc-gs'); if (!gs) return;
+    var n = unsorted(), left = sortEnd - Date.now(), w = root.querySelector('.sc-wait');
+    if (!n || left <= 0) { if (w) w.remove(); return; }
+    if (!w) { w = el('<div class="sc-wait"><div class="sc-spin"></div><b></b></div>'); root.appendChild(w); }
+    w.querySelector('b').textContent = T('Đang xếp thẻ… ', 'Sorting cards… ', '名刺を整理中… ') + (shots.length - n) + '/' + shots.length;
+    sortT = setTimeout(sortWait, left + 20);
+  }
+  // Tên khách trên nhãn thẻ: ưu tiên tên chữ Latin, không có thì tiếng Việt rồi tiếng Nhật
+  function cardLabel(gi, g) {
+    var nm = { en: '', vi: '', ja: '' };
+    g.forEach(function (i) {
+      var sh = shots[i], full = hasText(sh), t = full ? sh.text : sh.quickFor === sh.flat ? sh.quick : ''; if (!t) return;
+      var n = parseText(t).name; LG.forEach(function (l) { if (!nm[l] && n[l] && (full || l === 'en')) nm[l] = n[l]; });
+    });
+    var v = nm.en || nm.vi || nm.ja;
+    if (v && v === v.toUpperCase()) v = v.toLowerCase().replace(/(^|[\s.\-'])(\p{L})/gu, function (m, a, b) { return a + b.toUpperCase(); });
+    return T('Thẻ ', 'Card ', '名刺 ') + (gi + 1) + (v ? ' (' + v + ')' : '');
+  }
+  function labels() {
+    var ls = root ? root.querySelectorAll('.sc-gs .sc-glab') : []; if (!ls.length) return;
+    shotGroups().forEach(function (g, gi) { if (ls[gi]) ls[gi].textContent = cardLabel(gi, g); });
+  }
   function regroup() {
-    if (!shots.length || !autoGroup()) return;
+    if (!shots.length) return;
+    if (!autoGroup()) { if (!held) labels(); return sortWait(); }
     chips();
     var sc = root && root.querySelector('.sc-gs') && root.querySelector('.sc-bd'); if (!sc) return;
     var st = sc.scrollTop; sliderFor = null; review(); sc = root.querySelector('.sc-bd'); if (sc) sc.scrollTop = st;
@@ -347,7 +384,7 @@
         if (sh.flat !== f) return;
         sh.quick = (r && r.data && r.data.text) || ''; sh.quickFor = f; regroup();
       });
-    }).catch(function () { });
+    }).catch(function () { if (sh.flat === f) { sh.quick = ''; sh.quickFor = f; regroup(); } });
   }
   function quickStop() { var q = quickP; quickP = null; if (q) quickQ.catch(function () { }).then(function () { return q; }).then(function (w) { return w.terminate(); }).catch(function () { }); }
   // Các nhóm ảnh, mỗi nhóm một thẻ: [[0,1],[2],[3,4]]
@@ -458,7 +495,7 @@
     };
     page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
       '<div class="sc-gs">' + shotGroups().map(function (g, gi) {
-        return '<div class="sc-grp' + (g.length > 1 ? ' wide' : '') + '" data-gi="' + gi + '"><div class="sc-glab">' + T('Thẻ ' + (gi + 1) + ' · ' + g.length + ' ảnh', 'Card ' + (gi + 1) + ' · ' + g.length + ' photo(s)', '名刺 ' + (gi + 1) + ' · ' + g.length + '枚') + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
+        return '<div class="sc-grp' + (g.length > 1 ? ' wide' : '') + '" data-gi="' + gi + '"><div class="sc-glab">' + esc(cardLabel(gi, g)) + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
       }).join('') + '</div>' +
       '<div class="sc-bar2"><button class="sc-b2 sec" data-a="more">＋ ' + T('Chụp thêm', 'Add more', '追加撮影') + '</button><button class="sc-b2 pri" data-a="read">' + T('Tạo danh thiếp', 'Create card', '名刺を作成') + '</button></div>',
       '', function () { close(); });
@@ -515,7 +552,7 @@
     });
     root.querySelector('[data-a=more]').onclick = camera;
     root.querySelector('[data-a=read]').onclick = read;
-    background();
+    background(); sortWait();
   }
 
   /* ---------- 4. chỉnh 4 góc ---------- */
@@ -834,7 +871,7 @@
     if (sh.ocrBusy) return sh.ocrBusy;
     var f = flatOf(sh); quickRead(sh);
     // Mọi lượt đọc xếp hàng chung một worker, vì lượt 2 đổi chế độ quét trang
-    sh.ocrBusy = ocrQ = ocrQ.catch(function () { }).then(function () { return ocrWorker(); }).then(function (w) {
+    sh.ocrBusy = ocrQ = ocrQ.catch(function () { }).then(function () { return quickQ; }).then(function () { return ocrWorker(); }).then(function (w) {
       return w.recognize(f).then(function (r) {
         var d = r && r.data, t = layoutText(d);
         // Chữ to đậm đứng riêng (thường là TÊN) đôi khi bị chế độ quét thường bỏ qua: chưa thấy tên thì quét lại kiểu "chữ rời rạc" và bù dòng còn thiếu
@@ -939,7 +976,8 @@
   function mergeLines(a, b) {
     var A = (a && a.lines) || [], B = (b && b.lines) || [];
     function toks(t) { return String(t || '').toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(function (w) { return w.length > 1; }); }
-    var seen = {}; A.forEach(function (l) { toks(l.text).forEach(function (w) { seen[w] = 1; }); });
+    var seen = {}; // bỏ email khi so: tên người thường nằm trong email, đừng coi là đã đọc được tên
+    A.forEach(function (l) { toks(String(l.text || '').replace(/\S+@\S+/g, ' ')).forEach(function (w) { seen[w] = 1; }); });
     var out = A.slice();
     B.forEach(function (l) {
       var w = toks(l.text), hit = w.filter(function (x) { return seen[x]; }).length;

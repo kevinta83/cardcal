@@ -90,13 +90,23 @@
     el.innerHTML = '<div class="ct-ipill">' + letters.map(function (l) { return '<i' + (heads[l] ? ' class="has"' : '') + '>' + l + '</i>'; }).join('') + '</div><b class="ct-ibub" hidden></b>';
     view.appendChild(el);
     var pill = el.firstChild, bub = el.lastChild, cur = '';
+    // Nằm gọn dưới nút lọc (Tên khách hàng / Theo công ty) và trên thanh menu đáy
+    function pinned() { var sg = view.querySelector('.ct-seg'); return sg && getComputedStyle(sg).position === 'sticky' ? sg : null; }
+    function fit() {
+      var sg = view.querySelector('.ct-seg'), tb = document.getElementById('tabs'), pin = pinned();
+      var top = !sg ? 190 : pin ? sg.getBoundingClientRect().bottom + 12 : sg.getBoundingClientRect().bottom + window.pageYOffset + 10;
+      var tbTop = tb ? tb.getBoundingClientRect().top : window.innerHeight - 90;
+      el.style.top = Math.max(60, top) + 'px';
+      el.style.bottom = Math.max(8, window.innerHeight - tbTop + 8) + 'px';
+    }
+    fit(); window.addEventListener('resize', fit); document.addEventListener('sh:rotate', fit);
     function go(y) {
       var r = pill.getBoundingClientRect(), i = Math.max(0, Math.min(letters.length - 1, Math.floor((y - r.top) / r.height * letters.length)));
       var l = letters[i], tgt = null, j;
       for (j = i; j < letters.length && !tgt; j++) tgt = heads[letters[j]];
       for (j = i - 1; j >= 0 && !tgt; j--) tgt = heads[letters[j]];
       bub.textContent = l; bub.style.top = Math.max(0, Math.min(r.height - 56, y - r.top - 28)) + 'px'; bub.hidden = false;
-      if (tgt && l !== cur) { cur = l; window.scrollTo(0, Math.max(0, tgt.getBoundingClientRect().top + window.pageYOffset - 10)); }
+      if (tgt && l !== cur) { cur = l; var pg = pinned(); window.scrollTo(0, Math.max(0, tgt.getBoundingClientRect().top + window.pageYOffset - (pg ? pg.getBoundingClientRect().bottom + 6 : 10))); }
     }
     el.addEventListener('pointerdown', function (e) { e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('on'); cur = ''; go(e.clientY); });
     el.addEventListener('pointermove', function (e) { if (el.classList.contains('on')) go(e.clientY); });
@@ -105,7 +115,10 @@
   }
   function head(t, n) { var d = document.createElement('div'); d.className = 'ct-h'; d.innerHTML = '<span>' + esc(t) + '</span>' + (n ? '<em>' + n + '</em>' : ''); return d; }
 
+  function hdrVar() { var h = document.querySelector('.hero'); if (h) document.documentElement.style.setProperty('--ct-hh', h.offsetHeight + 'px'); }
+  if (window.ResizeObserver) { var ro = new ResizeObserver(hdrVar); document.addEventListener('DOMContentLoaded', function () { var h = document.querySelector('.hero'); if (h) ro.observe(h); }); if (document.readyState !== 'loading') { var hh = document.querySelector('.hero'); if (hh) ro.observe(hh); } }
   function render(view) {
+    hdrVar();
     curView = view; setTimeout(function () { selBar(view); }, 0);
     var list = SH.contactStore.all();
     if (!list.length) {

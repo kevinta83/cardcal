@@ -185,3 +185,7 @@ textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;r
 /* Ô thả để tách ảnh thành thẻ riêng, chỉ hiện lúc đang kéo */
 .sc-new{position:absolute;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 10px);height:72px;z-index:6;border:2px dashed #C01D16;border-radius:16px;background:#FFF6F5;color:#C01D16;display:grid;place-items:center;font:700 15px Inter,system-ui,sans-serif}
 .sc-new.sc-drop{background:#C01D16;color:#fff}
+
+.sc-glab{text-transform:none;letter-spacing:0;font-size:13px;color:#4A3F3F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-wait{position:absolute;inset:0;z-index:7;background:rgba(244,242,242,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;top:calc(env(safe-area-inset-top,0px) + 56px)}
+.sc-wait b{font:700 16px Inter,system-ui,sans-serif;color:#1A1212}
