@@ -122,14 +122,15 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 .tr-clip svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .tr-clip b{position:absolute;top:-6px;right:-6px;background:var(--brand);color:#fff;font-size:11px;border-radius:999px;min-width:20px;height:20px;display:grid;place-items:center;border:2px solid #fff}
 /* cửa sổ chi phí */
-.tr-ex1{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:10px;align-items:stretch;margin-top:4px}
+.tr-ex1{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:10px;align-items:stretch;margin-top:4px}
 .tr-ex1 .tr-d{height:46px}
+.tr-dl span{padding:0 6px}
 .tr-dl{position:relative;flex:1;min-width:0;height:100%;display:flex;align-items:center;justify-content:center;font-size:14.5px;font-weight:600;white-space:nowrap;cursor:pointer}
 .tr-ex1 .tr-dl input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;-webkit-appearance:none;appearance:none;cursor:pointer}
 .tr-ex1 .tr-d button{flex:none;width:30px}
 .tr-sh #ex_n{box-sizing:border-box;height:48px;padding:0 14px;border:1.5px solid transparent;border-radius:14px}
 .tr-sh #ex_n:focus{outline:none;background:#fff;border-color:var(--brand)}
-@media (max-width:359px){.tr-ex1 .tr-d button{width:24px}.tr-dl{font-size:12.5px;gap:0}.tr-slider span{padding:0 4px}.tr-cats{gap:4px}.tr-cat .t{font-size:10px;letter-spacing:-.2px;white-space:normal;text-align:center}.tr-dl{font-size:13px}.tr-slider span{font-size:13px}}
+@media (max-width:359px){.tr-ex1{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:6px}.tr-ex1 .tr-d button{width:22px}.tr-dl{font-size:12.5px}.tr-dl span{padding:0 2px}.tr-slider span{padding:0;font-size:12px;letter-spacing:-.2px}.tr-cats{gap:4px}.tr-cat .t{font-size:10px;letter-spacing:-.2px;white-space:normal;text-align:center}.tr-dl{font-size:13px}.tr-slider span{font-size:13px}}
 .tr-slider{position:relative;display:flex;box-sizing:border-box;height:46px;padding:4px;background:#F7F4F4;border-radius:14px;cursor:pointer;-webkit-user-select:none;user-select:none}
 .tr-slider span{position:relative;z-index:1;flex:1;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;line-height:1;white-space:nowrap;color:var(--ink2)}
 .tr-slider span.on{color:#fff}
