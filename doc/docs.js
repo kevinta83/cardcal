@@ -102,10 +102,11 @@
     ov = document.createElement('div'); ov.className = 'sc-ov dc-list';
     ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">‹</button><b>' + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</b><span></span></div>' +
       '<div class="sc-bd"><div class="dc-cnt"></div><div class="dc-rows"></div></div>' +
-      '<div class="sc-ft"><div class="dc-two"><button class="sc-ghost" data-a="imp">' + T('Nhập PDF', 'Import PDF', 'PDFを読込') + '</button><button class="btnp btn3d" data-a="new">＋ ' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div></div>';
+      '<div class="sc-ft"><div class="dc-two"><button class="sc-ghost" data-a="imp">' + T('Nhập PDF', 'Import PDF', 'PDFを読込') + '</button><button class="sc-ghost" data-a="album">' + T('Từ Album', 'From Album', 'アルバム') + '</button><button class="btnp btn3d" data-a="new">＋ ' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div></div>';
     document.body.appendChild(ov);
     ov.querySelector('.sc-x').onclick = closeList;
     ov.querySelector('[data-a=imp]').onclick = importFile;
+    ov.querySelector('[data-a=album]').onclick = function () { SH.docscan.fromAlbum(closeList); };
     ov.querySelector('[data-a=new]').onclick = function () { closeList(); SH.docscan.open(); };
     ov.querySelector('.dc-rows').addEventListener('click', tap);
     document.addEventListener('sh:docs', draw);

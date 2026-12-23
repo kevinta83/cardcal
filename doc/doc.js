@@ -325,12 +325,12 @@
       '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div>' +
       '<button class="dc-auto' + (autoOn ? ' on' : '') + '" data-a="auto"><i></i>' + T('Tự chụp', 'Auto', '自動撮影') + '</button></div>',
       (cap ? '' : '<div class="dc-modes"><button data-a="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button class="on">' + T('Tài liệu', 'Documents', '書類') + '</button></div>') +
-      '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Thư viện', 'Library', '写真') + '</button>' +
+      '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Album', 'Album', 'アルバム') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="Chụp"><i></i></button>' +
       '<button class="sc-ghost sc-done" data-a="done"><span class="sc-stack"></span>' + T('Xong', 'Done', '完了') + ' <b>0</b></button></div>',
       function () { if (pages.length && !sub) grid(); else if (cap) back(); else close(); }, 'dark');
     var v = root.querySelector('video'), ov = root.querySelector('.sc-ovl'), wrap = root.querySelector('.sc-cam');
-    var done = root.querySelector('[data-a=done]'), mine = root, timer = 0, small = null, hist = [], armed = true;
+    var done = root.querySelector('[data-a=done]'), mine = root, timer = 0, small = null, hist = [], armed = true, picking = false;
     function count() {
       done.disabled = !pages.length; done.querySelector('b').textContent = pages.length;
       var st = done.querySelector('.sc-stack'); st.innerHTML = ''; var last = pages[pages.length - 1]; if (!last) return;
@@ -343,7 +343,8 @@
       autoOn = !autoOn; e.currentTarget.classList.toggle('on', autoOn);
       var o = SH.jget(OPT_KEY) || {}; o.auto = autoOn; SH.jset(OPT_KEY, o);
     };
-    root.querySelector('[data-a=lib]').onclick = function () { clearInterval(timer); stopCam(); pickLib(); };
+    root.querySelector('[data-a=lib]').onclick = function () { picking = true; pickLib(false, function () { picking = false; }); };
+    root.addEventListener('pointerdown', function (e) { if (!e.target.closest('[data-a=lib]')) picking = false; });
     done.onclick = function () { clearInterval(timer); if (!pages.length) return; stopCam(); if (sub) finishDirect(); else grid(); };
     function attach(s) { v.srcObject = s; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { }); timer = setInterval(live, 280); }
     if (stream && stream.active) attach(stream);
@@ -353,7 +354,7 @@
     function box() { var W = wrap.clientWidth, H = wrap.clientHeight, k = Math.min(W / v.videoWidth, H / v.videoHeight); return { k: k, x: (W - v.videoWidth * k) / 2, y: (H - v.videoHeight * k) / 2, W: W, H: H }; }
     function live() {
       if (!root || !root.contains(v)) return clearInterval(timer);
-      if (!v.videoWidth) return;
+      if (!v.videoWidth || picking) return;
       var b = box(), dpr = window.devicePixelRatio || 1;
       if (ov.width !== Math.round(b.W * dpr) || ov.height !== Math.round(b.H * dpr)) { ov.width = Math.round(b.W * dpr); ov.height = Math.round(b.H * dpr); ov.style.width = b.W + 'px'; ov.style.height = b.H + 'px'; }
       var g = ov.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, b.W, b.H);
@@ -392,23 +393,35 @@
       if (inf[i]) { g.setLineDash([4, 3]); g.strokeStyle = '#FFB020'; g.stroke(); g.setLineDash([]); } else { g.fillStyle = '#2ECC71'; g.fill(); }
     }
   }
-  function pickLib(denied) {
+  function pickLib(denied, onCancel, onPick) {
     var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.style.display = 'none'; document.body.appendChild(i);
     if (denied) SH.toast(T('Chưa mở được camera trong app, chọn ảnh có sẵn', 'Camera unavailable, choose photos', 'カメラが使えません。写真を選んでください'));
+    function none() {
+      i.remove(); if (onCancel) onCancel();
+      // không còn camera để quay lại (máy không cho mở camera): về màn trước
+      if (denied) { if (pages.length && !(cap && cap.direct)) grid(); else if (cap) back(); else close(); }
+    }
+    i.addEventListener('cancel', none);
     i.onchange = function () {
-      var fs = Array.prototype.slice.call(i.files || []); i.remove();
-      if (!fs.length) { if (!root || !root.querySelector('video')) { if (pages.length && !(cap && cap.direct)) grid(); else if (cap) back(); else close(); } else camera(); return; }
-      var n = 0;
-      fs.forEach(function (f) {
+      var fs = Array.prototype.slice.call(i.files || []); if (!fs.length) return none();
+      i.remove(); if (onPick) onPick();
+      var n = 0, got = [];
+      fs.forEach(function (f, k) {
         var u = URL.createObjectURL(f), img = new Image();
-        img.onload = function () { addPage(scaled(img, img.naturalWidth, img.naturalHeight)); URL.revokeObjectURL(u); fin(); };
-        img.onerror = function () { URL.revokeObjectURL(u); fin(); };
+        img.onload = function () { got[k] = scaled(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(u); fin(); };
+        img.onerror = function () { URL.revokeObjectURL(u); SH.toast(T('Không mở được một ảnh', 'Cannot open one image', '開けない画像があります')); fin(); };
         img.src = u;
       });
-      function fin() { if (++n === fs.length) { if (cap && cap.direct) finishDirect(); else grid(); } }
+      function fin() {
+        if (++n < fs.length) return;
+        got.forEach(function (c) { if (c) addPage(c); });   // thêm theo đúng thứ tự đã chọn
+        if (cap && cap.direct) finishDirect(); else if (pages.length) grid();
+      }
     };
     i.click();
   }
+  // Tạo PDF từ ảnh trong Album, không cần mở camera
+  function fromAlbum(onPick) { pages = []; if (SH.vision) SH.vision.preload(); pickLib(false, null, onPick); }
   function ready() { return Promise.all(pages.map(function (p) { return p.wait; })); }
   function busy(on) {
     var b = root && root.querySelector('.dc-busy');
@@ -817,7 +830,7 @@
       if (cs.length) C.sel = pg.items.length - 1;
     } };
     pages = [];
-    if (camera) openCam(); else pickLib();
+    if (camera) openCam(); else pickLib(false, back);
   }
   function openCam() { camera(); }
   function finishDirect() {
@@ -888,7 +901,7 @@
   }
 
   SH.docscan = {
-    open: open,
+    open: open, fromAlbum: fromAlbum,
     // Dùng cho phần Sửa PDF (Chèn trang → Chụp): mở camera chế độ Tài liệu, trả về các trang đã căng phẳng (canvas)
     capture: function () {
       return new Promise(function (res) { close(); pages = []; cap = { external: true, resolve: res }; if (SH.vision) SH.vision.preload(); camera(); });

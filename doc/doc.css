@@ -117,3 +117,4 @@
   body .dc-ov .dc-two{flex-direction:column}
 }
 body.pe-open .dc-ov{z-index:45}
+.dc-list .dc-two{gap:8px}.dc-list .dc-two>*{padding:0 6px;font-size:14px;white-space:nowrap}
