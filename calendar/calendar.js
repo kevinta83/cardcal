@@ -1,7 +1,7 @@
 // SalesHub — tab Lịch (dữ liệu lưu trên máy; sao lưu qua gói dữ liệu ở tab Thêm)
 (function () {
   'use strict';
-  var MARKUP = "<div id=\"calRoot\"><div class=\"main\">\n    <div class=\"fbar\">\n      <div class=\"mwrap\"><button class=\"mar l\" id=\"prev\" aria-label=\"prev\">‹</button><button class=\"mpill\" id=\"monthLabel\"></button><button class=\"mar r\" id=\"next\" aria-label=\"next\">›</button></div>\n      <button class=\"tdy\" id=\"today\"><svg viewBox=\"0 0 24 24\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v5h5\"/></svg></button>\n      <div class=\"lgd\" id=\"lgd\"></div>\n    </div>\n    <div id=\"gcTop\"></div><div id=\"bdTop\"></div><div id=\"fuTop\"></div><div class=\"cal\">\n      <div class=\"dow\"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>\n      <div id=\"grid\"></div>\n    </div>\n    <div id=\"fuBot\"></div><section class=\"st\">\n      <div class=\"sth\"><b>Thiếu chấm công</b><em id=\"missingTotal\"></em></div>\n      <div id=\"missingRows\"></div>\n      <div class=\"note\">Chỉ tính ngày làm việc, đã trừ T7, CN và ngày nghỉ công ty.</div>\n    </section>\n    <section class=\"st\" style=\"margin-top:10px\">\n      <div class=\"sth\"><b>Khác</b></div>\n      <div id=\"otherRows\"></div>\n      <div class=\"note\">Không tính vào Thiếu chấm công.</div>\n    </section>\n  </div><div class=\"ov\" id=\"ov\" hidden></div>\n<div class=\"dlg\" id=\"dlg\" hidden>\n  <div class=\"grab\"></div>\n  <h2 id=\"dlgTitle\"></h2>\n  <div class=\"seg\" id=\"calTabs\">\n    <span data-tab=\"event\">Sự kiện</span><span data-tab=\"trip\">Công tác</span><span data-tab=\"leave\" class=\"on\">Ngày nghỉ</span>\n  </div>\n  <div id=\"formLeave\">\n    <div class=\"fl\"><label>Loại</label>\n      <div class=\"seg sm\" id=\"leaveType\"><span data-v=\"paid\" class=\"on\">Có phép</span><span data-v=\"unpaid\">Không phép</span></div></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"lvStart\"><input type=\"date\" class=\"inp\" id=\"lvEnd\"></div></div>\n    <div class=\"fl\"><label>Thời gian</label>\n      <div class=\"seg sm\" id=\"leavePart\"><span data-v=\"full\" class=\"on\">Cả ngày</span><span data-v=\"am\">Sáng</span><span data-v=\"pm\">Chiều</span></div></div>\n    <textarea class=\"inp nt\" id=\"leaveNote\" placeholder=\"Ghi chú (lý do, người duyệt...)\"></textarea>\n  </div>\n  <div id=\"formEvent\" hidden></div>\n  <div id=\"formTrip\" hidden>\n    <p class=\"hint-txt\">Tạo chuyến công tác nhập tay. Mục Lịch trình và Chi phí sẽ nằm ở tab Công tác.</p>\n    <div class=\"fl\"><label>Tên</label><input class=\"inp\" id=\"trName\" placeholder=\"Khảo sát nhà máy A HN-HCM\"></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"trStart\"><input type=\"date\" class=\"inp\" id=\"trEnd\"></div></div>\n  </div>\n  <button class=\"save\" id=\"save\">✓ LƯU</button>\n</div>\n\n</div>";
+  var MARKUP = "<div id=\"calRoot\"><div class=\"main\">\n    <div class=\"fbar\">\n      <div class=\"mwrap\"><button class=\"mar l\" id=\"prev\" aria-label=\"prev\">‹</button><button class=\"mpill\" id=\"monthLabel\"></button><button class=\"mar r\" id=\"next\" aria-label=\"next\">›</button></div>\n      <button class=\"tdy\" id=\"today\"><svg viewBox=\"0 0 24 24\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v5h5\"/></svg></button>\n      <button class=\"tdy\" id=\"yrBtn\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z\"/></svg></button>\n      <div class=\"lgd\" id=\"lgd\"></div>\n    </div>\n    <div id=\"gcTop\"></div><div id=\"bdTop\"></div><div id=\"fuTop\"></div><div class=\"cal\">\n      <div class=\"dow\"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>\n      <div id=\"grid\"></div>\n    </div><div id=\"yearGrid\" hidden></div>\n    <div id=\"fuBot\"></div><section class=\"st\">\n      <div class=\"sth\"><b>Thiếu chấm công</b><em id=\"missingTotal\"></em></div>\n      <div id=\"missingRows\"></div>\n      <div class=\"note\">Chỉ tính ngày làm việc, đã trừ T7, CN và ngày nghỉ công ty.</div>\n    </section>\n    <section class=\"st\" style=\"margin-top:10px\">\n      <div class=\"sth\"><b>Khác</b></div>\n      <div id=\"otherRows\"></div>\n      <div class=\"note\">Không tính vào Thiếu chấm công.</div>\n    </section>\n  </div><div class=\"ov\" id=\"ov\" hidden></div>\n<div class=\"dlg\" id=\"dlg\" hidden>\n  <div class=\"grab\"></div>\n  <h2 id=\"dlgTitle\"></h2>\n  <div class=\"seg\" id=\"calTabs\">\n    <span data-tab=\"event\">Sự kiện</span><span data-tab=\"trip\">Công tác</span><span data-tab=\"leave\" class=\"on\">Ngày nghỉ</span>\n  </div>\n  <div id=\"formLeave\">\n    <div class=\"fl\"><label>Loại</label>\n      <div class=\"seg sm\" id=\"leaveType\"><span data-v=\"paid\" class=\"on\">Có phép</span><span data-v=\"unpaid\">Không phép</span></div></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"lvStart\"><input type=\"date\" class=\"inp\" id=\"lvEnd\"></div></div>\n    <div class=\"fl\"><label>Thời gian</label>\n      <div class=\"seg sm\" id=\"leavePart\"><span data-v=\"full\" class=\"on\">Cả ngày</span><span data-v=\"am\">Sáng</span><span data-v=\"pm\">Chiều</span></div></div>\n    <textarea class=\"inp nt\" id=\"leaveNote\" placeholder=\"Ghi chú (lý do, người duyệt...)\"></textarea>\n  </div>\n  <div id=\"formEvent\" hidden></div>\n  <div id=\"formTrip\" hidden>\n    <p class=\"hint-txt\">Tạo chuyến công tác nhập tay. Mục Lịch trình và Chi phí sẽ nằm ở tab Công tác.</p>\n    <div class=\"fl\"><label>Tên</label><input class=\"inp\" id=\"trName\" placeholder=\"Khảo sát nhà máy A HN-HCM\"></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"trStart\"><input type=\"date\" class=\"inp\" id=\"trEnd\"></div></div>\n  </div>\n  <button class=\"save\" id=\"save\">✓ LƯU</button>\n</div>\n\n</div>";
   var KEY = 'calLayers', DATA = 'calData';
   // Ngày nghỉ công ty (SNES 2026, SESV 2027). Chỉ là dữ liệu đã xác nhận từ lịch PDF; ngày "est." cần kiểm tra.
   var COMPANY = {
@@ -130,17 +130,51 @@
     if (L.d === 15) return lg === 'vi' ? 'Rằm' : '15/' + L.m;
     return L.m === 1 && lg === 'vi' ? 'Tết' : '1/' + L.m;
   }
+  // Lịch năm: 12 tháng thu nhỏ, chạm một tháng để phóng to
+  function drawYear() {
+    var lg = LG(), lay = state.layers, today = ymd(new Date()), ev = {}, trips = lay.tr ? allTrips() : [], h = '';
+    var MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    if (lay.ev) state.data.events.forEach(function (e) { ev[e.date] = 1; });
+    for (var m = 0; m < 12; m++) {
+      var off = (new Date(state.y, m, 1).getDay() + 6) % 7, n = new Date(state.y, m + 1, 0).getDate(), c = '';
+      for (var k = 0; k < off; k++) c += '<i></i>';
+      for (var d = 1; d <= n; d++) {
+        var s = iso(state.y, m, d), sp = lay.co ? special(s) : null, lv = leaveOn(s), bg = [];
+        if (lay.co && COMPANY[s]) bg.push(COLOR.co);
+        if (lay.jp && JP[s]) bg.push(COLOR.jp);
+        if (lv.length) bg.push(COLOR.lv);
+        if (sp) bg.push(sp.c);
+        var st = bg.length === 1 ? bg[0] : bg.length ? 'linear-gradient(' + bg.map(function (b, i) { return b + ' ' + 100 * i / bg.length + '% ' + 100 * (i + 1) / bg.length + '%'; }).join(',') + ')' : '';
+        var dots = (ev[s] ? '<u class="e"></u>' : '') + (lay.bd && bdOn(s).length ? '<u class="b"></u>' : '') + (trips.some(function (t) { return s >= t.start && s <= t.end; }) ? '<u class="t"></u>' : '');
+        c += '<i class="' + (isWE(new Date(state.y, m, d)) ? 'we' : '') + (s === today ? ' td' : '') + '"' + (st ? ' style="background:' + st + '"' : '') + '>' + d + (dots ? '<s>' + dots + '</s>' : '') + '</i>';
+      }
+      var nm = lg === 'ja' ? (m + 1) + '月' : lg === 'en' ? MN[m] : 'Tháng ' + (m + 1);
+      h += '<button class="ym' + (today.slice(0, 7) === iso(state.y, m, 1).slice(0, 7) ? ' cur' : '') + '" data-m="' + m + '"><b>' + nm + '</b><span>' + c + '</span></button>';
+    }
+    document.getElementById('yearGrid').innerHTML = h;
+  }
+  function zoomMonth(btn) {
+    var a = btn.getBoundingClientRect(); state.m = +btn.dataset.m; state.yr = false; render();
+    var cal = document.querySelector('#calRoot .cal'), b = cal.getBoundingClientRect();
+    if (cal.animate) cal.animate([
+      { transformOrigin: '0 0', transform: 'translate(' + (a.left - b.left) + 'px,' + (a.top - b.top) + 'px) scale(' + a.width / b.width + ',' + a.height / b.height + ')', opacity: .3 },
+      { transformOrigin: '0 0', transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }
   function render() {
     readLayers(); drawStrip();
     var fu = {}; SalesHub.meet.follows().forEach(function (e) { fu[e.followUp] = 1; });
     SalesHub.meet.drawFollow(document.getElementById('fuTop'), document.getElementById('fuBot'));
     drawBdBanner();
     var lg = LG(), MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    document.getElementById('monthLabel').innerHTML = (lg === 'ja' ? state.y + '年' + (state.m + 1) + '月' : lg === 'en' ? MN[state.m] + ' ' + state.y : (state.m + 1) + '/' + state.y) + ' <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
-    var nowD = new Date(); document.getElementById('today').classList.toggle('off', state.y === nowD.getFullYear() && state.m === nowD.getMonth());
+    var yr = !!state.yr; document.getElementById('calRoot').classList.toggle('yr', yr);
+    document.getElementById('yearGrid').hidden = !yr;
+    document.getElementById('monthLabel').innerHTML = (yr ? state.y + (lg === 'ja' ? '年' : '') : lg === 'ja' ? state.y + '年' + (state.m + 1) + '月' : lg === 'en' ? MN[state.m] + ' ' + state.y : (state.m + 1) + '/' + state.y) + ' <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
+    var nowD = new Date(); document.getElementById('today').classList.toggle('off', state.y === nowD.getFullYear() && (yr || state.m === nowD.getMonth()));
+    var yb = document.getElementById('yrBtn'); yb.classList.toggle('on', yr); yb.setAttribute('aria-label', T('Lịch năm', 'Year view', '年間表示'));
+    if (yr) drawYear();
     document.getElementById('today').setAttribute('aria-label', T('Hôm nay', 'Today', '今日'));
     var lgd = document.getElementById('lgd');
-    lgd.innerHTML = (state.layers.co && state.layers.jp) ? '<span><i style="background:' + COLOR.co + '"></i>' + T('Nghỉ SESV', 'SESV off', 'SESV休') + '</span><span><i style="background:' + COLOR.jp + '"></i>' + T('Lễ Nhật', 'JP holiday', '祝日') + '</span>' : '';
+    lgd.innerHTML = (state.layers.co && state.layers.jp) ? '<span><i style="background:' + COLOR.co + '"></i>' + T('Nghỉ SESV', 'SESV off', 'SESV休') + '</span><span><i style="background:' + COLOR.jp + '"></i>' + T('Lễ Nhật', 'JP off', '祝日') + '</span>' : '';
     var dw = lg === 'ja' ? ['月', '火', '水', '木', '金', '土', '日'] : lg === 'en' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
     document.querySelectorAll('#calRoot .dow span').forEach(function (el, i) { el.textContent = dw[i]; });
     
@@ -176,8 +210,8 @@
         var es = evBy[s] || [];
         if (es.length) {
           var left = 'left:calc(100%/7*' + i + ' + 2px);width:calc(100%/7 - 4px);';
-          rbs += '<div class="rb" style="' + left + 'top:31px">' + esc(es[0].title) + '</div>';
-          if (es.length === 2) rbs += '<div class="rb" style="' + left + 'top:50px">' + esc(es[1].title) + '</div>';
+          rbs += '<div class="rb' + (inM ? '' : ' o') + '" style="' + left + 'top:31px">' + esc(es[0].title) + '</div>';
+          if (es.length === 2) rbs += '<div class="rb' + (inM ? '' : ' o') + '" style="' + left + 'top:50px">' + esc(es[1].title) + '</div>';
           else if (es.length > 2) rbs += '<div class="more" style="left:calc(100%/7*' + i + ' + 6px);top:51px">+' + (es.length - 1) + '</div>';
         }
       }
@@ -643,7 +677,7 @@
     function mark(col) { var k = idx(col); Array.prototype.forEach.call(col.children, function (c, i) { c.classList.toggle('c', i === k); }); }
     cm.addEventListener('scroll', function () { mark(cm); }); cy.addEventListener('scroll', function () { mark(cy); });
     w.querySelector('.dim').onclick = w.querySelector('#wX').onclick = function () { w.remove(); };
-    w.querySelector('#wOk').onclick = function () { state.m = idx(cm); state.y = Y[idx(cy)]; w.remove(); render(); };
+    w.querySelector('#wOk').onclick = function () { state.m = idx(cm); state.y = Y[idx(cy)]; state.yr = false; w.remove(); render(); };
   }
   var swipedAt = 0;
   var wired = false;
@@ -671,16 +705,20 @@
       var inf = document.createElement('div'); inf.id = 'info'; inf.className = 'dlg'; inf.hidden = true;
       document.getElementById('calRoot').appendChild(inf);
     }
-  document.getElementById('prev').onclick = function () { state.m--; if (state.m < 0) { state.m = 11; state.y--; } render(); };
-  document.getElementById('next').onclick = function () { state.m++; if (state.m > 11) { state.m = 0; state.y++; } render(); };
+  document.getElementById('prev').onclick = function () { if (state.yr) { state.y--; return render(); } state.m--; if (state.m < 0) { state.m = 11; state.y--; } render(); };
+  document.getElementById('next').onclick = function () { if (state.yr) { state.y++; return render(); } state.m++; if (state.m > 11) { state.m = 0; state.y++; } render(); };
   document.getElementById('today').onclick = function () { var t = new Date(); state.y = t.getFullYear(); state.m = t.getMonth(); render(); };
   document.getElementById('monthLabel').onclick = pickMonth;
-  var calEl = document.querySelector('#calRoot .cal'), sx = 0, sy = 0, st0 = 0;
+  document.getElementById('yrBtn').onclick = function () { state.yr = !state.yr; render(); };
+  document.getElementById('yearGrid').addEventListener('click', function (e) { var b = e.target.closest('.ym'); if (b && Date.now() - swipedAt > 400) zoomMonth(b); });
+  [document.querySelector('#calRoot .cal'), document.getElementById('yearGrid')].forEach(function (calEl) {
+  var sx = 0, sy = 0, st0 = 0;
   calEl.addEventListener('touchstart', function (e) { var t = e.touches[0]; sx = t.clientX; sy = t.clientY; st0 = Date.now(); }, { passive: true });
   calEl.addEventListener('touchend', function (e) {
     var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
     if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5 && Date.now() - st0 < 700) { swipedAt = Date.now(); document.getElementById(dx < 0 ? 'next' : 'prev').click(); }
   }, { passive: true });
+  });
   document.getElementById('ov').onclick = closeDlg;
   document.getElementById('save').onclick = saveForm;
   document.getElementById('calTabs').addEventListener('click', function (e) { if (e.target.dataset.tab) setTab(e.target.dataset.tab); });
@@ -699,7 +737,7 @@
   });
   grid.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
-  function goTo(s) { var p = s.split('-'); state.y = +p[0]; state.m = +p[1] - 1; render(); openInfo(s); }
+  function goTo(s) { var p = s.split('-'); state.y = +p[0]; state.m = +p[1] - 1; state.yr = false; render(); openInfo(s); }
   // Tìm kiếm trong Lịch: ngày nghỉ, sự kiện, ngày nghỉ công ty, lễ Nhật, chuyến công tác
   function search(q) {
     var SH = window.SalesHub, out = [];
