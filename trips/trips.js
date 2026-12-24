@@ -401,30 +401,16 @@
     return '<div class="tr-gs' + (t.gsync ? ' on' : '') + '"><button class="ic" data-a="gretry" aria-label="' + say + '">' + CAL + mark + '</button>' + (t.gsync ? '<div id="trAl"></div>' : '') +
       '<button class="mt-sw' + (t.gsync ? ' on' : '') + '" data-a="gsync" role="switch" aria-checked="' + !!t.gsync + '" aria-label="Google Calendar"></button></div>';
   }
-  // Google Calendar nằm trên đầu trang: nút G tròn trắng, chạm thì nở ra cụm nút ngay tại chỗ (tên chuyến hiện đủ)
-  var gOpen = false, gPop = null;
-  function gDrop() { if (gPop) { var top = gPop.parentNode; if (top) top.classList.remove('tr-gx'); gPop.remove(); gPop = null; } }
-  function gShut() { var was = gOpen; gOpen = false; gDrop(); var h = $('#hTrG'); if (h && was) h.hidden = false; }
+  // Cụm Google Calendar luôn nằm trên đầu trang, cạnh kính lúp (tên chuyến hiện đủ)
   function gHead(t) {
     var h = $('#hTrG'); if (!h) return;
-    var on = !!(t && R.mode === 'sch' && gAll(t).length);
-    if (!on) { gOpen = false; gDrop(); h.hidden = true; return; }
-    var left = gAll(t).filter(function (x) { return !gDone(x); }).length;
-    h.innerHTML = '<s></s>' + (gBusy ? '<em class="busy"></em>' : !t.gsync ? '' : left ? '<em class="left">' + left + '</em>' : '<em class="ok">✓</em>');
-    h.hidden = false;
-    h.onclick = function () { gOpen = true; gShow(t); };
-    if (gOpen) gShow(t);
+    var html = t && R.mode === 'sch' ? gHTML(t) : '';
+    h.hidden = !html; h.innerHTML = html; h.onclick = onClick;
+    var al = h.querySelector('#trAl');
+    if (!al) return;
+    window.SalesHub.meet.alarmRow(al, typeof t.alarm === 'number' ? t.alarm : 30, function (v) { gAlarm(t, v); });
+    var em = al.querySelector('em'); if (em) em.textContent = em.textContent.replace(/ (phút|min)\b|分/, '′'); // đầu trang hẹp: 30′
   }
-  function gShow(t) {
-    var h = $('#hTrG'); gDrop(); h.hidden = true;
-    var box = document.createElement('div'); box.innerHTML = gHTML(t);
-    gPop = box.firstChild; gPop.classList.add('tr-gpop');
-    gPop.addEventListener('click', function (e) { onClick(e); });
-    h.parentNode.insertBefore(gPop, h); h.parentNode.classList.add('tr-gx');
-    var al = gPop.querySelector('#trAl');
-    if (al) window.SalesHub.meet.alarmRow(al, typeof t.alarm === 'number' ? t.alarm : 30, function (v) { gAlarm(t, v); });
-  }
-  document.addEventListener('click', function (e) { if (gOpen && !e.target.closest('.tr-gpop, #hTrG')) gShut(); }, true);
   function schHTML(t) {
     var its = allOf(t.id), M = window.SalesHub.meet, live = liveNow(t), now = new Date(), rt = live && S.rt, out = '';
     out += tlHTML(t, its, live);

@@ -421,17 +421,21 @@ body .tr-sh.mid.xv{height:auto;max-height:calc(100dvh - 24px);padding:10px}
 
 /* Đã bật Google Calendar: nút G cạnh kính lúp, chạm thì xổ cụm nút; tên chuyến hiện đủ */
 .tr-hd .tr-nm{flex:1;min-width:0}.tr-hd .tr-nm b{white-space:normal;overflow:visible;text-overflow:clip;text-align:left;overflow-wrap:anywhere}
-.hero .b.tr-hg{position:relative;background:#fff}.hero .b.tr-hg[hidden]{display:none}
-.tr-hg s{display:block;width:21px;height:21px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2048%2048%27%3E%3Cpath%20fill%3D%27%23EA4335%27%20d%3D%27M24%209.500c3.540%200%206.710%201.220%209.210%203.600l6.850-6.850C35.900%202.380%2030.470%200%2024%200%2014.620%200%206.510%205.380%202.560%2013.220l7.980%206.190C12.430%2013.720%2017.740%209.500%2024%209.500z%27/%3E%3Cpath%20fill%3D%27%234285F4%27%20d%3D%27M46.980%2024.550c0-1.570-.150-3.090-.380-4.550H24v9.020h12.940c-.580%202.960-2.260%205.480-4.780%207.180l7.730%206c4.510-4.180%207.090-10.360%207.090-17.650z%27/%3E%3Cpath%20fill%3D%27%23FBBC05%27%20d%3D%27M10.530%2028.590c-.480-1.450-.760-2.990-.760-4.590s.270-3.140.760-4.590l-7.980-6.190C.920%2016.460%200%2020.120%200%2024c0%203.880.920%207.540%202.560%2010.780l7.970-6.190z%27/%3E%3Cpath%20fill%3D%27%2334A853%27%20d%3D%27M24%2048c6.480%200%2011.930-2.130%2015.890-5.810l-7.730-6c-2.150%201.450-4.920%202.300-8.160%202.300-6.260%200-11.570-4.220-13.470-9.910l-7.980%206.190C6.510%2042.620%2014.620%2048%2024%2048z%27/%3E%3C/svg%3E") center/21px no-repeat}
-.tr-hg em{position:absolute;right:-3px;top:-3px;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border-radius:8px;border:1.5px solid #fff;font:800 9px/13px Inter,system-ui,sans-serif;font-style:normal;color:#fff;text-align:center}
-.tr-hg em.ok{background:#22A95C}.tr-hg em.left{background:#F08C00}
-.tr-hg em.busy{border:2px solid #F3C9C6;border-top-color:var(--brand,#DA251D);background:#fff;animation:gsSpin .8s linear infinite}
-/* cụm nở ra: cùng màu kính mờ với kính lúp và bánh răng */
-.hero .top.tr-gx{position:relative}.hero .top.tr-gx .t{visibility:hidden;min-width:0;overflow:hidden;white-space:nowrap}
-.hero .tr-gs.tr-gpop{position:relative;z-index:30;height:40px;margin:-1px 0;background:rgba(110,0,8,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:none;color:#fff;padding:0 7px 0 4px}
-.hero .tr-gpop .ic,.hero .tr-gpop.on .ic{color:#fff;background:rgba(255,255,255,.16)}
-.hero .tr-gpop .mt-in.mt-al{color:#fff;background:none}.hero .tr-gpop .mt-al em{color:#fff}.hero .tr-gpop .mt-al svg{stroke:#fff}
-.hero .tr-gpop .mt-sw:not(.on){background-color:rgba(255,255,255,.34)}
-.hero .tr-gpop .mt-dd{color:#1d1414;text-align:left}
-/* mở cụm nút thì cho danh sách Báo trước tràn ra khỏi đầu trang */
-.hero:has(.tr-gx){overflow:visible;z-index:5}.hero:has(.tr-gx) .bgp{border-radius:inherit}
+/* cụm Google Calendar trên đầu trang: cùng màu kính mờ với kính lúp và bánh răng */
+#hTrG[hidden]{display:none}
+.hero .tr-gs{height:38px;gap:3px;padding:0 6px 0 3px;background:rgba(110,0,8,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:none;color:#fff}
+.hero .tr-gs .ic{width:30px;height:30px}
+.hero .tr-gs .ic,.hero .tr-gs.on .ic{color:#fff;background:rgba(255,255,255,.16)}
+.hero .tr-gs .mt-in.mt-al{color:#fff;background:none}.hero .tr-gs .mt-al em{color:#fff}.hero .tr-gs .mt-al svg{stroke:#fff;width:14px;height:14px;margin-right:0}
+.hero .tr-gs .mt-al span{margin-right:2px}
+.hero .tr-gs .mt-sw{width:38px}.hero .tr-gs .mt-sw.on:after{left:16px}
+.hero .tr-gs .mt-sw:not(.on){background-color:rgba(255,255,255,.34)}
+.hero .tr-gs .mt-dd{color:#1d1414;text-align:left}
+.hero .top:has(#hTrG:not([hidden])) .t{font-size:22px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* danh sách Báo trước tràn ra khỏi đầu trang */
+.hero:has(#hTrG:not([hidden])){overflow:visible;z-index:5}.hero:has(#hTrG:not([hidden])) .bgp{border-radius:inherit}
+@media (max-width:350px){.hero .tr-gs.on .ic{display:none}}
+.hero .top:has(#hTrG:not([hidden])){position:relative;z-index:6}
+/* màn hẹp và màn ngang không đủ chỗ cho cả chữ tiêu đề */
+@media (max-width:350px){.hero .top:has(#hTrG:not([hidden])) .t{visibility:hidden}}
+@media (orientation:landscape) and (max-height:520px){body .hero .top:has(#hTrG:not([hidden])) .t{visibility:hidden}}
