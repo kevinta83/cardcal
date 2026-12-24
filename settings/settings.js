@@ -616,7 +616,7 @@
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
       if (a === 'google-page') return go('google');
-      if (a.indexOf('tab:') === 0) { leave(); return sh().show(a.slice(4)); }
+      if (a.indexOf('tab:') === 0) { document.querySelector('#tabs .tab[data-view="' + a.slice(4) + '"]').click(); return; }
       if (a === 'drive-auto') { var x = sh().drive.status(); if (x.auto && x.dirty && !x.live) return sh().drive.resume().catch(function (er) { toast(er.message); }); sh().drive.setAuto(!x.auto); return render(host); }
       if (a === 'drive-pw') return drivePw();
       if (a === 'drive-get') return sh().drive.offer(false);

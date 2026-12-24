@@ -412,7 +412,7 @@
         (a.length ? '<div class="xb-l">' + vis.map(chip).join('') + '</div>' : '') +
         (hid > 0 ? '<button class="xb-m" data-a="more" data-d="' + d + '">' + (R.open[d] ? 'Thu gọn' : '+' + hid + ' khoản') + '</button>' : '') + '</div>';
     }).join('');
-    return '<div class="xb"><div class="xb-sc"><div class="xb-in" style="grid-template-columns:repeat(' + ds.length + ',minmax(98px,1fr))">' + cols + '</div></div>' + big +
+    return '<div class="xb"><div class="xb-sc"><div class="xb-in" style="grid-template-columns:repeat(' + ds.length + ',minmax(112px,1fr))">' + cols + '</div></div>' + big +
       (peek ? '<div class="xb-info" style="--c:' + peek.c + '">' + infoHTML(peek.e) + '</div>' : '') + '</div>';
   }
   function expHTML(t) {
@@ -505,6 +505,7 @@
   function tripSheet(t) {
     var d0 = today(), d1 = addD(d0, 2), held = !t && S.draft && S.draft.aiPending;
     var s = sheet('<h2>' + (t ? 'Sửa chuyến công tác' : 'Chuyến công tác mới') + '</h2>' +
+      '<div class="tr-f"><label>Tên chuyến</label><input class="tr-in" id="tn" placeholder="Khảo sát nhà máy A HN-HCM" value="' + esc(t ? t.name : '') + '"></div>' +
       '<div class="tr-f tr-2"><div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY ĐI</label><input class="tr-in" type="date" id="ts" value="' + (t ? t.start : d0) + '"></div>' +
       '<div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY VỀ</label><input class="tr-in" type="date" id="te" value="' + (t ? t.end : d1) + '"></div></div>' +
       (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">Lưu</button></div><button class="tr-del" id="tdl">Xoá chuyến này</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tai" style="height:50px">📷 Tạo chuyến từ ảnh</button>' + (held ? '<button class="tr-btn ghost" id="thl" style="height:50px">↻ Thử lại với ảnh đã giữ</button>' : '') + '<button class="tr-btn ghost" id="tman" style="height:50px">Tạo chuyến thủ công</button></div>'));

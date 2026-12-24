@@ -66,6 +66,8 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
 .ct-metal{position:relative;z-index:1;margin:-12px 6px 0;padding:36px 16px 22px;border-radius:0 0 16px 16px;color:#1F2428;
   background:repeating-linear-gradient(90deg,rgba(255,255,255,.28) 0 1px,rgba(255,255,255,0) 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.025) 0 2px,rgba(0,0,0,0) 2px 5px),linear-gradient(180deg,#EFF1F3,#CBD0D5);
   box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,0,0,.08),0 6px 14px rgba(40,44,50,.2)}
+/* Thẻ không có ảnh: tấm kim loại lùi xuống dưới nút ✕, không để ✕ đè lên nút bản đồ */
+@media (orientation:portrait){.ct-card[hidden]+.ct-metal{margin-top:46px;border-radius:16px;padding-top:20px}.ct-card[hidden]+.ct-metal .ct-qs{top:16px}}
 .ct-mn{display:block;font-size:20px;font-weight:700;padding-right:132px;overflow-wrap:anywhere;margin-bottom:6px}
 .ct-ln{font-size:14.5px;margin-top:5px;padding-right:44px;overflow-wrap:anywhere}
 .ct-ln.ct-qp{font-weight:700;color:#A8150F}

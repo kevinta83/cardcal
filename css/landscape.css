@@ -146,6 +146,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body .sh-sheet:has(.ct-metal)>.sh-grab,body .sh-sheet:has(.ct-metal)>.ct-top,body .sh-sheet:has(.ct-metal)>.ct-dock{grid-column:1/-1}
   body .sh-sheet:has(.ct-metal)>.ct-card{grid-column:1;grid-row:3 / span 4;align-self:start;position:sticky;top:6px;margin-top:6px}
   body .ct-card+.ct-metal{margin:6px 0 0;border-radius:16px;padding-top:14px}
+  /* liên hệ không có ảnh thẻ: tấm kim loại thế chỗ ảnh ở cột trái, không để trống nửa màn */
+  body .sh-sheet:has(>.ct-card[hidden])>.ct-metal{grid-column:1;grid-row:3 / span 4;align-self:start}
   body .ct-sel3{flex:1}
   body .ct-sel3 .ct-round{width:44px;height:44px}
   body .ct-sel3 .ct-it em{font-size:11px}
