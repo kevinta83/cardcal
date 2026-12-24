@@ -50,7 +50,6 @@
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { });
   }
 
-  function tr(vi, en, ja) { var S = typeof window !== 'undefined' && window.SalesHub; return S && S.t ? S.t(null, vi, en, ja) : vi; }
 
   // Lấy danh sách CSS/JS của bản mới từ index.html mới, kèm đúng mã bản dựng (?b=) mà trang mới sẽ dùng.
   // Mã bản dựng = giờ phát hành (Last-Modified), giống cách index.html tự tính từ document.lastModified.
@@ -98,8 +97,8 @@
   // rồi mở lại trang bằng địa chỉ mới (?v=...) để chắc chắn lấy index.html mới.
   async function applyUpdate(remoteStamp) {
     var ui = progressUI(typeof document !== 'undefined' && document.getElementById('updateBanner'));
-    var title = tr('Đang tải bản mới', 'Downloading update', '新しいバージョンをダウンロード中');
-    ui(2, title, tr('Đang chuẩn bị…', 'Preparing…', '準備中…'));
+    var title = X('Đang tải bản mới', 'Downloading update', '新しいバージョンをダウンロード中');
+    ui(2, title, X('Đang chuẩn bị…', 'Preparing…', '準備中…'));
     try { sessionStorage.setItem(SS, JSON.stringify({ r: remoteStamp || 0, n: ((readTry().r === remoteStamp ? readTry().n : 0) || 0) + 1 })); } catch (e) { }
     try { if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.filter(function (k) { return k.indexOf('saleshub-models') !== 0; }).map(function (k) { return caches.delete(k); })); } } catch (e) { }
     try {
@@ -110,12 +109,12 @@
     } catch (e) { }
     try {
       await prefetch(fetch.bind(globalThis), function (done, total, sec) {
-        var sub = tr(done + '/' + total + ' tệp', done + '/' + total + ' files', done + '/' + total + ' ファイル');
-        if (sec) sub += ' · ' + tr('còn khoảng ' + sec + ' giây', 'about ' + sec + ' s left', '残り約' + sec + '秒');
+        var sub = X(done + '/' + total + ' tệp', done + '/' + total + ' files', done + '/' + total + ' ファイル');
+        if (sec) sub += ' · ' + X('còn khoảng ' + sec + ' giây', 'about ' + sec + ' s left', '残り約' + sec + '秒');
         ui(4 + 94 * done / total, title, sub);
       });
     } catch (e) { }
-    ui(100, tr('Đã tải xong', 'Download complete', 'ダウンロード完了'), tr('Đang mở bản mới…', 'Opening the new version…', '新しいバージョンを開いています…'));
+    ui(100, X('Đã tải xong', 'Download complete', 'ダウンロード完了'), X('Đang mở bản mới…', 'Opening the new version…', '新しいバージョンを開いています…'));
     await new Promise(function (r) { setTimeout(r, 350); });
     var u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36));
     location.replace(u.toString());
@@ -130,10 +129,10 @@
     b.style.cssText = 'position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 92px);max-width:410px;margin:0 auto;background:#1A1212;color:#fff;border-radius:16px;padding:10px 10px 10px 14px;display:flex;align-items:center;gap:10px;z-index:70;font:500 15px Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.3)';
     var t = document.createElement('span'); t.style.flex = '1'; t.textContent = text;
     var btn = document.createElement('button');
-    btn.textContent = 'Cập nhật';
+    btn.textContent = X('Cập nhật', 'Update', '更新');
     btn.style.cssText = 'min-height:52px;min-width:116px;border:0;border-radius:14px;background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;font:800 16px Inter,system-ui,sans-serif;padding:0 18px;box-shadow:0 3px 0 #A8150F;flex:none';
     btn.addEventListener('click', function () { btn.disabled = true; onUpdate(); });
-    var x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', 'Để sau');
+    var x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', X('Để sau', 'Later', '後で'));
     x.style.cssText = 'width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:14px;flex:none';
     x.addEventListener('click', function () { b.remove(); });
     b.appendChild(btn); b.appendChild(t); b.appendChild(x); document.body.appendChild(b);
