@@ -137,9 +137,9 @@
   }
 
   /* ---------- AI: chỉ khi máy không đọc đủ ---------- */
-  var PROMPT = 'Đây là lịch làm việc một năm của công ty tại Việt Nam. Đọc năm của lịch và MỌI kỳ nghỉ lễ của công ty (thường ghi ở chú thích cuối trang dạng "Tên: dd.mm - dd.mm", và tô màu trên lịch). ' +
+  var PROMPT = 'Đây là lịch làm việc một năm của một công ty. Đọc năm của lịch và MỌI kỳ nghỉ lễ của công ty (thường ghi ở chú thích cuối trang dạng "Tên: dd.mm - dd.mm", và tô màu trên lịch). ' +
     'Không lấy thứ Bảy, Chủ nhật thông thường, không lấy ngày thành lập công ty. Số nhỏ cạnh ngày là âm lịch, bỏ qua. Không tự thêm ngày không có trên lịch. ' +
-    'Trả về JSON {"year":2028,"holidays":[{"name":"tên tiếng Việt","start":"YYYY-MM-DD","end":"YYYY-MM-DD"}]}. Chỉ trả JSON.';
+    'Trả về JSON {"year":2028,"holidays":[{"name":"tên tiếng Việt, tên riêng không dịch được thì giữ nguyên","start":"YYYY-MM-DD","end":"YYYY-MM-DD"}]}. Chỉ trả JSON.';
   function askAI(blobs) {
     if (!SH.geminiKey()) return Promise.reject(new Error(T('Máy không đọc được file này và chưa có khóa Gemini. Vào Cài đặt để dán khóa.', 'Couldn’t read this file on the phone, and no Gemini key is set yet.', '端末で読み取れず、Geminiキーも未設定です。')));
     return SH.gemini(PROMPT, blobs).then(function (r) {

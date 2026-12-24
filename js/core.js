@@ -326,7 +326,7 @@
         trips: tr.trips || [], tripItems: tr.items || [], expenses: tr.exps || [],
         settings: {
           app: set, tripIcons: tr.icons || null, lang: SH.lang(),
-          cal: { birthdays: (jget('saleshub.cal.birthdays', null) != null ? jget('saleshub.cal.birthdays', null) : (mirror['saleshub.cal.birthdays'] != null ? mirror['saleshub.cal.birthdays'] : null)), companyDays: (jget('saleshub.cal.companyDays', null) != null ? jget('saleshub.cal.companyDays', null) : (mirror['saleshub.cal.companyDays'] != null ? mirror['saleshub.cal.companyDays'] : null)), bdRemind: (jget('saleshub.cal.bdRemind', null) != null ? jget('saleshub.cal.bdRemind', null) : (mirror['saleshub.cal.bdRemind'] != null ? mirror['saleshub.cal.bdRemind'] : null)), holidays: (jget('saleshub.cal.holidays', null) != null ? jget('saleshub.cal.holidays', null) : (mirror['saleshub.cal.holidays'] != null ? mirror['saleshub.cal.holidays'] : null)) }
+          cal: { birthdays: (jget('saleshub.cal.birthdays', null) != null ? jget('saleshub.cal.birthdays', null) : (mirror['saleshub.cal.birthdays'] != null ? mirror['saleshub.cal.birthdays'] : null)), companyDays: (jget('saleshub.cal.companyDays', null) != null ? jget('saleshub.cal.companyDays', null) : (mirror['saleshub.cal.companyDays'] != null ? mirror['saleshub.cal.companyDays'] : null)), own: 1, bdRemind: (jget('saleshub.cal.bdRemind', null) != null ? jget('saleshub.cal.bdRemind', null) : (mirror['saleshub.cal.bdRemind'] != null ? mirror['saleshub.cal.bdRemind'] : null)), holidays: (jget('saleshub.cal.holidays', null) != null ? jget('saleshub.cal.holidays', null) : (mirror['saleshub.cal.holidays'] != null ? mirror['saleshub.cal.holidays'] : null)) }
         }
       };
       var types = {};
@@ -361,6 +361,8 @@
       if (Array.isArray(cx.birthdays) && cx.birthdays.length) jset('saleshub.cal.birthdays', cx.birthdays);
       if (Array.isArray(cx.companyDays)) jset('saleshub.cal.companyDays', cx.companyDays);
       if (cx.holidays && typeof cx.holidays === 'object') jset('saleshub.cal.holidays', cx.holidays);
+      // Gói tạo từ bản cũ không ghi lịch nghỉ gắn sẵn: lần mở sau app tự chép vào (calendar.js moveBase)
+      if (st.cal && !cx.own) localStorage.setItem('saleshub.cal.base', 'old');
       if (typeof cx.bdRemind === 'number') jset('saleshub.cal.bdRemind', cx.bdRemind);
       var map = {};
       Object.keys(r.files || {}).forEach(function (k) {

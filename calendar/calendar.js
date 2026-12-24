@@ -3,7 +3,7 @@
   'use strict';
   var MARKUP = "<div id=\"calRoot\"><div class=\"main\">\n    <div class=\"fbar\">\n      <div class=\"mwrap\"><button class=\"mar l\" id=\"prev\" aria-label=\"prev\">‹</button><button class=\"mpill\" id=\"monthLabel\"></button><button class=\"mar r\" id=\"next\" aria-label=\"next\">›</button></div>\n      <button class=\"tdy\" id=\"today\"><svg viewBox=\"0 0 24 24\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v5h5\"/></svg></button>\n      <button class=\"tdy\" id=\"yrBtn\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z\"/></svg></button>\n      <div class=\"lgd\" id=\"lgd\"></div>\n    </div>\n    <div id=\"gcTop\"></div><div id=\"bdTop\"></div><div class=\"cal\">\n      <div class=\"dow\"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>\n      <div id=\"grid\"></div>\n    </div><div id=\"yearGrid\" hidden></div>\n    <section class=\"st\">\n      <div class=\"sth\"><b>Thiếu chấm công</b><em id=\"missingTotal\"></em></div>\n      <div id=\"missingRows\"></div>\n      <div class=\"note\">Chỉ tính ngày làm việc, đã trừ T7, CN và ngày nghỉ công ty.</div>\n    </section>\n    <section class=\"st\" style=\"margin-top:10px\">\n      <div class=\"sth\"><b>Khác</b></div>\n      <div id=\"otherRows\"></div>\n      <div class=\"note\">Không tính vào Thiếu chấm công.</div>\n    </section>\n  </div><div class=\"ov\" id=\"ov\" hidden></div>\n<div class=\"dlg\" id=\"dlg\" hidden>\n  <div class=\"grab\"></div>\n  <h2 id=\"dlgTitle\"></h2>\n  <div class=\"seg\" id=\"calTabs\">\n    <span data-tab=\"event\">Sự kiện</span><span data-tab=\"trip\">Công tác</span><span data-tab=\"leave\" class=\"on\">Ngày nghỉ</span>\n  </div>\n  <div id=\"formLeave\">\n    <div class=\"fl\"><label>Loại</label>\n      <div class=\"seg sm\" id=\"leaveType\"><span data-v=\"paid\" class=\"on\">Có phép</span><span data-v=\"unpaid\">Không phép</span></div></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"lvStart\"><input type=\"date\" class=\"inp\" id=\"lvEnd\"></div></div>\n    <div class=\"fl\"><label>Thời gian</label>\n      <div class=\"seg sm\" id=\"leavePart\"><span data-v=\"full\" class=\"on\">Cả ngày</span><span data-v=\"am\">Sáng</span><span data-v=\"pm\">Chiều</span></div></div>\n    <textarea class=\"inp nt\" id=\"leaveNote\" placeholder=\"Ghi chú (lý do, người duyệt...)\"></textarea>\n  </div>\n  <div id=\"formEvent\" hidden></div>\n  <div id=\"formTrip\" hidden>\n\n    <div class=\"fl\"><label>Tên</label><input class=\"inp\" id=\"trName\" placeholder=\"Khảo sát nhà máy A HN-HCM\"></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"trStart\"><input type=\"date\" class=\"inp\" id=\"trEnd\"></div></div>\n  </div>\n  <button class=\"save\" id=\"save\">✓ LƯU</button>\n</div>\n\n</div>";
   var KEY = 'calLayers', DATA = 'calData';
-  // Ngày nghỉ công ty (SNES 2026, SESV 2027). Chỉ là dữ liệu đã xác nhận từ lịch PDF; ngày "est." cần kiểm tra.
+  // Lịch nghỉ gắn sẵn của các bản trước 1.38: chỉ dùng một lần để chép vào máy đã dùng app (moveBase). Máy mới bắt đầu với lịch trống.
   var CO_BASE = {
     '2026-01-01':'Tết Dương lịch','2026-01-02':'Tết Dương lịch','2026-01-03':'Tết Dương lịch','2026-01-04':'Tết Dương lịch',
     '2026-02-14':'Tết Nguyên đán','2026-02-15':'Tết Nguyên đán','2026-02-16':'Tết Nguyên đán','2026-02-17':'Tết Nguyên đán','2026-02-18':'Tết Nguyên đán','2026-02-19':'Tết Nguyên đán','2026-02-20':'Tết Nguyên đán','2026-02-21':'Tết Nguyên đán','2026-02-22':'Tết Nguyên đán',
@@ -19,16 +19,14 @@
     '2027-09-02':'Quốc khánh','2027-09-03':'Quốc khánh','2027-09-04':'Quốc khánh','2027-09-05':'Quốc khánh',
     '2027-09-23':'Ngày Thu phân (Autumnal Equinox)','2027-11-24':'Ngày Di sản văn hóa VN','2027-12-30':'Nghỉ cuối năm','2027-12-31':'Nghỉ cuối năm'
   };
-  // Lịch nghỉ tạo từ file (⚙ → Lịch làm việc công ty): { '2028': { '2028-01-01': 'Tết Dương lịch', ... } }. Năm nào có ở đây thì thay hẳn lịch gốc năm đó.
+  // Lịch nghỉ tạo từ file (⚙ → Lịch làm việc công ty): { '2028': { '2028-01-01': 'Tết Dương lịch', ... } }. 
   var HOL_KEY = 'saleshub.cal.holidays', COMPANY = {};
   function holidays() { var o = jl(HOL_KEY, null); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; }
   function loadCompany() {
     var o = holidays(), out = {};
-    Object.keys(CO_BASE).forEach(function (k) { if (!o[k.slice(0, 4)]) out[k] = CO_BASE[k]; });
     Object.keys(o).forEach(function (y) { Object.keys(o[y] || {}).forEach(function (k) { out[k] = o[y][k]; }); });
     COMPANY = out;
   }
-  loadCompany();
   // Ngày lễ Nhật Bản 2026–2027 (theo luật 国民の祝日; xuân/thu phân theo công bố của 国立天文台)
   var JP = {
     '2026-01-01':'元日','2026-01-12':'成人の日','2026-02-11':'建国記念の日','2026-02-23':'天皇誕生日','2026-03-20':'春分の日',
@@ -39,7 +37,7 @@
     '2027-04-29':'昭和の日','2027-05-03':'憲法記念日','2027-05-04':'みどりの日','2027-05-05':'こどもの日','2027-07-19':'海の日',
     '2027-08-11':'山の日','2027-09-20':'敬老の日','2027-09-23':'秋分の日','2027-10-11':'スポーツの日','2027-11-03':'文化の日','2027-11-23':'勤労感謝の日'
   };
-  // Ngày riêng của công ty (thành lập, kỷ niệm...): điền sẵn, sửa được trong ⚙ → Ngày riêng công ty. Lặp lại hằng năm.
+  // Ngày riêng của công ty (thành lập, kỷ niệm...): sửa trong ⚙ → Lịch làm việc công ty. CD_DEFAULT chỉ để chép vào máy cũ (moveBase). Lặp lại hằng năm.
   var CD_KEY = 'saleshub.cal.companyDays', BD_KEY = 'saleshub.cal.birthdays', BDR_KEY = 'saleshub.cal.bdRemind';
   var CD_DEFAULT = [
     { id: 'c1', m: 3, d: 12, vi: 'Thành lập SESV', en: 'SESV founded', ja: 'SESV設立', c: '#D9CCF0', k: '#5B3E96' },
@@ -54,7 +52,7 @@
     return x.vi || x.en;
   }
   function jl(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
-  function companyDays() { var a = jl(CD_KEY, null); return Array.isArray(a) ? a : CD_DEFAULT; }
+  function companyDays() { var a = jl(CD_KEY, null); return Array.isArray(a) ? a : []; }
   function birthdays() { var a = jl(BD_KEY, []); return Array.isArray(a) ? a : []; }
   function bdRemind() { var v = jl(BDR_KEY, 1); return typeof v === 'number' ? v : 1; }
   // Bản sao thứ hai của sinh nhật và ngày riêng công ty trong IndexedDB: bản chính (localStorage) mất hoặc hỏng thì lấy lại từ đây
@@ -77,6 +75,19 @@
     try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { ok = false; window.SalesHub.toast(T('Chưa lưu được: bộ nhớ của app đã đầy', 'Not saved: app storage is full', '保存できません：容量不足です')); }
     calDb('readwrite', function (st) { st.put(v, k); });
     return ok;
+  }
+  // Máy đã dùng app từ trước: chép lịch nghỉ và ngày đặc biệt gắn sẵn thành dữ liệu của máy, để không mất gì khi app bỏ phần gắn sẵn
+  var BASE_KEY = 'saleshub.cal.base';
+  function moveBase() {
+    var f = localStorage.getItem(BASE_KEY); if (f === '1') return;
+    var used = f === 'old' || ['saleshub.contacts', 'salesHub.settings', 'saleshub.account', 'calData', 'sh.trips.v1', LBK, BD_KEY, CD_KEY, HOL_KEY].some(function (k) { return localStorage.getItem(k) !== null; });
+    if (used) {
+      var all = holidays(), n = 0;
+      Object.keys(CO_BASE).forEach(function (k) { var y = k.slice(0, 4); if (!all[y]) { all[y] = {}; n++; Object.keys(CO_BASE).forEach(function (d) { if (d.slice(0, 4) === y) all[y][d] = CO_BASE[d]; }); } });
+      if (n && !keep(HOL_KEY, all)) return;
+      if (!Array.isArray(jl(CD_KEY, null)) && !keep(CD_KEY, CD_DEFAULT)) return;
+    }
+    localStorage.setItem(BASE_KEY, '1');
   }
   function healLists() {
     [CD_KEY, BD_KEY, BDR_KEY, HOL_KEY].forEach(function (k) {
@@ -141,6 +152,7 @@
   };
   // Bật/tắt và thứ tự lớp lịch lưu ở (salesHub.settings.calLayers)
   var LBK = 'saleshub.cal.layers.v2';
+  moveBase(); loadCompany();
   function readLayers() {
     var arr = null;
     try { arr = (JSON.parse(localStorage.getItem('salesHub.settings')) || {}).calLayers; } catch (e) { }
@@ -480,7 +492,7 @@
     var nt = q('#leaveNote'); if (nt) nt.placeholder = T('Ghi chú (lý do, người duyệt...)', 'Note (reason, approver…)', 'メモ（理由・承認者など）');
     var tl = document.querySelectorAll('#formTrip .fl > label');
     [['Tên', 'Name', '出張名'], ['Từ – Đến', 'From – To', '期間']].forEach(function (x, i) { if (tl[i]) tl[i].textContent = T(x[0], x[1], x[2]); });
-    var tn = q('#trName'); if (tn) tn.placeholder = T('Khảo sát nhà máy A HN-HCM', 'e.g. Plant A site survey', '例：A工場 現地調査');
+    var tn = q('#trName'); if (tn) tn.placeholder = T('Gặp khách ở Đà Nẵng', 'e.g. Client visit in Da Nang', '例：ダナン 顧客訪問');
     set('#save', '✓ LƯU', '✓ SAVE', '✓ 保存');
     set('#tripAI', '📷 Tạo chuyến từ ảnh', '📷 Create from photo', '📷 写真から作成'); set('#tripManual', 'Tạo chuyến thủ công', 'Create manually', '手動で作成');
   }
@@ -801,7 +813,7 @@
       ed.innerHTML = '<div class="grab"></div><h2>' + (isBd ? T('Sinh nhật bạn bè, người thân', 'Friends & family birthdays', '友人・家族の誕生日') : T('Chỉnh sửa ngày đặc biệt', 'Edit special days', '記念日を編集')) + '</h2>' +
         '<div class="cols"><span>' + T('Ngày', 'Date', '日付') + '</span><span>' + (isBd ? T('Tên', 'Name', '名前') : T('Sự kiện', 'Event', '行事')) + '</span><span></span></div>' +
         '<div class="edrows">' + rows.map(function (r, i) {
-          return '<div class="ln" data-i="' + i + '"><button class="dt" data-a="date">' + p2(r.d) + '/' + p2(r.m) + '</button><input class="nm" value="' + esc(r.text) + '" placeholder="' + (isBd ? 'Mr.' : '') + '"><button class="tr" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + TRASH + '</button></div>';
+          return '<div class="ln" data-i="' + i + '"><button class="dt" data-a="date">' + p2(r.d) + '/' + p2(r.m) + '</button><input class="nm" value="' + esc(r.text) + '" placeholder="' + (isBd ? T('Tên', 'Name', '名前') : '') + '"><button class="tr" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + TRASH + '</button></div>';
         }).join('') + '</div>' +
         '<button class="addrow" id="edAdd">' + (isBd ? T('+ Thêm người', '+ Add person', '＋ 人を追加') : T('+ Thêm ngày riêng', '+ Add day', '＋ 行事を追加')) + '</button>' +
         (isBd ? '<button class="addrow" id="edPaste">' + T('Dán danh sách', 'Paste a list', 'リストを貼り付け') + '</button>' : '') +
