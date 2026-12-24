@@ -324,6 +324,40 @@
   }
   function canvases(list) { return each(list.filter(function (p) { return !p.bad; }), function (p) { return make(p).then(function () { return unpack(p.outB); }); }); }
 
+  /* Thanh tiến độ: báo đang xử lý ảnh, xong mấy trang, còn khoảng bao lâu. Mốc giờ giữ qua các màn (Thứ tự trang → lưới trang). */
+  var prog = null;
+  function progress() {
+    var left = function () { return pages.some(function (p) { return !p.outB && !p.bad; }); };
+    if (!left()) { prog = null; return; }
+    var box = el('<div class="dc-prog" role="status"><div><b></b><span></span></div><i><u></u></i></div>'), host = root.querySelector('.sc-bd');
+    host.insertBefore(box, host.firstChild);
+    var title = box.querySelector('b'), eta = box.querySelector('span'), bar = box.querySelector('u'), timer = 0;
+    function tick() {
+      if (!box.isConnected) return clearInterval(timer);
+      var n = pages.length, done = 0, f = 0, now = Date.now();
+      pages.forEach(function (p) { if (p.outB || p.bad) { done++; f += 1; } else f += p.baseB ? 0.9 : p.ready ? 0.3 : 0; });
+      f = n ? f / n : 1;
+      if (done === n) {
+        clearInterval(timer); prog = null; bar.style.width = '100%'; box.classList.add('done'); eta.textContent = '';
+        title.textContent = T('Đã xử lý xong ' + n + ' ảnh', 'All ' + n + (n > 1 ? ' photos' : ' photo') + ' ready', n + '枚の処理が完了しました');
+        return setTimeout(function () { box.remove(); }, 1500);
+      }
+      if (!prog || prog.n !== n || f < prog.f - 0.001) prog = { n: n, t0: now, f0: f, f: f, ms: 0, at: now };
+      if (f > prog.f + 0.001) { prog.f = f; if (f - prog.f0 > 0.08) { prog.ms = (now - prog.t0) * (1 - f) / (f - prog.f0); prog.at = now; } }
+      var s = prog.ms ? Math.max(1, Math.ceil((prog.ms - (now - prog.at)) / 1000)) : 0;
+      title.textContent = T('Đang xử lý ảnh ', 'Processing photos ', '画像を処理中 ') + done + '/' + n;
+      eta.textContent = s ? T('còn khoảng ' + s + ' giây', 'about ' + s + ' s left', 'あと約' + s + '秒') : T('đang tính thời gian…', 'estimating…', '時間を計算中…');
+      bar.style.width = Math.max(4, Math.round(f * 100)) + '%';
+    }
+    tick(); timer = setInterval(tick, 400);
+  }
+  // xử lý sẵn ngay từ màn Thứ tự trang, hai trang một lúc
+  function prepare() {
+    var list = pages.slice(), next = 0;
+    function lane() { var p = list[next++]; if (!p || p.gone) return; make(p).catch(function () { }).then(lane); }
+    lane(); lane();
+  }
+
   /* =====================================================================
    * Thứ tự trang: số hiện ngay trên ảnh, chạm ảnh theo thứ tự muốn xếp để đánh số 1, 2, 3...
    * ===================================================================== */
@@ -355,7 +389,7 @@
       });
       nums();
     }
-    draw();
+    draw(); progress(); prepare();
     g.onclick = function (e) {
       var c = e.target.closest('.dc-pg'); if (!c) return; var p = show[+c.dataset.i], n = seq.indexOf(p);
       if (n >= 0) seq.splice(n, 1); else seq.push(p); nums();
@@ -406,7 +440,7 @@
       }
       lane(); lane();
     }
-    draw();
+    draw(); progress();
     var ob = root.querySelector('[data-a=ord]'); if (ob) ob.onclick = function () { order(pages.length); };
     root.querySelector('[data-a=all]').onclick = function () { var on = nSel() !== pages.length; pages.forEach(function (p) { p.sel = on; }); draw(); };
     btn.onclick = function () {
