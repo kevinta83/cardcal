@@ -1039,6 +1039,8 @@
       list: function () { return S.trips.slice(); },
       items: function (id) { return itemsOf(id); },
       allItems: function () { return S.items; },
+      data: function () { return S; }, // phần đồng bộ đọc và ghi trực tiếp, xong gọi touch()
+      reload: function () { load(); if (active && !sheetEl) render(); },
       touch: function () { save(); if (active && !sheetEl) render(); },
       open: function (id) { goTrip(id); },
       editItem: function (id) { var i = S.items.filter(function (x) { return x.id === id; })[0]; if (i) { goTrip(i.tripId); itemSheet(trip(i.tripId), i); } },
