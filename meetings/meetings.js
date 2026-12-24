@@ -166,17 +166,26 @@
 
   /* ---------- Báo trước: e.alarm = số phút trước giờ bắt đầu; -1 = không báo ---------- */
   var BELL = '<svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>';
-  var UNITS = [{ m: 1, max: 59, vi: 'phút', en: 'min', ja: '分' }, { m: 60, max: 23, vi: 'giờ', en: 'hr', ja: '時間' }, { m: 1440, max: 28, vi: 'ngày', en: 'day', ja: '日' }];
-  function splitAlarm(v) { var u = v % 1440 === 0 ? 2 : v % 60 === 0 ? 1 : 0; return { u: u, n: v / UNITS[u].m }; }
+  var UNITS0 = [{ m: 1, max: 59, vi: 'phút', en: 'min', ja: '分' }, { m: 60, max: 23, vi: 'giờ', en: 'hr', ja: '時間' }, { m: 1440, max: 28, vi: 'ngày', en: 'day', ja: '日' }];
+  function splitAlarm(v) { var u = v % 1440 === 0 ? 2 : v % 60 === 0 ? 1 : 0; return { u: u, n: v / UNITS0[u].m }; }
   function alarmText(v, long) {
     if (v === undefined) return T('Mặc định Google', 'Google default', 'Googleの既定');
     if (v < 0) return T('Không báo', 'None', '通知なし');
     if (v === 0) return T('Đúng giờ', 'At start time', '開始時');
-    var a = splitAlarm(v), U = UNITS[a.u], t = T(a.n + ' ' + U.vi, a.n + ' ' + U.en + (U.en === 'day' && a.n > 1 ? 's' : ''), a.n + U.ja);
+    var a = splitAlarm(v), U = UNITS0[a.u], t = T(a.n + ' ' + U.vi, a.n + ' ' + U.en + (U.en === 'day' && a.n > 1 ? 's' : ''), a.n + U.ja);
     return long ? T(t + ' trước', t + ' before', t + '前') : t;
   }
-  function alarmWheel(v, cb) {
-    var a = v > 0 ? splitAlarm(v) : { u: 1, n: 1 };
+  // Báo trước cho sinh nhật: tính theo ngày và tuần, báo lúc 9:00 sáng
+  var DUNITS = [{ m: 1440, max: 28, vi: 'ngày', en: 'day', ja: '日' }, { m: 10080, max: 4, vi: 'tuần', en: 'week', ja: '週間' }];
+  function dayText(v, long) {
+    if (v < 0) return T('Không báo', 'None', '通知なし');
+    if (v === 0) return T('Đúng ngày', 'On the day', '当日');
+    var U = DUNITS[v % 10080 === 0 ? 1 : 0], n = v / U.m, t = T(n + ' ' + U.vi, n + ' ' + U.en + (n > 1 ? 's' : ''), n + U.ja);
+    return long ? T(t + ' trước', t + ' before', t + '前') : t;
+  }
+  function alarmWheel(v, cb, day) {
+    var UNITS = day ? DUNITS : UNITS0;
+    var a = day ? (v > 0 ? { u: v % 10080 === 0 ? 1 : 0, n: v / (v % 10080 === 0 ? 10080 : 1440) } : { u: 0, n: 3 }) : v > 0 ? splitAlarm(v) : { u: 1, n: 1 };
     var w = document.createElement('div'); w.className = 'mt-wh';
     w.innerHTML = '<div class="mt-whbg"></div><div class="mt-whbox"><b>' + T('Báo trước bao lâu', 'Remind me', '通知のタイミング') + '</b><div class="mt-whcols"><i class="mt-band"></i><div class="mt-col" data-c="n"></div><div class="mt-col" data-c="u"></div></div><div class="mt-whacts"><button type="button" data-no>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ok" data-yes>' + T('Xong', 'Done', '完了') + '</button></div></div>';
     document.body.appendChild(w);
@@ -195,24 +204,24 @@
     w.querySelector('.mt-whbg').onclick = w.querySelector('[data-no]').onclick = function () { w.remove(); };
     w.querySelector('[data-yes]').onclick = function () { var u = idx(cu), n = Math.min(idx(cn) + 1, UNITS[u].max); w.remove(); cb(n * UNITS[u].m); };
   }
-  function alarmRow(el, init, cb) {
-    var v = init;
+  function alarmRow(el, init, cb, day) {
+    var v = init, text = day ? dayText : alarmText, opts = day ? [-1, 0, 1440, 10080] : [-1, 0, 30, 1440];
     el.classList.add('mt-alw');
     el.innerHTML = '<button type="button" class="mt-in mt-al"><span>' + BELL + T('Báo trước', 'Reminder', '通知') + '</span><em></em></button>';
     var btn = el.firstChild, em = btn.querySelector('em');
-    function draw() { em.textContent = alarmText(v) + ' ▾'; }
+    function draw() { em.textContent = text(v) + ' ▾'; }
     function set(x) { v = x; draw(); cb(v); }
     btn.onclick = function () {
       var old = el.querySelector('.mt-dd'); if (old) { old.remove(); return; }
-      var custom = v > 0 && v !== 30 && v !== 1440;
+      var custom = v > 0 && opts.indexOf(v) < 0;
       var dd = document.createElement('div'); dd.className = 'mt-dd';
-      dd.innerHTML = [-1, 0, 30, 1440, 'x'].map(function (o) {
+      dd.innerHTML = opts.concat('x').map(function (o) {
         var on = o === 'x' ? custom : o === v;
-        return '<button type="button" data-v="' + o + '" class="' + (on ? 'on' : '') + '"><span>' + (o === 'x' ? T('Tuỳ chọn…', 'Custom…', 'カスタム…') : alarmText(o, true)) + '</span>' + (on ? '<span>✓</span>' : '') + '</button>';
+        return '<button type="button" data-v="' + o + '" class="' + (on ? 'on' : '') + '"><span>' + (o === 'x' ? T('Tuỳ chọn…', 'Custom…', 'カスタム…') : text(o, true)) + '</span>' + (on ? '<span>✓</span>' : '') + '</button>';
       }).join('');
       dd.onclick = function (ev) {
         var b = ev.target.closest('[data-v]'); if (!b) return; ev.stopPropagation(); dd.remove();
-        if (b.dataset.v === 'x') alarmWheel(v, set); else set(+b.dataset.v);
+        if (b.dataset.v === 'x') alarmWheel(v, set, day); else set(+b.dataset.v);
       };
       el.appendChild(dd);
     };

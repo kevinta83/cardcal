@@ -38,7 +38,7 @@
     '2027-08-11':'山の日','2027-09-20':'敬老の日','2027-09-23':'秋分の日','2027-10-11':'スポーツの日','2027-11-03':'文化の日','2027-11-23':'勤労感謝の日'
   };
   // Ngày riêng của công ty (thành lập, kỷ niệm...): sửa trong ⚙ → Lịch làm việc công ty. CD_DEFAULT chỉ để chép vào máy cũ (moveBase). Lặp lại hằng năm.
-  var CD_KEY = 'saleshub.cal.companyDays', BD_KEY = 'saleshub.cal.birthdays', BDR_KEY = 'saleshub.cal.bdRemind';
+  var CD_KEY = 'saleshub.cal.companyDays', BD_KEY = 'saleshub.cal.birthdays', BDR_KEY = 'saleshub.cal.bdRemind', BDG_KEY = 'saleshub.cal.bdGroups';
   var CD_DEFAULT = [
     { id: 'c1', m: 3, d: 12, vi: 'Thành lập SESV', en: 'SESV founded', ja: 'SESV設立', c: '#D9CCF0', k: '#5B3E96' },
     { id: 'c2', m: 5, d: 28, vi: 'Chuyển đổi thành công ty 100% vốn Sharp JP', en: 'Became wholly owned by Sharp JP', ja: 'Sharp JP 100%出資会社へ移行', c: '#A9CCEB', k: '#1F4E79' },
@@ -54,7 +54,15 @@
   function jl(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function companyDays() { var a = jl(CD_KEY, null); return Array.isArray(a) ? a : []; }
   function birthdays() { var a = jl(BD_KEY, []); return Array.isArray(a) ? a : []; }
-  function bdRemind() { var v = jl(BDR_KEY, 1); return typeof v === 'number' ? v : 1; }
+  // Nhóm sinh nhật (Kevin 24/12). Người chưa có nhóm là danh sách cũ "Sinh nhật thành viên" nên tính là đồng nghiệp.
+  var BD_G = [{ id: 'fam', vi: 'Người thân', en: 'Family', ja: '家族' }, { id: 'fri', vi: 'Bạn bè', en: 'Friends', ja: '友人' }, { id: 'col', vi: 'Đồng nghiệp', en: 'Colleagues', ja: '同僚' }];
+  function bdG(b) { return b.g === 'fam' || b.g === 'fri' ? b.g : 'col'; }
+  // Báo trước của từng nhóm = số phút (0 = đúng ngày, -1 = không báo); gg = có gửi lên Google Calendar
+  function bdSet() {
+    var o = jl(BDG_KEY, null) || {}, v = jl(BDR_KEY, 1), d = typeof v !== 'number' ? 1440 : v < 0 ? -1 : v * 1440, r = { gg: !!o.gg };
+    BD_G.forEach(function (g) { r[g.id] = typeof o[g.id] === 'number' ? o[g.id] : d; });
+    return r;
+  }
   // Bản sao thứ hai của sinh nhật và ngày riêng công ty trong IndexedDB: bản chính (localStorage) mất hoặc hỏng thì lấy lại từ đây
   function calDb(mode, fn) {
     return new Promise(function (res) {
@@ -90,7 +98,7 @@
     localStorage.setItem(BASE_KEY, '1');
   }
   function healLists() {
-    [CD_KEY, BD_KEY, BDR_KEY, HOL_KEY].forEach(function (k) {
+    [CD_KEY, BD_KEY, BDR_KEY, BDG_KEY, HOL_KEY].forEach(function (k) {
       var v = jl(k, null);
       if (v !== null) { calDb('readwrite', function (st) { st.put(v, k); }); return; }
       calDb('readonly', function (st) { return st.get(k); }).then(function (b) {
@@ -624,13 +632,14 @@
   // nhắc sinh nhật sắp tới (web không đẩy thông báo được, nên hiện thành dòng nhắc đầu lịch)
   function drawBdBanner() {
     var el = document.getElementById('bdTop'); if (!el) return;
-    var rem = bdRemind(), out = [];
-    if (rem >= 0 && state.layers.bd) {
+    var set = bdSet(), out = [];
+    if (state.layers.bd) {
       var t0 = new Date(); t0 = new Date(t0.getFullYear(), t0.getMonth(), t0.getDate());
       birthdays().forEach(function (b) {
         var d = new Date(t0.getFullYear(), b.m - 1, b.d); if (d < t0) d.setFullYear(d.getFullYear() + 1);
         var diff = Math.round((d - t0) / 864e5);
-        if (diff <= rem) out.push({ n: b.name || '', diff: diff, d: b.d, m: b.m });
+        var al = set[bdG(b)];
+        if (al >= 0 && diff <= Math.ceil(al / 1440)) out.push({ n: b.name || '', diff: diff, d: b.d, m: b.m });
       });
     }
     out.sort(function (a, b) { return a.diff - b.diff; });
@@ -788,17 +797,62 @@
   function closeEd() { ['edOv', 'ed'].forEach(function (id) { var x = document.getElementById(id); if (x) x.remove(); }); }
   var TRASH = '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
   var DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  function openList(kind) {
-    var lg = LG(), isBd = kind === 'bd', rows, rem = bdRemind();
-    rows = (isBd ? birthdays() : companyDays()).map(function (r) {
-      return { id: r.id || uid(), m: r.m, d: r.d, old: isBd ? (r.name || '') : '', text: isBd ? (r.name || '') : cdName(r, lg) || '', c: r.c, k: r.k, vi: r.vi, en: r.en, ja: r.ja || (lg === 'ja' ? cdName(r, 'ja') : '') };
+  /* Sinh nhật → Google Calendar: mỗi người một sự kiện lặp hằng năm lúc 9:00, để iPhone hiện thông báo theo mức báo trước của nhóm.
+   * ask = true (bấm LƯU): được mở cửa sổ đăng nhập. Còn lại chỉ chạy khi phiên Google còn hạn. */
+  var bdBusy = false;
+  function bdSig(b, al) { return [b.name, b.m, b.d, al].join('|'); }
+  function bdNext(b) {
+    var t = new Date(), t0 = new Date(t.getFullYear(), t.getMonth(), t.getDate()), y = t.getFullYear(), dd = function (y) { return Math.min(b.d, new Date(y, b.m, 0).getDate()); };
+    if (new Date(y, b.m - 1, dd(y)) < t0) y++;
+    return iso(y, b.m - 1, dd(y));
+  }
+  function patchBd(id, p) { keep(BD_KEY, birthdays().map(function (b) { return b.id === id ? Object.assign(b, p) : b; })); }
+  function syncBd(ask) {
+    var set = bdSet(), SH = window.SalesHub, off = [], todo = [];
+    birthdays().forEach(function (b) {
+      var al = set[bdG(b)], want = set.gg && al >= 0;
+      if (!want) { if (b.gcalId) off.push(b); } else if (!b.gcalId || b.gs !== bdSig(b, al)) todo.push({ b: b, al: al });
     });
+    if (off.length) { off.forEach(function (b) { patchBd(b.id, { gcalId: '', gs: '' }); }); SH.gcal.drop(off.map(function (b) { return b.gcalId; })); }
+    if (!todo.length || bdBusy || !(ask || gcToken())) return;
+    bdBusy = true; var n = 0;
+    todo.reduce(function (p, x) {
+      return p.then(function () {
+        var b = x.b;
+        return SH.gcal.upsertEvent({ gcalId: b.gcalId || '', title: '🎂 ' + T('Sinh nhật ' + b.name, b.name + '’s birthday', b.name + 'の誕生日'), date: bdNext(b), start: '09:00', end: '09:15', alarm: x.al,
+          rrule: b.m === 2 && b.d === 29 ? 'RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1' : 'RRULE:FREQ=YEARLY' }).then(function (id) {
+          n++;
+          // Bị xóa trong lúc đang gửi: gỡ luôn bản vừa tạo
+          if (!birthdays().some(function (y) { return y.id === b.id; })) SH.gcal.drop([id]); else patchBd(b.id, { gcalId: id, gs: bdSig(b, x.al) });
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      bdBusy = false; if (ask) SH.toast(T('Đã lưu ' + n + ' sinh nhật vào Google Calendar', n + ' birthdays saved to Google Calendar', n + '件をGoogleカレンダーに保存しました'));
+      syncBd(false);
+    }, function (e) { bdBusy = false; if (ask) SH.toast(T('Chưa thêm được vào Google Calendar: ', 'Couldn’t add to Google Calendar: ', 'Googleカレンダーに追加できませんでした：') + e.message); });
+  }
+  var BDGI = { fam: '🏠', fri: '🤝', col: '💼' };
+  function openList(kind) {
+    var lg = LG(), isBd = kind === 'bd', rows, set = bdSet(), tab = 'fam';
+    rows = (isBd ? birthdays() : companyDays()).map(function (r) {
+      return { id: r.id || uid(), g: isBd ? bdG(r) : '', m: r.m, d: r.d, old: isBd ? (r.name || '') : '', text: isBd ? (r.name || '') : cdName(r, lg) || '', c: r.c, k: r.k, vi: r.vi, en: r.en, ja: r.ja || (lg === 'ja' ? cdName(r, 'ja') : '') };
+    });
+    if (isBd) { var full = BD_G.filter(function (g) { return rows.some(function (r) { return r.g === g.id; }); })[0]; if (full) tab = full.id; }
     closeEd(); var ed = mkEd();
+    if (isBd) document.getElementById('edOv').onclick = function () { closeEd(); render(); syncBd(false); };
     // Mọi thay đổi được lưu ngay, đóng cửa sổ mà chưa bấm LƯU cũng không mất
     function persist(final) {
       if (isBd) {
-        var out = rows.map(function (r) { return { id: r.id, m: r.m, d: r.d, name: String(r.text).trim() || (final ? '' : r.old || '') }; }).filter(function (r) { return r.name; });
-        var ok = keep(BD_KEY, out); keep(BDR_KEY, rem); return ok;
+        var was = {}; birthdays().forEach(function (b) { was[b.id] = b; });
+        var out = rows.map(function (r) {
+          var o = { id: r.id, g: r.g, m: r.m, d: r.d, name: String(r.text).trim() || (final ? '' : r.old || '') }, w = was[r.id];
+          if (w && w.gcalId) { o.gcalId = w.gcalId; o.gs = w.gs; }
+          return o;
+        }).filter(function (r) { delete was[r.name ? r.id : '']; return r.name; });
+        var gone = Object.keys(was).map(function (k) { return was[k].gcalId; }).filter(Boolean);
+        var ok = keep(BD_KEY, out); keep(BDG_KEY, set);
+        if (ok && gone.length) window.SalesHub.gcal.drop(gone);
+        return ok;
       }
       return keep(CD_KEY, rows.filter(function (r) { return String(r.text).trim(); }).map(function (r) {
         var o = { id: r.id, m: r.m, d: r.d, c: r.c || '#D9CCF0', k: r.k || '#5B3E96', vi: r.vi || r.text.trim(), en: r.en || r.text.trim() };
@@ -811,44 +865,46 @@
     function draw() {
       sortRows();
       ed.innerHTML = '<div class="grab"></div><h2>' + (isBd ? T('Sinh nhật bạn bè, người thân', 'Friends & family birthdays', '友人・家族の誕生日') : T('Chỉnh sửa ngày đặc biệt', 'Edit special days', '記念日を編集')) + '</h2>' +
-        '<div class="cols"><span>' + T('Ngày', 'Date', '日付') + '</span><span>' + (isBd ? T('Tên', 'Name', '名前') : T('Sự kiện', 'Event', '行事')) + '</span><span></span></div>' +
+        (isBd ? '<div class="bdseg">' + BD_G.map(function (g) { var n = rows.filter(function (r) { return r.g === g.id; }).length; return '<button data-g="' + g.id + '" class="' + (g.id === tab ? 'on' : '') + '">' + T(g.vi, g.en, g.ja) + (n ? ' <small>' + n + '</small>' : '') + '</button>'; }).join('') + '</div><div class="bdal"></div>' : '') +
+        '<div class="cols' + (isBd ? ' g' : '') + '"><span>' + T('Ngày', 'Date', '日付') + '</span><span>' + (isBd ? T('Tên', 'Name', '名前') : T('Sự kiện', 'Event', '行事')) + '</span>' + (isBd ? '<span>' + T('Nhóm', 'Group', '区分') + '</span>' : '') + '<span></span></div>' +
         '<div class="edrows">' + rows.map(function (r, i) {
-          return '<div class="ln" data-i="' + i + '"><button class="dt" data-a="date">' + p2(r.d) + '/' + p2(r.m) + '</button><input class="nm" value="' + esc(r.text) + '" placeholder="' + (isBd ? T('Tên', 'Name', '名前') : '') + '"><button class="tr" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + TRASH + '</button></div>';
+          if (isBd && r.g !== tab) return '';
+          return '<div class="ln' + (isBd ? ' g' : '') + '" data-i="' + i + '"><button class="dt" data-a="date">' + p2(r.d) + '/' + p2(r.m) + '</button><input class="nm" value="' + esc(r.text) + '" placeholder="' + (isBd ? T('Tên', 'Name', '名前') : '') + '">' + (isBd ? '<label class="bdg"><i>' + BDGI[r.g] + '</i><select aria-label="' + T('Nhóm', 'Group', 'グループ') + '">' + BD_G.map(function (g) { return '<option value="' + g.id + '"' + (g.id === r.g ? ' selected' : '') + '>' + T(g.vi, g.en, g.ja) + '</option>'; }).join('') + '</select></label>' : '') + '<button class="tr" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + TRASH + '</button></div>';
         }).join('') + '</div>' +
-        '<button class="addrow" id="edAdd">' + (isBd ? T('+ Thêm người', '+ Add person', '＋ 人を追加') : T('+ Thêm ngày riêng', '+ Add day', '＋ 行事を追加')) + '</button>' +
-        (isBd ? '<button class="addrow" id="edPaste">' + T('Dán danh sách', 'Paste a list', 'リストを貼り付け') + '</button>' : '') +
-        (isBd ? '<div class="fld" id="edRem">' + T('Nhắc trước', 'Remind me', '事前通知') + '<span class="v">' + remLabel(rem) + ' <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>' : '') +
+        '<div class="edadd' + (isBd ? ' two' : '') + '"><button class="addrow" id="edAdd">' + (isBd ? T('+ Thêm người', '+ Add person', '＋ 人を追加') : T('+ Thêm ngày riêng', '+ Add day', '＋ 行事を追加')) + '</button>' +
+        (isBd ? '<button class="addrow" id="edPaste">' + T('Dán danh sách', 'Paste a list', 'リストを貼り付け') + '</button>' : '') + '</div>' +
+        (isBd ? '<button class="gear-row" id="edGg" role="switch" aria-checked="' + set.gg + '"><span>📅</span><div>' + T('Báo qua Google Calendar', 'Remind via Google Calendar', 'Googleカレンダーで通知') + '</div><i class="gsw' + (set.gg ? ' on' : '') + '"></i></button>' : '') +
         (isBd ? '' : '<p class="edn">' + T('Ngày nghỉ quốc gia giữ cố định, không sửa ở đây.', 'National holidays are fixed and cannot be edited here.', '国民の祝日は固定です。ここでは編集できません。') + '</p>') +
         '<button class="save" id="edSave">' + T('LƯU', 'SAVE', '保存') + '</button>';
       ed.querySelectorAll('.ln').forEach(function (ln) {
         var i = +ln.dataset.i;
         ln.querySelector('.nm').addEventListener('input', function (e) { rows[i].text = e.target.value; if (isBd) persist(); });
+        var sel = ln.querySelector('.bdg select'); if (sel) sel.onchange = function () { rows[i].g = sel.value; persist(); draw(); };
         ln.querySelector('.dt').onclick = function () { pickDate(ed, rows[i].m, rows[i].d, function (m, d) { rows[i].m = m; rows[i].d = d; if (isBd) persist(); draw(); }); };
         ln.querySelector('.tr').onclick = function () {
           if (isBd && rows[i].text.trim() && !confirm(T('Xóa sinh nhật của ' + rows[i].text.trim() + '?', 'Delete ' + rows[i].text.trim() + '’s birthday?', rows[i].text.trim() + 'の誕生日を削除しますか？'))) return;
           rows.splice(i, 1); if (isBd) persist(); draw();
         };
       });
-      ed.querySelector('#edAdd').onclick = function () { var t = new Date(); rows.push({ id: uid(), m: t.getMonth() + 1, d: t.getDate(), text: '', c: '#D9CCF0', k: '#5B3E96' }); draw(); var ins = ed.querySelectorAll('.nm'); ins[ins.length - 1].focus(); };
+      ed.querySelector('#edAdd').onclick = function () { var t = new Date(); rows.push({ id: uid(), g: isBd ? tab : '', m: t.getMonth() + 1, d: t.getDate(), text: '', c: '#D9CCF0', k: '#5B3E96' }); draw(); var ins = Array.prototype.filter.call(ed.querySelectorAll('.nm'), function (x) { return !x.value; }); ins[ins.length - 1].focus(); };
       if (isBd) ed.querySelector('#edPaste').onclick = function () {
         pasteList(ed, function (list) {
-          list.forEach(function (n) { if (!rows.some(function (r) { return r.m === n.m && r.d === n.d && r.text === n.name; })) rows.push({ id: uid(), m: n.m, d: n.d, text: n.name, old: n.name }); });
+          list.forEach(function (n) { if (!rows.some(function (r) { return r.m === n.m && r.d === n.d && r.text === n.name; })) rows.push({ id: uid(), g: tab, m: n.m, d: n.d, text: n.name, old: n.name }); });
           var ok = persist();
           if (!state.layers.bd) { var ly = Object.assign({}, state.layers); ly.bd = true; writeLayers(ly); }
           render(); draw();
           if (ok) window.SalesHub.toast(T('Đã lưu ' + birthdays().length + ' sinh nhật', birthdays().length + ' birthdays saved', birthdays().length + '件の誕生日を保存しました'));
         });
       };
-      if (isBd) ed.querySelector('#edRem').onclick = function (e) {
-        var f = ed.querySelector('#edRem'), old = f.querySelector('.dd'); if (old) { old.remove(); return; }
-        var dd = document.createElement('div'); dd.className = 'dd';
-        dd.innerHTML = [-1, 0, 1, 3, 7].map(function (v) { return '<div data-v="' + v + '" class="' + (v === rem ? 'on' : '') + '">' + remLabel(v) + (v === rem ? '<span>✓</span>' : '') + '</div>'; }).join('');
-        dd.onclick = function (ev) { var o = ev.target.closest('[data-v]'); if (!o) return; ev.stopPropagation(); rem = +o.dataset.v; persist(); draw(); };
-        f.appendChild(dd);
-      };
+      if (isBd) {
+        ed.querySelectorAll('.bdseg button').forEach(function (b) { b.onclick = function () { tab = b.dataset.g; draw(); }; });
+        ed.querySelector('#edGg').onclick = function () { set.gg = !set.gg; persist(); draw(); };
+        // Cùng ô "Báo trước" với sự kiện: chọn một mức thì bật luôn Google Calendar
+        window.SalesHub.meet.alarmRow(ed.querySelector('.bdal'), set[tab], function (v) { set[tab] = v; if (v >= 0) set.gg = true; persist(); draw(); }, true);
+      }
       ed.querySelector('#edSave').onclick = function () {
         sortRows();
-        if (persist(true)) { closeEd(); render(); }
+        if (persist(true)) { closeEd(); render(); if (isBd) syncBd(true); }
       };
     }
     draw();
@@ -874,7 +930,6 @@
     w.querySelector('#wX').onclick = function () { w.remove(); };
     w.querySelector('#wOk').onclick = function () { var l = parseBirthdays(tx.value); w.remove(); if (l.length) cb(l); };
   }
-  function remLabel(v) { return v < 0 ? T('Không nhắc', 'No reminder', '通知なし') : v === 0 ? T('Cùng ngày', 'Same day', '当日') : T(v + ' ngày', v + (v === 1 ? ' day' : ' days'), v + '日前'); }
   // cửa sổ kéo chọn tháng và ngày (số nằm giữa khung tô màu)
   function pickDate(host, m0, d0, cb) {
     var w = document.createElement('div'); w.className = 'wheelbox';

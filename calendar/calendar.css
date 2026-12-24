@@ -112,12 +112,6 @@
 #calRoot .ed .tr{border:0;background:none;padding:0;cursor:pointer;display:grid;place-items:center}
 #calRoot .ed .tr svg{width:20px;height:20px;stroke:#B8A9A9;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #calRoot .ed .addrow{margin-top:8px;width:100%;border:0;background:#fff;color:var(--brand);font-weight:700;padding:10px;border-radius:10px;box-shadow:inset 0 0 0 1.5px #E6B5B2;cursor:pointer;font-size:14px}
-#calRoot .ed .fld{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:11px 12px;border-radius:12px;background:#F4F2F2;font-weight:600;position:relative;cursor:pointer}
-#calRoot .ed .fld .v{display:flex;align-items:center;gap:6px;color:var(--brand);font-weight:700}
-#calRoot .ed .fld .v svg{width:16px;height:16px;stroke:var(--brand);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-#calRoot .ed .dd{position:absolute;right:0;bottom:48px;width:190px;background:#fff;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.28);padding:6px;z-index:5}
-#calRoot .ed .dd div{padding:10px 12px;border-radius:9px;display:flex;justify-content:space-between;font-weight:600}
-#calRoot .ed .dd .on{background:#FDE9E7;color:var(--brand);font-weight:800}
 #calRoot .ed .edn{font-size:11.5px;color:var(--ink3);margin:10px 2px 0}
 #calRoot .gear-row{display:grid;grid-template-columns:30px 1fr 18px;gap:8px;align-items:center;width:100%;border:0;background:none;text-align:left;padding:14px 4px;border-top:1px solid var(--line2);font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
 #calRoot .gear-row em{font-style:normal;color:var(--ink3);font-size:20px}
@@ -292,3 +286,18 @@ body.cal-yr{overflow:hidden}
 #calRoot .d .bdi svg{animation:bdPop 1.2s ease-in-out infinite}
 @keyframes bdGlow{0%,100%{opacity:0;transform:scale(.6)}50%{opacity:1;transform:scale(1)}}
 @keyframes bdPop{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.12)}}
+/* Nhóm sinh nhật: 3 thẻ, báo trước riêng từng nhóm */
+#calRoot .bdseg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#F4F2F2;border-radius:13px;padding:4px;margin:4px 0 10px;flex:none}
+#calRoot .bdseg button{border:0;background:none;border-radius:10px;height:38px;padding:0 4px;font:600 14px Inter,system-ui,sans-serif;color:#5F5454;white-space:nowrap;cursor:pointer}
+#calRoot .bdseg button.on{background:#fff;color:var(--brand);font-weight:700;box-shadow:0 1px 4px rgba(60,20,20,.16)}
+#calRoot .bdseg small{font-size:12px;font-weight:700;opacity:.65}
+#calRoot .bdal{flex:none;position:relative;z-index:3}
+#calRoot .ed .cols.g,#calRoot .ed .ln.g{grid-template-columns:72px 1fr 44px 28px}
+#calRoot .ed .cols.g span:nth-child(3){text-align:center}
+#calRoot .bdg{position:relative;height:40px;border-radius:10px;background:#F4F2F2;display:grid;place-items:center}
+#calRoot .bdg i{font-style:normal;font-size:18px}
+#calRoot .bdg select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
+#calRoot .bdal .mt-dd{bottom:auto;top:calc(100% + 4px)}
+#calRoot .edadd{flex:none}
+#calRoot .edadd.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#calRoot #edGg{grid-template-columns:30px 1fr 42px;border-top:0;padding:12px 4px 2px;flex:none}
