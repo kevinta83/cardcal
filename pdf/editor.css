@@ -209,3 +209,4 @@ body.pe-open .sh-ov{z-index:50}
   .up .pe-hg{padding-right:46px}.dn .pe-hh{padding-left:50px}.dn .pe-hg{padding-left:48px}
 }
 .pe-tp canvas{pointer-events:none} /* canvas được thay khi đổi lưới: ngón tay phải bám vào ô, không bám vào canvas */
+.pe-photo.alpha,.pe-photo.alpha canvas{background:#fff} /* chữ ký đen trên ảnh trong suốt vẫn nhìn thấy */

@@ -371,7 +371,7 @@
     fi.addEventListener('change', function () {
       var f = fi.files && fi.files[0]; fi.value = ''; if (!f) return;
       if (/^image\//.test(f.type)) {
-        loadImg(f).then(function (im) { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); return imagesToPdf([c]); }).then(function (b) { loadSrc(b); });
+        loadImg(f).then(function (im) { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); return imagesToPdf([c]); }).then(function (b) { loadSrc(b); });
       } else f.arrayBuffer().then(function (b) { loadSrc(b, f.name.replace(/\.pdf$/i, '')); });
     });
     sh.querySelector('.pe-src').addEventListener('click', function (e) { var b = e.target.closest('[data-s]'); if (!b) return; st.src = b.dataset.s; seg(); srcBody(); if (st.src === 'device') fi.click(); });
@@ -765,6 +765,7 @@
         '<button data-k="#D5232B"><span class="pe-sw" style="background:#D5232B"></span>' + T('Đỏ', 'Red', '赤') + '</button></div>';
       var ph = mb.querySelector('.pe-photo'), cv = ph.querySelector('canvas'), im = st.img;
       var dw = Math.min(ph.clientWidth, 250 * im.width / im.height), sc = dw / im.width, dh = im.height * sc;
+      ph.classList.toggle('alpha', !!st.alpha);
       ph.style.width = dw + 'px'; ph.style.marginLeft = 'auto'; ph.style.marginRight = 'auto';
       cv.width = Math.round(dw * 2); cv.height = Math.round(dh * 2); cv.style.height = dh + 'px';
       cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height);
@@ -812,6 +813,11 @@
       var paper = pN ? pS / pN : 255, ink = iN ? iS / iN : 0, hi = paper - (paper - thr) * 0.35, lo = ink + (thr - ink) * 0.3;
       var tc = st.tint !== 'keep' ? hex(st.tint) : null, minX = w, minY = h, maxX = -1, maxY = -1;
       for (i = 0; i < n; i++) {
+        if (st.alpha) { // PNG đã xoá nền
+          if (tc) { a[i * 4] = tc[0]; a[i * 4 + 1] = tc[1]; a[i * 4 + 2] = tc[2]; }
+          if (a[i * 4 + 3] > 20) { var qx = i % w, qy = (i / w) | 0; if (qx < minX) minX = qx; if (qx > maxX) maxX = qx; if (qy < minY) minY = qy; if (qy > maxY) maxY = qy; }
+          continue;
+        }
         var al = clamp((hi - L[i]) / Math.max(1, hi - lo), 0, 1);
         if (al < 0.08) al = 0;
         if (tc) { a[i * 4] = tc[0]; a[i * 4 + 1] = tc[1]; a[i * 4 + 2] = tc[2]; }
@@ -835,6 +841,12 @@
       out.getContext('2d').drawImage(cv, minX, minY, out.width, out.height, 0, 0, out.width, out.height);
       return out;
     }
+    // ảnh có nền trong suốt thật sự (hơn 2% điểm ảnh trong suốt)
+    function seeThrough(c) {
+      var d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, t = 0;
+      for (var i = 3; i < d.length; i += 4) if (d[i] < 128) t++;
+      return t > d.length / 4 * 0.02;
+    }
     function fileIn(inp) {
       inp.addEventListener('change', function () {
         var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
@@ -843,7 +855,11 @@
           // thu nhỏ ảnh quá lớn để xử lý nhanh trên iPhone
           var k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
           c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-          URL.revokeObjectURL(u); st.img = c; st.crop = null; mode();
+          URL.revokeObjectURL(u); st.alpha = seeThrough(c); st.crop = null;
+          if (st.alpha) { // thêm lề trong suốt để khung cắt lấy trọn chữ ký và hai nút góc không bị khuất
+            var m = document.createElement('canvas'); m.width = Math.round(c.width * 1.16); m.height = Math.round(c.height * 1.16); m.getContext('2d').drawImage(c, Math.round(c.width * 0.08), Math.round(c.height * 0.08)); c = m; st.crop = { x: 0.04, y: 0.05, w: 0.92, h: 0.9 };
+          }
+          st.img = c; mode();
         }).catch(function () { toast(T('Không mở được ảnh', 'Could not open the image', '画像を開けません')); });
       });
     }
