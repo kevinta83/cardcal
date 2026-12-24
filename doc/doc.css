@@ -167,13 +167,7 @@
 .dc-seg{display:flex;background:#F4F1F2;border-radius:15px;padding:4px}
 .dc-seg button{flex:1;height:42px;border:0;background:none;border-radius:12px;font:600 15.5px Inter,system-ui,sans-serif;color:#7A7074;padding:0 4px;white-space:nowrap}
 .dc-seg button.on{background:#fff;color:#DA251D;box-shadow:0 2px 7px rgba(80,20,20,.18)}
-.dc-paper{display:flex;justify-content:space-around;align-items:flex-end}
-.dc-paper button{border:0;background:none;padding:0;width:100px;font:650 15px Inter,system-ui,sans-serif;color:#7A7074;display:flex;flex-direction:column;align-items:center;gap:7px}
-.dc-paper i{border:2px solid #C9BEC2;border-radius:5px;background:#fff;box-sizing:border-box}
-.dc-paper .on{color:#DA251D}.dc-paper .on i{border:3px solid #DA251D;background:#FFE9E7}.dc-paper button:disabled{opacity:.35}
 .dc-go{width:100%}
-.dc-fan{flex:1;position:relative;display:grid;place-items:center;min-height:0;margin:4px 0 16px}
-.dc-fan canvas{position:absolute;max-width:46%;max-height:88%;border-radius:3px;box-shadow:0 10px 26px rgba(70,10,10,.3)}
 
 /* trên giấy trắng */
 .dc-comp{flex:1;display:flex;flex-direction:column;min-height:0}
@@ -239,8 +233,7 @@
   body .dc-v>.sc-hd{grid-column:1/-1}
   body .dc-ed .sc-ft,body .dc-tl .sc-ft,body .dc-mk .sc-ft,body .dc-cp .sc-ft{position:relative;border-radius:26px 0 0 0;overflow-y:auto}
   body .dc-tl>.sc-ft,body .dc-mk>.sc-ft{width:calc(300px + var(--ir))!important}
-  body .dc-mk>.sc-ft{justify-content:flex-start;padding-top:12px!important;padding-bottom:8px!important}body .dc-mk .dc-fld .sh-in{height:42px}body .dc-mk .dc-seg button{height:36px}body .dc-ed .dc-seg{flex-direction:column}body .dc-ed .dc-seg button{flex:none;height:36px}body .dc-mk .dc-paper i{margin-top:-12px}body .dc-mk .btnp{height:46px}
-  body .dv-panel{gap:9px}
+  body .dc-mk>.sc-ft{justify-content:flex-start;padding-top:12px!important;padding-bottom:8px!important}body .dc-mk .dc-fld .sh-in{height:42px}body .dc-mk .dc-seg button{height:36px}body .dc-ed .dc-seg{flex-direction:column}body .dc-ed .dc-seg button{flex:none;height:36px}body .dc-mk   body .dv-panel{gap:9px}
   body .dc-vw>.sc-ft{height:auto;width:calc(226px + var(--ir))!important;padding:0!important}
   body .dv-dock,body .dv-dock.open{left:6px;right:calc(12px + var(--ir));top:6px;bottom:calc(10px + var(--ib));display:flex;align-items:center}
   body .dv-dock .dv-tools,body .dv-dock.open .dv-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 0;padding:6px 4px;width:100%;max-height:100%;overflow-y:auto;touch-action:pan-y!important}
@@ -252,8 +245,6 @@
   body .dc-looks{display:grid;grid-template-columns:repeat(4,1fr);width:auto;padding:0}
   body .dc-lt{height:48px}body .dc-lk{font-size:11px}
   body .dv-sg{flex-wrap:wrap;overflow:visible}body .dv-sg button{width:calc(50% - 5px);height:60px}
-  body .dc-paper i{transform:scale(.7);transform-origin:bottom}
-  body .dc-paper button{gap:2px}
   body .dc-ov.dark .sc-ft{margin:0;border-radius:26px 0 0 26px}
   body .dc-ov.dark .sc-hd{right:auto}
   body .dc-ov.dark .sc-bd{grid-row:1/3!important}
@@ -302,6 +293,24 @@ body.pe-open .dc-ov{z-index:45}
 /* hoa văn dời sang phải để không chạy qua dòng chữ */
 .dc-st .sc-hd,.dc-st.dc-v::before{background-position:right -250px top -170px,0 0,0 0}
 .dc-st.dc-v .sc-hd{background:none}
+/* bước 3: ô phóng to theo độ nét, khổ giấy, cách xếp trang */
+.dc-pv{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;margin:4px 14px 14px;padding:8px;border-radius:22px;background:#fff;box-shadow:0 10px 26px rgba(70,10,10,.22)}
+.dc-zm{flex:1;min-height:0;position:relative;overflow:hidden;border-radius:15px;background:#fff;box-shadow:inset 0 0 0 1px #E6DEE0;touch-action:none;cursor:grab;display:grid;place-items:center}
+.dc-zm>img{position:absolute;left:0;top:0;max-width:none;visibility:hidden;pointer-events:none}
+.dc-mm{display:none;position:absolute;right:8px;bottom:8px;width:46px;background:#fff;border-radius:4px;box-shadow:0 0 0 1px #CFC5C8,0 4px 12px rgba(40,20,30,.28);overflow:hidden;pointer-events:none}
+.dc-mm.on{display:block}.dc-mm canvas{display:block;width:100%;height:auto}
+.dc-mm i{position:absolute;box-sizing:border-box;border:2px solid #DA251D;border-radius:2px;background:rgba(218,37,29,.12)}
+.dc-pv .dc-seg{flex:none}.dc-pv .dc-seg button{height:50px;line-height:1.2}
+.dc-pv small{display:block;min-height:16px;font-weight:500;font-size:13px;color:#7A7074}
+.dc-pl{display:flex;gap:10px}
+.dc-pl button{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:9px 10px;border:0;border-radius:16px;background:#F4F1F2;box-shadow:inset 0 0 0 1.5px #E4DBDE;font:600 15px/1.25 Inter,system-ui,sans-serif;color:#4A4247;text-align:left}
+.dc-pl svg{flex:none;width:44px;height:56px;fill:none;stroke:#8A7F83;stroke-width:1.6;stroke-linecap:round}
+.dc-pl .a{fill:#fff;stroke:#B9ADB1}.dc-pl .p{fill:#DDE3F2;stroke:none}
+.dc-pl .on{background:#FFF1EF;box-shadow:inset 0 0 0 2.5px #DA251D;color:#B5131A}.dc-pl .on .a{stroke:#DA251D}
+.dc-seg button:disabled{opacity:.35}
+@media (orientation:portrait) and (max-height:740px){
+  .dc-mk .dv-panel{gap:8px}.dc-mk .dc-pl svg{width:34px;height:43px}.dc-mk .dc-pl button{padding:6px 9px}.dc-mk .dc-fld .sh-in{height:44px}.dc-mk .dc-seg button{height:38px}.dc-pv .dc-seg button{height:44px}.dc-mk .dc-pv{margin-bottom:8px}
+}
 @media (orientation:landscape) and (max-height:520px){
   body .dc-st .sc-hd{grid-template-columns:auto 1fr 44px}
   body .dc-st .sc-hd>b{display:none}
@@ -314,4 +323,7 @@ body.pe-open .dc-ov{z-index:45}
   body .dc-stp p{margin:0;flex:1;min-width:0;font-size:14px;line-height:1.25;text-align:left}
   body .dc-st.dc-mk>.sc-ft{padding-top:8px!important}body .dc-st.dc-mk .dv-panel{gap:6px}body .dc-st.dc-mk .dc-gft{padding:5px;border-radius:20px}body .dc-st.dc-mk .dc-gft>*{height:42px}
   body .dc-mk .dc-row2{flex-direction:row}body .dc-mk .dc-row2 .dc-sq{width:52px}body .dc-mk .dc-row2 .btnp{flex:1;width:auto}
+  body .dc-pv{margin:2px 12px calc(10px + var(--ib)) calc(12px + var(--il))}
+  body .dc-mk .dc-pv .dc-seg button{height:42px}
+  body .dc-mk .dc-pl button{padding:5px 8px;font-size:14px;gap:8px}body .dc-mk .dc-pl svg{width:36px;height:46px}
 }
