@@ -412,12 +412,12 @@
     var nSel = function () { return pages.filter(function (p) { return p.sel; }).length; };
     var allOn = nSel() === pages.length;
     page(pages.length + ' ' + T('trang', pages.length > 1 ? 'pages' : 'page', 'ページ'), '<div class="dc-grid"></div>',
-      '<div class="dc-row2">' + (pages.length > 1 ? '<button class="dc-sq" data-a="ord" aria-label="' + T('Sắp thứ tự', 'Set order', '順番を変更') + '"><svg viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M4 4v4M3 8h2M3 14h2l-2 3h2"/></svg></button>' : '') + '<button class="btnp btn3d" data-a="pdf"></button></div>',
+      '<div class="dc-row2 dc-gft">' + (pages.length > 1 ? '<button class="dc-sq" data-a="ord" aria-label="' + T('Quay lại thứ tự trang', 'Back to page order', 'ページ順に戻る') + '"><svg viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></svg></button>' : '') + '<button class="dc-ze" data-a="ze">Zoom &amp; Edit</button><button class="btnp btn3d" data-a="pdf"></button></div>',
       ask, 'dc-gd2', allBtn(allOn));
     var gEl = root.querySelector('.dc-grid'), btn = root.querySelector('[data-a=pdf]');
     function foot() {
       var n = nSel(); btn.disabled = !n;
-      btn.textContent = cap ? T('Chèn ' + n + ' trang', 'Insert ' + n + ' pages', n + 'ページを挿入') : T('Tạo PDF (' + n + ' trang)', 'Create PDF (' + n + (n > 1 ? ' pages)' : ' page)'), 'PDF作成（' + n + 'ページ）');
+      btn.textContent = cap ? T('Chèn trang', 'Insert', '挿入') : T('Tạo PDF', 'Create PDF', 'PDF作成'); root.querySelector('[data-a=ze]').disabled = !n;
       root.querySelector('[data-a=all]').classList.toggle('on', n === pages.length);
     }
     function cell(p, i) {
@@ -442,43 +442,94 @@
     }
     draw(); progress();
     var ob = root.querySelector('[data-a=ord]'); if (ob) ob.onclick = function () { order(pages.length); };
+    root.querySelector('[data-a=ze]').onclick = function () { var p = pages.filter(function (p) { return p.sel; })[0]; if (p) SH.docscan.view(p); };
     root.querySelector('[data-a=all]').onclick = function () { var on = nSel() !== pages.length; pages.forEach(function (p) { p.sel = on; }); draw(); };
     btn.onclick = function () {
       var sel = pages.filter(function (p) { return p.sel; }); if (!sel.length) return;
       if (cap) { busy(true); return ready().then(function () { return canvases(sel); }).then(function (out) { var c = cap; cap = null; c.resolve(out); restore(c); }); }
       pdfSheet(sel);
     };
-    // chạm / giữ-kéo (vuốt vẫn cuộn được danh sách, chỉ chặn cuộn khi đang kéo trang)
-    gEl.addEventListener('touchmove', function (e) { if (press && press.drag) e.preventDefault(); }, { passive: false });
-    var press = null;
-    gEl.onpointerdown = function (e) {
-      var c = e.target.closest('.dc-pg'); if (!c || c.classList.contains('dc-add')) return;
-      press = { el: c, i: +c.dataset.i, x: e.clientX, y: e.clientY, cb: !!e.target.closest('[data-a=cb]'), drag: false, id: e.pointerId };
-      press.t = setTimeout(function () { if (press) { press.drag = true; c.classList.add('drag'); if (navigator.vibrate) navigator.vibrate(15); } }, 380);
-    };
-    gEl.onpointermove = function (e) {
-      if (!press) return;
-      if (!press.drag) { if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) { clearTimeout(press.t); press = null; } return; }
-      e.preventDefault();
-      press.el.style.pointerEvents = 'none'; // trang đang kéo không được che chính nó, nên tìm được trang đích bên dưới
-      press.el.style.transform = 'translate(' + (e.clientX - press.x) + 'px,' + (e.clientY - press.y) + 'px) scale(1.06)';
-      var over = document.elementFromPoint(e.clientX, e.clientY), oc = over && over.closest('.dc-pg:not(.dc-add)');
-      gEl.querySelectorAll('.dc-pg.tgt').forEach(function (x) { x.classList.remove('tgt'); });
-      if (oc && oc !== press.el) oc.classList.add('tgt');
-    };
-    gEl.onpointerup = gEl.onpointercancel = function (e) {
-      if (!press) return; clearTimeout(press.t); var pr = press; press = null;
+    /* Chạm = xem / tích chọn. Giữ rất ngắn rồi kéo = đổi thứ tự: trang nhấc lên theo ngón tay, các trang khác dồn lên hoặc dồn xuống để chừa chỗ.
+     * Máy cảm ứng dùng sự kiện touch (chặn được cuộn chắc chắn trên iPhone), máy tính dùng chuột. */
+    var HOLD = 140, press = null;
+    function down(c, x, y, onCb) {
+      if (press) return;
+      press = { el: c, x: x, y: y, lx: x, ly: y, cb: onCb, drag: false, moved: false };
+      press.t = setTimeout(lift, HOLD);
+    }
+    function lift() {
+      var pr = press; if (!pr || !root.contains(gEl)) return;
+      var r = pr.el.getBoundingClientRect(), ph = el('<div class="dc-pg dc-ph" data-i="' + pr.el.dataset.i + '"><div class="dc-a4"></div></div>');
+      pr.drag = true; pr.ph = ph; pr.r = r;
+      gEl.insertBefore(ph, pr.el); root.appendChild(pr.el); // trang đang kéo nổi lên trên, chỗ cũ thành ô trống
+      var st = pr.el.style; st.position = 'fixed'; st.left = r.left + 'px'; st.top = r.top + 'px'; st.width = r.width + 'px'; st.margin = '0'; st.pointerEvents = 'none';
+      pr.el.classList.add('drag'); move(pr.lx, pr.ly); pr.scroll = setInterval(autoScroll, 30);
+      if (navigator.vibrate) navigator.vibrate(15);
+    }
+    function move(x, y) {
+      var pr = press; if (!pr) return; pr.lx = x; pr.ly = y;
+      if (!pr.drag) { if (Math.hypot(x - pr.x, y - pr.y) > 10) { pr.moved = true; clearTimeout(pr.t); } return; }
+      pr.el.style.transform = 'translate(' + (x - pr.x) + 'px,' + (y - pr.y) + 'px) scale(1.07)';
+      shift(x, y);
+    }
+    // ô trống chạy tới chỗ ngón tay, các trang khác trượt theo
+    function shift(x, y) {
+      var pr = press, over = document.elementFromPoint(x, y), oc = over && over.closest('.dc-pg:not(.dc-add):not(.dc-ph)');
+      if (!oc || !gEl.contains(oc) || oc.moving) return;
+      var cells = [].slice.call(gEl.querySelectorAll('.dc-pg')), before = cells.map(function (c) { return c.getBoundingClientRect(); });
+      gEl.insertBefore(pr.ph, cells.indexOf(oc) > cells.indexOf(pr.ph) ? oc.nextSibling : oc);
+      cells.forEach(function (c, k) {
+        var n = c.getBoundingClientRect(), dx = before[k].left - n.left, dy = before[k].top - n.top;
+        if (c === pr.ph || (!dx && !dy)) return;
+        c.moving = true; c.style.transition = 'none'; c.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; c.offsetWidth;
+        c.style.transition = 'transform .18s ease'; c.style.transform = '';
+        setTimeout(function () { c.moving = false; c.style.transition = ''; }, 190);
+      });
+      renumber();
+    }
+    function renumber() { [].slice.call(gEl.querySelectorAll('.dc-pg:not(.dc-add)')).forEach(function (c, k) { var no = (c === press.ph ? press.el : c).querySelector('.dc-no'); if (no) no.textContent = k + 1; }); }
+    function autoScroll() {
+      var pr = press, bd = root.querySelector('.sc-bd'); if (!pr || !bd) return;
+      var r = bd.getBoundingClientRect(), d = pr.ly < r.top + 60 ? -9 : pr.ly > r.bottom - 60 ? 9 : 0;
+      if (d) { var t = bd.scrollTop; bd.scrollTop = t + d; if (bd.scrollTop !== t) shift(pr.lx, pr.ly); }
+    }
+    function up(cancel) {
+      var pr = press; if (!pr) return; press = null; clearTimeout(pr.t); clearInterval(pr.scroll);
       if (pr.drag) {
-        var over = document.elementFromPoint(e.clientX, e.clientY), oc = over && over.closest('.dc-pg:not(.dc-add)');
-        pr.el.style.pointerEvents = '';
-        if (oc && oc !== pr.el) { var to = +oc.dataset.i, it = pages.splice(pr.i, 1)[0]; pages.splice(to, 0, it); }
-        return draw();
+        var order = [].slice.call(gEl.querySelectorAll('.dc-pg:not(.dc-add)')).map(function (c) { return pages[+c.dataset.i]; });
+        pr.el.remove(); pages = order; return draw();
       }
-      if (e.type === 'pointercancel') return;
-      if (pr.cb) { pages[pr.i].sel = !pages[pr.i].sel; pr.el.classList.toggle('sel', pages[pr.i].sel); pr.el.querySelector('.dc-cb').textContent = pages[pr.i].sel ? '✓' : ''; foot(); return; }
-      SH.docscan.view(pages[pr.i]);
+      if (cancel || pr.moved) return;
+      var p = pages[+pr.el.dataset.i]; if (!p) return;
+      if (pr.cb) { p.sel = !p.sel; pr.el.classList.toggle('sel', p.sel); pr.el.querySelector('.dc-cb').textContent = p.sel ? '✓' : ''; return foot(); }
+      SH.docscan.view(p);
+    }
+    function pageCell(e) { var c = e.target.closest('.dc-pg'); return c && !c.classList.contains('dc-add') && !c.classList.contains('dc-ph') ? c : null; }
+    var touched = 0;
+    gEl.addEventListener('touchstart', function (e) {
+      touched = Date.now(); if (e.touches.length > 1) return up(true);
+      var c = pageCell(e); if (c) down(c, e.touches[0].clientX, e.touches[0].clientY, !!e.target.closest('[data-a=cb]'));
+    }, { passive: true });
+    gEl.addEventListener('touchmove', function (e) {
+      if (!press) return; if (press.drag && e.cancelable) e.preventDefault();
+      move(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: false });
+    // ô đang kéo đã rời lưới nhưng sự kiện touch vẫn đi theo phần tử gốc, nên nghe ngay trên nó
+    gEl.addEventListener('touchstart', function (e) {
+      var c = pageCell(e); if (!c) return;
+      function mv(ev) { if (!c.isConnected || gEl.contains(c)) return; if (ev.cancelable) ev.preventDefault(); move(ev.touches[0].clientX, ev.touches[0].clientY); }
+      function end(ev) { c.removeEventListener('touchmove', mv); c.removeEventListener('touchend', end); c.removeEventListener('touchcancel', end); if (press && press.el === c) { if (ev.cancelable && ev.type === 'touchend') ev.preventDefault(); up(ev.type === 'touchcancel'); } }
+      c.addEventListener('touchmove', mv, { passive: false }); c.addEventListener('touchend', end); c.addEventListener('touchcancel', end);
+    }, { passive: true });
+    gEl.onmousedown = function (e) {
+      if (e.button || Date.now() - touched < 800) return; var c = pageCell(e); if (!c) return;
+      e.preventDefault(); down(c, e.clientX, e.clientY, !!e.target.closest('[data-a=cb]'));
+      function mm(ev) { move(ev.clientX, ev.clientY); }
+      function mu() { window.removeEventListener('mousemove', mm); window.removeEventListener('mouseup', mu); up(false); }
+      window.addEventListener('mousemove', mm); window.addEventListener('mouseup', mu);
     };
-    gEl.querySelector('[data-a=add]') && (gEl.onclick = function (e) { if (e.target.closest('[data-a=add]')) camera(); });
+    gEl.oncontextmenu = function (e) { e.preventDefault(); };
+    gEl.onclick = function (e) { if (e.target.closest('[data-a=add]')) camera(); };
   }
 
   /* =====================================================================

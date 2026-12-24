@@ -50,8 +50,11 @@
 .dc-gd2 .sc-ft{position:relative;z-index:2;background:linear-gradient(rgba(244,241,242,0),#F4F1F2 14px)}
 .dc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 9px}
 .dc-pg{position:relative;border:0;background:none;padding:0;touch-action:pan-y;transition:transform .08s}
-.dc-pg.drag{z-index:3;opacity:.92;transition:none}
-.dc-pg.tgt .dc-a4{box-shadow:0 0 0 4px #FFC93C}
+.dc-pg.drag{z-index:30;opacity:.95;transition:none;filter:drop-shadow(0 10px 16px rgba(60,10,10,.35))}
+.dc-ph .dc-a4{background:rgba(218,37,29,.07);border:2px dashed #E4A19D;box-shadow:none}
+.dc-grid .dc-pg{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.dc-gft .dc-ze{flex:1;height:52px;border:0;border-radius:16px;background:#fff;color:#DA251D;font:700 16px Inter,system-ui,sans-serif;box-shadow:0 3px 10px rgba(80,20,20,.14);white-space:nowrap}
+.dc-gft .dc-ze:disabled{opacity:.45}
 .dc-a4{aspect-ratio:1/1.414;background:#fff;border-radius:13px;box-shadow:0 3px 10px rgba(80,20,20,.14);overflow:hidden;display:grid;place-items:center}
 .dc-a4 canvas{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
 .dc-pg:not(.sel):not(.dc-add) .dc-a4 canvas{opacity:.55}
@@ -260,7 +263,7 @@
   body .dc-dial{width:240px;margin:8px;align-self:center}
   body .dc-ov .dc-two{flex-direction:column}body .dc-ov .dc-two>*,body .dc-ov .dc-two>.btnp{flex:none;width:100%;height:46px}
   body .dc-tl .dc-two,body .dc-mk .dc-two{flex-direction:row}body .dc-ov.dc-tl .dc-two>*,body .dc-ov.dc-tl .dc-two>.btnp{flex:1;width:auto}body .dc-tl .dc-two>.dc-soft{flex:.6}
-  body .dc-row2{flex-direction:column}body .dc-row2 .dc-sq{width:100%}body .dc-row2 .btnp{flex:none;width:100%;padding:0 6px;font-size:15px}
+  body .dc-row2{flex-direction:column}body .dc-row2 .dc-sq{width:100%}body .dc-row2 .dc-ze{flex:none;width:100%;font-size:15px}body .dc-row2 .btnp{flex:none;width:100%;padding:0 6px;font-size:15px}
   body .dl-hero{height:190px}body .dl-fan{height:174px;width:112px;right:60px;top:8px}body .dl-fan img,body .dl-fan i{width:112px;height:158px}body .dl-tx{width:56%}
   body .dc-list .dc-row2{flex-wrap:wrap}
 }
