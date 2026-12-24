@@ -50,9 +50,56 @@
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { });
   }
 
-  // Bấm "Cập nhật": xoá bộ nhớ đệm của app, gỡ service worker cũ, rồi mở lại trang bằng địa chỉ mới
-  // (?v=...) để chắc chắn lấy index.html mới; index.html mới tự gắn mã bản dựng mới vào mọi file.
+  function tr(vi, en, ja) { var S = typeof window !== 'undefined' && window.SalesHub; return S && S.t ? S.t(null, vi, en, ja) : vi; }
+
+  // Lấy danh sách CSS/JS của bản mới từ index.html mới, kèm đúng mã bản dựng (?b=) mà trang mới sẽ dùng.
+  // Mã bản dựng = giờ phát hành (Last-Modified), giống cách index.html tự tính từ document.lastModified.
+  function assetList(html, lastModified) {
+    var b = Date.parse(lastModified || ''); if (!b) return [];
+    var q = '?b=' + b.toString(36), out = [], re = /\[((?:\s*"[^"]+\.(?:js|css)"\s*,?)+)\]\.forEach\(function \(h\) \{ document\.write/g, m;
+    while ((m = re.exec(html))) m[1].replace(/"([^"]+)"/g, function (_, h) { out.push(h + q); });
+    return out;
+  }
+
+  // Tải trước mọi tệp của bản mới vào bộ nhớ đệm trình duyệt, báo tiến độ thật (số tệp xong, giây còn lại).
+  // Gắn header X-SH-Prefetch để service worker để trình duyệt tự tải (vào đúng bộ nhớ đệm mà trang mới sẽ đọc).
+  // Tệp nào lỗi thì bỏ qua: trang mới sẽ tự tải lại tệp đó. Quá 40 giây thì thôi chờ, mở bản mới luôn.
+  async function prefetch(fetchFn, onProgress) {
+    var t0 = Date.now(), res = await fetchFn('index.html?t=' + t0.toString(36), { cache: 'no-store' });
+    var list = assetList(await res.text(), res.headers && res.headers.get && res.headers.get('last-modified'));
+    var total = list.length + 1, done = 1, i = 0;
+    onProgress(done, total, null);
+    async function worker() {
+      while (i < list.length) {
+        var u = list[i++];
+        try { var r = await fetchFn(u, { credentials: 'same-origin', headers: { 'X-SH-Prefetch': '1' } }); await r.arrayBuffer(); } catch (e) { }
+        done++;
+        var el = Date.now() - t0;
+        onProgress(done, total, done < total ? Math.max(1, Math.round(el / done * (total - done) / 1000)) : 0);
+      }
+    }
+    var ws = []; for (var k = 0; k < 4; k++) ws.push(worker());
+    await Promise.race([Promise.all(ws), new Promise(function (r) { setTimeout(r, 40000); })]);
+    return { total: total, done: done };
+  }
+
+  function progressUI(b) {
+    if (!b) return function () { };
+    b.style.display = 'block'; b.style.padding = '14px 16px 16px';
+    b.innerHTML = '<div style="display:flex;align-items:baseline;gap:8px"><b data-t style="flex:1;font:700 16px Inter,system-ui,sans-serif"></b>' +
+      '<b data-p style="font:800 18px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums">0%</b></div>' +
+      '<div style="height:10px;border-radius:6px;background:rgba(255,255,255,.16);margin:10px 0 8px;overflow:hidden"><div data-bar style="height:100%;width:0;border-radius:6px;background:linear-gradient(90deg,#FF6B57,#DA251D);box-shadow:0 0 8px rgba(255,107,87,.6);transition:width .3s ease"></div></div>' +
+      '<div data-s style="font-size:13px;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums"></div>';
+    var T = b.querySelector('[data-t]'), P = b.querySelector('[data-p]'), B = b.querySelector('[data-bar]'), S = b.querySelector('[data-s]');
+    return function (pct, title, sub) { pct = Math.max(0, Math.min(100, Math.round(pct))); T.textContent = title; P.textContent = pct + '%'; B.style.width = pct + '%'; S.textContent = sub; };
+  }
+
+  // Bấm "Cập nhật": xoá bộ nhớ đệm của app, gỡ service worker cũ, tải trước bản mới (có thanh tiến độ),
+  // rồi mở lại trang bằng địa chỉ mới (?v=...) để chắc chắn lấy index.html mới.
   async function applyUpdate(remoteStamp) {
+    var ui = progressUI(typeof document !== 'undefined' && document.getElementById('updateBanner'));
+    var title = tr('Đang tải bản mới', 'Downloading update', '新しいバージョンをダウンロード中');
+    ui(2, title, tr('Đang chuẩn bị…', 'Preparing…', '準備中…'));
     try { sessionStorage.setItem(SS, JSON.stringify({ r: remoteStamp || 0, n: ((readTry().r === remoteStamp ? readTry().n : 0) || 0) + 1 })); } catch (e) { }
     try { if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.filter(function (k) { return k.indexOf('saleshub-models') !== 0; }).map(function (k) { return caches.delete(k); })); } } catch (e) { }
     try {
@@ -61,6 +108,15 @@
         await Promise.all(regs.map(function (r) { return r.unregister(); }));
       }
     } catch (e) { }
+    try {
+      await prefetch(fetch.bind(globalThis), function (done, total, sec) {
+        var sub = tr(done + '/' + total + ' tệp', done + '/' + total + ' files', done + '/' + total + ' ファイル');
+        if (sec) sub += ' · ' + tr('còn khoảng ' + sec + ' giây', 'about ' + sec + ' s left', '残り約' + sec + '秒');
+        ui(4 + 94 * done / total, title, sub);
+      });
+    } catch (e) { }
+    ui(100, tr('Đã tải xong', 'Download complete', 'ダウンロード完了'), tr('Đang mở bản mới…', 'Opening the new version…', '新しいバージョンを開いています…'));
+    await new Promise(function (r) { setTimeout(r, 350); });
     var u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36));
     location.replace(u.toString());
   }
@@ -76,7 +132,7 @@
     var btn = document.createElement('button');
     btn.textContent = 'Cập nhật';
     btn.style.cssText = 'min-height:52px;min-width:116px;border:0;border-radius:14px;background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;font:800 16px Inter,system-ui,sans-serif;padding:0 18px;box-shadow:0 3px 0 #A8150F;flex:none';
-    btn.addEventListener('click', function () { btn.disabled = true; btn.textContent = 'Đang tải…'; onUpdate(); });
+    btn.addEventListener('click', function () { btn.disabled = true; onUpdate(); });
     var x = document.createElement('button'); x.textContent = '✕'; x.setAttribute('aria-label', 'Để sau');
     x.style.cssText = 'width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:14px;flex:none';
     x.addEventListener('click', function () { b.remove(); });
@@ -125,7 +181,7 @@
     window.addEventListener('pageshow', function (e) { if (e.persisted) check(); });
   }
 
-  var api = { compareVersions: compareVersions, isNewer: isNewer, check: check, applyUpdate: applyUpdate, fetchRemoteVersion: fetchRemoteVersion };
+  var api = { compareVersions: compareVersions, isNewer: isNewer, check: check, applyUpdate: applyUpdate, assetList: assetList, prefetch: prefetch, fetchRemoteVersion: fetchRemoteVersion };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { window.AppUpdate = api; registerSW(); if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start(); }
 })();

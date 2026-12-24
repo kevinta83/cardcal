@@ -41,5 +41,21 @@ const t = async (name, f) => { try { await f(); n++; console.log('ok -', name); 
     await U.check({ local: '1.0.0', fetch: async () => ({ ok: true, json: async () => ({}) }), onNew: () => { shown = true; } });
     assert.strictEqual(shown, false);
   });
+  await t('đọc đủ danh sách CSS/JS của bản mới từ index.html, đúng mã bản dựng', async () => {
+    const html = require('fs').readFileSync(__dirname + '/../index.html', 'utf8');
+    const lm = 'Thu, 24 Dec 2026 11:30:00 GMT', q = '?b=' + Date.parse(lm).toString(36);
+    const l = U.assetList(html, lm);
+    assert.ok(l.length > 20, 'chỉ thấy ' + l.length + ' tệp');
+    assert.ok(l.includes('js/update.js' + q) && l.includes('css/ui.css' + q));
+    assert.deepStrictEqual(U.assetList(html, null), []);
+  });
+  await t('tải trước báo tiến độ tới đủ số tệp, tệp lỗi vẫn đi tiếp', async () => {
+    const html = require('fs').readFileSync(__dirname + '/../index.html', 'utf8');
+    const seen = []; let last = null;
+    const f = async (u) => { seen.push(u); if (u.indexOf('index.html') === 0) return { text: async () => html, headers: H('Thu, 24 Dec 2026 11:30:00 GMT') }; if (u.indexOf('core.js') >= 0) throw new Error('mạng'); return { arrayBuffer: async () => new ArrayBuffer(1) }; };
+    const r = await U.prefetch(f, (d, tot, sec) => { last = [d, tot, sec]; });
+    assert.strictEqual(r.done, r.total); assert.strictEqual(last[0], last[1]); assert.strictEqual(last[2], 0);
+    assert.strictEqual(seen.length, r.total);
+  });
   console.log(`\n${n} test đạt`);
 })();

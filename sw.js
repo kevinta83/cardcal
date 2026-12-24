@@ -13,6 +13,8 @@ self.addEventListener('message', function (e) { if (e.data && e.data.type === 'S
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // Nút Cập nhật tải trước bản mới: để trình duyệt tự tải, lưu vào bộ nhớ đệm thường cho trang mới dùng lại
+  if (req.headers.get('X-SH-Prefetch')) return;
   if (url.pathname.indexOf(MODEL_DIR) >= 0 || url.pathname.indexOf('/lib/portrait-1/') >= 0) {
     e.respondWith(caches.open(MODELS).then(function (c) {
       var k = url.origin + url.pathname;
