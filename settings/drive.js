@@ -6,7 +6,7 @@
   var STATE = 'saleshub.drive', PW = 'saleshub.drivePw', TOK = 'saleshub.tok';
   var NAME = 'SalesHub-backup.cardcal', API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
   var EVERY = 3; // cứ 3 lần vào app mới quét thay đổi
-  var AGAIN = 3 * 864e5; // lưu xong thì biểu tượng ẩn 3 ngày
+  var MANY = 10, AGAIN = 3 * 864e5; // nhắc khi có từ 10 mục thay đổi, hoặc có thay đổi mà đã 3 ngày chưa lưu
   var busy = false, err = '';
 
   function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
@@ -20,6 +20,25 @@
   function auto() { return st().auto !== false; }
   // Máy này đã từng lưu lên / khôi phục từ đúng file đó thì mới được ghi đè
   function linked(file) { var s = st(); return !!file && s.fileId === file.id && s.email === email(); }
+
+  /* ---------- đếm mục đã thêm / sửa / xóa từ lần lưu trước (chỉ đọc dữ liệu chữ trong máy) ---------- */
+  function mini(str) { var h = 5381; for (var i = 0; i < str.length; i++) h = (h * 33 ^ str.charCodeAt(i)) >>> 0; return h; }
+  function snap() {
+    var cal = jget('calData', {}), tr = jget('sh.trips.v1', {}), out = {};
+    [['c', jget('saleshub.contacts', [])], ['l', cal.leaves], ['e', cal.events], ['t', tr.trips], ['i', tr.items], ['x', tr.exps]].forEach(function (g) {
+      (g[1] || []).forEach(function (o) { var v = JSON.stringify(o); out[g[0] + (o.id || o.date || mini(v))] = mini(v); });
+    });
+    return out;
+  }
+  function count() {
+    var s = st(), old = s.snap, now;
+    if (!old) { if (s.at) return 0; old = {}; } // bản lưu cũ chưa có mốc đếm: dùng cờ "dirty" của lần quét
+    now = snap();
+    var n = 0;
+    Object.keys(now).forEach(function (k) { if (old[k] !== now[k]) n++; });
+    Object.keys(old).forEach(function (k) { if (!(k in now)) n++; });
+    return n;
+  }
 
   /* ---------- gói dữ liệu ---------- */
   function fileStore() {
@@ -68,14 +87,15 @@
     var tok = token();
     if (busy || !account() || !tok) return Promise.resolve();
     busy = true; err = ''; emit();
+    var mark = snap();
     return collect().then(function (g) {
       return find(tok).then(function (file) {
         if (file && !linked(file)) { set({ blocked: true, dirty: false }); return; }
         if (!file && g.empty) { set({ blocked: false, dirty: false }); return; }
-        if (file && !force && st().hash === g.hash) { set({ blocked: false, dirty: false }); return; }
+        if (file && !force && st().hash === g.hash) { set({ blocked: false, dirty: false, snap: mark }); return; }
         return CardCalPkg.pack(g.data, g.files, localStorage.getItem(PW) || null)
           .then(function (text) { return upload(tok, file && file.id, text); })
-          .then(function (j) { set({ fileId: j.id, email: email(), hash: g.hash, at: Date.now(), dirty: false, blocked: false }); });
+          .then(function (j) { set({ fileId: j.id, email: email(), hash: g.hash, at: Date.now(), dirty: false, blocked: false, snap: mark }); });
       });
     }).catch(function (e) { err = e.status ? String(e.status) : 'net'; }).then(function () { busy = false; emit(); });
   }
@@ -133,7 +153,7 @@
             return CardCalPkg.unpack(t, env.encrypted ? pw.value : null).then(function (pkg) {
               return fileStore().then(function () { return SH.backup.restore(pkg); }).then(function () {
                 if (env.encrypted) localStorage.setItem(PW, pw.value);
-                set({ fileId: file.id, email: email(), at: Date.parse(file.modifiedTime), hash: '', blocked: false, dirty: false });
+                set({ fileId: file.id, email: email(), at: Date.parse(file.modifiedTime), hash: '', blocked: false, dirty: false, snap: snap() });
                 sessionStorage.setItem('saleshub.restored', '1'); setTimeout(function () { location.reload(); }, 800);
               });
             });
@@ -147,8 +167,10 @@
   function paint() {
     var dot = document.getElementById('syncDot'); if (!dot) return;
     var v = document.body.dataset.view, s = st();
-    // chỉ hiện khi có thay đổi chưa lưu, hết phiên Google và đã quá 3 ngày từ lần lưu trước
-    dot.hidden = !((v === 'calendar' || v === 'trips') && account() && auto() && s.dirty && (!token() || busy) && Date.now() - (s.at || 0) >= AGAIN);
+    // hết phiên Google, và: từ 10 mục thay đổi, hoặc có thay đổi mà đã 3 ngày chưa lưu
+    var on = (v === 'calendar' || v === 'trips') && account() && auto() && !s.blocked && (!token() || busy);
+    if (on) { var n = count(); on = n >= MANY || ((n > 0 || !!s.dirty) && Date.now() - (s.at || 0) >= AGAIN); }
+    dot.hidden = !on;
     dot.setAttribute('aria-label', L('Chưa sao lưu, chạm để lưu', 'Not backed up, tap to back up', '未バックアップ、タップしてバックアップ'));
   }
   function mount() {
@@ -170,14 +192,16 @@
     document.addEventListener('sh:rotate', place);
     window.addEventListener('resize', place);
     place();
+    repaint = place;
   }
 
+  var repaint = function () { };
   var hiddenAt = 0;
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') hiddenAt = Date.now();
     else if (hiddenAt && Date.now() - hiddenAt > 60000) opened();
   });
-  setInterval(function () { if (token() && st().dirty && auto()) save(); paint(); }, 20000);
+  setInterval(function () { if (token() && st().dirty && auto()) save(); repaint(); }, 5000);
   setTimeout(function () { mount(); opened(); }, 1800);
 
   SH.drive = {
