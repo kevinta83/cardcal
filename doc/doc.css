@@ -327,3 +327,16 @@ body.pe-open .dc-ov{z-index:45}
   body .dc-mk .dc-pv .dc-seg button{height:42px}
   body .dc-mk .dc-pl button{padding:5px 8px;font-size:14px;gap:8px}body .dc-mk .dc-pl svg{width:36px;height:46px}
 }
+
+/* nút chuyển chế độ (Danh thiếp / Tài liệu / Chân dung) trên màn chụp: ba ô to có biểu tượng, nằm trong khung dưới, không đè lên khung ngắm */
+.dc-ov.dark .sc-ft{margin-top:0;border-radius:26px 26px 0 0}
+.sc-ov .dc-modes,.dc-ov.dark .dc-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;align-self:stretch;background:none;padding:0;border-radius:0}
+.sc-ov .dc-modes button,.dc-ov.dark .dc-modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:66px;padding:6px 4px;border:0;border-radius:18px;background:#F4F1F2;color:#4A3F45;font:650 15px/1.15 Inter,system-ui,sans-serif;box-shadow:inset 0 0 0 1px #E6DEE0;white-space:nowrap}
+.sc-ov .dc-modes button::before,.dc-ov.dark .dc-modes button::before{width:24px;height:24px}
+.sc-ov .dc-modes button.on,.dc-ov.dark .dc-modes button.on{background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;box-shadow:0 3px 0 #A8150F;border-bottom:0}
+.sc-ov .dc-modes button.on::before,.dc-ov.dark .dc-modes button.on::before{background:#fff}
+@media (orientation:landscape) and (max-height:520px){
+  body .sc-ov .dc-modes,body .dc-ov.dark .dc-modes{display:grid;grid-template-columns:1fr;gap:6px;align-self:stretch;width:auto}
+  body .sc-ov .dc-modes button,body .dc-ov.dark .dc-modes button{height:56px;padding:4px 4px;font-size:13px;border-radius:15px;gap:3px}
+  body .sc-ov .dc-modes button::before,body .dc-ov.dark .dc-modes button::before{width:20px;height:20px}
+}
