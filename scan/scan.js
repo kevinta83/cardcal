@@ -149,13 +149,15 @@
   // Lý do máy không mở được camera: quyền bị tắt, máy không có camera, hay camera đang bị app khác giữ (thử lại được)
   function fallbackStart(denied) {
     var perm = denied === true || /NotAllowed|Security|PermissionDenied/.test(String(denied || '')), noCam = /NotFound|Overconstrained/.test(String(denied || '')), retry = !!denied && !perm && !noCam;
-    page(SH.t('scan'), (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('Tài liệu', 'Documents', '書類') + '</button></div>' : '') + '<div class="sc-start"><div class="sc-big">📇</div><p>' +
+    page(SH.t('scan'), (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('Tài liệu', 'Documents', '書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button>' : '') + '</div>' : '') + '<div class="sc-start"><div class="sc-big">📇</div><p>' +
       (perm ? T('Chưa mở được camera trong app. Anh/chị có thể cho phép Camera trong Cài đặt iPhone, hoặc dùng các nút dưới.', 'Could not open the camera inside the app. Allow Camera in iPhone Settings, or use the buttons below.', 'アプリ内カメラを開けません。設定でカメラを許可するか、下のボタンを使ってください。')
         : noCam ? T('Máy này không tìm thấy camera. Anh/chị dùng các nút dưới.', 'No camera found on this device. Use the buttons below.', 'この端末でカメラが見つかりません。下のボタンを使ってください。')
         : denied ? T('Camera đang bị app khác giữ. Đóng hẳn app rồi mở lại, hoặc bấm Mở lại camera.', 'The camera is held by another app. Close this app fully and reopen it, or tap Reopen camera.', 'カメラが他のアプリで使われています。アプリを完全に閉じて開き直すか、「カメラを再開」を押してください。')
         : T('Đặt thẻ trên nền tối, chụp đủ 4 góc.', 'Put the card on a dark surface and capture all 4 corners.', '暗い面に名刺を置いて四隅を撮影してください。')) + '</p></div>',
       '<button class="btnp" data-a="cam">📷 ' + T('Chụp danh thiếp', 'Take photo', '撮影する') + '</button>' + (retry ? '<button class="sc-ghost" data-a="retry">' + T('Mở lại camera', 'Reopen camera', 'カメラを再開') + '</button>' : '') + '<button class="sc-ghost" data-a="lib">🖼 ' + T('Chọn nhiều ảnh có sẵn', 'Choose photos', '写真を選ぶ') + '</button><button class="sc-ghost" data-a="manual">⌨️ ' + T('Nhập tay', 'Type manually', '手入力') + '</button>',
       function () { if (shots.length) review(); else close(); });
+    var toPt2 = root.querySelector('[data-a=pt]');
+    if (toPt2) toPt2.onclick = function () { if (shots.length) return SH.toast(T('Duyệt xong các thẻ đã chụp trước', 'Finish the cards you shot first', '撮影済みの名刺を先に確認してください')); close(); SH.portrait.open(); };
     var toDoc2 = root.querySelector('[data-a=doc]');
     if (toDoc2) toDoc2.onclick = function () { if (shots.length) return SH.toast(T('Duyệt xong các thẻ đã chụp trước', 'Finish the cards you shot first', '撮影済みの名刺を先に確認してください')); close(); SH.docscan.open(); };
     var rt = root.querySelector('[data-a=retry]'); if (rt) rt.onclick = function () { stopCam(); camera(); };
