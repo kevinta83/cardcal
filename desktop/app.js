@@ -9,7 +9,7 @@
     var s = $('#dkSet'), y = [], same = $('#dk').dataset.p === page, f = P[page]; s.hidden = true; if (D.thread) { D.thread.close(); D.thread = null; }
     if (same) document.querySelectorAll('#dk .y,#dk .scr').forEach(function (e) { y.push(e.scrollTop); });
     K.refresh(); D.syncMonth();
-    $('#dk').innerHTML = '<div class="win0 s-' + page + '"><nav class="sb"><div class="br"><img alt="" src="icons/icon-192.png">SalesHub</div>' + nav().map(function (n) { var on = n[0] === page || page === 'pick' && n[0] === 'home'; return '<a href="#' + n[0] + '" data-a="go:' + n[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' title="' + n[2] + '">' + ic(n[1]) + n[2] + (n[0] === 'chat' ? '<span data-unread style="margin-left:auto"></span>' : '') + '</a>'; }).join('') + '<button class="sc" data-a="addcard" style="margin-top:auto">' + ic('img') + T('Thêm danh thiếp', 'Add card', '名刺を追加') + '</button></nav>' + f() + '</div>';
+    $('#dk').innerHTML = '<div class="win0 s-' + page + '"><nav class="sb"><div class="br"><img alt="" src="icons/icon-192.png">SalesHub</div>' + nav().map(function (n) { var on = n[0] === page || page === 'pick' && n[0] === 'home'; return '<a href="' + location.pathname + '#' + n[0] + '" data-a="go:' + n[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' title="' + n[2] + '">' + ic(n[1]) + n[2] + (n[0] === 'chat' ? '<span data-unread style="margin-left:auto"></span>' : '') + '</a>'; }).join('') + '<button class="sc" data-a="addcard" style="margin-top:auto">' + ic('img') + T('Thêm danh thiếp', 'Add card', '名刺を追加') + '</button></nav>' + f() + '</div>';
     $('#dk').dataset.p = page; D.fillCal(); if (f.after) f.after();
     document.querySelectorAll('#dk .y,#dk .scr').forEach(function (e, i) { e.scrollTop = y[i] || 0; }); C.badge();
   }
@@ -103,7 +103,7 @@
   document.addEventListener('keydown', function (e) {
     if (st.rec) return record(e);
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('#dk [role=button][data-a],#dk [role=checkbox][data-a]')) return act(e);
-    if (e.key === 'Escape') { var o = [].slice.call(document.querySelectorAll('.sh-ov,.tr-ov,.sx-ov,.ct-qrov')).pop(), v = $('#ov'); if (o) o.click(); else if (v && !v.hidden) v.click(); }
+    if (e.key === 'Escape') { var o = [].slice.call(document.querySelectorAll('.sh-ov,.tr-ov,.sx-ov,.ct-qrov')).pop(), v = $('#ov'); if (o) (o.querySelector('[data-q=close]') || o).click(); else if (v && !v.hidden) v.click(); }
   }, true);
   ['dragover', 'dragleave', 'drop'].forEach(function (n) { document.addEventListener(n, function (e) { if (!e.dataTransfer || [].indexOf.call(e.dataTransfer.types, 'Files') < 0 || e.target.closest && e.target.closest('.lk-th')) return; e.preventDefault(); var z = e.target.closest && e.target.closest('[data-drop]'); document.querySelectorAll('#dk .over').forEach(function (x) { x.classList.remove('over'); }); if (n === 'dragover' && z) z.classList.add('over'); if (n === 'drop') dropped(z ? z.dataset.drop : '', [].slice.call(e.dataTransfer.files)); }); });
   document.addEventListener('paste', function (e) { var a = document.activeElement, f = [].slice.call(e.clipboardData.files); if (!f.length || a && /INPUT|TEXTAREA/.test(a.tagName)) return; e.preventDefault(); dropped(st.conv && page === 'chat' ? 'conv' : { doc: 'doc', sign: 'doc', por: 'por' }[page] || '', f); });
