@@ -175,9 +175,8 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 @media (max-width:600px){input,select,textarea{font-size:16px!important}}
 .tr-lb>span:first-child{min-width:0}
 
-.tr-bar{position:fixed;left:50%;transform:translateX(-50%);width:min(100%,430px);box-sizing:border-box;padding:0 16px;bottom:calc(92px + max(8px,env(safe-area-inset-bottom,0px) - 12px));display:grid;grid-template-columns:1fr 1fr;gap:16px;z-index:4}
+.tr-bar{position:fixed;left:50%;transform:translateX(-50%);width:min(100%,430px);box-sizing:border-box;padding:0 16px;bottom:calc(92px + max(8px,env(safe-area-inset-bottom,0px) - 12px));display:grid;grid-template-columns:1fr;z-index:4}
 .tr-bar button{height:48px;border-radius:25px;font:700 15px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer;min-width:0}
-.tr-b2{border:1px solid #E6DEDE;background:#fff;color:#6B5E5E;font-weight:600!important;box-shadow:0 1px 3px rgba(40,12,12,.08)}
 .tr-play{width:24px;height:24px;border-radius:50%;background:#E3EEFC;display:grid;place-items:center;animation:trpl 1.6s ease-in-out infinite}
 .tr-play svg{width:11px;height:11px;fill:#1F6FD6;margin-left:1px}
 @keyframes trpl{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(31,111,214,.45)}50%{opacity:.45;box-shadow:0 0 0 6px rgba(31,111,214,0)}}
@@ -281,13 +280,6 @@ body .tr-sh.mid{height:min(540px,calc(100dvh - 24px));max-height:none;margin:0 a
 @media (max-width:359px){.ta-end b{font-size:30px}.ta-route{gap:8px}.ta-times{font-size:11px}.ta-bot{padding:11px 14px;gap:6px}.ta-bot b{font-size:13px}.tr-tile b{font-size:17px}}
 
 /* menu của bánh răng */
-#trMenu{position:fixed;inset:0;z-index:60}
-.tr-menu{position:absolute;min-width:232px;background:#fff;border-radius:16px;box-shadow:0 14px 34px rgba(30,8,8,.28);padding:6px;transform-origin:top right;animation:trm .14s ease-out}
-.tr-menu button{display:flex;align-items:center;gap:12px;width:100%;height:50px;padding:0 12px;border:0;border-radius:11px;background:none;font:600 15px Inter,system-ui,sans-serif;color:var(--ink);text-align:left;cursor:pointer;white-space:nowrap}
-.tr-menu button+button{border-top:1px solid #F1EDED;border-radius:0 0 11px 11px}
-.tr-menu button:active{background:#FDE9E7}
-.tr-menu svg{width:22px;height:22px;fill:none;stroke:var(--brand);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-@keyframes trm{from{opacity:0;transform:scale(.92)}}
 
 /* màn Chi phí, tinh chỉnh */
 .ex-dh{align-items:center;margin:20px 6px 8px;color:var(--ink)}
@@ -354,7 +346,6 @@ body .tr-sh.mid{height:min(652px,calc(100dvh - 24px))}
 .xb-big .h{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 7px}.xb-big .h b{font-size:13px;color:var(--c)}.xb-big .h span{font-size:12px;font-weight:700;color:var(--ink3)}
 .xb-big .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .xb-big .xb-e{margin-left:0;width:auto}.xb-big .xb-e:before,.xb-big .xb-e:after{display:none}
-.xb-info{margin:4px 8px 8px;border:1.5px solid var(--c);border-radius:14px;padding:10px}
 .xv-top{display:flex;align-items:center;gap:10px}
 .xv-top>i{flex:none;width:40px;height:40px;border-radius:12px;background:#F6F2F2;display:grid;place-items:center;font-style:normal;font-size:21px}
 .xv-top>div{flex:1;min-width:0}.xv-top b{display:block;font-size:16px;line-height:1.3;overflow-wrap:anywhere}.xv-top span{display:block;font-size:12.5px;color:var(--ink3);font-weight:600}

@@ -124,8 +124,27 @@
       var d = MENU[m.id]; return row(d[0], d[1], L(d[2], d[3], d[4]), undefined, 'data-a="tab:' + m.id + '"');
     }).join('');
   }
+  function aiShort() {
+    var n = [localStorage.getItem(KEY_STORE) && 'Gemini', localStorage.getItem('saleshub.groqKey') && 'Groq'].filter(Boolean);
+    return n.length ? '<span class="sx-dot"></span>' + n.join(' · ') : L('Chưa có', 'Not set', '未設定');
+  }
+  function lockShort() {
+    var sec = jget(SEC_KEY); if (!sec.pin) return L('Đang tắt', 'Off', 'オフ');
+    return (sec.faceCred ? 'Face ID · ' : '') + 'PIN · ' + lockLabel(lockSec());
+  }
+  /* ---------- trang con Khóa AI, Khóa app ---------- */
+  function aiHTML() {
+    return '<div class="sx-g">' + row('sx-purple', 'key', 'Gemini API Key', keyValue(KEY_STORE), 'data-a="gemini"') +
+      row('sx-orange', 'key', 'Groq API Key', keyValue('saleshub.groqKey'), 'data-a="groq"') + '</div>';
+  }
+  function lockHTML() {
+    var sec = jget(SEC_KEY);
+    return '<div class="sx-g">' + row('sx-green', 'face', 'Face ID', '<span class="sx-tg' + (sec.faceCred ? ' on' : '') + '"></span>', 'data-a="face" role="switch" aria-checked="' + !!sec.faceCred + '"') +
+      row('sx-blue', 'lock', L('Mã PIN', 'PIN code', 'PINコード'), (sec.pin ? '••••' : L('Chưa đặt', 'Not set', '未設定')) + CHEV, 'data-a="pin"') +
+      '<label class="sx-row"><span class="sx-ib sx-orange">' + svg('clock') + '</span><span>' + L('Tự khóa sau', 'Auto-lock', '自動ロック') + '</span><span class="sx-v">' + lockLabel(lockSec()) + CHEV + '</span><select id="sxLockSel">' +
+      [0, 60, 300, 900].map(function (s) { return '<option value="' + s + '"' + (s === lockSec() ? ' selected' : '') + '>' + lockLabel(s) + '</option>'; }).join('') + '</select></label></div>';
+  }
   function mainHTML() {
-    var sec = jget(SEC_KEY), on = layers().filter(function (l) { return l.on; }).length;
     return '<div class="sx-sec">' + L('Giao diện', 'Appearance', '表示') + '</div><div class="sx-g">' +
       row('sx-red', 'menu', L('Quản lý menu', 'Menu', 'メニュー管理'), undefined, 'data-a="menu"') + offTabs() + '</div>' +
       '<div class="sx-sec">' + L('Tài liệu', 'Documents', '書類') + '</div><div class="sx-g">' +
@@ -133,13 +152,9 @@
       row('sx-blue', 'portrait', L('Ảnh chân dung', 'Portrait photos', '証明写真'), '<span id="sxPtN"></span>' + CHEV, 'data-a="portraits"') + '</div>' +
       '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
       '<div class="sx-g">' + row('sx-red', 'up', L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), '<small id="sxBk">' + bkShort() + '</small>' + CHEV, 'data-a="google-page"') +
-      row('sx-purple', 'key', 'Gemini API Key', keyValue(KEY_STORE), 'data-a="gemini" style="border-top:1px solid #F3EFEF"') +
-      row('sx-orange', 'key', 'Groq API Key', keyValue('saleshub.groqKey'), 'data-a="groq"') +
+      row('sx-purple', 'key', L('Khóa AI', 'AI keys', 'AIキー'), '<small>' + aiShort() + '</small>' + CHEV, 'data-a="ai" style="border-top:1px solid #F3EFEF"') +
       '</div><div class="sx-sec">' + L('Bảo mật', 'Security', 'セキュリティ') + '</div><div class="sx-g">' +
-      row('sx-green', 'face', 'Face ID', '<span class="sx-tg' + (sec.faceCred ? ' on' : '') + '"></span>', 'data-a="face" role="switch" aria-checked="' + !!sec.faceCred + '"') +
-      row('sx-blue', 'lock', L('Mã PIN', 'PIN code', 'PINコード'), (sec.pin ? '••••' : L('Chưa đặt', 'Not set', '未設定')) + CHEV, 'data-a="pin"') +
-      '<label class="sx-row"><span class="sx-ib sx-orange">' + svg('clock') + '</span><span>' + L('Tự khóa sau', 'Auto-lock', '自動ロック') + '</span><span class="sx-v">' + lockLabel(lockSec()) + CHEV + '</span><select id="sxLockSel">' +
-      [0, 60, 300, 900].map(function (s) { return '<option value="' + s + '"' + (s === lockSec() ? ' selected' : '') + '>' + lockLabel(s) + '</option>'; }).join('') + '</select></label>' +
+      row('sx-blue', 'lock', L('Khóa app', 'App lock', 'アプリロック'), '<small>' + lockShort() + '</small>' + CHEV, 'data-a="lock"') +
       '</div>';
   }
 
@@ -597,18 +612,18 @@
   function render(view) {
     if (!view) return;
     host = view; document.body.classList.add('sx-on'); document.body.classList.toggle('sx-sub', screen !== 'main');
-    var titles = { google: L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), main: L('Cài đặt', 'Settings', '設定'), cal: L('Hiển thị lịch', 'Calendar layers', 'カレンダー表示'), menu: L('Quản lý menu', 'Menu', 'メニュー管理'), export: L('Xuất gói dữ liệu', 'Export', 'データ書き出し'), import: L('Nhập gói dữ liệu', 'Import', 'データ読み込み') };
+    var titles = { ai: L('Khóa AI', 'AI keys', 'AIキー'), lock: L('Khóa app', 'App lock', 'アプリロック'), google: L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), main: L('Cài đặt', 'Settings', '設定'), cal: L('Hiển thị lịch', 'Calendar layers', 'カレンダー表示'), menu: L('Quản lý menu', 'Menu', 'メニュー管理'), export: L('Xuất gói dữ liệu', 'Export', 'データ書き出し'), import: L('Nhập gói dữ liệu', 'Import', 'データ読み込み') };
     header(titles[screen], screen !== 'main');
     preloadGoogle();
-    view.innerHTML = '<div class="sx">' + (screen === 'cal' ? calHTML() : screen === 'menu' ? menuHTML() : screen === 'export' ? exportHTML() : screen === 'import' ? importHTML() : screen === 'google' ? googleHTML() : mainHTML()) + '</div>';
+    view.innerHTML = '<div class="sx">' + (screen === 'cal' ? calHTML() : screen === 'menu' ? menuHTML() : screen === 'export' ? exportHTML() : screen === 'import' ? importHTML() : screen === 'google' ? googleHTML() : screen === 'ai' ? aiHTML() : screen === 'lock' ? lockHTML() : mainHTML()) + '</div>';
     if (screen === 'cal') return wireLayers();
     if (screen === 'menu') return wireMenu();
     if (screen === 'export') return wireExport();
     if (screen === 'import') return wireImport();
     if (screen === 'google') return wireClicks(view);
-    docCount(); ptCount();
+    if (screen === 'main') { docCount(); ptCount(); }
     var sel = view.querySelector('#sxLockSel');
-    sel.addEventListener('change', function () { upd(SET_KEY, function (o) { o.lockSec = Number(sel.value); }); render(host); });
+    if (sel) sel.addEventListener('change', function () { upd(SET_KEY, function (o) { o.lockSec = Number(sel.value); }); render(host); });
     wireClicks(view);
   }
   function wireClicks(view) {

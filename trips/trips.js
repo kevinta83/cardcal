@@ -96,8 +96,7 @@
   function fdel(id) { return idb().then(function (db) { db.transaction('f', 'readwrite').objectStore('f').delete(id); }).catch(function () { }); }
 
   /* ---------- sheets ---------- */
-  function closeMenu() { var m = $('#trMenu'); if (m) m.remove(); }
-  function closeSheet() { closeMenu(); if (sheetEl) { sheetEl.remove(); sheetEl = null; } }
+  function closeSheet() { if (sheetEl) { sheetEl.remove(); sheetEl = null; } }
   function sheet(html, mid) {
     closeSheet();
     var o = document.createElement('div'); o.className = 'tr-ov' + (mid ? ' mid' : '');
@@ -113,9 +112,9 @@
     var t = R.trip && trip(R.trip);
     if (R.trip && !t) { R.trip = null; }
     var fbtn = $('#trFilter'); if (fbtn) fbtn.style.display = t ? 'none' : '';
-    var gear = $('#hTrSet'); if (gear) { gear.hidden = false; gear.onclick = gearMenu; }
+    var gear = $('#hTrSet'); if (gear) { gear.hidden = false; gear.onclick = function () { iconSheet(R.mode === 'exp' && R.trip ? 'c' : 'k'); }; }
     renderMode(t);
-    view.innerHTML = '<div class="tr-wrap">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<div class="tr-bar"><button class="btn3d tr-b1" data-a="newtrip">＋ Tạo công tác</button><button class="tr-b2" data-a="recv">＋ Nạp Data</button></div>');
+    view.innerHTML = '<div class="tr-wrap">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<div class="tr-bar"><button class="btn3d tr-b1" data-a="newtrip">＋ Tạo công tác</button></div>');
     afterRender(t);
   }
   function renderMode(t) {
@@ -243,7 +242,7 @@
     return '<div class="ta"><div>' + top + '</div><div>' + rest + '</div></div>';
   }
   function listHTML() {
-    if (!S.trips.length) return '<div class="tr-empty">Chưa có chuyến công tác nào.<br>Nhấn “Tạo công tác” để tạo, hoặc “Nạp Data” để nhận lịch trình từ đồng nghiệp.</div>';
+    if (!S.trips.length) return '<div class="tr-empty">Chưa có chuyến công tác nào.<br>Nhấn “Tạo công tác” để tạo mới hoặc nhận lịch trình từ đồng nghiệp.</div>';
     return statsHTML();
   }
   function openPicker() {
@@ -365,7 +364,7 @@
   // Bảng ngày: mỗi ngày một cột (ngày, ＋) và tối đa 3 khoản. Chạm đầu cột để chỉ xem ngày đó, chạm một khoản để xem đủ thông tin.
   // Ẩn ít (≤5) thì mở ngay trong cột; ẩn nhiều thì mở lưới 3 cột rộng hết thẻ để cột không kéo dài.
   function dmw(s) { return dm(s) + ' (' + DOW[pd(s).getDay()] + ')'; }
-  function chip(e) { return '<button class="xb-e ' + e.payer + (R.peek === e.id ? ' sel' : '') + '" data-a="peek" data-id="' + e.id + '" aria-expanded="' + (R.peek === e.id) + '"><i>' + catOf(e.cat).e + '</i><span>' + fmt(e.amount, e.cur) + '</span></button>'; }
+  function chip(e) { return '<button class="xb-e ' + e.payer + '" data-a="view" data-id="' + e.id + '"><i>' + catOf(e.cat).e + '</i><span>' + fmt(e.amount, e.cur) + '</span></button>'; }
   function attHTML(e) { return (e.att || []).map(function (f) { return '<button class="xv-f" data-f="' + f.id + '" aria-label="Xem ' + esc(f.name || 'ảnh') + '">' + ((f.type || '').indexOf('image') === 0 ? '' : 'PDF') + '</button>'; }).join(''); }
   function fillAtt(root, e) {
     (e.att || []).forEach(function (f) {
@@ -383,12 +382,6 @@
       });
     });
   }
-  function infoHTML(e) {
-    return '<div class="xv-top"><i>' + catOf(e.cat).e + '</i><div><b>' + esc(e.note || catOf(e.cat).n) + '</b><span>' + esc(catOf(e.cat).n) + ' · ' + dmw(e.date) + '</span></div>' +
-      '<button class="xv-ed" data-a="ex" data-id="' + e.id + '" aria-label="Sửa">' + PEN + '</button></div>' +
-      '<div class="xv-mid"><strong>' + fmt(e.amount, e.cur) + '</strong><span class="tg ' + e.payer + '">' + (e.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</span></div>' +
-      (e.att && e.att.length ? '<div class="xv-att">' + attHTML(e) + '</div>' : '');
-  }
   function expView(t, ex) {
     var n = (ex.att || []).length, c = catOf(ex.cat), di = xdays(t).indexOf(ex.date);
     var s = sheet('<div class="xv-hero"><div class="bar"><i>' + c.e + '</i><h3>' + esc(ex.note || c.n) + '<small>' + (ex.note ? esc(c.n) + ' · ' : '') + dmw(ex.date) + '</small></h3><button class="xv-ed" data-a="ex" aria-label="Sửa">' + PEN + '</button><button class="xv-x" aria-label="Đóng">✕</button></div>' +
@@ -399,12 +392,11 @@
     $('.xv-ed', s).onclick = function () { expSheet(t, null, ex); };
   }
   function exHTML(t, list) {
-    var ds = xdays(t), PLUS = '<svg viewBox="0 0 12 12"><path d="M6 1.8v8.4M1.8 6h8.4"/></svg>', big = '', peek = null;
+    var ds = xdays(t), PLUS = '<svg viewBox="0 0 12 12"><path d="M6 1.8v8.4M1.8 6h8.4"/></svg>', big = '';
     var cols = ds.map(function (d, i) {
       var a = list.filter(function (e) { return e.date === d; }).sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); });
       var col = DAYC[i % DAYC.length], hid = a.length - 3, inCol = R.open[d] && hid <= 5, inBig = R.open[d] && hid > 5;
       var vis = inBig ? [] : inCol ? a : a.slice(0, 3); // mở lưới thì cột không lặp lại khoản
-      a.forEach(function (e) { if (e.id === R.peek && (inBig || vis.indexOf(e) >= 0)) peek = { e: e, c: col }; });
       if (inBig) big = '<div class="xb-big" style="--c:' + col + '"><div class="h"><b>' + dmw(d) + '</b><span>' + a.length + ' khoản · ' + esc(sumStr(a)) + '</span></div><div class="g">' + a.map(chip).join('') + '</div></div>';
       return '<div class="xb-c' + (R.selDay === d ? ' on' : '') + '" style="--c:' + col + '">' +
         '<button class="xb-d" data-a="selday" data-d="' + d + '" aria-pressed="' + (R.selDay === d) + '"><b>' + dm(d) + ' <small>(' + DOW[pd(d).getDay()] + ')</small></b></button>' +
@@ -412,8 +404,7 @@
         (a.length ? '<div class="xb-l">' + vis.map(chip).join('') + '</div>' : '') +
         (hid > 0 ? '<button class="xb-m" data-a="more" data-d="' + d + '">' + (R.open[d] ? 'Thu gọn' : '+' + hid + ' khoản') + '</button>' : '') + '</div>';
     }).join('');
-    return '<div class="xb"><div class="xb-sc"><div class="xb-in" style="grid-template-columns:repeat(' + ds.length + ',minmax(112px,1fr))">' + cols + '</div></div>' + big +
-      (peek ? '<div class="xb-info" style="--c:' + peek.c + '">' + infoHTML(peek.e) + '</div>' : '') + '</div>';
+    return '<div class="xb"><div class="xb-sc"><div class="xb-in" style="grid-template-columns:repeat(' + ds.length + ',minmax(112px,1fr))">' + cols + '</div></div>' + big + '</div>';
   }
   function expHTML(t) {
     var all = expsOf(t.id), co = all.filter(function (e) { return e.payer === 'co'; }), me = all.filter(function (e) { return e.payer === 'me'; });
@@ -446,7 +437,6 @@
       var ti = xdays(t).indexOf(today()), col = xs.querySelectorAll('.xb-c')[ti];
       xs.scrollLeft = pos.xb != null ? pos.xb : col ? col.offsetLeft - 6 : 0;
       xs.addEventListener('scroll', function () { pos.xb = xs.scrollLeft; });
-      var bx = $('.xb'); if (bx) { var info = $('.xb-info', bx); if (info) { var e = S.exps.filter(function (x) { return x.id === R.peek; })[0]; if (e) fillAtt(info, e); } }
     }
     var tl = $('#trTl');
     if (tl) {
@@ -479,7 +469,7 @@
     else if (a === 'back') { R.trip = null; render(); }
     else if (a === 'deltrip') delTrip(trip(el.dataset.id));
     else if (a === 'newtrip') tripSheet();
-    else if (a === 'opentrip') { R.trip = el.dataset.id; R.mode = 'sch'; R.near = false; R.first = 0; R.selDay = null; R.peek = null; R.open = {}; R.pos = null; render(); }
+    else if (a === 'opentrip') { R.trip = el.dataset.id; R.mode = 'sch'; R.near = false; R.first = 0; R.selDay = null; R.open = {}; R.pos = null; render(); }
     else if (a === 'edittrip') tripSheet(t);
     else if (a === 'addit') itemSheet(t, null, 'man', null, el.dataset.d);
     else if (a === 'addphoto') { if (t.aiPending) itemSheet(t, null, 'ai'); else pickPhotoFor(t); }
@@ -489,14 +479,12 @@
     else if (a === 'addex') expSheet(t, el.dataset.d || R.selDay || clampDate(today(), t), null);
     else if (a === 'ex') expSheet(t, null, S.exps.filter(function (x) { return x.id === el.dataset.id; })[0]);
     else if (a === 'view') { var vx = S.exps.filter(function (x) { return x.id === el.dataset.id; })[0]; if (vx) expView(t, vx); }
-    else if (a === 'peek') { R.peek = R.peek === el.dataset.id ? null : el.dataset.id; render(); }
     else if (a === 'delex') delExp(el.dataset.id);
     else if (a === 'selday') { R.selDay = R.selDay === el.dataset.d ? null : el.dataset.d; render(); }
     else if (a === 'flt') { R.flt[el.dataset.p] = !R.flt[el.dataset.p]; if (!R.flt.co && !R.flt.me) R.flt = { co: true, me: true }; render(); }
     else if (a === 'more') { R.open[el.dataset.d] = !R.open[el.dataset.d]; render(); }
     else if (a === 'receipts') exportReceipts(t);
     else if (a === 'share') shareSheet(trip(el.dataset.id));
-    else if (a === 'recv') recvTrip();
     else if (a === 'payer') { R.stat.payer = R.stat.payer === el.dataset.p ? '' : el.dataset.p; render(); }
     else if (a === 'sort') { R.stat.sort = R.stat.sort === 'desc' ? 'asc' : 'desc'; render(); }
   }
@@ -508,7 +496,7 @@
       '<div class="tr-f"><label>Tên chuyến</label><input class="tr-in" id="tn" placeholder="Khảo sát nhà máy A HN-HCM" value="' + esc(t ? t.name : '') + '"></div>' +
       '<div class="tr-f tr-2"><div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY ĐI</label><input class="tr-in" type="date" id="ts" value="' + (t ? t.start : d0) + '"></div>' +
       '<div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY VỀ</label><input class="tr-in" type="date" id="te" value="' + (t ? t.end : d1) + '"></div></div>' +
-      (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">Lưu</button></div><button class="tr-del" id="tdl">Xoá chuyến này</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tai" style="height:50px">📷 Tạo chuyến từ ảnh</button>' + (held ? '<button class="tr-btn ghost" id="thl" style="height:50px">↻ Thử lại với ảnh đã giữ</button>' : '') + '<button class="tr-btn ghost" id="tman" style="height:50px">Tạo chuyến thủ công</button></div>'));
+      (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">Lưu</button></div><button class="tr-del" id="tdl">Xoá chuyến này</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tai" style="height:50px">📷 Tạo chuyến từ ảnh</button>' + (held ? '<button class="tr-btn ghost" id="thl" style="height:50px">↻ Thử lại với ảnh đã giữ</button>' : '') + '<button class="tr-btn ghost" id="tman" style="height:50px">Tạo chuyến thủ công</button><button class="tr-btn ghost" id="trc" style="height:50px">📥 Nhận từ file đồng nghiệp gửi</button></div>'));
     function create(next) {
       var n = $('#tn', s).value.trim(), a = $('#ts', s).value, b = $('#te', s).value;
       var fromAI = next === 'ai';
@@ -525,7 +513,7 @@
       itemSheet(nt, null);
     }
     if (t) $('#tsv', s).onclick = function () { create(); };
-    else { $('#tman', s).onclick = function () { create('man'); }; $('#tai', s).onclick = function () { create('ai'); }; if (held) $('#thl', s).onclick = function () { itemSheet(S.draft, null, 'ai'); }; }
+    else { $('#tman', s).onclick = function () { create('man'); }; $('#tai', s).onclick = function () { create('ai'); }; $('#trc', s).onclick = function () { closeSheet(); recvTrip(); }; if (held) $('#thl', s).onclick = function () { itemSheet(S.draft, null, 'ai'); }; }
     if (t) $('#tdl', s).onclick = function () { delTrip(t); };
   }
   function delTrip(t) {
@@ -794,7 +782,7 @@
         row('mom', '📝', 'Kèm MOM', nMom ? nMom + ' mục có MOM đã lưu' : 'Chưa có MOM nào', !nMom) +
         row('note', '🔒', 'Kèm ghi chú cá nhân', nNote ? nNote + ' mục có ghi chú' : 'Chưa có ghi chú nào', !nNote) +
         row('exp', '💳', 'Kèm chi phí', 'Mặc định tắt') +
-        (risky ? '<div class="tr-note" style="color:#B3261E">MOM, ghi chú và chi phí có thể chứa thông tin khách hàng hoặc nội bộ. Chỉ gửi cho người cần biết, theo chính sách bảo mật SESV.</div>' : '<div class="tr-note">Chỉ gửi lịch, giờ, địa điểm. Người nhận mở SalesHub rồi bấm “Nạp Data” ở tab Công tác.</div>') +
+        (risky ? '<div class="tr-note" style="color:#B3261E">MOM, ghi chú và chi phí có thể chứa thông tin khách hàng hoặc nội bộ. Chỉ gửi cho người cần biết, theo chính sách bảo mật SESV.</div>' : '<div class="tr-note">Chỉ gửi lịch, giờ, địa điểm. Người nhận mở SalesHub vào Công tác → “Tạo công tác” → “Nhận từ file”.</div>') +
         '<div class="tr-save"><button class="tr-btn" id="shGo">Chia sẻ (AirDrop, Zalo, Mail...)</button></div>');
       s.addEventListener('click', function (ev) { var b = ev.target.closest('.sw'); if (!b || b.disabled) return; o[b.dataset.k] = !o[b.dataset.k]; draw(); });
       $('#shGo', s).onclick = function () {
@@ -840,27 +828,20 @@
     };
     document.body.appendChild(inp); inp.click();
   }
-  // Bánh răng: menu thả xuống ngay dưới nút, mỗi mục mở riêng một bộ icon
-  function gearMenu() {
-    if ($('#trMenu')) { closeMenu(); return; }
-    var r = $('#hTrSet').getBoundingClientRect(), o = document.createElement('div'); o.id = 'trMenu';
-    o.innerHTML = '<div class="tr-menu" role="menu" style="top:' + Math.round(r.bottom + 8) + 'px;right:' + Math.round(document.documentElement.clientWidth - r.right) + 'px">' +
-      '<button role="menuitem" data-g="k">' + SVG.sch + '<span>Sửa icon lịch trình</span></button>' +
-      '<button role="menuitem" data-g="c">' + SVG.exp + '<span>Sửa icon chi phí</span></button></div>';
-    o.addEventListener('click', function (e) { var b = e.target.closest('button'); closeMenu(); if (b) iconSheet(b.dataset.g); });
-    document.body.appendChild(o);
-  }
+  // Bánh răng: một cửa sổ sửa icon, hai mục Lịch trình / Chi phí
   function iconSheet(g) {
     var K = kinds().map(function (x) { return Object.assign({}, x); }), C = cats().map(function (x) { return Object.assign({}, x); });
     function rows(a, g) {
       return a.map(function (x, i) { return '<div class="tr-ie"><input class="ib" data-g="' + g + '" data-i="' + i + '" data-f="e" value="' + esc(x.e) + '"><input data-g="' + g + '" data-i="' + i + '" data-f="n" value="' + esc(x.n) + '"><button data-mv="-1" data-g="' + g + '" data-i="' + i + '" ' + (i === 0 ? 'disabled' : '') + '>▲</button><button data-mv="1" data-g="' + g + '" data-i="' + i + '" ' + (i === a.length - 1 ? 'disabled' : '') + '>▼</button></div>'; }).join('');
     }
     function draw() {
-      var s = sheet('<h2>' + (g === 'k' ? 'Sửa icon lịch trình' : 'Sửa icon chi phí') + '</h2><div class="tr-card">' + rows(g === 'k' ? K : C, g) + '</div>' +
+      var s = sheet('<h2>Sửa icon</h2><div class="tr-seg"><button data-tab="k" class="' + (g === 'k' ? 'on' : '') + '">Lịch trình</button><button data-tab="c" class="' + (g === 'c' ? 'on' : '') + '">Chi phí</button></div><div class="tr-card">' + rows(g === 'k' ? K : C, g) + '</div>' +
         '<div class="tr-note">Xoá icon cũ rồi gõ hoặc chèn emoji từ bàn phím iPhone. Xoá trống tên để bỏ mục.</div><div class="tr-save"><button class="tr-btn ghost" id="ie_r">Mặc định</button><button class="tr-btn" id="ie_s">Lưu</button></div>');
       function rd() { s.querySelectorAll('input[data-g]').forEach(function (inp) { var a = inp.dataset.g === 'k' ? K : C, x = a[+inp.dataset.i]; var v = inp.value.trim(); if (inp.dataset.f === 'e') { var g = (window.Intl && Intl.Segmenter) ? Array.from(new Intl.Segmenter().segment(v), function (z) { return z.segment; })[0] : Array.from(v)[0]; x.e = g || x.e; } else x.n = inp.value; }); }
       s.addEventListener('click', function (ev) {
-        var b = ev.target.closest('button'); if (!b || !b.dataset.mv) return; rd();
+        var b = ev.target.closest('button'); if (!b) return;
+        if (b.dataset.tab) { rd(); g = b.dataset.tab; draw(); return; } // chữ đang sửa ở mục kia vẫn giữ
+        if (!b.dataset.mv) return; rd();
         var a = b.dataset.g === 'k' ? K : C, i = +b.dataset.i, j = i + +b.dataset.mv, tmp = a[i]; a[i] = a[j]; a[j] = tmp; draw();
       });
       $('#ie_r', s).onclick = function () { if (g === 'k') K = KINDS0.map(function (x) { return Object.assign({}, x); }); else C = CATS0.map(function (x) { return Object.assign({}, x); }); draw(); };
@@ -927,7 +908,7 @@
     if (!$('#trMode')) { var m = document.createElement('div'); m.className = 'tr-mode'; m.id = 'trMode'; $('.hero .in').appendChild(m); m.addEventListener('click', onMode); }
     render();
   }
-  function goTrip(id) { if (!active) { var b = $('#tabs .tab[data-view=trips]'); if (b) b.click(); } R.trip = id; R.mode = 'sch'; R.near = false; R.first = 0; R.selDay = null; R.peek = null; R.open = {}; R.pos = null; render(); window.scrollTo(0, 0); }
+  function goTrip(id) { if (!active) { var b = $('#tabs .tab[data-view=trips]'); if (b) b.click(); } R.trip = id; R.mode = 'sch'; R.near = false; R.first = 0; R.selDay = null; R.open = {}; R.pos = null; render(); window.scrollTo(0, 0); }
   function onMode(e) {
     if (e.target.closest('[data-rt]')) { e.stopPropagation(); S.rt = !S.rt; save(); render(); return; }
     var b = e.target.closest('[data-m]'); if (b) { R.mode = b.dataset.m; render(); }
