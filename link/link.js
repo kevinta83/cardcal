@@ -545,6 +545,15 @@
     mine: function (m) { return m.p === 'me' ? m.did === did : !!m.o; },
     unread: function (conv) { var r = get(READ, {}); return Object.keys(msgs).filter(function (i) { var m = msgs[i]; return (!conv || m.p === conv) && !SH.link.mine(m) && m.t > (r[m.p] || 0); }).length; },
     read: function (conv) { var r = get(READ, {}), n = SH.link.unread(conv); if (!n) return; r[conv] = Date.now(); set(READ, r); emit('sh:unread'); },
-    lost: function () { return get(LOST, []); }
+    lost: function () { return get(LOST, []); },
+    // Dành cho link/drive.js: đường đồng bộ qua Google Drive khi hai máy không cùng mở
+    _: {
+      active: function () { return leader && !!me && own().length > 0; }, scan: function () { return push(scan()); }, led: function () { return led || {}; },
+      pack: function () { return M.pack(led, current(), Object.keys(led)); },
+      take: function (l) { push(scan()); var r = M.merge(led, current(), l); apply(r); if (!me) return; var ks = Object.keys(r.put).concat(r.del); if (ks.length) push(ks); lastSync = Date.now(); state(); },
+      saved: function (l) { l.forEach(function (x) { var q = led[x.k]; if (q && q.u === x.u) q.s = q.u; }); set(LED, led); lastSync = Date.now(); state(); },
+      key: function () { return keyFor(me.pub); }, seal: seal, open: open, pub: function () { return me.pub; }, up: function () { return Object.keys(ses).some(function (d) { return ses[d].up && ses[d].own; }); },
+      msgs: function () { return msgs; }, blobGet: blobGet, blobPut: function (id, b) { return blobPut(id, b).then(function () { emit('sh:blob', id); emit('sh:chat'); tell({ t: 'blob', id: id }); }); }
+    }
   };
 })();
