@@ -113,7 +113,7 @@
   var put = Storage.prototype.setItem, WATCH = /^(calData|sh\.trips\.v1|salesHub\.settings|saleshub\.(contacts|notes|cal\.|desk$|link\.(peers|devs)$))/;
   Storage.prototype.setItem = function (k, v) { put.call(this, k, v); if (WATCH.test(k)) changed(); };
   window.addEventListener('storage', function (e) { if (WATCH.test(e.key || '')) { if (e.key === 'saleshub.desk' && S.popup) window.DKP.draw(); changed(); } });
-  ['sh:chat', 'sh:link', 'sh:data', 'sh:paired'].forEach(function (n) { document.addEventListener(n, changed); }); document.addEventListener('sh:lang', draw);
+  ['sh:chat', 'sh:link', 'sh:data', 'sh:paired'].forEach(function (n) { document.addEventListener(n, changed); }); document.addEventListener('sh:lang', function () { S.set({ lang: SH.lang() }); draw(); });
   function load(src, key) { return src.list().then(function (a) { st[key] = a; changed(); }, function () { }); }
   document.addEventListener('sh:docs', function () { Object.keys(D.pages).forEach(function (k) { delete D.pages[k]; }); load(SH.docs, 'docs'); }); document.addEventListener('sh:portraits', function () { load(SH.portraits, 'pots'); });
   window.addEventListener('hashchange', function () { if (!S.popup) go(location.hash.slice(1)); });
@@ -139,5 +139,5 @@
   S.on('go', function (p) { if (S.popup) return; var x = String(p).split(':'); if (x[0] === 'trip' && x[1]) return A.trip(x[1]); if (x[0] === 'newnote') return A.newnote(); if (x[0]) go(x[0]); });
   S.on('update', function (v) { st.up = String(v); if (page === 'set') draw(); });
 
-  D.start = function () { SH.show('calendar'); load(SH.docs, 'docs'); load(SH.portraits, 'pots'); if (S.native) S.quiet('apply', { cfg: JSON.stringify(S.get()) }); if (S.popup) return; var h = S.hash; page = P[h] && h !== 'pick' ? h : 'home'; draw(); if (document.fonts) document.fonts.ready.then(changed); };
+  D.start = function () { SH.show('calendar'); load(SH.docs, 'docs'); load(SH.portraits, 'pots'); if (S.popup) S.set({ lang: SH.lang() }); if (S.popup) return; var h = S.hash.split(':')[0]; if (h === 'trip') st.trip = S.hash.split(':')[1] || ''; page = P[h] && h !== 'pick' ? h : 'home'; draw(); if (document.fonts) document.fonts.ready.then(changed); };
 })();

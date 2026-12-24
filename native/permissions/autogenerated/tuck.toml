@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tuck"
+description = "Enables the tuck command without any pre-configured scope."
+commands.allow = ["tuck"]
+
+[[permission]]
+identifier = "deny-tuck"
+description = "Denies the tuck command without any pre-configured scope."
+commands.deny = ["tuck"]

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "SalesHub",
+  "version": "1.0.0",
+  "identifier": "io.github.kevinta83.saleshub",
+  "build": { "frontendDist": "https://kevinta83.github.io/cardcal/desktop/index.html" },
+  "app": { "withGlobalTauri": true, "windows": [], "security": { "csp": null, "capabilities": ["web"] } },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "SalesHub",
+    "icon": ["icons/icon.ico", "icons/icon.png"],
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": { "installMode": "currentUser", "languages": ["English", "Vietnamese", "Japanese"], "displayLanguageSelector": false }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc5OUZFNEEyM0U2NDA2MEQKUldRTkJtUStvdVNmZWZhVXNNT3I5L2Z2VmV1SExDRXc0N2NUTng4K1JVeTNNODdSd1Fod2djdGoK",
+      "endpoints": ["https://github.com/kevinta83/cardcal/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

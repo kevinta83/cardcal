@@ -17,10 +17,12 @@
   function quiet(cmd, args) { call(cmd, args).catch(function (e) { if (T) console.warn('shell', cmd, e); }); }
   function set(p) {
     var o = Object.assign(get(), p); localStorage.setItem(KEY, JSON.stringify(o));
-    if (p.keys || 'side' in p || 'top' in p || 'autotuck' in p) quiet('apply', { cfg: JSON.stringify(o) });
+    if (p.keys || 'side' in p || 'top' in p || 'autotuck' in p || p.lang) call('apply', { cfg: JSON.stringify(o) }).then(busy, function () { });
     if ('autostart' in p) quiet('autostart', { on: !!p.autostart });
     return o;
   }
+  // Windows trả về các phím mà app khác đang giữ
+  function busy(l) { var SH = window.SalesHub, k = (l || []).map(function (n) { return get().keys[n]; }); if (k.length) SH.toast(SH.t('', 'App khác đang dùng phím: ', 'Used by another app: ', '他のアプリが使用中：') + k.join(', '), 5000); }
   function on(ev, cb) { if (T && T.event) T.event.listen(ev, function (e) { cb(e.payload); }); }
   // Báo trước giờ hẹn và tin nhắn mới
   function notify(title, body, go) {

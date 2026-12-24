@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "web",
+  "description": "Chỉ trang SalesHub được gọi các lệnh Windows",
+  "windows": ["full", "popup"],
+  "local": false,
+  "remote": { "urls": ["https://kevinta83.github.io/cardcal/*"] },
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:window:allow-start-dragging", "allow-apply", "allow-autostart", "allow-notify", "allow-tuck", "allow-show-full", "allow-update"]
+}

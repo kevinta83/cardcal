@@ -200,7 +200,9 @@
     ov.querySelector('[data-a=more]').onclick = function () { convMenu(id); };
   }
   function convMenu(id) { if (id === 'me') return devices(); menu(convs().filter(function (x) { return x.id === id; })[0].name, [['del', 'bin', T('Gỡ kết nối', 'Disconnect', '接続を解除'), function () { L.act('removePeer', id).then(function () { if (at === id) { if (th) th.close(); th = null; at = ''; } list(); }); }]]); }
-  function open(id) { shell(); at = ''; list(); if (id && convs().some(function (c) { return c.id === id; })) talk(id); }
+  function open(id) {
+    if (window.DK) return window.DKP ? window.DKP.open('chat', id) : (id && (window.DK.st.conv = id), window.DK.go('chat')); // bản máy tính có màn chat riêng
+    shell(); at = ''; list(); if (id && convs().some(function (c) { return c.id === id; })) talk(id); }
   function devices() {
     var s = SH.sheet('<h2>' + T('Thiết bị của tôi', 'My devices', '自分の端末') + '</h2><div class="lk-dv"></div><div class="lk-ft"><button class="sc-ghost" data-a="show">' + ic('qr') + T('Hiện mã', 'Show code', 'コードを表示') + '</button><button class="btnp btn3d" data-a="scan">' + ic('scan') + T('Quét mã', 'Scan code', '読み取る') + '</button></div>', { onClose: function () { document.removeEventListener('sh:link', draw); document.removeEventListener('sh:chat', draw); } });
     function draw() {

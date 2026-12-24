@@ -105,11 +105,12 @@
       var a = add(s0, w * 7), z = add(a, 6), bars = ON().tr ? trips().filter(function (t) { return t.start <= z && t.end >= a; }).slice(0, 2) : [];
       o += '<div class="week">';
       for (i = 0; i < 7; i++) {
-        var s = add(a, i), n = info(s), used = n.trip.reduce(function (k, t) { return Math.max(k, bars.indexOf(t) + 1); }, 0), room = Math.max(1, lines - used), body = new Array(used + 1).join('<div class="gap"></div>');
+        var s = add(a, i), n = info(s), used = n.trip.reduce(function (k, t) { return Math.max(k, bars.indexOf(t) + 1); }, 0), room = used ? lines - used : Math.max(1, lines), more = '', body = new Array(used + 1).join('<div class="gap"></div>');
         var it = n.tx.map(function (x) { return '<div class="tx ' + x[0] + '" title="' + esc(x[1]) + '">' + esc(x[1]) + '</div>'; }).concat(n.ev.map(evBtn));
-        body += it.length > room ? it.slice(0, room - 1).join('') + '<div class="mo">+' + (it.length - room + 1) + '</div>' : it.join('');
+        if (room < 1 && it.length) more = '<em class="mo">+' + it.length + '</em>'; // hàng quá thấp: số việc đứng cạnh ngày
+        else body += it.length > room ? it.slice(0, room - 1).join('') + '<div class="mo">+' + (it.length - room + 1) + '</div>' : it.join('');
         o += '<div class="day' + (i ? '' : ' d0') + (n.d.getMonth() === m ? '' : ' out') + (n.red ? ' d6' : '') + (s === today() ? ' today' : '') + '" data-a="day:' + s + '">' + (n.bg.length ? '<div class="bgs">' + n.bg.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</div>' : '') +
-          '<div class="dn"><b>' + n.d.getDate() + '</b><small>' + (n.rk ? '<span lang="ja">' + n.rk + '</span> ' : '') + (n.lu ? '<u class="' + (n.ram ? 'ram' : '') + '">' + n.lu + '</u>' : '') + '</small>' + (n.bd ? '<em>' + ic('cake') + '</em>' : '') + '</div>' + body + '</div>';
+          '<div class="dn"><b>' + n.d.getDate() + '</b><small>' + (n.rk ? '<span lang="ja">' + n.rk + '</span> ' : '') + (n.lu ? '<u class="' + (n.ram ? 'ram' : '') + '">' + n.lu + '</u>' : '') + '</small>' + (n.bd ? '<em>' + ic('cake') + '</em>' : '') + more + '</div>' + body + '</div>';
       }
       o += bars.map(function (t, k) { var c0 = Math.max(0, gap(a, t.start)), c1 = Math.min(6, gap(a, t.end)); return tripBtn(t, 'top:' + (30 + k * 23) + 'px;left:calc(100%/7*' + c0 + ' + 5px);width:calc(100%/7*' + (c1 - c0 + 1) + ' - 10px)'); }).join('') + '</div>';
     }

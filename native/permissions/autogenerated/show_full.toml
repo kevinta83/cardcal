@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-show-full"
+description = "Enables the show_full command without any pre-configured scope."
+commands.allow = ["show_full"]
+
+[[permission]]
+identifier = "deny-show-full"
+description = "Denies the show_full command without any pre-configured scope."
+commands.deny = ["show_full"]
