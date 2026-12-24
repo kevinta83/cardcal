@@ -265,3 +265,8 @@
   body .dc-list .dc-row2{flex-wrap:wrap}
 }
 body.pe-open .dc-ov{z-index:45}
+
+/* màn xem trang: sọt rác mờ ở góc trên phải trang, Done thay vị trí nút cũ để thoát ra lưới */
+.dv-del{position:absolute;top:10px;right:10px;z-index:4;width:38px;height:38px;border-radius:12px;border:0;padding:0;background:rgba(40,10,12,.28);color:#fff;opacity:.55;display:grid;place-items:center}
+.dv-del svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dv-done{height:40px;min-width:72px;padding:0 16px;border:0;border-radius:14px;background:rgba(110,0,8,.36);box-shadow:inset 0 1px 0 rgba(255,255,255,.28);color:#fff;font:700 16px Inter,system-ui,sans-serif}

@@ -137,8 +137,10 @@
     var root = X.page(' ', '<div class="dv-st"></div><div class="dv-strip"></div>', '<div class="dv-dock' + (open ? ' open' : '') + '"><div class="dv-tools">' +
       tools().map(function (t) { return '<button data-t="' + t[0] + '"' + (t[0] === last ? ' class="on"' : '') + '><i>' + I(t[0]) + '</i><span>' + t[1] + '</span></button>'; }).join('') +
       '</div><button class="dv-more" aria-label="' + T('Tất cả công cụ', 'All tools', 'すべてのツール') + '">' + I('up') + '</button></div>',
-      function () { X.grid(); }, 'dc-v dc-vw', '<button class="dc-rb" data-a="del" aria-label="' + T('Xoá trang', 'Delete page', 'ページを削除') + '">' + I('del') + '</button>');
-    var st = root.querySelector('.dv-st'), title = root.querySelector('.sc-hd b'), strip = root.querySelector('.dv-strip'), dock = root.querySelector('.dv-dock');
+      function () { X.grid(); }, 'dc-v dc-vw', '<button class="dv-done" data-a="done">Done</button>');
+    var st = root.querySelector('.dv-st'); st.insertAdjacentHTML('beforeend', '<button class="dv-del" data-a="del" aria-label="' + T('Xoá trang', 'Delete page', 'ページを削除') + '">' + I('del') + '</button>');
+    root.querySelector('[data-a=done]').onclick = function () { X.grid(); };
+    var title = root.querySelector('.sc-hd b'), strip = root.querySelector('.dv-strip'), dock = root.querySelector('.dv-dock');
     var sw = null;
     function alive() { return X.root() && X.root().contains(st); }
     function size(q) { var W = st.clientWidth, H = st.clientHeight, t = q.w ? q : q.thumb || q.mini || { width: 210, height: 297 }, w = t.w || t.width, h = t.h || t.height, k = Math.min((W - 52) / w, (H - 14) / h); return [w * k, h * k]; }
