@@ -424,6 +424,7 @@
       if (!press) return;
       if (!press.drag) { if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) { clearTimeout(press.t); press = null; } return; }
       e.preventDefault();
+      press.el.style.pointerEvents = 'none'; // trang đang kéo không được che chính nó, nên tìm được trang đích bên dưới
       press.el.style.transform = 'translate(' + (e.clientX - press.x) + 'px,' + (e.clientY - press.y) + 'px) scale(1.06)';
       var over = document.elementFromPoint(e.clientX, e.clientY), oc = over && over.closest('.dc-pg:not(.dc-add)');
       gEl.querySelectorAll('.dc-pg.tgt').forEach(function (x) { x.classList.remove('tgt'); });
@@ -433,6 +434,7 @@
       if (!press) return; clearTimeout(press.t); var pr = press; press = null;
       if (pr.drag) {
         var over = document.elementFromPoint(e.clientX, e.clientY), oc = over && over.closest('.dc-pg:not(.dc-add)');
+        pr.el.style.pointerEvents = '';
         if (oc && oc !== pr.el) { var to = +oc.dataset.i, it = pages.splice(pr.i, 1)[0]; pages.splice(to, 0, it); }
         return draw();
       }
