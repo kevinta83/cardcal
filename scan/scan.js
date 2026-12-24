@@ -79,7 +79,7 @@
     page(SH.t('scan'),
       '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div><div class="sc-chips"></div>' +
       '<p class="sc-tip">' + T('Chụp liên tiếp: mặt trước, mặt sau, thẻ khác… App tự chia thành từng thẻ.', 'Shoot one after another: front, back, other cards… The app sorts them into cards.', '表・裏・別の名刺を続けて撮影できます。自動で名刺ごとに分けます。') + '</p></div>',
-      (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('Tài liệu', 'Documents', '書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button>' : '') + '</div>' : '') +
+      (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('PDF tài liệu', 'PDF documents', 'PDF書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button>' : '') + '</div>' : '') +
       '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Thư viện', 'Library', '写真') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="Chụp"><i></i></button>' +
       '<button class="sc-ghost sc-done" data-a="done" disabled><span class="sc-stack"></span>' + T('Xong', 'Done', '完了') + ' <b>0</b></button></div>',
@@ -149,7 +149,7 @@
   // Lý do máy không mở được camera: quyền bị tắt, máy không có camera, hay camera đang bị app khác giữ (thử lại được)
   function fallbackStart(denied) {
     var perm = denied === true || /NotAllowed|Security|PermissionDenied/.test(String(denied || '')), noCam = /NotFound|Overconstrained/.test(String(denied || '')), retry = !!denied && !perm && !noCam;
-    page(SH.t('scan'), (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('Tài liệu', 'Documents', '書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button>' : '') + '</div>' : '') + '<div class="sc-start"><div class="sc-big">📇</div><p>' +
+    page(SH.t('scan'), (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('PDF tài liệu', 'PDF documents', 'PDF書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button>' : '') + '</div>' : '') + '<div class="sc-start"><div class="sc-big">📇</div><p>' +
       (perm ? T('Chưa mở được camera trong app. Anh/chị có thể cho phép Camera trong Cài đặt iPhone, hoặc dùng các nút dưới.', 'Could not open the camera inside the app. Allow Camera in iPhone Settings, or use the buttons below.', 'アプリ内カメラを開けません。設定でカメラを許可するか、下のボタンを使ってください。')
         : noCam ? T('Máy này không tìm thấy camera. Anh/chị dùng các nút dưới.', 'No camera found on this device. Use the buttons below.', 'この端末でカメラが見つかりません。下のボタンを使ってください。')
         : denied ? T('Camera đang bị app khác giữ. Đóng hẳn app rồi mở lại, hoặc bấm Mở lại camera.', 'The camera is held by another app. Close this app fully and reopen it, or tap Reopen camera.', 'カメラが他のアプリで使われています。アプリを完全に閉じて開き直すか、「カメラを再開」を押してください。')
