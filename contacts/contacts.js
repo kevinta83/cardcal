@@ -470,12 +470,34 @@
   SH.contacts = { render: render, open: detail, toggleSel: toggleSel, importFile: function (f) { importPkg(f); } };
   SH.search = SH.search || {};
   SH.search.contacts = function (q) {
-    return SH.contactStore.all().filter(function (c) {
+    var all = SH.contactStore.all(), al = aliases(all), out = [], seen = {};
+    // Kết quả theo công ty (hoặc nhóm công ty mẹ): chạm vào sẽ mở danh sách mọi người trong nhóm
+    all.forEach(function (c) {
+      var nm = groupName(c, al); if (!nm) return;
+      var k = coKey(nm); if (seen[k]) return; seen[k] = 1;
+      var names = [nm].concat(all.filter(function (x) { return groupName(x, al) && coKey(groupName(x, al)) === k; }).map(function (x) { return first(x.company); }));
+      if (!SH.match(q, names)) return;
+      var mem = all.filter(function (x) { return groupName(x, al) && coKey(groupName(x, al)) === k; });
+      out.push({ ic: '🏢', title: nm.toLocaleUpperCase('vi'), sub: T(mem.length + ' người', mem.length + ' people', mem.length + '人'), go: function () { companySheet(nm, mem); } });
+    });
+    SH.contactStore.all().forEach(function (c) {
       var f = [c.note, c.tax, c.website].concat(c.phones || [], c.emails || []);
       [c.name, c.company, c.title].concat(c.addresses || []).forEach(function (o) { if (o) LG.forEach(function (l) { f.push(o[l]); }); });
-      return SH.match(q, f);
-    }).map(function (c) { return { ic: '👤', title: dispName(c), sub: [first(c.company), first(c.title)].filter(Boolean).join(' · '), go: function () { detail(c.id); } }; });
+      if (!SH.match(q, f)) return;
+      out.push({ ic: '👤', title: dispName(c), sub: [first(c.company), first(c.title)].filter(Boolean).join(' · '), go: function () { detail(c.id); } });
+    });
+    return out;
   };
+  // Danh sách mọi người trong một công ty / nhóm công ty mẹ
+  function companySheet(nm, mem) {
+    var s = SH.sheet('<h2>' + esc(nm.toLocaleUpperCase('vi')) + '</h2><p class="ct-cd">' + mem.length + T(' người', ' people', '人') + '</p><div class="ct-cosheet"></div>', { full: true });
+    var box = s.querySelector('.ct-cosheet');
+    mem.slice().sort(function (a, b) { return rank(a) - rank(b) || cmp2(dispName(a), dispName(b)); }).forEach(function (c) {
+      var r = row(c, listLines(c));
+      r.addEventListener('click', function () { s.close(); detail(c.id); }, true);
+      box.appendChild(r);
+    });
+  }
 
   /* ---------- Chọn nhiều liên hệ: Mã QR, gói dữ liệu, chọn cho chuyến đi ---------- */
   var selSet = null, curView = null, qrLib = null;
