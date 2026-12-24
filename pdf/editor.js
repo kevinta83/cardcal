@@ -217,7 +217,7 @@
     var act = el('<div class="pe-act"><div class="pe-hl"><span>' + (n ? n + ' ' + T('trang đã chọn', 'selected', 'ページ選択中') : S.pages.length + ' ' + T('trang', 'pages', 'ページ')) + '</span><label class="pe-gs">' + IC.g1 + '<span class="pe-gt"><i></i><i></i><i></i><i></i><input type="range" min="1" max="4" step="1" value="' + S.cols + '" aria-label="' + T('Số trang mỗi hàng', 'Pages per row', '1行のページ数') + '"></span>' + IC.g4 + '</label></div><div class="pe-acts">' +
       '<button class="pe-ac" data-p="rot"' + (n ? '' : ' disabled') + '>' + IC.rot + T('Xoay', 'Rotate', '回転') + '</button>' +
       '<button class="pe-ac" data-p="ins">' + IC.ins + (n ? T('Chèn sau', 'Insert after', 'この後に挿入') : T('Chèn trang', 'Insert', '挿入')) + '</button>' +
-      '<button class="pe-ac dg" data-p="del"' + (n ? '' : ' disabled') + '>' + IC.trash + T('Xoá', 'Delete', '削除') + '</button></div></div>');
+      '<button class="pe-ac dg" data-p="del"' + (n ? '' : ' disabled') + '>' + IC.trash + T('Xóa', 'Delete', '削除') + '</button></div></div>');
     body.appendChild(act);
     act.addEventListener('click', function (e) {
       var b = e.target.closest('[data-p]'); if (!b || b.disabled) return;
@@ -596,7 +596,7 @@
       t.querySelector('img').src = sg.data; strip.appendChild(t);
       t.addEventListener('click', function (e) {
         if (e.target.closest('.pe-x')) {
-          if (!window.confirm(T('Xoá chữ ký này khỏi thư viện?', 'Remove this signature?', 'この署名を削除しますか？'))) return;
+          if (!window.confirm(T('Xóa chữ ký này khỏi thư viện?', 'Remove this signature?', 'この署名を削除しますか？'))) return;
           signs.remove(sg.id).then(function () { S.signs = S.signs.filter(function (x) { return x.id !== sg.id; }); toolbar(); refreshLayers(); });
           return;
         }
@@ -701,7 +701,7 @@
     var strokes = [], pad = null;
     function bottom() {
       var bt = o.querySelector('.pe-nbot');
-      bt.innerHTML = (st.mode === 'draw' ? '<button class="pe-btn ghost" style="flex:0 0 110px" data-x="clear">' + T('Xoá', 'Clear', '消去') + '</button>' : '') +
+      bt.innerHTML = (st.mode === 'draw' ? '<button class="pe-btn ghost" style="flex:0 0 110px" data-x="clear">' + T('Xóa', 'Clear', '消去') + '</button>' : '') +
         '<button class="pe-btn btn3d" style="flex:1" data-x="save">' + IC.check + T('Lưu vào thư viện', 'Save for next time', '次回用に登録') + '</button>';
     }
     function mode() {
@@ -918,7 +918,7 @@
   function saveSheet() {
     var c = changes(), tags = [];
     if (c.rot) tags.push(T('Xoay ', 'Rotated ', '回転 ') + c.rot);
-    if (c.del) tags.push(T('Xoá ', 'Deleted ', '削除 ') + c.del);
+    if (c.del) tags.push(T('Xóa ', 'Deleted ', '削除 ') + c.del);
     if (c.ins) tags.push(T('Chèn ', 'Inserted ', '挿入 ') + c.ins);
     if (c.sig) tags.push(T('Chữ ký ', 'Signatures ', '署名 ') + c.sig);
     if (c.ed) tags.push(T('Sửa chữ ', 'Edited text ', '文字修正 ') + c.ed);

@@ -132,7 +132,7 @@
     var sec = jget(SEC_KEY); if (!sec.pin) return L('Đang tắt', 'Off', 'オフ');
     return (sec.faceCred ? 'Face ID · ' : '') + 'PIN · ' + lockLabel(lockSec());
   }
-  /* ---------- trang con Khóa AI, Khóa app ---------- */
+  /* ---------- trang con Mã API cho AI, Khóa app ---------- */
   function aiHTML() {
     return '<div class="sx-g">' + row('sx-purple', 'key', L('Gemini API Key', 'Gemini API key', 'Gemini APIキー'), keyValue(KEY_STORE), 'data-a="gemini"') +
       row('sx-orange', 'key', L('Groq API Key', 'Groq API key', 'Groq APIキー'), keyValue('saleshub.groqKey'), 'data-a="groq"') + '</div>';
@@ -152,7 +152,7 @@
       row('sx-blue', 'portrait', L('Ảnh chân dung', 'ID photos', '証明写真'), '<span id="sxPtN"></span>' + CHEV, 'data-a="portraits"') + '</div>' +
       '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
       '<div class="sx-g">' + row('sx-red', 'up', L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), '<small id="sxBk">' + bkShort() + '</small>' + CHEV, 'data-a="google-page"') +
-      row('sx-purple', 'key', L('Khóa AI', 'AI keys', 'AIキー'), '<small>' + aiShort() + '</small>' + CHEV, 'data-a="ai" style="border-top:1px solid #F3EFEF"') +
+      row('sx-purple', 'key', L('Mã API cho AI', 'AI API keys', 'AIのAPIキー'), '<small>' + aiShort() + '</small>' + CHEV, 'data-a="ai" style="border-top:1px solid #F3EFEF"') +
       '</div><div class="sx-sec">' + L('Bảo mật', 'Security', 'セキュリティ') + '</div><div class="sx-g">' +
       row('sx-blue', 'lock', L('Khóa app', 'App lock', 'アプリロック'), '<small>' + lockShort() + '</small>' + CHEV, 'data-a="lock"') +
       '</div>';
@@ -185,7 +185,8 @@
     var head = '<div class="sx-sec">Google</div><div class="sx-g">' + accountHTML() + '</div>';
     var file = '<div class="sx-sec">' + L('File dữ liệu', 'Data file', 'データファイル') + '</div><div class="sx-g">' +
       row('sx-red', 'up', L('Xuất gói dữ liệu', 'Export data file', 'データを書き出す'), undefined, 'data-a="export"') +
-      row('sx-blue', 'down', L('Nhập gói dữ liệu', 'Import data file', 'データを読み込む'), undefined, 'data-a="import"') + '</div>';
+      row('sx-blue', 'down', L('Nhập gói dữ liệu', 'Import data file', 'データを読み込む'), undefined, 'data-a="import"') + '</div>' +
+      '<p class="sx-note">' + L('Không gồm file PDF và ảnh thẻ.', 'PDFs and ID photos are not included.', 'PDFと証明写真は含まれません。') + '</p>';
     if (!sh().drive || !signedIn()) return head + file;
     var x = sh().drive.status();
     return head + '<div class="sx-sec">Google Drive</div><div class="sx-g">' +
@@ -612,7 +613,7 @@
   function render(view) {
     if (!view) return;
     host = view; document.body.classList.add('sx-on'); document.body.classList.toggle('sx-sub', screen !== 'main');
-    var titles = { ai: L('Khóa AI', 'AI keys', 'AIキー'), lock: L('Khóa app', 'App lock', 'アプリロック'), google: L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), main: L('Cài đặt', 'Settings', '設定'), cal: L('Hiển thị lịch', 'Calendars to show', '表示するカレンダー'), menu: L('Quản lý menu', 'Edit menu', 'メニューを編集'), export: L('Xuất gói dữ liệu', 'Export', 'データ書き出し'), import: L('Nhập gói dữ liệu', 'Import', 'データ読み込み') };
+    var titles = { ai: L('Mã API cho AI', 'AI API keys', 'AIのAPIキー'), lock: L('Khóa app', 'App lock', 'アプリロック'), google: L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), main: L('Cài đặt', 'Settings', '設定'), cal: L('Hiển thị lịch', 'Calendars to show', '表示するカレンダー'), menu: L('Quản lý menu', 'Edit menu', 'メニューを編集'), export: L('Xuất gói dữ liệu', 'Export', 'データ書き出し'), import: L('Nhập gói dữ liệu', 'Import', 'データ読み込み') };
     header(titles[screen], screen !== 'main');
     preloadGoogle();
     view.innerHTML = '<div class="sx">' + (screen === 'cal' ? calHTML() : screen === 'menu' ? menuHTML() : screen === 'export' ? exportHTML() : screen === 'import' ? importHTML() : screen === 'google' ? googleHTML() : screen === 'ai' ? aiHTML() : screen === 'lock' ? lockHTML() : mainHTML()) + '</div>';

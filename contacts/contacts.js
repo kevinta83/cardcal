@@ -76,7 +76,7 @@
     thumb(c, b.querySelector('.ct-th'));
     // Vuốt từ phải sang trái để hiện nút Xoá
     var wrap = document.createElement('div'); wrap.className = 'ct-wrap';
-    var del = document.createElement('button'); del.className = 'ct-del'; del.textContent = T('Xoá', 'Delete', '削除');
+    var del = document.createElement('button'); del.className = 'ct-del'; del.textContent = T('Xóa', 'Delete', '削除');
     wrap.appendChild(del); wrap.appendChild(b); del.style.visibility = 'hidden';
     var sx = 0, sy = 0, dx = 0, base = 0, shut = true, moved = false;
     function place(x, anim) { b.style.transition = anim ? 'transform .2s' : 'none'; b.style.transform = 'translateX(' + x + 'px)'; del.style.visibility = x < 0 ? 'visible' : 'hidden'; }
@@ -549,7 +549,7 @@
     var ov = document.createElement('div'); ov.className = 'ct-qrov';
     ov.innerHTML = '<div class="ct-qrsheet"><div class="ct-grab"></div><h3>' + T('Mã QR ' + list.length + ' liên hệ', 'QR for ' + list.length + (list.length === 1 ? ' contact' : ' contacts'), 'QR ' + list.length + ' 件') + '</h3><div class="ct-qrbox"></div>' +
       '<p class="ct-qrnote">' + T('Người nhận quét bằng camera iPhone để nhập liên hệ.', 'The receiver scans it with the iPhone camera.', '受け取る人がiPhoneのカメラで読み取ります。') + '</p>' +
-      '<button class="ct-b pri" data-q="album">' + T('Lưu ảnh QR vào Album', 'Save QR to Photos', 'QRを写真に保存') + '</button>' +
+      '<button class="ct-b pri" data-q="album">' + T('Lưu ảnh QR vào Thư viện ảnh', 'Save QR to Photos', 'QRを写真に保存') + '</button>' +
       '<button class="ct-b sec" data-q="close">' + T('Đóng', 'Close', '閉じる') + '</button></div>';
     document.body.appendChild(ov);
     var png = null;

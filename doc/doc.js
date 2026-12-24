@@ -220,7 +220,7 @@
       '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div>' +
       '<button class="dc-auto' + (autoOn ? ' on' : '') + '" data-a="auto"><i></i>' + T('Tự chụp', 'Auto', '自動撮影') + '</button></div>',
       (cap ? '' : '<div class="dc-modes"><button data-a="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button class="on">' + T('PDF tài liệu', 'Documents', '書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'ID photo', '証明写真') + '</button>' : '') + '</div>') +
-      '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Album', 'Album', 'アルバム') + '</button>' +
+      '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Thư viện ảnh', 'Photos', '写真') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="' + T('Chụp', 'Take photo', '撮影') + '"><i></i></button>' +
       '<button class="sc-ghost sc-done" data-a="done"><span class="sc-stack"></span>' + T('Xong', 'Done', '完了') + ' <b>0</b></button></div>',
       function () { if (pages.length && !sub) grid(); else if (cap) back(); else close(); }, 'dark');
@@ -441,7 +441,7 @@
     var nSel = function () { return pages.filter(function (p) { return p.sel; }).length; };
     var allOn = nSel() === pages.length;
     stepPage(2, '<div class="dc-grid"></div>',
-      '<div class="dc-row2 dc-gft">' + (pages.length > 1 ? backBtn(T('Về bước Chọn trang', 'Back to Choose pages', 'ページ選択に戻る')) : '') + '<button class="dc-ze" data-a="ze"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5M10.500 8v5M8 10.500h5"/></svg>' + T('Zoom &amp; Edit', 'Zoom &amp; edit', '拡大・編集') + '</button><button class="btnp btn3d" data-a="pdf"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.500 14.700 12 17.200l2.500-2.500"/></svg><span></span></button></div>',
+      '<div class="dc-row2 dc-gft">' + (pages.length > 1 ? backBtn(T('Về bước Chọn trang', 'Back to Choose pages', 'ページ選択に戻る')) : '') + '<button class="dc-ze" data-a="ze"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5M10.500 8v5M8 10.500h5"/></svg>' + T('Phóng to và sửa', 'Zoom &amp; edit', '拡大・編集') + '</button><button class="btnp btn3d" data-a="pdf"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.500 14.700 12 17.200l2.500-2.500"/></svg><span></span></button></div>',
       'dc-gd2', allBtn(allOn));
     var gEl = root.querySelector('.dc-grid'), btn = root.querySelector('[data-a=pdf]');
     function foot() {
@@ -873,8 +873,8 @@
       (panel ? '<div class="dc-dial"><div class="dc-dh"><span>' + T('Độ xoay', 'Rotation', '回転') + '</span><b class="dc-dv"></b></div><input type="range" min="-180" max="180" step="1" class="dc-rg">' +
         '<div class="dc-qk">' + [0, 90, 180, 270].map(function (a) { return '<button data-q="' + a + '">' + a + '°</button>'; }).join('') + '<button data-d="-1">↺ 1°</button><button data-d="1">↻ 1°</button></div></div>'
         : '<div class="dc-strip">' + C.pages.map(function (x, i) { return '<button class="dc-sp' + (i === C.cur ? ' on' : '') + '" data-p="' + i + '"><canvas></canvas><i>' + (i + 1) + '</i></button>'; }).join('') + (C.pdf ? '' : '<button class="dc-sp dc-spadd" data-p="add">＋</button>') + '</div>' +
-        '<div class="dc-tools"><button class="sc-ghost" data-a="cam">' + CIC.cam + '<span>' + T('Chụp', 'Scan', '撮影') + '</span></button><button class="sc-ghost" data-a="lib">' + CIC.img + '<span>' + T('Ảnh có sẵn', 'Photos', '写真') + '</span></button>' + (C.pdf ? '<button class="sc-ghost" data-a="move">' + CIC.top + '<span>' + T('Sang trang', 'To page', 'ページ移動') + '</span></button>'
-          : '<button class="sc-ghost" data-a="top">' + CIC.top + '<span>' + T('Lên trên', 'To front', '前面へ') + '</span></button>') + '<button class="sc-ghost" data-a="del">' + CIC.del + '<span>' + T('Xoá', 'Delete', '削除') + '</span></button></div>') + '</div>',
+        '<div class="dc-tools"><button class="sc-ghost" data-a="cam">' + CIC.cam + '<span>' + T('Chụp', 'Scan', '撮影') + '</span></button><button class="sc-ghost" data-a="lib">' + CIC.img + '<span>' + T('Thư viện ảnh', 'Photos', '写真') + '</span></button>' + (C.pdf ? '<button class="sc-ghost" data-a="move">' + CIC.top + '<span>' + T('Sang trang', 'To page', 'ページ移動') + '</span></button>'
+          : '<button class="sc-ghost" data-a="top">' + CIC.top + '<span>' + T('Lên trên', 'To front', '前面へ') + '</span></button>') + '<button class="sc-ghost" data-a="del">' + CIC.del + '<span>' + T('Xóa', 'Delete', '削除') + '</span></button></div>') + '</div>',
       panel ? '<div class="dc-two"><button class="sc-ghost" data-a="cancel">' + T('Huỷ', 'Cancel', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">✓ ' + T('Xong', 'Done', '完了') + '</button></div>'
         : '<button class="btnp btn3d" data-a="make">' + (C.pdf ? T('Tạo PDF và chia sẻ', 'Create and share PDF', 'PDFを作成して共有') : T('Tạo PDF (' + n + ' trang)', 'Create PDF (' + n + (n > 1 ? ' pages)' : ' page)'), 'PDF作成（' + n + 'ページ）')) + '</button>',
       function () { if (panel) return drawComp(); comp = null; pdfSheet(pages.filter(function (p) { return p.sel; })); }, 'dc-v dc-cp');

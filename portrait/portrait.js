@@ -246,7 +246,7 @@
       '<svg class="pt-guide" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid meet"><ellipse cx="150" cy="138" rx="66" ry="86"/><path d="M118 214c2 18 2 30-6 38-14 12-60 18-84 34-18 12-24 40-26 114M182 214c-2 18-2 30 6 38 14 12 60 18 84 34 18 12 24 40 26 114"/></svg>' +
       '<div class="sc-flash"></div></div></div>' +
       '<div class="sc-ft">' + (SH.docscan ? modes() : '') +
-      '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">' + svg('img') + T('Album', 'Album', 'アルバム') + '</button>' +
+      '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">' + svg('img') + T('Thư viện ảnh', 'Photos', '写真') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="' + T('Chụp', 'Take photo', '撮影') + '"><i></i></button>' +
       '<button class="sc-ghost" data-a="flip">' + svg('flip') + T('Đổi', 'Flip', '切替') + '</button></div></div>';
     o.querySelector('.sc-x').onclick = close; wireModes(o);

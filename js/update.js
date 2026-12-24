@@ -89,7 +89,7 @@
     if (!local) return null;
     if (typeof location !== 'undefined' && location.protocol === 'file:') return null;
     var la = opts.loadedAt !== undefined ? opts.loadedAt : loadedAt;
-    var base = X('Phiên bản mới nhất ', 'Version ', 'バージョン ') + local + (la ? X(' · Phát hành ngày ', ' · Released ', ' · 公開 ') + stamp(la) : '');
+    var base = X('Phiên bản ', 'Version ', 'バージョン ') + local + (la ? X(' · Phát hành ngày ', ' · Released ', ' · 公開 ') + stamp(la) : '');
     base += ' · ' + X('Viết bởi Kevin Tạ', 'Developed by Kevin Ta', '開発: Kevin Ta');
     var chk = ' <button type="button">' + X('Kiểm tra', 'Check', '確認') + '</button>';
     try {

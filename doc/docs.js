@@ -103,7 +103,7 @@
     ov = document.createElement('div'); ov.className = 'sc-ov dc-list';
     ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button><b>' + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</b><span></span></div>' +
       '<div class="sc-bd"><div class="dc-rows"></div></div>' +
-      '<div class="sc-ft"><div class="dc-row2"><button class="dc-sq" data-a="imp" aria-label="' + T('Nhập PDF', 'Import PDF', 'PDFを読み込む') + '">' + IC.imp + '</button><button class="dc-sq" data-a="album" aria-label="' + T('Từ Album', 'From Album', 'アルバムから') + '">' + IC.img + '</button><button class="btnp btn3d" data-a="new">' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div></div>';
+      '<div class="sc-ft"><div class="dc-row2"><button class="dc-sq" data-a="imp" aria-label="' + T('Nhập PDF', 'Import PDF', 'PDFを読み込む') + '">' + IC.imp + '</button><button class="dc-sq" data-a="album" aria-label="' + T('Từ Thư viện ảnh', 'From Photos', '写真から') + '">' + IC.img + '</button><button class="btnp btn3d" data-a="new">' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div></div>';
     document.body.appendChild(ov);
     ov.querySelector('.sc-x').onclick = closeList;
     ov.querySelector('[data-a=imp]').onclick = importFile;
@@ -149,7 +149,7 @@
   // Chưa có phần Sửa PDF: bút mở các việc đơn giản (đổi tên, xoá)
   function actions(r) {
     var s = SH.sheet('<h2>' + esc(r.name) + '.pdf</h2><input class="sh-in" id="dcRen" value="' + esc(r.name) + '">' +
-      '<div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-a="del">' + T('Xoá', 'Delete', '削除') + '</button><button class="btnp btn3d" data-a="ok">' + T('Lưu tên', 'Save name', '名前を保存') + '</button></div>');
+      '<div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-a="del">' + T('Xóa', 'Delete', '削除') + '</button><button class="btnp btn3d" data-a="ok">' + T('Lưu tên', 'Save name', '名前を保存') + '</button></div>');
     s.querySelector('[data-a=ok]').onclick = function () { var n = s.querySelector('#dcRen').value; s.close(); D.replace(r.id, { name: n, bytes: r.bytes, pages: r.pages }); };
     s.querySelector('[data-a=del]').onclick = function () { s.close(); D.remove(r.id); };
   }

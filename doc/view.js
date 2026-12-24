@@ -27,7 +27,7 @@
   function I(n) { return '<svg viewBox="0 0 24 24">' + P[n] + '</svg>'; }
   function tools() {
     return [['crop', T('Cắt góc', 'Corners', '四隅')], ['rot', T('Xoay', 'Rotate', '回転')], ['col', T('Màu sắc', 'Color', '色')], ['corner', T('Góc đen', 'Dark corner', '角の影')], ['er', T('Tẩy', 'Eraser', '消しゴム')],
-      ['pen', T('Viết tay', 'Draw', '手書き')], ['hl', T('Highlight', 'Highlight', 'マーカー')], ['txt', T('Chữ', 'Text', '文字')], ['sg', T('Chữ ký', 'Signature', '署名')], ['box', T('Che', 'Cover', '目隠し')], ['cmp', T('Ảnh gốc', 'Original', '元画像')]];
+      ['pen', T('Viết tay', 'Draw', '手書き')], ['hl', T('Tô sáng', 'Highlight', 'マーカー')], ['txt', T('Chữ', 'Text', '文字')], ['sg', T('Chữ ký', 'Signature', '署名')], ['box', T('Che', 'Cover', '目隠し')], ['cmp', T('Ảnh gốc', 'Original', '元画像')]];
   }
   function nameOf(k) { var r = ''; tools().forEach(function (t) { if (t[0] === k) r = t[1]; }); return r; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -171,7 +171,7 @@
       Object.keys(slides).forEach(function (k) { if (Math.abs(+k - n) > 1) { slides[k].e.remove(); delete slides[k]; } });
       var s = slides[n]; if (s && !s.sharp && list[n].outB) { s.sharp = true; swap(n, s, X.MAXPX); }
       [n, n - 1, n + 1].forEach(slide); place(0, soft);
-      Array.prototype.forEach.call(strip.children, function (b, i) { b.classList.toggle('on', i === n); var x = b.querySelector('.dv-x'); if (i === n && !x) b.insertAdjacentHTML('beforeend', '<i class="dv-x" data-a="del" aria-label="' + T('Xoá trang đang đọc', 'Delete this page', 'このページを削除') + '">✕</i>'); else if (i !== n && x) x.remove(); });
+      Array.prototype.forEach.call(strip.children, function (b, i) { b.classList.toggle('on', i === n); var x = b.querySelector('.dv-x'); if (i === n && !x) b.insertAdjacentHTML('beforeend', '<i class="dv-x" data-a="del" aria-label="' + T('Xóa trang đang đọc', 'Delete this page', 'このページを削除') + '">✕</i>'); else if (i !== n && x) x.remove(); });
       var b = strip.children[n]; if (b) strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + b.offsetWidth / 2, top: b.offsetTop - strip.clientHeight / 2 + b.offsetHeight / 2, behavior: soft ? 'smooth' : 'auto' });
     }
     function go(i) { if (i < 0 || i >= list.length || i === n) return place(0, true); z.reset(); n = i; show(true); }
@@ -197,7 +197,7 @@
       carry = { p: q, v: z.getView() }; TOOL[k](q);
     };
     function askDel() {
-      var q = list[n], s = SH.sheet('<h2>' + T('Xoá trang này?', 'Delete this page?', 'このページを削除しますか？') + '</h2><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', '残す') + '</button><button class="btnp btn3d" data-a="x">' + T('Xoá', 'Delete', '削除') + '</button></div>');
+      var q = list[n], s = SH.sheet('<h2>' + T('Xóa trang này?', 'Delete this page?', 'このページを削除しますか？') + '</h2><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', '残す') + '</button><button class="btnp btn3d" data-a="x">' + T('Xóa', 'Delete', '削除') + '</button></div>');
       s.querySelector('[data-a=x]').onclick = function () { s.close(); X.drop(q); var next = list[n + 1] || list[n - 1]; if (next) view(next); else X.grid(); };
     }
     var cz = carry && carry.p === p ? carry.v : null; carry = null;
