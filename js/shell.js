@@ -40,7 +40,7 @@
 
   function show(view, opts) {
     var views = ['contacts', 'calendar', 'trips', 'more'];
-    if (views.indexOf(view) < 0) view = 'contacts';
+    if (views.indexOf(view) < 0) view = SH.firstTab ? SH.firstTab() : 'contacts';
     var changed = cur !== view; cur = view;
     document.querySelectorAll('#tabs .tab').forEach(function (b) { b.classList.toggle('on', b.dataset.view === view); });
     $('#title').textContent = view === 'more' ? SH.t('settings') : SH.t(view);
@@ -65,6 +65,44 @@
   }
   SH.show = show;
   SH.currentView = function () { return cur; };
+
+
+  /* ---------- thanh menu đáy: Camera giữa, Cài đặt cuối, 4 mục tùy chọn (tối đa 3 bật) ---------- */
+  var MENU_OPT = ['contacts', 'calendar', 'trips', 'pdf'], MENU_DEF = { contacts: true, calendar: true, trips: true, pdf: false };
+  SH.MENU_MAX = 3;
+  SH.menuTabs = function () {
+    var saved = []; try { saved = (JSON.parse(localStorage.getItem('salesHub.settings')) || {}).menuTabs || []; } catch (e) { }
+    var out = [];
+    if (Array.isArray(saved)) saved.forEach(function (m) { if (m && MENU_OPT.indexOf(m.id) >= 0 && !out.some(function (x) { return x.id === m.id; })) out.push({ id: m.id, on: !!m.on }); });
+    MENU_OPT.forEach(function (id) { if (!out.some(function (x) { return x.id === id; })) out.push({ id: id, on: MENU_DEF[id] }); });
+    var n = 0; out.forEach(function (m) { if (m.on && ++n > SH.MENU_MAX) m.on = false; });
+    return out;
+  };
+  SH.saveMenuTabs = function (list) {
+    var o = {}; try { o = JSON.parse(localStorage.getItem('salesHub.settings')) || {}; } catch (e) { }
+    o.menuTabs = list.map(function (m) { return { id: m.id, on: !!m.on }; });
+    localStorage.setItem('salesHub.settings', JSON.stringify(o));
+    layoutTabs();
+  };
+  // 2 ô bên trái Camera, 2 ô bên phải (ô cuối là Cài đặt). Thiếu mục thì để ô trống để Camera luôn ở giữa.
+  function layoutTabs() {
+    var tb = $('#tabs'); if (!tb) return;
+    var on = SH.menuTabs().filter(function (m) { return m.on; }).map(function (m) { return m.id; });
+    var btn = function (id) { return tb.querySelector('.tab[data-view="' + id + '"]'); };
+    var gap = function () { var g = document.createElement('span'); g.className = 'tabgap'; return g; };
+    Array.prototype.slice.call(tb.querySelectorAll('.tabgap')).forEach(function (g) { g.remove(); });
+    var seq = [on[0], on[1], 'cam', on[2], 'more'];
+    seq.forEach(function (id) { tb.appendChild(id === 'cam' ? $('#camBtn') : id ? btn(id) : gap()); });
+    MENU_OPT.forEach(function (id) { var b = btn(id); if (!b) return; b.hidden = on.indexOf(id) < 0; if (b.hidden) tb.appendChild(b); });
+  }
+  SH.firstTab = function () { var m = SH.menuTabs().filter(function (x) { return x.on && x.id !== 'pdf'; })[0]; return m ? m.id : 'more'; };
+  // Nút PDF mở danh sách tài liệu, không phải một tab: chặn trước mọi bộ nghe khác trên thanh menu
+  window.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#tabs .tab[data-view="pdf"]'); if (!b) return;
+    e.stopPropagation(); e.preventDefault();
+    if (SH.docs && SH.docs.openList) SH.docs.openList();
+  }, true);
+  layoutTabs();
 
   /* ---------- nút quét danh thiếp ---------- */
   function openScan() {
@@ -179,7 +217,7 @@
       '<p style="margin:0 4px 10px;font-size:13.5px;line-height:1.5;color:#A8150F"><b>' +
         t('', 'Lưu ý: xoá icon sẽ xoá dữ liệu lưu trong app.', 'Note: removing the icon deletes the app data.', '注意：アイコンを削除するとアプリのデータも消えます。') + '</b></p>' +
       '<ol style="margin:0 4px 16px;padding-left:20px;font-size:14px;line-height:1.6">' +
-        '<li>' + t('', 'Tab Thêm → <b>Xuất gói dữ liệu</b>, lưu vào app Tệp.', 'More tab → <b>Export data package</b>, save to Files.', '「その他」→<b>データを書き出し</b>、ファイルに保存。') + '</li>' +
+        '<li>' + t('', 'Tab Cài đặt → <b>Xuất gói dữ liệu</b>, lưu vào app Tệp.', 'Settings tab → <b>Export data package</b>, save to Files.', '「設定」→<b>データを書き出し</b>、ファイルに保存。') + '</li>' +
         '<li>' + t('', 'Giữ icon SalesHub → Xoá ứng dụng.', 'Hold the SalesHub icon → Remove app.', 'SalesHub アイコンを長押し → 削除。') + '</li>' +
         '<li>' + t('', 'Mở Safari, vào kevinta83.github.io/cardcal → nút Chia sẻ → <b>Thêm vào MH chính</b>.', 'Open Safari at kevinta83.github.io/cardcal → Share → <b>Add to Home Screen</b>.', 'Safari で kevinta83.github.io/cardcal を開き → 共有 → <b>ホーム画面に追加</b>。') + '</li>' +
         '<li>' + t('', 'Mở app mới: <b>Nhập gói dữ liệu</b>, đăng nhập Google, dán lại khóa Gemini.', 'Open the new app: <b>Import the package</b>, sign in to Google, paste the Gemini key.', '新しいアプリで<b>データを読み込み</b>、Google にログインし Gemini キーを再入力。') + '</li>' +
@@ -192,7 +230,7 @@
   // Chạy sau khi mọi module đã nạp (các module đăng ký SH.calendar, SH.search…)
   function start() {
     var h = (location.hash || '').slice(1).split('/')[0];
-    show(h || 'contacts');
+    show(h || SH.firstTab());
     setTimeout(checkStatusBar, 800);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(); start(); });

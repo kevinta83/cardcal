@@ -32,6 +32,11 @@
     pin: '<path d="M9 3h6l-1 6 3 3H7l3-3zM12 12v9"/>',
     portrait: '<rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M7 21c.4-3.300 2.300-5 5-5s4.600 1.700 5 5"/>',
     doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/>',
+    card: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.5 1.7-2 3-2s2.5.5 3 2M14 10h4M14 13h3"/>',
+    cam: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/>',
+    menu: '<rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 17.5h.01M12 17.5h.01M17 17.5h.01M5 4h14M5 8h14"/>',
+    gear2: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+    plane2: '<g transform="translate(2.2 -1.4) scale(.9)"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></g><path d="M3 22h7"/>',
     moon: '<path d="M19 14.5A8 8 0 1 1 9.5 5a6.5 6.5 0 0 0 9.5 9.5z"/>'
   };
   var screen = 'main', host = null, pkgFile = null, lockEl = null, hiddenAt = 0;
@@ -115,7 +120,9 @@
   }
   function mainHTML() {
     var sec = jget(SEC_KEY), on = layers().filter(function (l) { return l.on; }).length;
-    return '<div class="sx-sec">' + L('Tài liệu', 'Documents', '書類') + '</div><div class="sx-g">' +
+    return '<div class="sx-sec">' + L('Giao diện', 'Appearance', '表示') + '</div><div class="sx-g">' +
+      row('sx-red', 'menu', L('Quản lý menu', 'Menu', 'メニュー管理'), undefined, 'data-a="menu"') + '</div>' +
+      '<div class="sx-sec">' + L('Tài liệu', 'Documents', '書類') + '</div><div class="sx-g">' +
       row('sx-red', 'doc', L('Tài liệu PDF', 'PDF documents', 'PDF書類'), '<span id="sxDocN"></span>' + CHEV, 'data-a="docs"') +
       row('sx-blue', 'portrait', L('Ảnh chân dung', 'Portrait photos', '証明写真'), '<span id="sxPtN"></span>' + CHEV, 'data-a="portraits"') + '</div>' +
       '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
@@ -405,6 +412,41 @@
     });
   }
 
+
+  /* ---------- quản lý menu đáy: Camera + Cài đặt cố định, 4 mục bật/tắt + kéo ≡ đổi thứ tự ---------- */
+  var MENU = { contacts: ['sx-blue', 'card', 'Danh bạ', 'Contacts', '連絡先'], calendar: ['sx-orange', 'cal', 'Lịch', 'Calendar', 'カレンダー'], trips: ['sx-green', 'plane2', 'Công tác', 'Trips', '出張'], pdf: ['sx-red', 'doc', 'Tài liệu PDF', 'PDF documents', 'PDF書類'] };
+  function menuHTML() {
+    var fix = function (c, i, t) { return '<div class="sx-row sx-fix"><span class="sx-ib ' + c + '">' + svg(i) + '</span><span>' + t + '</span><span class="sx-lk">' + svg('lock') + '</span></div>'; };
+    return '<div class="sx-sec">' + L('Cố định', 'Fixed', '固定') + '</div><div class="sx-g">' + fix('sx-red', 'cam', 'Camera') + fix('sx-grey', 'gear2', L('Cài đặt', 'Settings', '設定')) + '</div>' +
+      '<div class="sx-sec">' + L('Hiển thị trên trang chính', 'Shown on the main screen', 'メイン画面に表示') + '</div><div class="sx-g" id="sxMenu">' + sh().menuTabs().map(function (m) {
+        var d = MENU[m.id], t = L(d[2], d[3], d[4]);
+        return '<div class="sx-row sx-layer' + (m.on ? '' : ' off') + '" data-id="' + m.id + '"><span class="sx-ib ' + d[0] + '">' + svg(d[1]) + '</span><span>' + t + '</span><button class="sx-sw" role="switch" aria-checked="' + m.on + '" aria-label="' + esc(t) + '"><span class="sx-tg"></span></button><span class="sx-grip">≡</span></div>';
+      }).join('') + '</div>';
+  }
+  function wireMenu() {
+    var box = host.querySelector('#sxMenu');
+    function read() { return Array.prototype.map.call(box.children, function (r) { return { id: r.dataset.id, on: r.querySelector('.sx-sw').getAttribute('aria-checked') === 'true' }; }); }
+    box.addEventListener('click', function (e) {
+      var sw = e.target.closest('.sx-sw'); if (!sw) return;
+      var on = sw.getAttribute('aria-checked') !== 'true';
+      if (on && read().filter(function (m) { return m.on; }).length >= sh().MENU_MAX) return toast(L('Chỉ bật được tối đa 3 mục', 'Up to 3 items', '最大3つまで'));
+      sw.setAttribute('aria-checked', on); sw.closest('.sx-layer').classList.toggle('off', !on);
+      sh().saveMenuTabs(read());
+    });
+    box.addEventListener('pointerdown', function (e) {
+      var g = e.target.closest('.sx-grip'); if (!g) return;
+      var r = g.closest('.sx-layer'); e.preventDefault(); r.classList.add('drag');
+      try { g.setPointerCapture(e.pointerId); } catch (x) { }
+      function move(ev) {
+        var rows = Array.prototype.filter.call(box.children, function (c) { return c !== r; });
+        var next = rows.filter(function (c) { var b = c.getBoundingClientRect(); return ev.clientY < b.top + b.height / 2; })[0] || null;
+        if (next !== r.nextElementSibling) { box.insertBefore(r, next); try { g.setPointerCapture(ev.pointerId); } catch (x) { } sh().saveMenuTabs(read()); }
+      }
+      function up() { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up); r.classList.remove('drag'); sh().saveMenuTabs(read()); }
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    });
+  }
+
   /* ---------- xuất / nhập gói ---------- */
   function items(c, mark) {
     var list = [['sx-red', 'people', L('Danh bạ', 'Contacts', '連絡先'), c.contacts],
@@ -541,11 +583,12 @@
   function render(view) {
     if (!view) return;
     host = view; document.body.classList.add('sx-on'); document.body.classList.toggle('sx-sub', screen !== 'main');
-    var titles = { google: L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), main: L('Cài đặt', 'Settings', '設定'), cal: L('Hiển thị lịch', 'Calendar layers', 'カレンダー表示'), export: L('Xuất gói dữ liệu', 'Export', 'データ書き出し'), import: L('Nhập gói dữ liệu', 'Import', 'データ読み込み') };
+    var titles = { google: L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), main: L('Cài đặt', 'Settings', '設定'), cal: L('Hiển thị lịch', 'Calendar layers', 'カレンダー表示'), menu: L('Quản lý menu', 'Menu', 'メニュー管理'), export: L('Xuất gói dữ liệu', 'Export', 'データ書き出し'), import: L('Nhập gói dữ liệu', 'Import', 'データ読み込み') };
     header(titles[screen], screen !== 'main');
     preloadGoogle();
-    view.innerHTML = '<div class="sx">' + (screen === 'cal' ? calHTML() : screen === 'export' ? exportHTML() : screen === 'import' ? importHTML() : screen === 'google' ? googleHTML() : mainHTML()) + '</div>';
+    view.innerHTML = '<div class="sx">' + (screen === 'cal' ? calHTML() : screen === 'menu' ? menuHTML() : screen === 'export' ? exportHTML() : screen === 'import' ? importHTML() : screen === 'google' ? googleHTML() : mainHTML()) + '</div>';
     if (screen === 'cal') return wireLayers();
+    if (screen === 'menu') return wireMenu();
     if (screen === 'export') return wireExport();
     if (screen === 'import') return wireImport();
     if (screen === 'google') return wireClicks(view);

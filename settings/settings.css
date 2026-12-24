@@ -72,3 +72,8 @@ button.sx-sync{width:100%;background:none;border:0;border-top:1px solid #F3EFEF;
 .sx-forgot{margin-top:18px;border:0;background:none;color:#fff;font:600 15px Inter,system-ui,sans-serif;text-decoration:underline;padding:10px 16px;cursor:pointer}
 .sx-note{margin:4px 0 0;font-size:14px;color:var(--ink2)}
 .sx-row small{display:block;font-size:12.5px;font-weight:400;color:var(--ink3)}
+
+/* Quản lý menu */
+.sx-fix{grid-template-columns:32px 1fr auto;cursor:default}
+.sx-lk svg{width:20px;height:20px;stroke:#B9AEAE;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin-right:4px}
+.sx-layer.off>span:nth-child(2){color:#9C9090}
