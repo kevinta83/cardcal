@@ -346,6 +346,7 @@
     for (it = 0; it < 10; it++) { fit(Y); var lim = 0.9 + it * 0.007; for (i = 0; i < n; i++) on[i] = Y[i] > f[i] * lim ? 1 : 0; }
     fit(a); return f.map(function (z) { return Math.max(8, z); });
   }
+  function step01(t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
   function beautify(c, mode, clean, o2) { // clean: 0 tắt, 1 nhẹ (mặc định), 2 vừa, 3 mạnh
     if (mode === 'color') return c;
     var W = c.width, H = c.height, n = W * H, o = cv(W, H), g = o.getContext('2d'); g.drawImage(c, 0, 0);
@@ -387,10 +388,10 @@
     var hi2 = new Uint32Array(256), inkN = 0, inkM = lo; for (i = 0; i < n; i += 3) if (L[i] < w2 - 22) { hi2[L[i]]++; inkN++; } for (i = 0, j = 0; i < 256; i++) { j += hi2[i]; if (j >= inkN * 0.4) { inkM = i; break; } }
     var tm = Math.max(0.02, Math.min(0.97, (inkM - lo) / (w2 - lo))); GAM = Math.max(1, Math.min(2, Math.log(0.42) / Math.log(tm)));
     for (i = 0; i < 256; i++) { var t = Math.max(0, Math.min(1, (i - lo) / (w2 - lo))); lut[i] = BK + (255 - BK) * Math.pow(t, GAM); }
-    var A = null, C2 = null;
+    var A = null, C2 = null, Dk = null;
     if (mode === 'auto') { // sắc màu làm mịn riêng để hết hạt màu và viền tím quanh chữ
-      A = new Int16Array(n); C2 = new Int16Array(n); for (i = 0, j = 0; i < n; i++, j += 4) { A[i] = (d[j] - L[i]) * 8; C2[i] = (d[j + 2] - L[i]) * 8; }
-      A = soften(A, W, H, 1.3); C2 = soften(C2, W, H, 1.3);
+      A = new Int16Array(n); C2 = new Int16Array(n); Dk = new Int16Array(n); for (i = 0, j = 0; i < n; i++, j += 4) { A[i] = (d[j] - L[i]) * 8; C2[i] = (d[j + 2] - L[i]) * 8; Dk[i] = Math.max(0, 245 - L[i]) * 8; }
+      var sg = Math.max(1.6, Math.min(3, W / 700)); A = soften(A, W, H, sg); C2 = soften(C2, W, H, sg); Dk = soften(Dk, W, H, sg);
     }
     for (y = 0, i = 0, j = 0; y < H; y++) for (x = 0; x < W; x++, i++, j += 4) {
       var f = F[i], q = L[i] - f, s = Math.abs(q), l = s <= core * 0.5 ? f : f + (q > 0 ? 1 : -1) * Math.min(s, (s - core * 0.5) * 2) * (1 + sharp * Math.min(1, s / (core * 2)));
@@ -400,9 +401,17 @@
       } else l = L[i];
       if (mode === 'bw') { var z = (l - 150) * 255 / 56; d[j] = d[j + 1] = d[j + 2] = z < 0 ? 0 : z > 255 ? 255 : z; continue; }
       var e0 = l | 0, e = e0 > 254 ? 255 : lut[e0] + (lut[e0 + 1] - lut[e0]) * (l - e0); if (mode === 'gray') { d[j] = d[j + 1] = d[j + 2] = e; continue; }
-      var r = A[i] / 8, b2 = C2[i] / 8, gr = -(r * 77 + b2 * 29) / 150, cr = Math.max(r, b2, gr) - Math.min(r, b2, gr), k = cr < 9 ? 0 : cr > 34 ? 1 : (cr - 9) / 25; k = k * k * (3 - 2 * k);
-      if (k) e = e * (1 - k) + Math.min(255, l * 1.05) * k; // mực màu, con dấu, ảnh giữ độ sáng thật
-      k *= 1.18; d[j] = e + r * k; d[j + 1] = e + gr * k; d[j + 2] = e + b2 * k;
+      /* Màu tính theo "độ màu trên mỗi phần mực": nét bút mảnh bị nhoè vào giấy trắng vẫn giữ đúng màu của mực,
+       * không bị pha loãng thành xám. Mực đen (độ màu rất thấp) vẫn là đen. */
+      var den = Math.max(24, Dk[i] / 8), r = A[i] / 8 / den, b2 = C2[i] / 8 / den, gr = -(r * 77 + b2 * 29) / 150, cs = Math.max(r, b2, gr) - Math.min(r, b2, gr);
+      var blue = b2 > r && b2 > gr, k = step01((cs - (blue ? 0.06 : 0.11)) / 0.07) * step01((cs * den - 7) / 10);
+      if (!k) { d[j] = d[j + 1] = d[j + 2] = e; continue; }
+      var red = r > b2 && r > gr && gr < r * 0.2 && b2 < r * 0.35, dark = Math.min(den, Math.max(0, 245 - l));
+      if (den <= 24) dark = Math.max(dark, 24 * Math.min(1, cs)); // vùng màu nhạt (bút dạ quang, ô tô nền)
+      var ec = Math.min(255, l * (blue ? 0.92 : 1.05)); if (e > ec) ec += (e - ec) * step01((l - 160) / 60); // sát giấy thì để trắng, không thành viền xám
+      e = e * (1 - k) + ec * k; // mực màu, con dấu, ảnh giữ độ sáng thật
+      // càng nhạt màu thì đẩy tươi càng nhiều; mực xanh đẩy mạnh hơn vì máy ảnh hay làm xỉn, con dấu đỏ tươi thêm một chút
+      k *= dark * ((blue ? 1.45 : red ? 1.48 : 1.18) + (blue ? 1 : 0.2) * Math.max(0, 1 - cs / 0.8)); d[j] = e + r * k; d[j + 1] = e + gr * k; d[j + 2] = e + b2 * k;
     }
     g.putImageData(im, 0, 0); return o;
   }
