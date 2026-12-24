@@ -1,4 +1,4 @@
-modnet_q.onnx: MODNet portrait matting (https://github.com/ZHKKKe/MODNet), Apache License 2.0,
-ONNX conversion (int8 quantized) as published in the Xenova/modnet model repository.
+modnet_f16.onnx: MODNet portrait matting (https://github.com/ZHKKKe/MODNet), Apache License 2.0,
+ONNX conversion, weights stored as float16 (computed in float32).
 face_landmarker.task: MediaPipe Face Landmarker (Google), Apache License 2.0.
 vision_bundle.mjs, vision_wasm_internal.*: @mediapipe/tasks-vision 1.5.0, Apache License 2.0 (see LICENSE-mediapipe.txt).
