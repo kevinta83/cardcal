@@ -71,33 +71,60 @@
     return o;
   }
 
-  /* ---------- khung phóng to / kéo: một ngón giao cho người gọi, hai ngón phóng to và di chuyển ---------- */
-  function Zoom(host, box, on) {
-    var z = { s: 1, x: 0, y: 0 }, ptr = {}, g0 = null, one = false, tap = 0;
-    function put() { box.style.transform = 'translate(' + z.x + 'px,' + z.y + 'px) scale(' + z.s + ')'; host.style.setProperty('--z', 1 / z.s); }
-    function lim() { if (z.s <= 1.02) { z.s = 1; z.x = z.y = 0; } var mx = box.offsetWidth * (z.s - 1) / 2 + 40, my = box.offsetHeight * (z.s - 1) / 2 + 40; if (z.s > 1) { z.x = clamp(z.x, -mx, mx); z.y = clamp(z.y, -my, my); } }
-    function at(e) { var r = box.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
+  /* ---------- phóng to / kéo ----------
+   * Muốn mượt thì trong lúc ngón tay đang chạy chỉ được đổi đúng một thứ: transform của trang, mỗi khung hình một lần.
+   * Kích thước đo một lần lúc chạm xuống, không đo lại; việc nặng (nạp ảnh nét, vẽ lại) chờ tới khi buông tay (z.idle).
+   * on.pan: một ngón kéo trang khi đang phóng to (màn xem); công cụ vẽ thì một ngón luôn là vẽ, hai ngón mới phóng to và kéo. */
+  function Zoom(host, get, on) {
+    var z = { s: 1, x: 0, y: 0 }, ptr = {}, g0 = null, one = '', geo = null, raf = 0, tap = 0, v = null, wait = [], MAX = 6;
+    function css(b) { b.style.transform = 'translate3d(' + z.x + 'px,' + z.y + 'px,0) scale(' + z.s + ')'; }
+    function put() { if (!raf) raf = requestAnimationFrame(function () { raf = 0; var b = get(); if (b) css(b); }); }
     function ids() { return Object.keys(ptr); }
-    function mid() { var k = ids(), a = ptr[k[0]], b = ptr[k[1]], r = host.getBoundingClientRect(); return { x: (a[0] + b[0]) / 2 - r.left - r.width / 2, y: (a[1] + b[1]) / 2 - r.top - r.height / 2, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 }; }
+    function measure() { var r = host.getBoundingClientRect(), b = get(); geo = { cx: r.left + r.width / 2, cy: r.top + r.height / 2, W: r.width, H: r.height, w: b.offsetWidth, h: b.offsetHeight }; }
+    function at(e) { return [(e.clientX - geo.cx - z.x) / z.s / geo.w + 0.5, (e.clientY - geo.cy - z.y) / z.s / geo.h + 0.5]; }
+    function bound() { // mép trang không rời quá mép khung
+      if (z.s <= 1.02) { z.s = 1; z.x = z.y = 0; return; } if (z.s > MAX) { z.x *= MAX / z.s; z.y *= MAX / z.s; z.s = MAX; }
+      var mx = Math.max(0, (geo.w * z.s - geo.W) / 2 + 24), my = Math.max(0, (geo.h * z.s - geo.H) / 2 + 24); z.x = clamp(z.x, -mx, mx); z.y = clamp(z.y, -my, my);
+    }
+    function glide(ms, ease) { var b = get(); if (!b) return; if (raf) { cancelAnimationFrame(raf); raf = 0; } b.style.transition = 'transform ' + ms + 'ms ' + (ease || 'cubic-bezier(.2,.8,.3,1)'); css(b); }
+    function hold() { // chạm xuống khi trang còn đang trượt: dừng ngay tại chỗ
+      var b = get(); if (!b || !b.style.transition) return; var m = new DOMMatrix(getComputedStyle(b).transform); z.s = m.a; z.x = m.e; z.y = m.f; b.style.transition = ''; css(b);
+    }
+    function pair() { var k = ids(), a = ptr[k[0]], b = ptr[k[1]]; return { x: (a[0] + b[0]) / 2 - geo.cx, y: (a[1] + b[1]) / 2 - geo.cy, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 }; }
+    function settle() { host.classList.toggle('zoomed', z.s > 1); host.style.setProperty('--z', 1 / z.s); setTimeout(function () { if (ids().length) return; var l = wait; wait = []; l.forEach(function (f) { f(); }); }, 60); }
     host.addEventListener('pointerdown', function (e) {
-      if (e.target.closest('.dv-hit')) return;
-      e.preventDefault(); if (ids().length > 1) return; ptr[e.pointerId] = [e.clientX, e.clientY]; try { host.setPointerCapture(e.pointerId); } catch (x) { }
-      if (ids().length === 2) { if (one) { one = false; on.cancel(); } g0 = { m: mid(), s: z.s, x: z.x, y: z.y }; return; }
-      one = true; on.down(at(e), e);
+      if (e.target.closest('.dv-hit') || ids().length > 1 || !get()) return;
+      e.preventDefault(); if (!ids().length) { hold(); measure(); } ptr[e.pointerId] = [e.clientX, e.clientY]; try { host.setPointerCapture(e.pointerId); } catch (x) { }
+      if (ids().length === 2) { if (one === 'use') on.cancel(); one = ''; g0 = { m: pair(), s: z.s, x: z.x, y: z.y }; host.classList.add('zoomed'); return; }
+      one = on.pan && z.s > 1 ? 'pan' : 'use'; v = { x: e.clientX, y: e.clientY, t: e.timeStamp, vx: 0, vy: 0, far: 0 };
+      if (one === 'use') on.down(at(e), e);
     });
     host.addEventListener('pointermove', function (e) {
-      if (!ptr[e.pointerId]) return; ptr[e.pointerId] = [e.clientX, e.clientY];
-      if (g0 && ids().length === 2) { var m = mid(), k = clamp(g0.s * m.d / g0.m.d, 0.8, 6) / g0.s; z.s = g0.s * k; z.x = m.x - (g0.m.x - g0.x) * k; z.y = m.y - (g0.m.y - g0.y) * k; return put(); }
+      var q = ptr[e.pointerId]; if (!q) return; q[0] = e.clientX; q[1] = e.clientY;
+      if (g0) { if (ids().length < 2) return; var m = pair(), k = clamp(g0.s * m.d / g0.m.d, 0.85, MAX * 1.15) / g0.s; z.s = g0.s * k; z.x = m.x - (g0.m.x - g0.x) * k; z.y = m.y - (g0.m.y - g0.y) * k; return put(); }
+      if (one === 'pan') { var dt = Math.max(1, e.timeStamp - v.t), dx = e.clientX - v.x, dy = e.clientY - v.y; v.vx = v.vx * 0.6 + dx / dt * 0.4; v.vy = v.vy * 0.6 + dy / dt * 0.4; v.far += Math.abs(dx) + Math.abs(dy); v.x = e.clientX; v.y = e.clientY; v.t = e.timeStamp; z.x += dx; z.y += dy; return put(); }
       if (one) on.move(at(e), e);
     });
     function up(e) {
       if (!ptr[e.pointerId]) return; delete ptr[e.pointerId];
-      if (g0) { if (!ids().length) { g0 = null; lim(); put(); } return; }
-      if (one) { one = false; if (e.type === 'pointercancel') on.cancel(); else on.up(at(e), e); }
+      if (g0) {
+        if (ids().length) { if (on.pan) { var p = ptr[ids()[0]]; g0 = null; one = 'pan'; v = { x: p[0], y: p[1], t: e.timeStamp, vx: 0, vy: 0, far: 99 }; } return; } // còn một ngón: kéo tiếp, không khựng
+        g0 = null; bound(); glide(180); return settle();
+      }
+      if (one === 'pan') {
+        one = ''; if (v.far < 8) { if (e.type === 'pointerup') dbl(e); return settle(); }
+        var sp = e.timeStamp - v.t < 60 ? 1 : 0; z.x += v.vx * 160 * sp; z.y += v.vy * 160 * sp; bound(); glide(sp && Math.hypot(v.vx, v.vy) > 0.2 ? 420 : 180, 'cubic-bezier(.15,.75,.25,1)'); return settle();
+      }
+      if (one) { one = ''; if (e.type === 'pointercancel') on.cancel(); else on.up(at(e), e); settle(); }
     }
     host.addEventListener('pointerup', up); host.addEventListener('pointercancel', up);
-    return { z: z, put: put, lim: lim, box: box, reset: function () { z.s = 1; z.x = z.y = 0; put(); },
-      dbl: function (e) { var n = Date.now(), t = n - tap < 300; tap = t ? 0 : n; if (!t) return false; if (z.s > 1) { z.s = 1; } else { var r = host.getBoundingClientRect(); z.s = 2.5; z.x = -(e.clientX - r.left - r.width / 2) * 1.5; z.y = -(e.clientY - r.top - r.height / 2) * 1.5; } lim(); put(); return true; } };
+    function dbl(e) {
+      var n = Date.now(), t = n - tap < 320; tap = t ? 0 : n; if (!t) return false; measure();
+      if (z.s > 1) { z.s = 1; z.x = z.y = 0; } else { z.s = 2.5; z.x = -(e.clientX - geo.cx) * 1.5; z.y = -(e.clientY - geo.cy) * 1.5; bound(); }
+      glide(240); settle(); return true;
+    }
+    return { z: z, dbl: dbl, reset: function () { var b = get(); z.s = 1; z.x = z.y = 0; if (b) { b.style.transition = ''; css(b); } settle(); },
+      idle: function (f) { if (ids().length) wait.push(f); else f(); } };
   }
 
   /* =====================================================================
@@ -112,44 +139,45 @@
       '</div><button class="dv-more" aria-label="' + T('Tất cả công cụ', 'All tools', 'すべてのツール') + '">' + I('up') + '</button></div>',
       function () { X.grid(); }, 'dc-v dc-vw', '<button class="dc-rb" data-a="del" aria-label="' + T('Xoá trang', 'Delete page', 'ページを削除') + '">' + I('del') + '</button>');
     var st = root.querySelector('.dv-st'), title = root.querySelector('.sc-hd b'), strip = root.querySelector('.dv-strip'), dock = root.querySelector('.dv-dock');
-    var step = 0, sw = null;
+    var sw = null;
     function alive() { return X.root() && X.root().contains(st); }
     function size(q) { var W = st.clientWidth, H = st.clientHeight, t = q.w ? q : q.thumb || q.mini || { width: 210, height: 297 }, w = t.w || t.width, h = t.h || t.height, k = Math.min((W - 52) / w, (H - 14) / h); return [w * k, h * k]; }
-    function fit(s) { var z = size(s.p); s.box.style.width = z[0] + 'px'; s.box.style.height = z[1] + 'px'; }
-    function paint(s, c) { var o = s.box.querySelector('canvas'), z = size(s.p), k = Math.min(1, 2400 / Math.max(c.width, c.height)); o.width = Math.round(c.width * k); o.height = Math.round(c.height * k); o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); s.box.classList.add('has'); fit(s); return z; }
+    function fit(s) { var z = size(s.p); s.w = z[0]; s.box.style.width = z[0] + 'px'; s.box.style.height = z[1] + 'px'; }
+    function paint(s, c) { var o = s.box.querySelector('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); s.box.classList.add('has'); fit(s); }
+    // ảnh nét thay ảnh nhỏ khi tay đã buông, để không khựng giữa lúc phóng to
+    function swap(i, s, max) { X.unpack(s.p.outB, max).then(function (c) { z.idle(function () { if (alive() && slides[i] === s) { paint(s, c); place(); thumb(i); } X.free(c); }); }).catch(function () { }); }
     function slide(i) {
       if (i < 0 || i >= list.length) return null; if (slides[i]) return slides[i];
       var q = list[i], e = X.el('<div class="dv-sl"><div class="dv-pg"><canvas></canvas></div></div>'), s = slides[i] = { p: q, e: e, box: e.firstChild }; st.appendChild(e);
       if (q.thumb || q.mini) paint(s, q.thumb || q.mini); else fit(s);
-      X.make(q).then(function () { return alive() && slides[i] === s ? X.unpack(q.outB, Math.abs(i - n) ? 1100 : 2000) : null; }).then(function (c) { if (!c) return; if (slides[i] === s) { s.sharp = i === n; paint(s, c); place(); thumb(i); } X.free(c); }).catch(function () { });
+      X.make(q).then(function () { if (!alive() || slides[i] !== s) return; s.sharp = i === n; swap(i, s, i === n ? X.MAXPX : 1100); }).catch(function () { });
       return s;
     }
+    var mvR = 0, mvX = 0;
     function place(dx, soft) {
-      var cur = slides[n]; if (!cur) return; step = cur.box.offsetWidth / 2;
-      Object.keys(slides).forEach(function (k) { var s = slides[k], d = +k - n, x = d ? (d > 0 ? 1 : -1) * (step + s.box.offsetWidth / 2 + 14) + (Math.abs(d) > 1 ? d * 400 : 0) : 0; s.e.classList.toggle('mv', !!soft); s.e.style.transform = 'translateX(' + (x + (dx || 0)) + 'px)'; s.e.classList.toggle('off', d !== 0); });
+      var cur = slides[n]; if (!cur) return; mvX = dx || 0;
+      if (mvR) { cancelAnimationFrame(mvR); mvR = 0; }
+      Object.keys(slides).forEach(function (k) { var s = slides[k], d = +k - n, x = d ? (d > 0 ? 1 : -1) * ((cur.w + s.w) / 2 + 14) + (Math.abs(d) > 1 ? d * 400 : 0) : 0; s.e.classList.toggle('mv', !!soft); s.e.style.transform = 'translate3d(' + (x + mvX) + 'px,0,0)'; s.e.classList.toggle('off', d !== 0); });
     }
+    function slideBy(dx) { mvX = dx; if (!mvR) mvR = requestAnimationFrame(function () { mvR = 0; place(mvX); }); }
     function thumb(i) { var b = strip.children[i], q = list[i], t = q.thumb || q.mini; if (!b || !t) return; var c = X.scaled(t, t.width, t.height, 160); b.innerHTML = ''; b.appendChild(c); }
     function show(soft) {
       title.textContent = T('Trang', 'Page', 'ページ') + ' ' + (n + 1) + ' / ' + list.length;
       Object.keys(slides).forEach(function (k) { if (Math.abs(+k - n) > 1) { slides[k].e.remove(); delete slides[k]; } });
-      var s = slides[n]; if (s && !s.sharp && list[n].outB) { s.sharp = true; X.unpack(list[n].outB, 2000).then(function (c) { if (slides[n] === s && alive()) paint(s, c); X.free(c); }); }
-      [n, n - 1, n + 1].forEach(slide); z.box = slides[n].box; zbox(); place(0, soft);
+      var s = slides[n]; if (s && !s.sharp && list[n].outB) { s.sharp = true; swap(n, s, X.MAXPX); }
+      [n, n - 1, n + 1].forEach(slide); place(0, soft);
       Array.prototype.forEach.call(strip.children, function (b, i) { b.classList.toggle('on', i === n); });
       var b = strip.children[n]; if (b) strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + b.offsetWidth / 2, top: b.offsetTop - strip.clientHeight / 2 + b.offsetHeight / 2, behavior: soft ? 'smooth' : 'auto' });
     }
     function go(i) { if (i < 0 || i >= list.length || i === n) return place(0, true); z.reset(); n = i; show(true); }
-    // một Zoom cho cả màn: hộp được phóng là trang đang xem
-    var proxy = X.el('<div></div>'), z = Zoom(st, proxy, {
-      down: function (a, e) { sw = { x: e.clientX, y: e.clientY, zx: z.z.x, zy: z.z.y }; },
-      move: function (a, e) { if (!sw) return; var dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw.m = sw.m || Math.hypot(dx, dy) > 8; if (z.z.s > 1) { z.z.x = sw.zx + dx; z.z.y = sw.zy + dy; z.lim(); z.put(); } else if (sw.m) place(n + (dx < 0 ? 1 : -1) in slides ? dx : dx / 3); },
-      up: function (a, e) { if (!sw) return; var dx = e.clientX - sw.x, m = sw.m; sw = null; if (!m) { z.dbl(e); return; } if (z.z.s > 1) return; if (Math.abs(dx) > 50) go(n + (dx < 0 ? 1 : -1)); else place(0, true); },
+    // một Zoom cho cả màn: thứ được phóng là trang đang xem
+    var z = Zoom(st, function () { return slides[n] && slides[n].box; }, {
+      pan: true,
+      down: function (a, e) { sw = { x: e.clientX, y: e.clientY, t: e.timeStamp }; },
+      move: function (a, e) { if (!sw) return; var dx = e.clientX - sw.x; sw.m = sw.m || Math.hypot(dx, e.clientY - sw.y) > 8; if (sw.m) slideBy(n + (dx < 0 ? 1 : -1) in slides ? dx : dx / 3); },
+      up: function (a, e) { if (!sw) return; var dx = e.clientX - sw.x, m = sw.m, fast = Math.abs(dx) / Math.max(1, e.timeStamp - sw.t) > 0.4; sw = null; if (!m) { z.dbl(e); return; } if (Math.abs(dx) > (fast ? 20 : 60)) go(n + (dx < 0 ? 1 : -1)); else place(0, true); },
       cancel: function () { sw = null; place(0, true); }
     });
-    function zbox() { // chuyển phép phóng sang đúng trang
-      proxy.style.cssText = ''; z.put = function () { var b = slides[n] && slides[n].box; if (b) b.style.transform = 'translate(' + z.z.x + 'px,' + z.z.y + 'px) scale(' + z.z.s + ')'; };
-      z.lim = function () { var b = slides[n].box, s = z.z; if (s.s <= 1.02) { s.s = 1; s.x = s.y = 0; return; } var mx = b.offsetWidth * (s.s - 1) / 2 + 40, my = b.offsetHeight * (s.s - 1) / 2 + 40; s.x = clamp(s.x, -mx, mx); s.y = clamp(s.y, -my, my); };
-      z.reset = function () { z.z.s = 1; z.z.x = z.z.y = 0; z.put(); };
-    }
     strip.innerHTML = list.map(function () { return '<button></button>'; }).join(''); list.forEach(function (q, i) { thumb(i); });
     strip.onclick = function (e) { var b = e.target.closest('button'); if (b) go(Array.prototype.indexOf.call(strip.children, b)); };
     dock.querySelector('.dv-more').onclick = function () { open = !open; dock.classList.toggle('open', open); };
@@ -180,17 +208,30 @@
     var root = X.page(nameOf(k), '<div class="dv-st"><div class="dv-sl"><div class="dv-pg"><canvas></canvas><div class="dv-top"></div></div></div></div>',
       '<div class="dv-panel">' + panel + '<div class="dc-two">' + (o.only ? '' : '<button class="dc-soft" data-a="no">' + T('Huỷ', 'Cancel', '取消') + '</button>') + '<button class="btnp btn3d" data-a="ok">' + T('Xong', 'Done', '完了') + '</button></div></div>',
       function () { cancel(); }, 'dc-v dc-tl', o.right !== undefined ? o.right : '<button class="dc-rb" data-a="undo" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '" disabled>' + I('undo') + '</button>');
-    var st = root.querySelector('.dv-st'), box = root.querySelector('.dv-pg'), c = box.querySelector('canvas'), top = box.querySelector('.dv-top'), ub = root.querySelector('[data-a=undo]'), raf = 0;
+    var st = root.querySelector('.dv-st'), box = root.querySelector('.dv-pg'), c = box.querySelector('canvas'), top = box.querySelector('.dv-top'), ub = root.querySelector('[data-a=undo]'), raf = 0, lv = null;
     t.root = root; t.box = box; t.top = top; t.st = st; t.q = function (s) { return root.querySelector(s); };
     t.alive = function () { return X.root() && X.root().contains(st); };
     t.ed = function () { return ed; };
     t.live = null; // nét đang vẽ
     function lay() { if (!bg) return; var K = Math.min((st.clientWidth - 40) / bg.width, (st.clientHeight - 14) / bg.height); box.style.width = bg.width * K + 'px'; box.style.height = bg.height * K + 'px'; if (o.lay) o.lay(t); }
-    t.paint = function () { if (raf) return; raf = requestAnimationFrame(function () { raf = 0; if (!bg) return; var g = c.getContext('2d'); g.drawImage(bg, 0, 0); draw(g, c.width, c.height, t.live ? ed.concat([t.live]) : ed); }); };
+    // nét đang vẽ nằm trên lớp riêng, nền chỉ vẽ lại khi danh sách nét thay đổi: tay kéo tới đâu nét theo tới đó
+    var drawn = null, over = false;
+    t.paint = function () {
+      if (raf) return;
+      raf = requestAnimationFrame(function () {
+        raf = 0; if (!bg) return;
+        if (drawn !== ed) { var g = c.getContext('2d'); g.drawImage(bg, 0, 0); draw(g, c.width, c.height, ed); drawn = ed; }
+        if (!t.live && !over) return;
+        if (!lv) { lv = document.createElement('canvas'); lv.className = 'dv-live'; box.insertBefore(lv, top); }
+        if (lv.width !== c.width || lv.height !== c.height) { lv.width = c.width; lv.height = c.height; }
+        var h = lv.getContext('2d'); h.clearRect(0, 0, lv.width, lv.height); over = !!t.live; lv.style.mixBlendMode = t.live && t.live.t === 'hl' ? 'multiply' : '';
+        if (t.live) draw(h, lv.width, lv.height, [t.live]);
+      });
+    };
     t.set = function (next) { hist.push(ed); ed = next; if (ub) ub.disabled = false; t.paint(); };
     t.swap = function (next) { ed = next; t.paint(); }; // đang kéo dở: chưa ghi thêm bước hoàn tác
     t.mark = function () { hist.push(ed); if (ub) ub.disabled = false; };
-    t.load = function () { X.busy(true); return X.make(p).then(function () { return X.base(p); }).then(function (b) { X.busy(false); if (!t.alive()) return; if (bg) X.free(bg); bg = X.scaled(b, b.width, b.height, 2000); if (bg !== b) X.free(b); box.classList.add('has'); c.width = bg.width; c.height = bg.height; lay(); t.paint(); if (o.ready) o.ready(t); }, function () { X.busy(false); }); };
+    t.load = function () { X.busy(true); return X.make(p).then(function () { return X.base(p); }).then(function (b) { X.busy(false); if (!t.alive()) return; if (bg) X.free(bg); bg = b; box.classList.add('has'); c.width = bg.width; c.height = bg.height; drawn = null; lay(); t.paint(); if (o.ready) o.ready(t); }, function () { X.busy(false); }); };
     t.bg = function () { return bg; };
     t.M = function () { return Math.min(box.offsetWidth, box.offsetHeight); };
     function cancel() { if (o.cancel) o.cancel(t); if (bg) X.free(bg); view(p); }
@@ -202,7 +243,7 @@
       X.busy(true); var fin = function () { X.busy(false); view(p); }; X.make(p).then(fin, fin);
     };
     var none = function () { };
-    t.zoom = Zoom(st, box, { down: o.down ? function (a, e) { if (bg) o.down(t, a, e); } : none, move: o.move ? function (a, e) { o.move(t, a, e); } : none, up: o.up ? function (a, e) { o.up(t, a, e); } : none, cancel: function () { t.live = null; if (o.stop) o.stop(t); t.paint(); } });
+    t.zoom = Zoom(st, function () { return bg && box; }, { down: o.down ? function (a, e) { if (bg) o.down(t, a, e); } : none, move: o.move ? function (a, e) { o.move(t, a, e); } : none, up: o.up ? function (a, e) { o.up(t, a, e); } : none, cancel: function () { t.live = null; if (o.stop) o.stop(t); t.paint(); } });
     X.relay(function () { t.zoom.reset(); lay(); }); t.load();
     return t;
   }
@@ -352,7 +393,7 @@
         (all.length > 1 ? '<label class="dv-sw">' + T('Áp dụng cho ' + all.length + ' trang', 'Apply to ' + all.length + ' pages', all.length + 'ページに適用') + '<input type="checkbox"><i></i></label>' : ''),
         { right: '', cancel: function () { if (p.look !== was.l || p.sharp !== was.s) { p.look = was.l; p.sharp = was.s; X.dirty(p); } },
           ok: function () { if (every) all.forEach(function (q) { if (q !== p && (q.look !== p.look || q.sharp !== p.sharp)) { q.look = p.look; q.sharp = p.sharp; X.dirty(q); } }); } });
-      X.srcOf(p).then(function (s) { return X.later(function () { var k = X.scaled(s, s.width, s.height, 700), f = k.width / s.width; if (s !== p.src) X.free(s); return X.warp(k, (p.pts || X.fullPts({ width: k.width / f, height: k.height / f })).map(function (q) { return [q[0] * f, q[1] * f]; }), 480); }); }).then(function (w) {
+      X.srcOf(p).then(function (s) { return X.later(function () { var k = X.scaled(s, s.width, s.height, 700), f = k.width / s.width; if (s !== p.src) X.free(s); return X.warp(k, (p.pts || X.fullPts({ width: k.width / f, height: k.height / f })).map(function (q) { return [q[0] * f, q[1] * f]; }), 480, p.fit); }); }).then(function (w) {
         if (!w || !t.alive()) return; sm = X.rotC(X.scaled(w, w.width, w.height, 260), p.rot); t.root.querySelectorAll('.dc-lk').forEach(function (b) { var s = b.querySelector('.dc-lt'); s.innerHTML = ''; s.appendChild(X.scaled(X.beautify(sm, b.dataset.k, 0), sm.width, sm.height, 260)); });
       }).catch(function () { });
       t.q('.dc-looks').onclick = function (e) { var b = e.target.closest('.dc-lk'); if (!b || b.dataset.k === p.look) return; p.look = b.dataset.k; t.root.querySelectorAll('.dc-lk').forEach(function (x) { x.classList.toggle('on', x === b); }); X.dirty(p); t.load(); };
@@ -360,7 +401,7 @@
       var c = t.q('.dv-sw input'); if (c) c.onchange = function () { every = c.checked; };
     },
     cmp: function (p) {
-      var t = stage(p, 'cmp', '', { only: true, right: '', ready: function () { X.busy(true); X.srcOf(p).then(function (s) { return X.later(function () { var w = X.warp(s, p.pts || X.fullPts(s)) || s, r = X.rotC(w, p.rot), c = X.scaled(r, r.width, r.height, 2000); if (s !== p.src) X.free(s); return c; }); }).then(function (c) { X.busy(false); if (!t.alive()) return; c.className = 'dv-org'; t.top.innerHTML = '<div class="dv-cut"><i></i></div><b class="l">' + T('Gốc', 'Original', '元') + '</b><b class="r">' + T('Đã sửa', 'Edited', '編集後') + '</b>'; t.top.insertBefore(c, t.top.firstChild); set(0.5); }, function () { X.busy(false); }); },
+      var t = stage(p, 'cmp', '', { only: true, right: '', ready: function () { X.busy(true); X.rawOf(p).then(function (c) { X.busy(false); if (!t.alive()) return; c.className = 'dv-org'; t.top.innerHTML = '<div class="dv-cut"><i></i></div><b class="l">' + T('Gốc', 'Original', '元') + '</b><b class="r">' + T('Đã sửa', 'Edited', '編集後') + '</b>'; t.top.insertBefore(c, t.top.firstChild); set(0.5); }, function () { X.busy(false); }); },
         down: function (t, a) { set(a[0]); }, move: function (t, a) { set(a[0]); } });
       function set(v) { v = clamp(v, 0, 1); var c = t.q('.dv-org'), l = t.q('.dv-cut'); if (!c) return; c.style.clipPath = 'inset(0 ' + (1 - v) * 100 + '% 0 0)'; c.style.webkitClipPath = c.style.clipPath; l.style.left = v * 100 + '%'; }
     }

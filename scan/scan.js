@@ -31,7 +31,7 @@
     var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c;
   }
-  function addShot(c) { var sh = { src: c, adj: { c: 0, b: 0, s: 0 }, brk: true, seq: ++seqN }; sortEnd = Date.now() + 8000; shots.push(sh); look(sh); ocrShot(sh); return sh; }
+  function addShot(c) { var sh = { src: c, adj: { c: 0, b: 0, s: 0 }, beau: 1, enh: true, brk: true, seq: ++seqN }; sortEnd = Date.now() + 8000; shots.push(sh); look(sh); ocrShot(sh); return sh; }
   /* Tìm 4 góc và hướng thẻ, lần lượt từng ảnh. Trong lúc chờ, sh.pend khác null và màn hình hiện ảnh gốc.
    * Mô hình chưa tải xong (lần đầu, mạng chậm) thì dùng cách dò mép và đọc thử như trước. */
   var lookQ = Promise.resolve(), LOOK_WAIT = 5000;
@@ -702,7 +702,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     if (!f) return corners(n);
     var ov = el('<div class="sc-lightbox"><button class="sc-prev-x" aria-label="Đóng">✕</button><canvas></canvas><button class="sc-prev-c"><svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V6a2 2 0 0 1 2-2h3"/><path d="M15 4h3a2 2 0 0 1 2 2v3"/><path d="M20 15v3a2 2 0 0 1-2 2h-3"/><path d="M9 20H6a2 2 0 0 1-2-2v-3"/></svg>' + T('Chỉnh 4 góc', 'Edit corners', '四隅を調整') + '</button></div>');
     document.body.appendChild(ov);
-    var c = ov.querySelector('canvas'), e = enhance(shrink(f, 1000), sh.adj);
+    var c = ov.querySelector('canvas'), e = pretty(shrink(f, 1000), sh);
     c.width = e.width; c.height = e.height; c.getContext('2d').drawImage(e, 0, 0);
     ov.querySelector('.sc-prev-c').onclick = function () { ov.remove(); corners(n); };
     ov.querySelector('.sc-prev-x').onclick = function () { ov.remove(); };
@@ -790,7 +790,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     root.querySelectorAll('.sc-cell').forEach(function (cellEl) {
       var n = +cellEl.dataset.n, sh = shots[n], t = cellEl.querySelector('canvas'), f = flatOf(sh);
       if (f) {
-        var sm = shrink(f, 360), e = enhance(sm, sh.adj);
+        var sm = shrink(f, 360), e = pretty(sm, sh);
         t.width = e.width; t.height = e.height; t.getContext('2d').drawImage(e, 0, 0);
       }
       var imgEl = cellEl.querySelector('.sc-img');
@@ -816,8 +816,8 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       b.onclick = function () {
         if (long) { long = false; return; }
         keepPos('[data-enh="' + b.dataset.enh + '"]', function () {
-          var sh = shots[+b.dataset.enh], k = ((sh.lvl || 0) + 1) % 3;
-          sh.lvl = k; sh.enh = k > 0; sh.adj = ENH_STEP(k);
+          var sh = shots[+b.dataset.enh], k = ((sh.beau || 0) + 1) % 3;
+          sh.beau = k; sh.enh = k > 0; sh.adj = ENH_STEP(0);
         });
       };
     });
@@ -827,9 +827,9 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       var cellEl = box.closest('.sc-cell'), n = +cellEl.dataset.n, sh = shots[n];
       box.querySelectorAll('input[data-sl]').forEach(function (r) {
         r.oninput = function () {
-          sh.adj[r.dataset.sl] = +r.value; sh.lvl = undefined; sh.enh = true;
+          sh.adj[r.dataset.sl] = +r.value; sh.enh = true;
           var f = flatOf(sh); if (!f) return;
-          var t = cellEl.querySelector('canvas'), e = enhance(shrink(f, 360), sh.adj);
+          var t = cellEl.querySelector('canvas'), e = pretty(shrink(f, 360), sh);
           t.width = e.width; t.height = e.height; t.getContext('2d').drawImage(e, 0, 0);
         };
       });
@@ -961,6 +961,28 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     g.putImageData(im, 0, 0); return c;
   }
 
+  /* Làm đẹp như bản quét tài liệu (dùng chung beautify của doc/doc.js). beau: 1 tự động (mặc định), 2 nét hơn, 0 ảnh gốc.
+   * Thẻ nền tối hoặc nền màu đậm: làm đẹp kiểu giấy trắng sẽ làm bạc màu, nên giữ nguyên (mức 2 chỉ tăng nhẹ tương phản). */
+  function paleCard(c) {
+    var t = document.createElement('canvas'); t.width = 48; t.height = 32;
+    var g = t.getContext('2d'); g.drawImage(c, 0, 0, 48, 32);
+    var d = g.getImageData(0, 0, 48, 32).data, light = 0;
+    for (var i = 0; i < d.length; i += 4) { var mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]); if (mx > 130 && mx - mn < 60) light++; }
+    return light > 48 * 32 * 0.6;
+  }
+  function pretty(c, sh, keep) {
+    var lv = sh.beau || 0, x = SH.docscan && SH.docscan._in;
+    if (!lv) return enhance(c, sh.adj);
+    if (keep && sh.bz && sh.bz.src === c && sh.bz.lv === lv) return enhance(sh.bz.out, sh.adj);
+    var out = c;
+    try {
+      if (x && paleCard(c)) out = x.beautify(c, 'auto', 0, { sharp: lv === 2 ? 1 : 0.5, card: true });
+      else if (lv === 2) out = enhance(c, ENH_STEP(1));
+    } catch (e) { out = c; }
+    if (keep) sh.bz = { src: c, lv: lv, out: out };
+    return enhance(out, sh.adj);
+  }
+
   /* ---------- 5. chỉnh màu một ảnh ---------- */
   function adjust(n) {
     var S = shots[n];
@@ -1063,7 +1085,20 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     if (/^(81|82|84|86|49)\d{9,}$/.test(d) && !/^\+/.test(s)) return '+' + s;
     return code && /^\(?0/.test(s) ? phoneWith(code, s) : s;
   }
+  // Hai số viết liền nhau ("090 943 1110 - 090 261 1100") thì tách ra: số mới bắt đầu bằng 0 hoặc + sau khi số trước đã đủ 9 chữ số
+  function splitNums(x) {
+    var parts = String(x || '').split(/(\s*[\/;|,、・]\s*|\s*[-–—]\s*|\s+)/), out = [], cur = '', n = 0;
+    for (var i = 0; i < parts.length; i += 2) {
+      var t = parts[i], sep = i ? parts[i - 1] : '';
+      if (!t) continue;
+      if (n >= 9 && (/[\/;|,、・]/.test(sep) || /^\(?(\+|0)/.test(t)) && t.replace(/\D/g, '').length + (parts.slice(i + 1).join('').replace(/\D/g, '').length) >= 8) { out.push(cur); cur = ''; n = 0; sep = ''; }
+      cur += (cur ? sep : '') + t; n += t.replace(/\D/g, '').length;
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
   function applyPhones(c) {
+    if (Array.isArray(c.phones)) c.phones = c.phones.reduce(function (a, p) { var s = str(p); return a.concat(s ? splitNums(s) : [p]); }, []);
     fixLang(c);
     (c.addresses || []).forEach(function (a) { if (a && a.tel) a.tel = fmtTel(a.tel, countryOf([a]) || countryOf(c.addresses)); });
     if (!Array.isArray(c.phones)) return c;
@@ -1241,7 +1276,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     }).then(function (w) { hideDl(); return w; }).catch(function (e) { hideDl(); ocrP = null; throw e; });
     return ocrP;
   }
-  function finalOf(sh) { return enhance(flatOf(sh) || sh.src, sh.adj); }
+  function finalOf(sh) { return pretty(flatOf(sh) || sh.src, sh, true); }
   function hasText(sh) { return sh.text != null && sh.textFor === flatOf(sh); }
   // Đọc chữ một ảnh: kết quả lưu trong ảnh; có chữ Nhật thì mới cần Gemini
   function ocrShot(sh) {
@@ -1464,8 +1499,8 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if (FAX.test(s)) return;
       var isMob = MOB.test(s), isTel = !isMob && TEL.test(s), body = s;
       if (isMob || isTel) body = s.replace(isMob ? MOB : TEL, '').replace(/B(?=\d)/g, '8').replace(/O(?=\d)/g, '0');
-      var nums = (body.match(NUM) || []).filter(function (x) { var n = x.replace(/\D/g, '').length; return n >= 9 && n <= 14; });
-      if (!nums.length && isTel && body.replace(/\D/g, '').length >= 8) nums = [body]; // có ký tự đọc nhầm: giữ nguyên để người dùng thấy và sửa
+      var nums = (body.match(NUM) || []).reduce(function (a, x) { return a.concat(splitNums(x.trim())); }, []).filter(function (x) { var n = x.replace(/\D/g, '').length; return n >= 9 && n <= 14; });
+      if (!nums.length && (isTel || isMob) && body.replace(/\D/g, '').length >= 8) nums = [body]; // có ký tự đọc nhầm: giữ nguyên để người dùng thấy và sửa
       if (nums.length && (isMob || isTel || body.replace(NUM, '').replace(/[^\p{L}]/gu, '').length < 4)) {
         nums.forEach(function (x) {
           if (!isMob && !isTel && !/^[+(0]/.test(x.trim()) && !/^(84|81)/.test(x.replace(/\D/g, '')) && !c.tax) { c.tax = x.replace(/\D/g, ''); return; }
@@ -1488,7 +1523,8 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
         var l = langOf(s); if (!c.company[l]) c.company[l] = s; return;
       }
       var lk = strongKey(s), ck = cur && okey(cur.label, cur.lat + ' ' + cur.ja);
-      if (lk && ck && lk !== ck && was && !AD.test(s)) { orphans.push({ k: lk, s: s }); return; }
+      // Dòng thành phố lạc cột thì chuyển về đúng văn phòng; "Hanoi Head Office" + "Hanoi City" là cùng một nơi
+      if (lk && ck && lk !== ck && was && !AD.test(s) && strongKey(cur.label + ' ' + cur.lat) !== lk) { orphans.push({ k: lk, s: s }); return; }
       if (AD.test(s) || (cur && !cur.closed && was && (empty(cur) || PLACE.test(s) || PLACE_P.test(plain(s)) || (/,$/.test(cur.lat) && s.split(' ').length >= 2)) && !TI.test(s))) {
         if (!cur || cur.closed || (/〒/.test(s) && cur.ja)) open('');
         add(s); return;
@@ -1512,7 +1548,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       }
     });
     orphans.forEach(function (o) {
-      var hit = offices.filter(function (x) { return okey(x.label, x.lat + ' ' + x.ja) === o.k; })[0];
+      var hit = offices.filter(function (x) { return okey(x.label, x.lat + ' ' + x.ja) === o.k; })[0] || offices.filter(function (x) { return strongKey(x.label + ' ' + x.lat) === o.k; })[0];
       if (hit) hit.lat = hit.lat ? hit.lat.replace(/[\s,]+$/, '') + ', ' + o.s : o.s;
       else offices.push({ label: '', ja: '', lat: o.s, tel: '', closed: false });
     });
@@ -1937,6 +1973,6 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   SH.scan = {
     open: open, draftInfo: draftInfo, resume: resumeDraft, dropDraft: dropDraft,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(splitCert(JSON.parse(JSON.stringify(c))), null, true); } },
-    _test: { normalize: normalize, looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { pretty: pretty, normalize: normalize, looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();
