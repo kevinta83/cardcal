@@ -138,7 +138,7 @@
       tools().map(function (t) { return '<button data-t="' + t[0] + '"' + (t[0] === last ? ' class="on"' : '') + '><i>' + I(t[0]) + '</i><span>' + t[1] + '</span></button>'; }).join('') +
       '</div><button class="dv-more" aria-label="' + T('Tất cả công cụ', 'All tools', 'すべてのツール') + '">' + I('up') + '</button></div>',
       function () { X.grid(); }, 'dc-v dc-vw', '<button class="dv-done" data-a="done">Done</button>');
-    var st = root.querySelector('.dv-st'); st.insertAdjacentHTML('beforeend', '<button class="dv-del" data-a="del" aria-label="' + T('Xoá trang', 'Delete page', 'ページを削除') + '">' + I('del') + '</button>');
+    var st = root.querySelector('.dv-st');
     root.querySelector('[data-a=done]').onclick = function () { X.grid(); };
     var title = root.querySelector('.sc-hd b'), strip = root.querySelector('.dv-strip'), dock = root.querySelector('.dv-dock');
     var sw = null;
@@ -162,13 +162,13 @@
       Object.keys(slides).forEach(function (k) { var s = slides[k], d = +k - n, x = d ? (d > 0 ? 1 : -1) * ((cur.w + s.w) / 2 + 14) + (Math.abs(d) > 1 ? d * 400 : 0) : 0; s.e.classList.toggle('mv', !!soft); s.e.style.transform = 'translate3d(' + (x + mvX) + 'px,0,0)'; s.e.classList.toggle('off', d !== 0); });
     }
     function slideBy(dx) { mvX = dx; if (!mvR) mvR = requestAnimationFrame(function () { mvR = 0; place(mvX); }); }
-    function thumb(i) { var b = strip.children[i], q = list[i], t = q.thumb || q.mini; if (!b || !t) return; var c = X.scaled(t, t.width, t.height, 160); b.innerHTML = ''; b.appendChild(c); }
+    function thumb(i) { var b = strip.children[i], q = list[i], t = q.thumb || q.mini; if (!b || !t) return; var c = X.scaled(t, t.width, t.height, 160), old = b.querySelector('canvas'); if (old) b.replaceChild(c, old); else b.insertBefore(c, b.firstChild); }
     function show(soft) {
       title.textContent = T('Trang', 'Page', 'ページ') + ' ' + (n + 1) + ' / ' + list.length;
       Object.keys(slides).forEach(function (k) { if (Math.abs(+k - n) > 1) { slides[k].e.remove(); delete slides[k]; } });
       var s = slides[n]; if (s && !s.sharp && list[n].outB) { s.sharp = true; swap(n, s, X.MAXPX); }
       [n, n - 1, n + 1].forEach(slide); place(0, soft);
-      Array.prototype.forEach.call(strip.children, function (b, i) { b.classList.toggle('on', i === n); });
+      Array.prototype.forEach.call(strip.children, function (b, i) { b.classList.toggle('on', i === n); var x = b.querySelector('.dv-x'); if (i === n && !x) b.insertAdjacentHTML('beforeend', '<i class="dv-x" data-a="del" aria-label="' + T('Xoá trang đang đọc', 'Delete this page', 'このページを削除') + '">✕</i>'); else if (i !== n && x) x.remove(); });
       var b = strip.children[n]; if (b) strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + b.offsetWidth / 2, top: b.offsetTop - strip.clientHeight / 2 + b.offsetHeight / 2, behavior: soft ? 'smooth' : 'auto' });
     }
     function go(i) { if (i < 0 || i >= list.length || i === n) return place(0, true); z.reset(); n = i; show(true); }
@@ -181,7 +181,7 @@
       cancel: function () { sw = null; place(0, true); }
     });
     strip.innerHTML = list.map(function () { return '<button></button>'; }).join(''); list.forEach(function (q, i) { thumb(i); });
-    strip.onclick = function (e) { var b = e.target.closest('button'); if (b) go(Array.prototype.indexOf.call(strip.children, b)); };
+    strip.onclick = function (e) { if (e.target.closest('[data-a=del]')) return askDel(); var b = e.target.closest('button'); if (b) go(Array.prototype.indexOf.call(strip.children, b)); };
     dock.querySelector('.dv-more').onclick = function () { open = !open; dock.classList.toggle('open', open); };
     dock.querySelector('.dv-tools').onclick = function (e) {
       var b = e.target.closest('[data-t]'); if (!b) return; var k = b.dataset.t, q = list[n]; last = k; open = false;
@@ -193,10 +193,10 @@
       }
       TOOL[k](q);
     };
-    root.querySelector('[data-a=del]').onclick = function () {
+    function askDel() {
       var q = list[n], s = SH.sheet('<h2>' + T('Xoá trang này?', 'Delete this page?', 'このページを削除しますか？') + '</h2><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', '残す') + '</button><button class="btnp btn3d" data-a="x">' + T('Xoá', 'Delete', '削除') + '</button></div>');
       s.querySelector('[data-a=x]').onclick = function () { s.close(); X.drop(q); var next = list[n + 1] || list[n - 1]; if (next) view(next); else X.grid(); };
-    };
+    }
     show(); var on = dock.querySelector('.on'); if (on) dock.querySelector('.dv-tools').scrollLeft = Math.max(0, on.offsetLeft - 120);
     X.relay(function () { Object.keys(slides).forEach(function (k) { fit(slides[k]); }); z.reset(); place(); });
   }
