@@ -335,7 +335,7 @@ body.pe-open .dc-ov{z-index:45}
 .sc-ov .dc-modes button::before,.dc-ov.dark .dc-modes button::before{width:22px;height:22px}
 .sc-ov .dc-modes button,.dc-ov.dark .dc-modes button{flex-direction:column;gap:3px;height:62px;padding:2px 4px;font-size:15px}
 .sc-ov .dc-modes button::before,.dc-ov.dark .dc-modes button::before{width:20px;height:20px}
-.sc-ov .dc-modes button.on,.dc-ov.dark .dc-modes button.on{background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;box-shadow:0 3px 0 #A8150F}
+.sc-ov .dc-modes button.on,.dc-ov.dark .dc-modes button.on{background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;box-shadow:inset 0 -3px 0 #A8150F}
 .sc-ov .dc-modes button.on::before,.dc-ov.dark .dc-modes button.on::before{background:#fff}
 @media (orientation:landscape) and (max-height:520px){
   body .sc-ov .dc-modes,body .dc-ov.dark .dc-modes{flex-direction:column;justify-content:center;gap:4px;padding:5px;border-radius:24px;align-self:stretch;width:auto}
