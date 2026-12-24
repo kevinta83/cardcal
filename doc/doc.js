@@ -356,7 +356,7 @@
   function lookName(k) { return { auto: T('Tự động', 'Auto', '自動'), color: T('Màu gốc', 'Original', '元の色'), gray: T('Xám', 'Gray', 'グレー'), bw: T('Đen trắng', 'B&W', '白黒') }[k]; }
   /* Làm đẹp: chia cho màu giấy tại chỗ (hết bóng, hết ám vàng) → nền về trắng đều, chữ mờ của mặt sau biến mất
    * → chữ đậm và nét hơn → mực màu, con dấu tươi hơn (chỉ tăng màu ở chỗ có màu thật, giấy và chữ đen vẫn trung tính). */
-  function beautify(c, mode) {
+  function beautify(c, mode, clean) {
     if (mode === 'color') return c;
     var W = c.width, H = c.height, n = W * H, o = cv(W, H), g = o.getContext('2d'); g.drawImage(c, 0, 0);
     var im = g.getImageData(0, 0, W, H), d = im.data, bg = paper(d, W, H), w = bg.w, h = bg.h, S = bg.S, L = new Uint8Array(n), x, y, i, j, ch;
@@ -377,6 +377,7 @@
     var pk = 230; for (i = 215; i < 256; i++) if (hist[i] > hist[pk]) pk = i;
     var half = 0, need = 0; for (i = pk; i > 150; i--) need += hist[i]; for (i = pk; i > 150; i--) { half += hist[i]; if (half > need * 0.8) break; }
     var wp = Math.max(206, Math.min(230, pk - Math.max(14, (pk - i) * 1.3))), lut = new Float32Array(256);
+    if (clean !== false) { var sp = specks(d, L, W, H, wp); wipe(d, L, W, H, sp); o.specks = sp.length; }
     for (i = 0; i < 256; i++) { var t = Math.max(0, Math.min(1, (i - lo) / (wp - lo))); lut[i] = 255 * Math.pow(t, 1.35) * (1 - 0.12 * Math.sin(Math.PI * t)); }
     for (y = 0, i = 0, j = 0; y < H; y++) for (x = 0; x < W; x++, i++, j += 4) {
       var l = L[i];
@@ -403,6 +404,103 @@
     }
     run(W, function (i, k) { return k * W + i; }); run(W, function (i, k) { return (H - 1 - k) * W + i; });
     run(H, function (i, k) { return i * W + k; }); run(H, function (i, k) { return i * W + W - 1 - k; });
+  }
+  /* Xoá đốm: tay cầm máy đổ bóng, bụi, vết bẩn còn sót thành đốm sau khi tăng tương phản.
+   * Tách trang thành từng vệt mực rồi hỏi: vệt này có thuộc nội dung không? Chỉ xoá khi chắc chắn là không:
+   *  - đốm nhỏ đứng một mình, xa mọi chữ (dấu thanh, dấu chấm, gạch đầu dòng, hàng chấm "....." luôn ở gần chữ hoặc thành hàng nên được giữ);
+   *  - vệt nhạt hơn mực thật của trang nhiều lần, viền nhoè, không nằm trong dòng chữ.
+   * Mực có màu (con dấu, chữ ký) không bao giờ bị xoá. L = độ sáng sau khi đã chia cho màu giấy. */
+  function specks(d, L, W, H, wp) {
+    var thr = wp - 10, n = W * H, runs = [], par = [], row0 = 0, x, y, i, j, k;
+    function root(a) { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; }
+    for (y = 0; y < H; y++) {
+      var from = row0, st = runs.length; i = y * W;
+      for (x = 0; x < W;) {
+        if (L[i + x] >= thr) { x++; continue; }
+        var x0 = x; while (x < W && L[i + x] < thr) x++;
+        var id = runs.length; runs.push([y, x0, x - 1]); par.push(id);
+        while (from < st && runs[from][2] < x0 - 1) from++;
+        for (k = from; k < st && runs[k][1] <= x; k++) { var a = root(k), b = root(id); if (a !== b) par[Math.max(a, b)] = Math.min(a, b); }
+      }
+      row0 = st;
+      if (runs.length > 400000) return []; // ảnh chụp, nền hoa văn: không phải trang chữ
+    }
+    var C = {}, all = [];
+    for (k = 0; k < runs.length; k++) {
+      var r = root(k), q = runs[k], c = C[r]; if (!c) { c = C[r] = { x0: q[1], x1: q[2], y0: q[0], y1: q[0], n: 0, lo: 255, col: 0, runs: [], hs: null }; all.push(c); }
+      if (q[1] < c.x0) c.x0 = q[1]; if (q[2] > c.x1) c.x1 = q[2]; c.y1 = q[0]; c.n += q[2] - q[1] + 1; c.runs.push(q);
+      for (x = q[1], i = q[0] * W; x <= q[2]; x++) { var l = L[i + x]; if (l < c.lo) c.lo = l; }
+    }
+    // cỡ chữ và độ đậm mực của chính trang này
+    var hs = [], ink = [];
+    all.forEach(function (c) { c.w = c.x1 - c.x0 + 1; c.h = c.y1 - c.y0 + 1; c.m = Math.max(c.w, c.h); if (c.h > W * 0.005 && c.h < W * 0.05 && c.w < c.h * 4 && c.w > c.h * 0.2) { hs.push(c.h); ink.push(c.lo); } });
+    if (hs.length < 25) return [];
+    hs.sort(function (a, b) { return a - b; }); ink.sort(function (a, b) { return a - b; });
+    var T = hs[hs.length >> 1], dark = wp - ink[Math.floor(ink.length * 0.4)]; if (dark < 40) return [];
+    all.forEach(function (c) {
+      c.r = (wp - c.lo) / dark; // 1 = đậm như chữ
+      if (c.m > T * 5 && c.r > 0.35) return;
+      var s = 0, v = 0; c.runs.forEach(function (q) { for (x = q[1]; x <= q[2]; x++) { j = (q[0] * W + x) * 4; var hi = Math.max(d[j], d[j + 1], d[j + 2]), lw = Math.min(d[j], d[j + 1], d[j + 2]); s += hi - lw; v++; } });
+      c.col = s / v;
+    });
+    // bản đồ khoảng cách tới nội dung chắc chắn (chữ, đường kẻ, dấu, hình)
+    var g = Math.max(2, Math.round(T / 6)), w = Math.ceil(W / g), h = Math.ceil(H / g), M = new Uint8Array(w * h), D = new Float32Array(w * h).fill(1e6);
+    function sure(c) { return c.r > 0.5 && (c.h > T * 0.55 || c.w > T * 1.6) || c.r > 0.3 && c.m > T * 5 || c.col > 34 && c.m > T * 0.5; }
+    // vệt sát mép trang (viền giấy, bóng mép) không được tính là chữ
+    var mg = Math.round(Math.min(W, H) * 0.028);
+    function rim(c) { return c.col < 34 && (c.x1 < mg || c.y1 < mg || c.x0 > W - mg || c.y0 > H - mg); }
+    all.forEach(function (c) { c.sure = sure(c) && !rim(c); });
+    // chữ thật luôn có bạn ở cạnh: vệt đặc, tròn, nhỏ hơn một chữ mà xung quanh trống hẳn là đốm
+    function cells(c, f) { c.runs.forEach(function (q) { var yy = (q[0] / g | 0) * w; for (var xx = q[1] / g | 0; xx <= (q[2] / g | 0); xx++) f(yy + xx); }); }
+    all.forEach(function (c) { if (c.sure) cells(c, function (i) { M[i] = 1; }); });
+    all.forEach(function (c) {
+      if (!c.sure || c.col > 34 || c.m > T * 1.1 || c.n < c.w * c.h * 0.6 || c.m > Math.min(c.w, c.h) * 2.6) return;
+      cells(c, function (i) { M[i] = 0; }); var z = 0;
+      for (var yy = Math.max(0, (c.y0 - T * 2) / g | 0); yy <= Math.min(h - 1, (c.y1 + T * 2) / g | 0); yy++) for (var xx = Math.max(0, (c.x0 - T * 7) / g | 0); xx <= Math.min(w - 1, (c.x1 + T * 7) / g | 0); xx++) z += M[yy * w + xx];
+      if (z) cells(c, function (i) { M[i] = 1; }); else c.sure = false;
+    });
+    all.forEach(function (c) { if (c.sure) c.runs.forEach(function (q) { var yy = (q[0] / g | 0) * w; for (x = q[1] / g | 0; x <= (q[2] / g | 0); x++) { M[yy + x] = 1; D[yy + x] = 0; } }); });
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { i = y * w + x; if (x) D[i] = Math.min(D[i], D[i - 1] + 1, y ? D[i - w - 1] + 1.4 : 1e6); if (y) D[i] = Math.min(D[i], D[i - w] + 1, x < w - 1 ? D[i - w + 1] + 1.4 : 1e6); }
+    for (y = h - 1; y >= 0; y--) for (x = w - 1; x >= 0; x--) { i = y * w + x; if (x < w - 1) D[i] = Math.min(D[i], D[i + 1] + 1, y < h - 1 ? D[i + w + 1] + 1.4 : 1e6); if (y < h - 1) D[i] = Math.min(D[i], D[i + w] + 1, x ? D[i + w - 1] + 1.4 : 1e6); }
+    function gap(c) { var m = 1e6; for (var yy = c.y0 / g | 0; yy <= (c.y1 / g | 0); yy++) for (var xx = c.x0 / g | 0; xx <= (c.x1 / g | 0); xx++) m = Math.min(m, D[yy * w + xx]); return m * g / T; }
+    // có chữ cùng dòng trong tầm f lần cỡ chữ về hai phía
+    function inLine(c, f) { var y0 = Math.max(0, ((c.y0 + c.y1) / 2 - T * 0.7) / g | 0), y1 = Math.min(h - 1, ((c.y0 + c.y1) / 2 + T * 0.7) / g | 0), x0 = Math.max(0, (c.x0 - T * f) / g | 0), x1 = Math.min(w - 1, (c.x1 + T * f) / g | 0), z = 0; for (var yy = y0; yy <= y1; yy++) for (var xx = x0; xx <= x1; xx++) z += M[yy * w + xx]; return z >= 4; }
+    var small = all.filter(function (c) { return !c.sure; }).sort(function (a, b) { return a.y0 - b.y0; });
+    // hàng chấm, hàng gạch: từ 3 vệt giống nhau, cách đều, thẳng hàng
+    function inRow(c, at) {
+      var cy = (c.y0 + c.y1) / 2, cx = (c.x0 + c.x1) / 2, P = [], z, e;
+      for (z = at; z >= 0 && small[z].y0 > c.y0 - T * 1.5; z--) add(small[z]); for (z = at + 1; z < small.length && small[z].y0 < c.y0 + T * 1.5; z++) add(small[z]);
+      function add(o) { if (o === c || o.r < c.r * 0.55 || o.r > c.r * 1.8 || o.n > c.n * 2.6 || o.n * 2.6 < c.n) return; e = (o.x0 + o.x1) / 2 - cx; if (Math.abs(e) < T * 2.6 && Math.abs((o.y0 + o.y1) / 2 - cy) < Math.max(1.5, T * 0.16, c.h * 0.4)) P.push(e); }
+      if (P.length < 2) return false; P.push(0); P.sort(function (a, b) { return a - b; }); z = P.indexOf(0);
+      var near = [P[z - 1], P[z + 1], P[z - 2], P[z + 2]].map(function (v) { return v === undefined ? 0 : Math.abs(v); }), l = near[0], rr = near[1];
+      return l && rr ? Math.max(l, rr) < Math.min(l, rr) * 1.5 + 2 : l ? Math.abs(near[2] - 2 * l) < l * 0.6 + 2 : Math.abs(near[3] - 2 * rr) < rr * 0.6 + 2;
+    }
+    function crowd(c) { var m = 0; small.forEach(function (o) { if (o !== c && o.r > 0.45 && Math.abs(o.y0 + o.y1 - c.y0 - c.y1) < T * 1.2 && Math.abs(o.x0 + o.x1 - c.x0 - c.x1) < T * 12) m++; }); return m >= 3 && c.r > 0.45 || inLine(c, 2) && gap(c) < 0.8; }
+    var out = [], low = T < 10;
+    small.forEach(function (c, at) {
+      if (c.col > 34) return;
+      var G = gap(c), tiny = c.m < T * 0.6, why = 0;
+      if (rim(c)) why = (c.m < T * 2.5 || c.r < 0.45) && !crowd(c) ? 1 : 0; // chữ bị cắt ở mép thì đứng thành dòng
+      else if (c.r > 0.45 && c.m <= T * 1.1 && c.m >= T * 0.6) why = G > 2 && !crowd(c) && !inLine(c, 7) && c.n > c.w * c.h * 0.6 && c.m < Math.min(c.w, c.h) * 2.6 ? 2 : 0;
+      else if (tiny && c.r > 0.45) why = G > 1.15 && !inLine(c, 4) ? 2 : 0; // đậm như mực: phải đứng hẳn một mình
+      else if (c.r < 0.45) why = G > (c.r < 0.25 ? 0.45 : 0.8) ? 3 : 0;      // nhạt: bóng, vết bẩn
+      var thin = Math.min(c.w, c.h) < T * 0.3 && c.m > Math.min(c.w, c.h) * 4 && c.m > T * 0.8;
+      if (why > 1 && thin) why = 0; // đoạn đường kẻ mảnh, nhạt
+      if (why > 1 && low) why = 0; // ảnh quá nhỏ, dấu chấm và bụi trông như nhau: chỉ dọn viền giấy
+      if (why > 1 && !(c.r < 0.2 && c.m < T * 0.35) && inRow(c, at)) why = 0;
+      // chữ in nhạt: nhiều vệt nhạt cỡ chữ nằm sát nhau thành dòng → là nội dung
+      if (why === 3 && c.h > T * 0.4) { var mates = 0; small.forEach(function (o) { if (o !== c && o.r < 0.5 && o.h > T * 0.4 && o.h < T * 2 && Math.abs(o.y0 + o.y1 - c.y0 - c.y1) < T * 1.2 && Math.abs(o.x0 + o.x1 - c.x0 - c.x1) < T * 8) mates++; }); if (mates >= 3) why = 0; }
+      if (why) { c.why = why; out.push(c); }
+    });
+    out.all = all; out.thr = thr; return out;
+  }
+  function wipe(d, L, W, H, list) {
+    if (!list.all) return;
+    var R = 2; list.forEach(function (c) { c.runs.forEach(function (q) { for (var y = Math.max(0, q[0] - R); y <= Math.min(H - 1, q[0] + R); y++) for (var x = Math.max(0, q[1] - R); x <= Math.min(W - 1, q[2] + R); x++) { var i = y * W + x; L[i] = 245; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 245; } }); });
+    // phần giấy còn lại: hạt nhiễu li ti trong vùng bóng về trắng hẳn; sát nét chữ và chỗ có màu nhạt thật thì để nguyên
+    var near = new Uint8Array(W * H); R = 3;
+    list.all.forEach(function (c) { if (!c.why) c.runs.forEach(function (q) { for (var y = Math.max(0, q[0] - R); y <= Math.min(H - 1, q[0] + R); y++) near.fill(1, y * W + Math.max(0, q[1] - R), y * W + Math.min(W - 1, q[2] + R) + 1); }); });
+    for (var i = 0, j = 0; i < W * H; i++, j += 4) if (!near[i] && L[i] >= list.thr && Math.max(d[j], d[j + 1], d[j + 2]) - Math.min(d[j], d[j + 1], d[j + 2]) < 12) { L[i] = 245; d[j] = d[j + 1] = d[j + 2] = 245; }
   }
   // Trang đã căng phẳng + làm đẹp (lưu sẵn, chỉ tính lại khi đổi góc/kiểu/xoay)
   /* Góc bị gập (dập ghim) để lộ mặt bàn: tìm đường gập rồi tô phần ngoài bằng màu giấy nối tiếp từ vùng giấy quanh đó.
