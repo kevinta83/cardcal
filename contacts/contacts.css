@@ -38,7 +38,6 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
 .sh-sheet:has(.ct-dock){display:flex;flex-direction:column}.sh-sheet:has(.ct-dock)>*{flex:none}
 .ct-dock{margin-top:auto;position:sticky;bottom:0;display:flex;justify-content:center;gap:18px;padding:12px 0 calc(2px + env(safe-area-inset-bottom));background:linear-gradient(180deg,rgba(255,255,255,0),#fff 30%)}
 .ct-round{width:54px;height:54px;border-radius:50%;border:1px solid #E6DEDE;background:#fff;color:#C01D16;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 2px 0 #E2D9D9}
-.ct-round.del{color:#fff;background:linear-gradient(#FF6B57,#DA251D);border-color:#C01D16;box-shadow:0 2px 0 #A8150F}
 .ct-cd{text-align:center;margin:0 0 12px;color:#6b5f5f;overflow-wrap:anywhere}
 .ct-danger{background:linear-gradient(#FF6B57,#DA251D);color:#fff;border-color:#C01D16}
 .ct-two{display:flex;gap:10px}.ct-two .ct-ghost{flex:1}
@@ -150,3 +149,16 @@ body[data-view=contacts] #view:has(.ct-seg [data-m=az].on)>.ct-wrap{margin-right
 /* Tab Theo công ty: vùng chạm A-Z hẹp lại để không che nút kéo ⠿ */
 .ct-idx.co{width:24px}
 body[data-view=contacts] #view:has(.ct-seg [data-m=co].on)>.ct-wrap,body[data-view=contacts] #view:has(.ct-seg [data-m=co].on)>.ct-h{margin-right:10px}
+
+/* Danh bạ: カナ, ngày nhận thẻ, chức vụ và công ty dưới tên, loại số, hai nút sự kiện */
+.ct-tx .ct-when{float:right;margin:2px 0 0 8px;font:600 12px Inter,system-ui,sans-serif;color:#8A7F7F}
+.ct-wrap>.ct-row .ct-tx small.ct-kana{font-size:11.5px;color:#8A7F7F;margin:0;display:block}
+.ct-wrap>.ct-row .ct-tx small.ct-kana~small{margin-top:2px}
+.ct-id{padding-right:132px;margin-bottom:6px}.ct-id .ct-mn{padding:0;margin:0}
+.ct-id .ct-kana{display:block;font-size:12px;color:#5D666C;overflow-wrap:anywhere}
+.ct-ln.ct-role{font-weight:600;margin-top:3px;padding-right:8px;line-height:1.3}
+.ct-ln.ct-role.co{font-size:13px;font-weight:700}
+.ct-tk{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:9px;background:rgba(255,255,255,.8);border:1px solid #D3D8DB;color:#4A5358;font:600 11.5px/1.3 Inter,system-ui,sans-serif;vertical-align:1px}
+.ct-ln.ct-got{font-size:13px;color:#5D666C}
+.ct-evs{display:flex;gap:10px;margin:12px 0}
+.ct-evs>button{flex:1;min-width:0;height:48px;margin:0;padding:0 8px;font-size:15px}

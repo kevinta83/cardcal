@@ -8,7 +8,7 @@
 #calRoot .fbtn.mid{min-width:128px;text-align:center}
 #calRoot .cal{background:#fff;margin:0 -14px;padding:2px 6px 4px}
 #calRoot .dow{display:grid;grid-template-columns:repeat(7,1fr);font-size:11.5px;font-weight:600;color:var(--ink3);text-align:center;padding:4px 0 2px}
-#calRoot .dow span:nth-child(n+6){color:var(--card)}
+#calRoot .dow span:nth-child(n+6),#calRoot .dow.sun span:first-child{color:var(--card)}#calRoot .dow.sun span:nth-child(6){color:inherit}
 #calRoot .wk{display:grid;grid-template-columns:repeat(7,1fr);height:58px;border-top:1px solid #F3EEEE;position:relative}
 #calRoot .d{position:relative;text-align:center;padding:4px 0 0;overflow:hidden;cursor:pointer}
 #calRoot .d .tiers{position:absolute;inset:1px;display:flex;flex-direction:column;border-radius:6px;overflow:hidden}
@@ -303,3 +303,21 @@ body.cal-yr{overflow:hidden}
 #calRoot .edadd{flex:none}
 #calRoot .edadd.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #calRoot #edGg{grid-template-columns:30px 1fr 42px;border-top:0;padding:12px 4px 2px;flex:none}
+
+/* Thanh tháng: ô bo nhẹ, hai mũi tên trong ô riêng, chú thích màu trên một dòng (Kevin 24/12) */
+#calRoot .fbar{gap:4px;margin-left:0;margin-right:0}
+#calRoot .mwrap{margin:0;gap:4px;align-items:center;flex:none}
+#calRoot .mar,#calRoot .mpill,#calRoot .tdy{height:38px;border:1px solid var(--line);border-radius:9px;background:#fff;box-shadow:0 1px 4px rgba(40,12,12,.09);margin:0}
+#calRoot .mar,#calRoot .mar.l,#calRoot .mar.r{position:static;width:29px;padding:0;display:grid;place-items:center;text-shadow:none}
+#calRoot .mar svg{width:17px;height:17px;fill:none;stroke:var(--brand);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+#calRoot .mpill{padding:0 6px;gap:2px;font-size:14px}
+#calRoot .tdy{width:31px}
+#calRoot .lgd{gap:6px;flex:none}#calRoot .lgd span{gap:3px}#calRoot .lgd i{width:11px;height:11px;border-radius:3px}
+#calRoot .lgd.s1{font-size:9.5px;gap:4px;letter-spacing:-.1px}#calRoot .lgd.s1 i{width:9px;height:9px}
+#hWork{position:relative;overflow:visible;display:none}body[data-view=calendar] #hWork{display:grid}
+#hWork i{position:absolute;right:-4px;top:-4px;min-width:19px;height:19px;padding:0 4px;box-sizing:border-box;border-radius:10px;background:#fff;color:#C01D16;font:800 12px/19px Inter,system-ui,sans-serif;text-align:center}
+#hWork i[hidden]{display:none}
+#calRoot .wk-box .st{display:block;margin:0;box-shadow:0 0 0 1px var(--line)}
+#calRoot .gear-row.ws{cursor:default;grid-template-columns:30px 1fr auto}#calRoot .gear-row.ws>.wseg{flex:none;display:flex;background:#F1ECEC;border-radius:11px;padding:3px}
+#calRoot .wseg button{border:0;background:none;border-radius:9px;padding:8px 11px;font-size:13px;font-weight:700;color:#6B6262;white-space:nowrap;cursor:pointer}
+#calRoot .wseg button.on{background:#fff;color:#B3161A;box-shadow:0 1px 3px rgba(40,12,12,.16)}

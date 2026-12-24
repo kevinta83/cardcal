@@ -50,7 +50,7 @@
     v.hidden = view === 'calendar'; cal.hidden = view !== 'calendar';
     setTiles(view);
     $('#hSearch').hidden = !(view === 'calendar' || view === 'trips' || (view === 'contacts' && contacts().length));
-    $('#hImp').hidden = view !== 'contacts';
+    $('#hImp').hidden = $('#hAdd').hidden = view !== 'contacts';
     $('#hSel').hidden = !(view === 'contacts' && contacts().length);
     $('#hSelCnt').hidden = true;
     $('#hLang').hidden = view !== 'more';
@@ -125,7 +125,9 @@
       if (!t) { out.innerHTML = ''; return; }
       var res = prov ? prov(t) : [];
       out.innerHTML = res.length ? '' : '<div class="none">' + SH.t('', 'Không tìm thấy', 'No results', '見つかりません') + '</div>';
+      var grp = '';
       res.slice(0, 60).forEach(function (r) {
+        if (r.grp && r.grp !== grp) { grp = r.grp; var hd = document.createElement('div'); hd.className = 'sh-grp'; hd.textContent = grp; out.appendChild(hd); }
         var b = document.createElement('button');
         b.innerHTML = '<span>' + SH.esc(r.ic || '•') + '</span><span>' + SH.esc(r.title) + (r.sub ? '<small>' + SH.esc(r.sub) + '</small>' : '') + '</span>';
         b.onclick = function () { s.close(); if (r.go) r.go(); };
@@ -145,7 +147,7 @@
     $('#hLangTxt').textContent = l.toUpperCase();
     document.querySelectorAll('#tabs [data-t]').forEach(function (el) { el.textContent = SH.t(el.dataset.t); });
     $('#camBtn').setAttribute('aria-label', SH.t('scan'));
-    [['#hImp', 'Thêm từ file dữ liệu', 'Import from file', 'ファイルから追加'], ['#hSearch', 'Tìm kiếm', 'Search', '検索'], ['#hSel', 'Chọn nhiều', 'Select', '複数選択'], ['#hTrSet', 'Cài đặt Công tác', 'Trip settings', '出張の設定']].forEach(function (x) { var b = $(x[0]); if (b) b.setAttribute('aria-label', SH.t('', x[1], x[2], x[3])); });
+    [['#hAdd', 'Thêm liên hệ', 'New contact', '連絡先を追加'], ['#hImp', 'Thêm từ file dữ liệu', 'Import from file', 'ファイルから追加'], ['#hSearch', 'Tìm kiếm', 'Search', '検索'], ['#hSel', 'Chọn nhiều', 'Select', '複数選択'], ['#hTrSet', 'Cài đặt Công tác', 'Trip settings', '出張の設定']].forEach(function (x) { var b = $(x[0]); if (b) b.setAttribute('aria-label', SH.t('', x[1], x[2], x[3])); });
     if (cur) show(cur, { keepScroll: true });
   }
   function openLang() {
@@ -168,6 +170,7 @@
     $('#tabs').addEventListener('click', function (e) { var b = e.target.closest('.tab'); if (b) show(b.dataset.view); });
     $('#camBtn').addEventListener('click', openScan);
     $('#hSearch').addEventListener('click', openSearch);
+    $('#hAdd').addEventListener('click', function () { SH.scan.add(); });
     $('#hImp').addEventListener('click', function () { $('#hImpFile').click(); });
     $('#hImpFile').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; if (f && SH.contacts && SH.contacts.importFile) SH.contacts.importFile(f); e.target.value = ''; });
     $('#hSel').addEventListener('click', function () { if (SH.contacts && SH.contacts.toggleSel) SH.contacts.toggleSel(); });

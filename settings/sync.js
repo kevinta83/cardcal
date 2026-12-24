@@ -23,7 +23,7 @@
     function any(o) { return ml(o, 'vi') || ml(o, 'en') || ml(o, 'ja'); }
     var book = [['Tên (VI)', 'Tên (EN)', 'Tên (JA)', 'Chức danh', 'Công ty (VI)', 'Công ty (EN)', 'Công ty (JA)', 'Điện thoại', 'Email', 'Mã số thuế', 'Website', 'Địa chỉ', 'Chứng chỉ', 'Nhóm công ty']]
       .concat(contacts.map(function (c) {
-        return [ml(c.name, 'vi'), ml(c.name, 'en'), ml(c.name, 'ja'), any(c.title), ml(c.company, 'vi'), ml(c.company, 'en'), ml(c.company, 'ja'),
+        return [ml(c.name, 'vi'), ml(c.name, 'en'), ml(c.name, 'ja'), [any(c.dept), any(c.title)].filter(Boolean).join('\n'), ml(c.company, 'vi'), ml(c.company, 'en'), ml(c.company, 'ja'),
           list(c.phones), list(c.emails), c.tax, c.website, list((c.addresses || []).map(any)), list(c.cert ? [c.cert.vi, c.cert.en, c.cert.ja] : []), c.group || ''];
       }));
     var days = (cal.leaves || []).map(function (l) {

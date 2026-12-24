@@ -19,6 +19,59 @@
     pin: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
     copy: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>'
   };
+  // Phòng ban + chức vụ (thẻ lưu từ bản cũ: cả hai nằm chung trong title)
+  function role(c) { return [pick(c.dept), pick(c.title)].filter(Boolean).join(' · ').replace(/\s*\n\s*/g, ' · '); }
+  // Ngày nhận danh thiếp = ngày lưu lần đầu; thẻ cũ thiếu createdAt thì đọc từ mã thẻ
+  function addedAt(c) {
+    if (c.createdAt) return +c.createdAt;
+    var m = /^c([a-z0-9]{8})[a-z0-9]{4}$/.exec(c.id || ''), t = m ? parseInt(m[1], 36) : 0;
+    return t > 1.5e12 && t < 4e12 ? t : +c.updatedAt || 0;
+  }
+  function dayText(t) {
+    var d = new Date(t), n = new Date();
+    if (d.toDateString() === n.toDateString()) return T('Hôm nay', 'Today', '今日');
+    return SH.dm(d, d.getFullYear() !== n.getFullYear());
+  }
+
+  /* ---------- xếp あかさたな khi app tiếng Nhật ----------
+   * Lấy カナ đã nhập; chưa có thì đoán từ họ viết chữ Latin (chỉ để xếp, không hiện ra màn hình). */
+  var ROWS = [['あ', 'アイウエオヴ'], ['か', 'カキクケコ'], ['さ', 'サシスセソ'], ['た', 'タチツテト'], ['な', 'ナニヌネノ'], ['は', 'ハヒフヘホ'], ['ま', 'マミムメモ'], ['や', 'ヤユヨ'], ['ら', 'ラリルレロ'], ['わ', 'ワヰヱヲン']];
+  function toKata(v) { return String(v || '').normalize('NFKC').replace(/[\u3041-\u3096]/g, function (x) { return String.fromCharCode(x.charCodeAt(0) + 96); }); }
+  function kanaBase(v) {
+    return toKata(v).normalize('NFD').replace(/[\u3099\u309a]/g, '').normalize('NFC')
+      .replace(/[ァィゥェォッャュョヮ]/g, function (x) { return { 'ァ': 'ア', 'ィ': 'イ', 'ゥ': 'ウ', 'ェ': 'エ', 'ォ': 'オ', 'ッ': 'ツ', 'ャ': 'ヤ', 'ュ': 'ユ', 'ョ': 'ヨ', 'ヮ': 'ワ' }[x]; });
+  }
+  var ROMA = { '': 'アイウエオ', k: 'カキクケコ', s: 'サシスセソ', t: 'タチツテト', n: 'ナニヌネノ', h: 'ハヒフヘホ', m: 'マミムメモ', y: 'ヤイユエヨ', r: 'ラリルレロ', w: 'ワイウエヲ', g: 'カキクケコ', z: 'サシスセソ', j: 'サシスセソ', d: 'タチツテト', b: 'ハヒフヘホ', p: 'ハヒフヘホ', f: 'ハヒフヘホ' };
+  function romaKana(w) {
+    var o = '', x = w.toLowerCase().replace(/[^a-z]/g, '').replace(/tsu/g, 'tu').replace(/shi/g, 'si').replace(/chi/g, 'ti').replace(/sh/g, 'sy').replace(/ch/g, 'ty').replace(/([kstpgdbz])\1/g, 'q$1').replace(/m(?=[bp])/g, 'n'), m;
+    while (x) {
+      if (x[0] === 'q') { o += 'ツ'; x = x.slice(1); }
+      else if ((m = /^([kstnhmrgzjdbpf]?)(y?)([aiueo])/.exec(x)) || (m = /^([yw])()([aiueo])/.exec(x))) {
+        if (m[2] && m[1]) o += ROMA[m[1]][1] + { a: 'ヤ', i: 'イ', u: 'ユ', e: 'エ', o: 'ヨ' }[m[3]];
+        else o += ROMA[m[1] || (m[2] ? 'y' : '')]['aiueo'.indexOf(m[3])];
+        x = x.slice(m[0].length);
+      } else if (x[0] === 'n') { o += 'ン'; x = x.slice(1); }
+      else return '';
+    }
+    return o;
+  }
+  function jaKey(c) {
+    var nm = c.name || {};
+    if (c.kana) return kanaBase(c.kana);
+    if (!nm.ja) return '';
+    var k = toKata(nm.ja); if (/^[\u30a0-\u30ff]/.test(k)) return kanaBase(k);
+    var w = String(nm.en || '').replace(/^(mr|ms|mrs|dr)\.?\s+/i, '').split(/[\s,]+/).filter(Boolean); if (!w.length) return '';
+    var cap = w.filter(function (x) { return x.length > 1 && x === x.toUpperCase(); }), fam = cap.length && cap.length < w.length ? cap[0] : w[w.length - 1];
+    var a = romaKana(fam); return a ? a + ' ' + w.filter(function (x) { return x !== fam; }).map(romaKana).join('') : '';
+  }
+  // Nhóm của một liên hệ trong app tiếng Nhật: hàng kana, rồi chữ Latin, cuối cùng là chữ Hán chưa rõ cách đọc
+  function jaGroup(c) {
+    var k = jaKey(c), i, l;
+    for (i = 0; k && i < ROWS.length; i++) if (ROWS[i][1].indexOf(k.charAt(0)) >= 0) return { g: ROWS[i][0], s: '0' + i, k: k };
+    l = SH.norm(listName(c)).charAt(0).toUpperCase();
+    return /^[A-Z]$/.test(l) ? { g: l, s: '1' + l, k: SH.norm(listName(c)) } : { g: '#', s: '2', k: listName(c) };
+  }
+
   function dispName(c) { return first(c.name) || first(c.company) || T('(Chưa có tên)', '(No name)', '(名前なし)'); }
   SH.contactName = dispName;
 
@@ -61,10 +114,10 @@
       el.textContent = ''; el.appendChild(i);
     }).catch(function () { });
   }
-  function row(c, subs) {
+  function row(c, subs, when) {
     var b = document.createElement('button'); var on = !!(selSet && selSet.has(c.id));
     b.className = 'ct-row' + (on ? ' sel' : '');
-    b.innerHTML = (selSet ? '<span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' : '') + '<span class="ct-th">' + esc(dispName(c).charAt(0)) + '</span><span class="ct-tx"><b>' + esc(SH.capWords ? SH.capWords(listName(c)) : listName(c)) + '</b>' + (subs || []).filter(Boolean).map(function (x) { return '<small>' + esc(x) + '</small>'; }).join('') + '</span>';
+    b.innerHTML = (selSet ? '<span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' : '') + '<span class="ct-th">' + esc((SH.lang() === 'ja' ? listName(c) : dispName(c)).charAt(0)) + '</span><span class="ct-tx">' + (when ? '<em class="ct-when">' + esc(when) + '</em>' : '') + (SH.lang() === 'ja' && c.kana && c.name && c.name.ja ? '<small class="ct-kana">' + esc(c.kana) + '</small>' : '') + '<b>' + esc(SH.capWords ? SH.capWords(listName(c)) : listName(c)) + '</b>' + (subs || []).filter(Boolean).map(function (x) { return '<small>' + esc(x) + '</small>'; }).join('') + '</span>';
     var timer = 0, long = false;
     b.onpointerdown = function () { long = false; timer = setTimeout(function () { long = true; if (!selSet) selSet = new Set(); selSet.add(c.id); render(curView); }, 500); };
     b.onpointerup = b.onpointerleave = b.onpointercancel = function () { clearTimeout(timer); };
@@ -111,10 +164,15 @@
     if (/^81/.test(d)) return /^0?(70|80|90)/.test(d.slice(2));    // JP: 070, 080, 090
     return /^0(3|5|7|8|9)/.test(d);
   }
+  // Loại số: tự đoán theo đầu số, người dùng đổi thì ghi vào c.telKind (khóa = các chữ số)
+  function telKind(c, p) { return (c.telKind && c.telKind[String(p).replace(/\D/g, '')]) || (isMobile(p) || !/\d/.test(p) ? 'm' : 'o'); }
+  function telLabel(k) { return k === 'm' ? T('Di động', 'Mobile', '携帯') : T('Văn phòng', 'Office', '会社'); }
+  SH.telKind = telKind; SH.telLabel = telLabel;
   function listLines(c) {
     var co = (c.company && (c.company.en || c.company.vi)) || '';
     var ph = (c.phones || []).filter(Boolean);
-    var mob = ph.filter(isMobile);
+    var mob = ph.filter(function (p) { return telKind(c, p) === 'm'; });
+    if (SH.lang() === 'ja') co = (c.company && c.company.ja) || co;
     return [co.toLocaleUpperCase('vi'), mob[0] || ph[0]];
   }
   // Rút gọn: ưu tiên Hà Nội > HCM > nước ngoài (quy định Kevin 23/12)
@@ -131,13 +189,13 @@
   // Thanh chữ cái A-Z bên phải: gần như trong suốt, chạm vào thì trượt ra và hiện rõ cùng bong bóng chữ
   var idxFit = null;
   function alphaIndex(view) {
+    var kana = mode === 'az' && SH.lang() === 'ja', letters = (kana ? 'あかさたなはまやらわA#' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#').split('');
     var heads = {}, hs = view.querySelectorAll('.ct-h > span:first-child');
     Array.prototype.forEach.call(hs, function (sp) {
       if (sp.parentNode.dataset.g === '__none') return;   // nhóm chưa rõ công ty không tính theo chữ cái
-      var t = SH.norm((sp.textContent || '').trim()).charAt(0).toUpperCase(), k = /^[A-Z]$/.test(t) ? t : '#';
+      var t = SH.norm((sp.textContent || '').trim()).charAt(0).toUpperCase(), k = /^[A-Z]$/.test(t) ? (kana ? 'A' : t) : kana && letters.indexOf(t) >= 0 ? t : '#';
       if (!heads[k]) heads[k] = sp.parentNode;
     });
-    var letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
     var el = document.createElement('div'); el.className = mode === 'co' ? 'ct-idx co' : 'ct-idx';
     el.innerHTML = '<div class="ct-ipill">' + letters.map(function (l) { return '<i' + (heads[l] ? ' class="has"' : '') + '>' + l + '</i>'; }).join('') + '</div><b class="ct-ibub" hidden></b>';
     view.appendChild(el);
@@ -201,13 +259,22 @@
       view.querySelector('#emptyScan').onclick = function () { SH.scan.open(); };
       return;
     }
-    view.innerHTML = '<div class="ct-seg"><button data-m="az">' + T('Tên khách hàng', 'By name', '名前順') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
+    view.innerHTML = '<div class="ct-seg"><button data-m="az">' + T('Tên', 'By name', '名前順') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button><button data-m="new">' + T('Mới nhất', 'Newest', '新着順') + '</button></div>';
     view.querySelectorAll('.ct-seg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.m === mode);
       b.onclick = function () { mode = b.dataset.m; render(view); };
     });
     var cmp = function (a, b) { return a.localeCompare(b, 'vi'); };
-    if (mode === 'az') {
+    if (mode === 'new') {
+      list.slice().sort(function (a, b) { return addedAt(b) - addedAt(a); }).forEach(function (c) { var t = addedAt(c); view.appendChild(row(c, listLines(c), t ? dayText(t) : '')); });
+    } else if (mode === 'az' && SH.lang() === 'ja') {
+      var lg = '';
+      list.map(function (c) { return { c: c, j: jaGroup(c) }; }).sort(function (a, b) { return a.j.s < b.j.s ? -1 : a.j.s > b.j.s ? 1 : a.j.k.localeCompare(b.j.k, 'ja'); }).forEach(function (x) {
+        if (x.j.g !== lg) { view.appendChild(head(x.j.g)); lg = x.j.g; }
+        view.appendChild(row(x.c, listLines(x.c)));
+      });
+      alphaIndex(view);
+    } else if (mode === 'az') {
       var last = '';
       list.slice().sort(function (a, b) { return cmp(listName(a), listName(b)); }).forEach(function (c) {
         var k = SH.norm(listName(c)).charAt(0).toUpperCase();
@@ -320,14 +387,18 @@
   function vcard(c, short) {
     var vn = vnames(c), n = vn.p, jp = c.name && c.name.ja === n, sp = jp ? n.split(/[\s\u3000]+/) : [];
     var L = ['BEGIN:VCARD', 'VERSION:3.0', (sp.length === 2 ? 'N:' + vEsc(sp[0]) + ';' + vEsc(sp[1]) + ';;;' : 'N:;' + vEsc(n) + ';;;'), 'FN:' + vEsc(n)];
-    if (vn.s) { L.push('NICKNAME:' + vEsc(vn.s)); L.push('X-PHONETIC-FIRST-NAME:' + vEsc(vn.s)); }  // phụ đề dưới tên
-    if (first(c.company)) L.push('ORG:' + vEsc(first(c.company)));
+    if (vn.s) { L.push('NICKNAME:' + vEsc(vn.s)); if (!(jp && c.kana)) L.push('X-PHONETIC-FIRST-NAME:' + vEsc(vn.s)); }  // phụ đề dưới tên
+    if (jp && c.kana) {
+      var kn = String(c.kana).trim().split(/[\s\u3000]+/);
+      if (kn.length > 1) { L.push('X-PHONETIC-LAST-NAME:' + vEsc(kn[0])); L.push('X-PHONETIC-FIRST-NAME:' + vEsc(kn.slice(1).join(' '))); } else L.push('X-PHONETIC-LAST-NAME:' + vEsc(kn[0]));
+    }
+    if (first(c.company)) L.push('ORG:' + vEsc(first(c.company)) + (first(c.dept) ? ';' + vEsc(first(c.dept).replace(/\s*\n\s*/g, ' ')) : ''));
     if (first(c.title)) L.push('TITLE:' + vEsc(first(c.title).replace(/\s*\n\s*/g, ' ')));
-    (c.phones || []).forEach(function (p, i) { if (p) L.push('TEL;TYPE=' + (isMobile(p) || (!i && c.phones.length === 1) ? 'CELL' : 'WORK') + ':' + vEsc(p)); });
+    (c.phones || []).forEach(function (p) { if (p) L.push('TEL;TYPE=' + (telKind(c, p) === 'm' ? 'CELL' : 'WORK') + ':' + vEsc(p)); });
     (c.emails || []).filter(Boolean).forEach(function (e) { L.push('EMAIL;TYPE=WORK:' + vEsc(e)); });
     (c.addresses || []).forEach(function (a) { var v = first(a); if (v) L.push('ADR;TYPE=WORK:;;' + vEsc(v) + ';;;;'); if (a.tel) L.push('TEL;TYPE=WORK,VOICE:' + vEsc(a.tel)); });
     if (c.website) L.push('URL:' + vEsc(c.website));
-    var extra = vn.rest.concat(others(c.company)).concat(others(c.title)).concat(LG.map(function (l) { return c.cert && c.cert[l]; }).filter(Boolean));
+    var extra = vn.rest.concat(others(c.company)).concat(others(c.dept)).concat(others(c.title)).concat(LG.map(function (l) { return c.cert && c.cert[l]; }).filter(Boolean));
     (c.addresses || []).forEach(function (a) { extra = extra.concat(others(a)); });
     if (c.tax) extra.push('MST ' + c.tax);
     if (extra.length && !short) L.push('NOTE:' + vEsc(extra.join('\n')));   // ghi chú riêng KHÔNG đưa vào
@@ -371,14 +442,17 @@
       '<div class="ct-metal"><div class="ct-qs">' + (em ? qb('mailto:' + em, IC.mail, T('Soạn email', 'Email', 'メール作成')) : '<span class="ct-qb off">' + IC.mail + '</span>') +
       (ph ? qb('tel:' + ph.replace(/[^\d+]/g, ''), IC.call, T('Gọi', 'Call', '電話')) : '<span class="ct-qb off">' + IC.call + '</span>') +
       (ad ? qb(mapUrl(pick(ad)), IC.pin, 'Google Maps', true) : '<span class="ct-qb off">' + IC.pin + '</span>') + '</div>' +
-      '<b class="ct-mn">' + esc(listName(c)) + '</b>' +
-      (ph ? '<div class="ct-ln ct-qp">' + esc(ph) + '</div>' : '') +
+      '<div class="ct-id">' + (c.kana && c.name && c.name.ja && SH.lang() === 'ja' ? '<small class="ct-kana">' + esc(c.kana) + '</small>' : '') + '<b class="ct-mn">' + esc(listName(c)) + '</b></div>' +
+      (role(c) ? '<div class="ct-ln ct-role">' + esc(role(c)) + '</div>' : '') +
+      (pick(c.name) && pick(c.company) ? '<div class="ct-ln ct-role co">' + esc(pick(c.company).toLocaleUpperCase('vi')) + '</div>' : '') +
+      (ph ? '<div class="ct-ln ct-qp">' + esc(ph) + ' <i class="ct-tk">' + telLabel(telKind(c, ph)) + '</i></div>' : '') +
       (em ? '<div class="ct-ln">' + esc(em) + '</div>' : '') +
       (ad ? '<div class="ct-ln ct-ad">' + esc(pick(ad)) + '</div>' : '') +
+      (addedAt(c) ? '<div class="ct-ln ct-got">' + ((c.images || []).length ? T('Nhận danh thiếp', 'Card received', '名刺受領日') : T('Ngày thêm', 'Added', '登録日')) + ': ' + SH.dm(new Date(addedAt(c)), true) + '</div>' : '') +
       '<button type="button" class="ct-tab" data-a="more" aria-label="' + T('Mở rộng', 'Expand', '展開') + '">' + DOWN_SVG + '</button></div>' +
       '<div class="ct-more" hidden>' +
-      multi(T('Tên', 'Name', '氏名'), c.name) + multi(T('Chức danh', 'Title', '役職'), c.title) + multi(T('Chứng chỉ', 'Qualification', '資格'), c.cert || {}) + multi(T('Công ty', 'Company', '会社'), c.company) +
-      (c.phones || []).map(function (p) { return field(T('Điện thoại', 'Phone', '電話'), p, '<a class="ct-ic" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞</a>'); }).join('') +
+      multi(T('Tên', 'Name', '氏名'), c.name) + field(T('Tên カナ', 'Name in kana', 'フリガナ'), c.kana) + multi(T('Phòng ban', 'Department', '部署'), c.dept || {}) + multi(T('Chức vụ', 'Position', '役職'), c.title) + multi(T('Chứng chỉ', 'Qualification', '資格'), c.cert || {}) + multi(T('Công ty', 'Company', '会社'), c.company) +
+      (c.phones || []).map(function (p) { return field(telLabel(telKind(c, p)), p, '<a class="ct-ic" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞</a>'); }).join('') +
       (c.emails || []).map(function (e) { return field(T('Email', 'Email', 'メール'), e, '<a class="ct-ic" href="mailto:' + esc(e) + '">✉️</a>'); }).join('') +
       (c.addresses || []).map(function (a) {
         return multi(a.label || T('Địa chỉ', 'Address', '住所'), a, true) +
@@ -387,7 +461,7 @@
       field(T('Mã số thuế', 'Tax code', '税コード'), c.tax) + field(T('Website', 'Website', 'ウェブサイト'), c.website) + '</div>' +
       '<div class="ct-note"><b>📝 ' + T('Ghi chú chung', 'Private note', '自分用メモ') + '</b><textarea id="ctNote" rows="3" aria-label="' + T('Ghi chú chung', 'Private note', '自分用メモ') + '">' + esc(c.note || '') + '</textarea></div>' +
       '<div class="ct-meet"></div>' +
-      '<button class="ct-ghost ct-wide" data-a="addev">＋ ' + T('Gắn vào sự kiện đã có', 'Link to an existing event', '既存の予定に紐付ける') + '</button>' +
+      '<div class="ct-evs"><button type="button" class="btnp" data-a="newev">＋ ' + T('Hẹn gặp', 'New meeting', '面談を追加') + '</button><button type="button" class="ct-ghost" data-a="addev">' + T('Gắn sự kiện có sẵn', 'Link an event', '予定に紐付け') + '</button></div>' +
       '<div class="ct-dock">' + [['edit', PEN_SVG, T('Sửa', 'Edit', '編集'), ''], ['vcf', PHONE_SVG, T('Lưu iPhone', 'To iPhone', 'iPhoneへ'), ''], ['share', UP_SVG, T('Chia sẻ', 'Share', '共有'), ''], ['del', BIN_SVG, T('Xóa', 'Delete', '削除'), ' del']].map(function (b) {
         return '<div class="ct-it"><button type="button" class="ct-round' + b[3] + '" data-a="' + b[0] + '" aria-label="' + b[2] + '">' + b[1] + '</button><em>' + b[2] + '</em></div>';
       }).join('') + '</div>';
@@ -406,11 +480,17 @@
       if (a.dataset.a === 'more') { var m = s.querySelector('.ct-more'); m.hidden = !m.hidden; a.classList.toggle('open', !m.hidden); }
       if (a.dataset.a === 'zoom') zoomImgs(c);
       if (a.dataset.a === 'addev') linkExisting(id);
+      if (a.dataset.a === 'newev') meetNew(SH.contactStore.byId(id));
       if (a.dataset.a === 'vcf') toPhone(SH.contactStore.byId(id));
       if (a.dataset.a === 'share') shareSheet([SH.contactStore.byId(id)]);
       if (a.dataset.a === 'edit') { s.close(); SH.scan.edit(id); }
       if (a.dataset.a === 'del') confirmDel(c, function () { SH.contactStore.remove(id); s.close(); });
     });
+  }
+  // Hẹn gặp: mở form sự kiện, điền sẵn khách và địa chỉ của khách
+  function meetNew(c) {
+    var n = new Date(), z = function (x) { return (x < 10 ? '0' : '') + x; }, ad = (prefAddr(c) || {}).a;
+    SH.meet.edit({ date: n.getFullYear() + '-' + z(n.getMonth() + 1) + '-' + z(n.getDate()), title: T('Gặp ' + listName(c), 'Meeting with ' + listName(c), listName(c) + '様 面談'), loc: ad ? pick(ad).replace(/\s*\n\s*/g, ' ') : '', contactIds: [c.id] });
   }
   // Gắn khách này vào một sự kiện đã tạo: chạm vào sự kiện là gắn ngay
   function linkExisting(id) {
@@ -484,10 +564,10 @@
       out.push({ ic: '🏢', title: nm.toLocaleUpperCase('vi'), sub: T(mem.length + ' người', mem.length + ' people', mem.length + '人'), go: function () { companySheet(nm, mem); } });
     });
     SH.contactStore.all().forEach(function (c) {
-      var f = [c.note, c.tax, c.website].concat(c.phones || [], c.emails || []);
-      [c.name, c.company, c.title].concat(c.addresses || []).forEach(function (o) { if (o) LG.forEach(function (l) { f.push(o[l]); }); });
+      var f = [c.note, c.tax, c.website, c.kana].concat(c.phones || [], c.emails || []);
+      [c.name, c.company, c.dept, c.title].concat(c.addresses || []).forEach(function (o) { if (o) LG.forEach(function (l) { f.push(o[l]); }); });
       if (!SH.match(q, f)) return;
-      out.push({ ic: '👤', title: dispName(c), sub: [first(c.company), first(c.title)].filter(Boolean).join(' · '), go: function () { detail(c.id); } });
+      out.push({ ic: '👤', title: dispName(c), sub: [first(c.company), role(c)].filter(Boolean).join(' · '), go: function () { detail(c.id); } });
     });
     return out;
   };

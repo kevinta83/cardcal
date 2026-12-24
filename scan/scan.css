@@ -32,7 +32,7 @@ textarea.sc-in{padding:10px}
 .sc-add{border:0;background:none;color:#C01D16;font:600 14px Inter,system-ui,sans-serif;padding:10px 2px}
 .sc-dup{text-align:center;color:#4A3F3F}
 
-.ct-seg{display:grid;grid-template-columns:1fr 1fr;background:#EAE4E4;border-radius:12px;padding:3px}
+.ct-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#EAE4E4;border-radius:12px;padding:3px}
 .ct-seg button{height:36px;border:0;border-radius:9px;background:none;font:600 14px Inter,system-ui,sans-serif;color:#4A3F3F}
 .ct-seg button.on{background:#fff;color:#C01D16;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .ct-h{display:flex;justify-content:space-between;font-weight:700;color:#A8150F;font-size:13px;padding:6px 4px 0}.ct-h em{font-style:normal;color:#8A7F7F}
@@ -239,3 +239,5 @@ textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;r
 .ct-wrap>.ct-row{position:relative;z-index:1;margin:0;touch-action:pan-y}
 .ct-del{position:absolute;right:0;top:0;bottom:0;width:88px;border:0;background:#D92D20;color:#fff;font-weight:600;font-size:16px;z-index:0}
 .sc-cowarn{color:#D92D20;font-size:15px;font-weight:600;padding:4px 2px 10px}
+
+.sc-kind{width:118px;height:46px;flex:none;box-sizing:border-box;border-radius:10px;border:1.5px solid #DA251D;background:#fff;color:#A8150F;font:700 16px Inter,system-ui,sans-serif;padding:0 6px}
