@@ -46,7 +46,7 @@
     return new Promise(function (res, rej) {
       if (window.google && google.accounts && google.accounts.oauth2) return res();
       var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-      s.onload = function () { res(); }; s.onerror = function () { rej(new Error('Không tải được Google, kiểm tra mạng')); };
+      s.onload = function () { res(); }; s.onerror = function () { rej(new Error(SH.t('', 'Không tải được Google, kiểm tra mạng', 'Couldn’t load Google. Check your connection.', 'Googleを読み込めません。通信環境を確認してください。'))); };
       document.head.appendChild(s);
     });
   }
@@ -88,7 +88,7 @@
     var c = jget(K.model, null);
     if (c && c.at > Date.now() - 7 * 864e5) return Promise.resolve(c.name);
     return fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', { headers: { 'x-goog-api-key': key } })
-      .then(function (r) { if (!r.ok) { var e = new Error('Khóa Gemini không dùng được (mã ' + r.status + ')'); e.busy = isBusy(r.status); throw e; } return r.json(); })
+      .then(function (r) { if (!r.ok) { var e = new Error(SH.t('', 'Khóa Gemini không dùng được (mã ' + r.status + ')', 'Gemini key doesn’t work (code ' + r.status + ')', 'Geminiキーが使えません（コード ' + r.status + '）')); e.busy = isBusy(r.status); throw e; } return r.json(); })
       .then(function (j) {
         var ms = (j.models || []).filter(function (m) {
           return (m.supportedGenerationMethods || []).indexOf('generateContent') >= 0 && /flash/.test(m.name) && !/lite|tts|image|live|audio|embed|thinking|exp/.test(m.name);
@@ -143,7 +143,7 @@
   // Groq nhận tối đa 3 ảnh mỗi lần: nhiều hơn thì chia nhóm rồi ghép kết quả {cards:[{photos,card}]}
   function groq(prompt, files, opts) {
     if (files.length <= GROQ_MAX) return groqCall(prompt, files);
-    if (!opts.chunkPrompt) return Promise.reject(new Error('Groq: quá nhiều ảnh'));
+    if (!opts.chunkPrompt) return Promise.reject(new Error(SH.t('', 'Groq: quá nhiều ảnh', 'Groq: too many photos', 'Groq：画像が多すぎます')));
     var cards = [], p = Promise.resolve();
     function add(start) {
       var part = files.slice(start, start + GROQ_MAX);
@@ -160,7 +160,7 @@
   SH.gemini = function (prompt, file, opts) {
     opts = opts || {};
     var key = SH.geminiKey();
-    if (!key) return Promise.reject(new Error('Chưa có khóa Gemini. Vào Cài đặt để dán khóa.'));
+    if (!key) return Promise.reject(new Error(SH.t('', 'Chưa có khóa Gemini. Vào Cài đặt để dán khóa.', 'No Gemini key yet. Add one in Settings.', 'Geminiキーが未設定です。設定で入力してください。')));
     var files = !file ? [] : Array.isArray(file) ? file : [file];
     return Promise.all([pickModel(key), Promise.all(files.map(fileB64))]).then(function (a) {
       var parts = [{ text: prompt }];
@@ -190,10 +190,10 @@
             var next = Math.min(models.length - 1, r.status === 404 ? mi + 1 : (n >= 1 ? mi + 1 : mi));
             return sleep(WAIT[n]).then(function () { return attempt(n + 1, next); });
           }
-          var e = new Error(busy ? 'Gemini đang quá tải (mã ' + r.status + '). Thử lại sau ít phút.' : 'Gemini báo lỗi (mã ' + r.status + ')'); e.busy = busy; throw e;
+          var e = new Error(busy ? SH.t('', 'Gemini đang quá tải (mã ' + r.status + '). Thử lại sau ít phút.', 'Gemini is overloaded (code ' + r.status + '). Try again in a few minutes.', 'Geminiが混み合っています（コード ' + r.status + '）。数分後にお試しください。') : SH.t('', 'Gemini báo lỗi (mã ' + r.status + ')', 'Gemini error (code ' + r.status + ')', 'Geminiエラー（コード ' + r.status + '）')); e.busy = busy; throw e;
         }, function () {
           if (n < WAIT.length) { if (opts.onRetry) opts.onRetry(n + 1); return sleep(WAIT[n]).then(function () { return attempt(n + 1, mi); }); }
-          throw new Error('Không kết nối được Gemini, kiểm tra mạng');
+          throw new Error(SH.t('', 'Không kết nối được Gemini, kiểm tra mạng', 'Couldn’t reach Gemini. Check your connection.', 'Geminiに接続できません。通信環境を確認してください。'));
         });
       }
       return attempt(0, 0);
@@ -203,8 +203,8 @@
     }).catch(function (err) {
       // Chỉ chuyển sang Groq khi Gemini quá tải (429/5xx) sau các lần thử lại và đã có khóa Groq
       if (!err.busy || !SH.groqKey()) throw err;
-      if (SH.toast) SH.toast('Gemini đang bận, chuyển sang Groq…');
-      return groq(prompt, files, opts).catch(function (g) { throw new Error('Gemini quá tải, Groq cũng chưa đọc được (' + g.message + '). Thử lại sau.'); });
+      if (SH.toast) SH.toast(SH.t('', 'Gemini đang bận, chuyển sang Groq…', 'Gemini is busy, switching to Groq…', 'Geminiが混み合っているため、Groqに切り替えます…'));
+      return groq(prompt, files, opts).catch(function (g) { throw new Error(SH.t('', 'Gemini quá tải, Groq cũng chưa đọc được (' + g.message + '). Thử lại sau.', 'Gemini is overloaded and Groq couldn’t read it either (' + g.message + '). Try again later.', 'Geminiが混み合っており、Groqでも読み取れませんでした（' + g.message + '）。後でお試しください。')); });
     });
   };
 
@@ -225,7 +225,7 @@
     upsertEvent: function (it, trip) {
       return SH.token().then(function (tok) {
         var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh';
-        var ev = { summary: it.title || 'Lịch hẹn', location: it.loc || '', description: trip ? 'Công tác: ' + trip.name + ' (SalesHub)' : 'SalesHub' };
+        var ev = { summary: it.title || SH.t('', 'Lịch hẹn', 'Appointment', '予定'), location: it.loc || '', description: trip ? SH.t('', 'Công tác: ', 'Trip: ', '出張：') + trip.name + ' (SalesHub)' : 'SalesHub' };
         if (it.start) {
           // date: null / dateTime: null: đổi giữa có giờ và cả ngày thì Google bắt xóa trường cũ, nếu không báo lỗi 400
           ev.start = { dateTime: it.date + 'T' + it.start + ':00', timeZone: tz, date: null };
@@ -247,8 +247,8 @@
         return fetch(url, { method: it.gcalId ? 'PATCH' : 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(ev) })
           .then(function (r) {
             if ((r.status === 404 || r.status === 410) && it.gcalId) { it.gcalId = null; return SH.gcal.upsertEvent(it, trip); }
-            if (r.status === 401) { localStorage.removeItem(K.tok); throw new Error('Phiên Google hết hạn, thử lại'); }
-            if (!r.ok) throw new Error('Google Calendar báo lỗi ' + r.status);
+            if (r.status === 401) { localStorage.removeItem(K.tok); throw new Error(SH.t('', 'Phiên Google hết hạn, thử lại', 'Google session expired. Please try again.', 'Googleのセッションが切れました。もう一度お試しください。')); }
+            if (!r.ok) throw new Error(SH.t('', 'Google Calendar báo lỗi ', 'Google Calendar error ', 'Googleカレンダーのエラー ') + r.status);
             return r.json().then(function (j) { return j.id; });
           });
       });
@@ -256,7 +256,7 @@
     remove: function (id) {
       return SH.token().then(function (tok) {
         return fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/' + encodeURIComponent(id), { method: 'DELETE', headers: { Authorization: 'Bearer ' + tok } });
-      }).then(function (r) { if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error('mã ' + r.status); });
+      }).then(function (r) { if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error(SH.t('', 'mã ', 'code ', 'コード ') + r.status); });
     },
     // Mục bị xóa trong app: xóa luôn bản đã đẩy lên Google. Không tự mở cửa sổ đăng nhập:
     // hết phiên thì ghi lại, lần sau có phiên Google sẽ xóa tiếp.

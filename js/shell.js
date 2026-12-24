@@ -145,6 +145,7 @@
     $('#hLangTxt').textContent = l.toUpperCase();
     document.querySelectorAll('#tabs [data-t]').forEach(function (el) { el.textContent = SH.t(el.dataset.t); });
     $('#camBtn').setAttribute('aria-label', SH.t('scan'));
+    [['#hImp', 'Thêm từ file dữ liệu', 'Import from file', 'ファイルから追加'], ['#hSearch', 'Tìm kiếm', 'Search', '検索'], ['#hSel', 'Chọn nhiều', 'Select', '複数選択'], ['#hTrSet', 'Cài đặt Công tác', 'Trip settings', '出張の設定']].forEach(function (x) { var b = $(x[0]); if (b) b.setAttribute('aria-label', SH.t('', x[1], x[2], x[3])); });
     if (cur) show(cur, { keepScroll: true });
   }
   function openLang() {

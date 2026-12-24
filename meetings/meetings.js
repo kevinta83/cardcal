@@ -12,8 +12,10 @@
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function dayOf(s) { var p = s.split('-'); return new Date(+p[0], p[1] - 1, +p[2]); }
   function addD(s, n) { var d = dayOf(s); d.setDate(d.getDate() + n); return ymd(d); }
-  function dm(s) { return s.slice(8) + '/' + s.slice(5, 7); }
-  function full(s) { return WD[dayOf(s).getDay()] + ' ' + dm(s) + '/' + s.slice(0, 4); }
+  var WDS = { en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], ja: ['日', '月', '火', '水', '木', '金', '土'] }, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function wd(s) { return (WDS[SH.lang()] || WD)[dayOf(s).getDay()]; }
+  function dm(s) { var l = SH.lang(); return l === 'en' ? +s.slice(8) + ' ' + MON[s.slice(5, 7) - 1] : l === 'ja' ? +s.slice(5, 7) + '/' + +s.slice(8) : s.slice(8) + '/' + s.slice(5, 7); }
+  function full(s) { var l = SH.lang(); return l === 'ja' ? s.slice(0, 4) + '/' + dm(s) + '(' + wd(s) + ')' : l === 'en' ? wd(s) + ' ' + dm(s) + ' ' + s.slice(0, 4) : wd(s) + ' ' + dm(s) + '/' + s.slice(0, 4); }
   function times(e) { return e.start ? e.start + (e.end ? '–' + e.end : '') : ''; }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function join(a) { return a.filter(Boolean).join(' · '); }
@@ -62,7 +64,7 @@
   /* ---------- mảnh giao diện dùng lại ---------- */
   function badges(e, o) {
     o = o || {}; var h = '', t = trip(e.tripId), f = e.firstIds || [];
-    if (e.mom) h += '<span class="mt-b mom">MOM</span>';
+    if (e.mom) h += '<span class="mt-b mom">' + T('MOM', 'MOM', '議事録') + '</span>';
     if (o.cid ? f.indexOf(o.cid) >= 0 : f.length) h += '<span class="mt-b first">' + T('Lần đầu', 'First', '初回') + '</span>';
     if (t && !o.noTrip) h += '<span class="mt-b trip">✈ ' + esc(t.name) + '</span>';
     return h;
@@ -74,7 +76,7 @@
   }
   function chip(c, x) {
     var n = SH.contactName(c);
-    return '<span class="mt-chip" data-c="' + esc(c.id) + '"><i>' + esc(n.charAt(0)) + '</i><span>' + esc(n) + (x && company(c) && company(c) !== n ? ' · ' + esc(company(c)) : '') + '</span>' + (x ? '<button type="button" data-rmc="' + esc(c.id) + '" aria-label="Bỏ">✕</button>' : '') + '</span>';
+    return '<span class="mt-chip" data-c="' + esc(c.id) + '"><i>' + esc(n.charAt(0)) + '</i><span>' + esc(n) + (x && company(c) && company(c) !== n ? ' · ' + esc(company(c)) : '') + '</span>' + (x ? '<button type="button" data-rmc="' + esc(c.id) + '" aria-label="' + T('Bỏ', 'Remove', '外す') + '">✕</button>' : '') + '</span>';
   }
 
   /* ---------- chọn khách ---------- */
@@ -108,7 +110,7 @@
   };
   // Cửa sổ nhập MOM: chữ gõ tới đâu giữ tới đó, đóng cửa sổ không mất
   function momSheet(v, cb) {
-    var s = SH.sheet('<div class="mt-mh"><h2>MOM</h2><button type="button" class="mt-pst" data-paste aria-label="' + T('Dán', 'Paste', '貼り付け') + '">' + IC.paste + '</button></div><textarea class="mt-in" rows="9" aria-label="MOM">' + esc(v) + '</textarea><button type="button" class="btnp mt-save" data-ok>' + T('Xong', 'Done', '完了') + '</button>');
+    var s = SH.sheet('<div class="mt-mh"><h2>' + T('MOM', 'MOM', '議事録') + '</h2><button type="button" class="mt-pst" data-paste aria-label="' + T('Dán', 'Paste', '貼り付け') + '">' + IC.paste + '</button></div><textarea class="mt-in" rows="9" aria-label="MOM">' + esc(v) + '</textarea><button type="button" class="btnp mt-save" data-ok>' + T('Xong', 'Done', '完了') + '</button>');
     var m = s.querySelector('textarea');
     m.oninput = function () { cb(m.value); };
     s.querySelector('[data-ok]').onclick = function () { s.close(); };
@@ -130,7 +132,7 @@
     var chips = el.querySelector('.mt-chips');
     function act(k) { return el.querySelector('[data-x=' + k + ']'); }
     function drawActs() {
-      act('mom').classList.toggle('on', !!mom.trim()); act('mom').querySelector('span').textContent = mom.trim() ? T('MOM ✓', 'MOM ✓', '議事録 ✓') : T('Chèn MOM', 'Add MOM', '議事録を追加');
+      act('mom').classList.toggle('on', !!mom.trim()); act('mom').querySelector('span').textContent = mom.trim() ? T('MOM ✓', 'MOM ✓', '議事録 ✓') : T('Chèn MOM', 'Add MOM', '議事録');
       act('g').classList.toggle('on', g); act('g').setAttribute('aria-checked', g);
     }
     function drawChips() {
@@ -221,9 +223,9 @@
   /* ---------- form sự kiện của Lịch ---------- */
   function form(el, e) {
     var tripId = trip(e.tripId) ? e.tripId : '';
-    el.innerHTML = '<input class="mt-in" data-e="title" placeholder="Tên sự kiện" value="' + esc(e.title || '') + '">' +
-      '<div class="mt-when"><input class="mt-in" type="date" data-e="date" aria-label="Ngày" value="' + esc(e.date) + '"><input class="mt-in" type="time" data-e="start" aria-label="Bắt đầu" value="' + esc(e.start == null ? '09:00' : e.start) + '"><input class="mt-in" type="time" data-e="end" aria-label="Kết thúc" value="' + esc(e.end == null ? '10:00' : e.end) + '"></div>' +
-      '<input class="mt-in" data-e="loc" placeholder="Địa điểm" value="' + esc(e.loc || '') + '"><div class="mt-alw"></div><div class="mt-ex"></div>';
+    el.innerHTML = '<input class="mt-in" data-e="title" placeholder="' + T('Tên sự kiện', 'Event name', '予定名') + '" value="' + esc(e.title || '') + '">' +
+      '<div class="mt-when"><input class="mt-in" type="date" data-e="date" aria-label="' + T('Ngày', 'Date', '日付') + '" value="' + esc(e.date) + '"><input class="mt-in" type="time" data-e="start" aria-label="' + T('Bắt đầu', 'Start', '開始') + '" value="' + esc(e.start == null ? '09:00' : e.start) + '"><input class="mt-in" type="time" data-e="end" aria-label="' + T('Kết thúc', 'End', '終了') + '" value="' + esc(e.end == null ? '10:00' : e.end) + '"></div>' +
+      '<input class="mt-in" data-e="loc" placeholder="' + T('Địa điểm', 'Location', '場所') + '" value="' + esc(e.loc || '') + '"><div class="mt-alw"></div><div class="mt-ex"></div>';
     var q = function (k) { return el.querySelector('[data-e=' + k + ']'); };
     var al;
     var x = extra(el.querySelector('.mt-ex'), e, { gcal: !!e.gcalId, gcalLock: !!e.gcalId, onGcal: function (on) { if (!on && al && al.get() >= 0) al.set(-1); } });
@@ -232,7 +234,7 @@
     function drawTrip() {
       var d = q('date').value, l = tripId ? [trip(tripId)] : trips().filter(function (t) { return d && d >= t.start && d <= t.end; });
       x.slot.innerHTML = l.map(function (t) {
-        return '<div class="mt-sug' + (tripId ? ' on' : '') + '"><i>✈</i><span><b>' + esc(t.name) + '</b><small>' + dm(t.start) + ' – ' + dm(t.end) + '</small></span><button type="button" class="' + (tripId ? 'mt-sm' : 'btn3d sm') + '" data-t="' + esc(t.id) + '">' + (tripId ? 'Bỏ gắn' : 'Gắn vào chuyến này') + '</button></div>';
+        return '<div class="mt-sug' + (tripId ? ' on' : '') + '"><i>✈</i><span><b>' + esc(t.name) + '</b><small>' + dm(t.start) + ' – ' + dm(t.end) + '</small></span><button type="button" class="' + (tripId ? 'mt-sm' : 'btn3d sm') + '" data-t="' + esc(t.id) + '">' + (tripId ? T('Bỏ gắn', 'Unlink', '解除') : T('Gắn vào chuyến này', 'Add to this trip', 'この出張に追加')) + '</button></div>';
       }).join('');
     }
     x.slot.onclick = function (ev) { var b = ev.target.closest('[data-t]'); if (b) { tripId = tripId ? '' : b.dataset.t; drawTrip(); } };
@@ -240,24 +242,24 @@
     return {
       save: function () {
         var title = q('title').value.trim(), d = q('date').value;
-        if (!title) { SH.toast('Nhập tên sự kiện'); return false; }
-        if (!d) { SH.toast('Chọn ngày'); return false; }
-        if (q('start').value && q('end').value && q('end').value < q('start').value) { SH.toast('Giờ kết thúc phải sau giờ bắt đầu'); return false; }
+        if (!title) { SH.toast(T('Nhập tên sự kiện', 'Enter an event name', '予定名を入力してください')); return false; }
+        if (!d) { SH.toast(T('Chọn ngày', 'Choose a date', '日付を選んでください')); return false; }
+        if (q('start').value && q('end').value && q('end').value < q('start').value) { SH.toast(T('Giờ kết thúc phải sau giờ bắt đầu', 'End time must be after start time', '終了時刻は開始時刻より後にしてください')); return false; }
         e.title = title; e.date = d; e.start = q('start').value; e.end = q('end').value; e.loc = q('loc').value.trim(); e.tripId = tripId;
         if (al.get() !== undefined) e.alarm = al.get();
         x.write(e);
         if (!e.id) { e.id = uid(); cal().events.push(e); }
         changed();
         var toG = x.gcal();
-        (toG ? SH.gcal.upsertEvent(e).then(function (id) { e.gcalId = id; changed(); SH.toast('Đã lưu vào Google Calendar'); })
-          .catch(function (er) { SH.toast('Chưa thêm được vào Google Calendar: ' + er.message); }) : Promise.resolve());
+        (toG ? SH.gcal.upsertEvent(e).then(function (id) { e.gcalId = id; changed(); SH.toast(T('Đã lưu vào Google Calendar', 'Saved to Google Calendar', 'Googleカレンダーに保存しました')); })
+          .catch(function (er) { SH.toast(T('Chưa thêm được vào Google Calendar: ', 'Couldn’t add to Google Calendar: ', 'Googleカレンダーに追加できませんでした：') + er.message); }) : Promise.resolve());
         return true;
       }
     };
   }
   function edit(e, after) {
     if (e.id && isItem(e)) return SH.trips.editItem(e.id);
-    var s = SH.sheet('<h2>' + (e.id ? 'Sửa sự kiện' : 'Thêm sự kiện') + '</h2><div class="mt-form"></div><button type="button" class="btnp mt-save" data-ok>Lưu</button>' + (e.id ? '<button type="button" class="mt-del" data-del>Xóa sự kiện</button>' : ''));
+    var s = SH.sheet('<h2>' + (e.id ? T('Sửa sự kiện', 'Edit event', '予定を編集') : T('Thêm sự kiện', 'Add event', '予定を追加')) + '</h2><div class="mt-form"></div><button type="button" class="btnp mt-save" data-ok>' + T('Lưu', 'Save', '保存') + '</button>' + (e.id ? '<button type="button" class="mt-del" data-del>' + T('Xóa sự kiện', 'Delete event', '予定を削除') + '</button>' : ''));
     var f = form(s.querySelector('.mt-form'), e);
     s.querySelector('[data-ok]').onclick = function () { if (f.save()) { s.close(); if (after) after(e); } };
     var d = s.querySelector('[data-del]');
@@ -272,15 +274,15 @@
   function open(id) {
     var e = find(id); if (!e) return;
     var it = isItem(e), t = trip(e.tripId);
-    var s = SH.sheet('<button type="button" class="mt-x" data-xc aria-label="Đóng">✕</button><h2 class="mt-h">' + esc(e.title) + '</h2><div class="mt-sub">' + esc(join([full(e.date), times(e), e.loc])) + '</div>' +
+    var s = SH.sheet('<button type="button" class="mt-x" data-xc aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button><h2 class="mt-h">' + esc(e.title) + '</h2><div class="mt-sub">' + esc(join([full(e.date), times(e), e.loc])) + '</div>' +
       '<div class="mt-chips">' + people(e).map(function (c) { return chip(c); }).join('') + (t ? '<span class="mt-chip trip" data-trip>✈ ' + esc(t.name) + '</span>' : '') + '</div>' +
-      (e.note ? '<div class="mt-card"><div class="mt-lb">Ghi chú riêng</div><div class="mt-txt">' + esc(e.note) + '</div></div>' : '') +
-      (e.mom ? '<div class="mt-card"><div class="mt-hd"><span class="mt-lb">MOM</span><button type="button" class="mt-sm" data-copy>⧉ Chép</button></div><div class="mt-txt">' + esc(e.mom) + '</div></div>' : '') +
-      '<div class="mt-two"><button type="button" class="ct-ghost" data-edit>Sửa</button><button type="button" class="ct-ghost mt-danger" data-del>Xoá</button></div>');
+      (e.note ? '<div class="mt-card"><div class="mt-lb">' + T('Ghi chú riêng', 'Private note', '個人メモ') + '</div><div class="mt-txt">' + esc(e.note) + '</div></div>' : '') +
+      (e.mom ? '<div class="mt-card"><div class="mt-hd"><span class="mt-lb">' + T('MOM', 'MOM', '議事録') + '</span><button type="button" class="mt-sm" data-copy>' + T('⧉ Chép', '⧉ Copy', '⧉ コピー') + '</button></div><div class="mt-txt">' + esc(e.mom) + '</div></div>' : '') +
+      '<div class="mt-two"><button type="button" class="ct-ghost" data-edit>' + T('Sửa', 'Edit', '編集') + '</button><button type="button" class="ct-ghost mt-danger" data-del>' + T('Xoá', 'Delete', '削除') + '</button></div>');
     s.addEventListener('click', function (ev) {
       var x = ev.target, c = x.closest('[data-c]');
       if (c) { closeAll(); SH.show('contacts'); SH.contacts.open(c.dataset.c); }
-      else if (x.closest('[data-copy]')) (navigator.clipboard ? navigator.clipboard.writeText(e.mom) : Promise.reject()).then(function () { SH.toast('Đã chép MOM'); }).catch(function () { SH.toast('Không chép được'); });
+      else if (x.closest('[data-copy]')) (navigator.clipboard ? navigator.clipboard.writeText(e.mom) : Promise.reject()).then(function () { SH.toast(T('Đã chép MOM', 'MOM copied', '議事録をコピーしました')); }).catch(function () { SH.toast(T('Không chép được', 'Couldn’t copy', 'コピーできませんでした')); });
       else if (x.closest('[data-edit]')) { if (it) { closeAll(); SH.trips.editItem(e.id); } else { s.close(); edit(e, function (n) { if (n) open(n.id); }); } }
       else if (x.closest('[data-xc]')) s.close();
       else if (x.closest('[data-del]')) {
@@ -302,13 +304,13 @@
     var on = {}; l.forEach(function (e) { on[e.id] = e.tripId === t.id || (inR.indexOf(e) >= 0 && people(e).length > 0); });
     function rows(x) {
       return '<div class="mt-list">' + x.map(function (e) {
-        return '<button type="button" class="mt-row" data-ev="' + esc(e.id) + '"><span class="mt-ck' + (on[e.id] ? ' on' : '') + '"></span><span class="mt-tx"><b>' + esc(e.title) + '</b><small>' + esc(join([WD[dayOf(e.date).getDay()] + ' ' + dm(e.date), e.start, names(e)])) + '</small></span><span class="mt-ic">' + icon(e) + '</span></button>';
+        return '<button type="button" class="mt-row" data-ev="' + esc(e.id) + '"><span class="mt-ck' + (on[e.id] ? ' on' : '') + '"></span><span class="mt-tx"><b>' + esc(e.title) + '</b><small>' + esc(join([SH.lang() === 'ja' ? dm(e.date) + '(' + wd(e.date) + ')' : wd(e.date) + ' ' + dm(e.date), e.start, names(e)])) + '</small></span><span class="mt-ic">' + icon(e) + '</span></button>';
       }).join('') + '</div>';
     }
-    var s = SH.sheet('<h2>Gắn sự kiện</h2><div class="mt-sub c">' + dm(t.start) + ' – ' + dm(t.end) + '</div>' + (inR.length ? rows(inR) : '') +
-      (out.length ? '<div class="mt-lb">Ngoài khoảng ngày</div>' + rows(out) : '') + (l.length ? '<div class="mt-foot"><button type="button" class="btnp" data-ok></button></div>' : '<div class="mt-none">Chưa có sự kiện nào quanh chuyến này</div>'));
+    var s = SH.sheet('<h2>' + T('Gắn sự kiện', 'Add events', '予定を追加') + '</h2><div class="mt-sub c">' + dm(t.start) + ' – ' + dm(t.end) + '</div>' + (inR.length ? rows(inR) : '') +
+      (out.length ? '<div class="mt-lb">' + T('Ngoài khoảng ngày', 'Outside trip dates', '期間外') + '</div>' + rows(out) : '') + (l.length ? '<div class="mt-foot"><button type="button" class="btnp" data-ok></button></div>' : '<div class="mt-none">' + T('Chưa có sự kiện nào quanh chuyến này', 'No events around this trip', 'この出張の前後に予定はありません') + '</div>'));
     var ok = s.querySelector('[data-ok]'); if (!ok) return;
-    function label() { var n = l.filter(function (e) { return on[e.id]; }).length; ok.textContent = n ? 'Gắn ' + n + ' sự kiện' : 'Lưu'; }
+    function label() { var n = l.filter(function (e) { return on[e.id]; }).length; ok.textContent = n ? T('Gắn ' + n + ' sự kiện', 'Add ' + n + (n === 1 ? ' event' : ' events'), n + '件を追加') : T('Lưu', 'Save', '保存'); }
     s.addEventListener('click', function (ev) {
       var r = ev.target.closest('[data-ev]'); if (!r) return;
       on[r.dataset.ev] = !on[r.dataset.ev]; r.querySelector('.mt-ck').classList.toggle('on', on[r.dataset.ev]); label();

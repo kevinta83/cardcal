@@ -11,7 +11,7 @@
     if (!tessP) tessP = new Promise(function (res, rej) {
       var s = document.createElement('script'); s.src = TESS; s.async = true;
       s.onload = function () { res(window.Tesseract); };
-      s.onerror = function () { tessP = null; rej(new Error('Không tải được bộ đọc chữ')); };
+      s.onerror = function () { tessP = null; rej(new Error(window.SalesHub.t('', 'Không tải được bộ đọc chữ', 'Couldn’t load the text reader', '文字認識を読み込めません'))); };
       document.head.appendChild(s);
     });
     return tessP;
@@ -107,7 +107,7 @@
     if (ad && /[,]|street|\bst\b|road|dist|đường|quận/i.test(ad[1])) { loc = clean(ad[1]); title = clean(title.replace(ad[0], ' ')); }
     if (!loc && (k === 'flight' || k === 'move')) { var d = /(?:\bto|đến|→|->)\s+(.+?)(?:\s+by\s+\w+)?$/i.exec(title); if (d) loc = clean(d[1]); }
     if (no) title += (title ? ' · ' : '') + no;
-    if ((title.match(/[\p{L}]/gu) || []).length < 2) return tm ? { date: date, start: tm.s, end: tm.e, kind: 'other', title: '(chưa đọc được nội dung)', loc: '', conf: 0 } : null;
+    if ((title.match(/[\p{L}]/gu) || []).length < 2) return tm ? { date: date, start: tm.s, end: tm.e, kind: 'other', title: window.SalesHub.t('', '(chưa đọc được nội dung)', '(couldn’t read the text)', '（内容を読み取れません）'), loc: '', conf: 0 } : null;
     return { date: date, start: tm ? tm.s : '', end: tm ? tm.e : '', kind: k, title: title, loc: loc, conf: conf };
   }
   // Một ô có nhiều khoảng giờ -> tách ở mỗi dòng có giờ. Chữ đứng trước giờ đầu tiên vẫn thuộc mục đầu.
@@ -127,7 +127,7 @@
         c.width = Math.round(W * k); c.height = Math.round(H * k); var g = c.getContext('2d', { willReadFrequently: true });
         g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c);
       };
-      im.onerror = function () { URL.revokeObjectURL(u); no(new Error('Không mở được ảnh')); }; im.src = u;
+      im.onerror = function () { URL.revokeObjectURL(u); no(new Error(window.SalesHub.t('', 'Không mở được ảnh', 'Couldn’t open the photo', '画像を開けません'))); }; im.src = u;
     });
   }
   function crop(c, x0, y0, x1, y1, k, bg) {
@@ -308,7 +308,7 @@
       a = [].concat.apply([], a);
       // Ô chưa rõ loại: cùng màu nền với ô đã rõ loại thì cùng loại
       a.forEach(function (x) { if (x.kind !== 'other' || Math.min.apply(null, x.bg) > 235) return; var m = a.filter(function (y) { return y.kind !== 'other' && Math.max(Math.abs(x.bg[0] - y.bg[0]), Math.abs(x.bg[1] - y.bg[1]), Math.abs(x.bg[2] - y.bg[2])) < 24; }); if (m.length && m.filter(function (y) { return y.kind === 'meet'; }).length) x.kind = 'meet'; });
-      cols.forEach(function (o) { if (o.who) a.forEach(function (x) { if (x.date === o.d.iso && x.kind === 'meet') x.note = 'Thành viên: ' + o.who; }); });
+      cols.forEach(function (o) { if (o.who) a.forEach(function (x) { if (x.date === o.d.iso && x.kind === 'meet') x.note = window.SalesHub.t('', 'Thành viên: ', 'Attendees: ', '参加者：') + o.who; }); });
       return a;
     });
     });

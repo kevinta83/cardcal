@@ -456,7 +456,7 @@
     });
   }
   function confirmMany(list, ok) {
-    var s = SH.sheet('<h2>' + T('Xóa ' + list.length + ' liên hệ?', 'Delete ' + list.length + ' contacts?', list.length + ' 件を削除しますか？') + '</h2><p class="ct-cd">' + esc(list.map(listName).join(', ')) + '</p>' +
+    var s = SH.sheet('<h2>' + T('Xóa ' + list.length + ' liên hệ?', 'Delete ' + list.length + ' contacts?', list.length + '件を削除しますか？') + '</h2><p class="ct-cd">' + esc(list.map(listName).join(', ')) + '</p>' +
       '<div class="ct-two"><button type="button" class="ct-ghost" data-close>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ct-ghost ct-danger" data-yes>' + T('Xóa', 'Delete', '削除') + '</button></div>');
     s.querySelector('[data-yes]').onclick = function () { s.close(); ok(); };
   }
@@ -514,7 +514,7 @@
   function syncHdr() {
     var b = document.getElementById('hSel'), c = document.getElementById('hSelCnt'); if (!b) return;
     b.classList.toggle('on', !!selSet); b.setAttribute('aria-pressed', selSet ? 'true' : 'false');
-    if (c) { c.hidden = !selSet; if (selSet) c.textContent = T('Đã chọn ' + selSet.size, selSet.size + ' selected', selSet.size + ' 件選択'); }
+    if (c) { c.hidden = !selSet; if (selSet) c.textContent = T('Đã chọn ' + selSet.size, selSet.size + ' selected', selSet.size + '件選択'); }
   }
   function toggleSel() { selSet = selSet ? null : new Set(); render(curView || document.getElementById('view')); }
   function selBar(view) {
@@ -537,7 +537,7 @@
     if (!qrLib) qrLib = new Promise(function (res, rej) {
       var s = document.createElement('script'); s.src = new URL('lib/qr-1/qrcode.js', document.baseURI).href; s.async = true;
       s.onload = function () { window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8']; res(window.qrcode); };
-      s.onerror = function () { qrLib = null; rej(new Error(T('Không tải được mã QR, kiểm tra mạng', 'Could not load QR code, check network', 'QRを読み込めません'))); };
+      s.onerror = function () { qrLib = null; rej(new Error(T('Không tải được mã QR, kiểm tra mạng', 'Couldn’t load the QR code. Check your connection.', 'QRコードを読み込めません。通信環境を確認してください'))); };
       document.head.appendChild(s);
     });
     return qrLib;
@@ -602,7 +602,7 @@
               return '<button class="ct-prow' + (on ? ' on' : '') + '" data-id="' + esc(c.id) + '"><span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span><span class="ct-tx"><b>' + esc(dispName(c)) + '</b><small>' + esc([first(c.company), first(c.title)].filter(Boolean).join(' · ')) + '</small></span></button>';
             }).join('') + '</div>' +
             '<button class="ct-b pri" data-p="ok">' + T('Xong (' + pre.size + ')', 'Done (' + pre.size + ')', '完了 (' + pre.size + ')') + '</button>' +
-            '<button class="ct-b sec" data-p="cancel">' + T('Hủy', 'Cancel', '取消') + '</button></div>';
+            '<button class="ct-b sec" data-p="cancel">' + T('Hủy', 'Cancel', 'キャンセル') + '</button></div>';
           ov.querySelectorAll('[data-id]').forEach(function (b) { b.onclick = function () { var id = b.dataset.id; if (pre.has(id)) pre.delete(id); else pre.add(id); draw(); }; });
           ov.querySelector('[data-p=ok]').onclick = function () { ov.remove(); resolve(Array.from(pre)); };
           ov.querySelector('[data-p=cancel]').onclick = function () { ov.remove(); resolve(null); };
@@ -615,11 +615,11 @@
   /* ---------- Nhận gói .cardcal: thêm liên hệ (bỏ qua liên hệ đã có cùng mã) ---------- */
   function b64Blob(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'image/jpeg' }); }
   function importPkg(file) {
-    if (!window.CardCalPkg) return SH.toast(T('App chưa tải đủ, hãy tải lại trang', 'App not fully loaded, reload the page', '再読み込みしてください'));
+    if (!window.CardCalPkg) return SH.toast(T('App chưa tải đủ, hãy tải lại trang', 'App not fully loaded. Reload the page.', 'アプリの読み込みが完了していません。再読み込みしてください'));
     file.text().then(function (text) {
       return CardCalPkg.unpack(text, null).catch(function (e) {
         if (!/mật khẩu/i.test(e.message || '')) throw e;
-        var pw = window.prompt(T('Gói có mật khẩu. Nhập mật khẩu:', 'This package is password protected:', 'パスワード:'));
+        var pw = window.prompt(T('Gói có mật khẩu. Nhập mật khẩu:', 'This package is password-protected:', 'パスワード付きのパッケージです：'));
         if (!pw) throw e;
         return CardCalPkg.unpack(text, pw);
       });
@@ -632,7 +632,7 @@
         var all = SH.contactStore.all();
         fresh.forEach(function (c) { all.push(c); });
         SH.jset('saleshub.contacts', all);
-        SH.toast(T('Đã nhận ' + fresh.length + ' liên hệ' + (list.length - fresh.length ? ', bỏ qua ' + (list.length - fresh.length) + ' đã có' : ''), 'Received ' + fresh.length + ' contact(s)', fresh.length + ' 件受け取り'), 4000);
+        SH.toast(T('Đã nhận ' + fresh.length + ' liên hệ' + (list.length - fresh.length ? ', bỏ qua ' + (list.length - fresh.length) + ' đã có' : ''), 'Received ' + fresh.length + (fresh.length === 1 ? ' contact' : ' contacts') + (list.length - fresh.length ? ', skipped ' + (list.length - fresh.length) + ' already saved' : ''), fresh.length + '件を受け取りました' + (list.length - fresh.length ? '（登録済み' + (list.length - fresh.length) + '件はスキップ）' : '')), 4000);
         refresh();
       });
     }).catch(function (e) { SH.toast(e.message || String(e), 5000); });

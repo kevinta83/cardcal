@@ -35,7 +35,7 @@
     });
   }
   function clean(name) { return String(name || '').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || defName(); }
-  function defName() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return T('Tai lieu', 'Document', 'Document') + ' ' + p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + p(d.getHours()) + p(d.getMinutes()); }
+  function defName() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return T('Tai lieu', 'Document', '書類') + ' ' + p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + p(d.getHours()) + p(d.getMinutes()); }
   function countPages(bytes) {
     var s = ''; for (var i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
     var m = s.match(/\/Type\s*\/Page(?![s\w])/g); return m ? m.length : 1;
@@ -103,7 +103,7 @@
     ov = document.createElement('div'); ov.className = 'sc-ov dc-list';
     ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">‹</button><b>' + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</b><span></span></div>' +
       '<div class="sc-bd"><div class="dc-rows"></div></div>' +
-      '<div class="sc-ft"><div class="dc-row2"><button class="dc-sq" data-a="imp" aria-label="' + T('Nhập PDF', 'Import PDF', 'PDFを読込') + '">' + IC.imp + '</button><button class="dc-sq" data-a="album" aria-label="' + T('Từ Album', 'From Album', 'アルバム') + '">' + IC.img + '</button><button class="btnp btn3d" data-a="new">' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div></div>';
+      '<div class="sc-ft"><div class="dc-row2"><button class="dc-sq" data-a="imp" aria-label="' + T('Nhập PDF', 'Import PDF', 'PDFを読み込む') + '">' + IC.imp + '</button><button class="dc-sq" data-a="album" aria-label="' + T('Từ Album', 'From Album', 'アルバムから') + '">' + IC.img + '</button><button class="btnp btn3d" data-a="new">' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div></div>';
     document.body.appendChild(ov);
     ov.querySelector('.sc-x').onclick = closeList;
     ov.querySelector('[data-a=imp]').onclick = importFile;

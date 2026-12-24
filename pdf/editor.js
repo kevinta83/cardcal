@@ -159,7 +159,7 @@
     Object.keys(S.srcs).forEach(function (k) { try { S.srcs[k].doc.destroy(); } catch (e) { } });
     S = null;
   }
-  function confirmLeave() { return window.confirm(T('Bỏ các thay đổi chưa lưu?', 'Discard unsaved changes?', '保存していない変更を破棄しますか?')); }
+  function confirmLeave() { return window.confirm(T('Bỏ các thay đổi chưa lưu?', 'Discard unsaved changes?', '保存していない変更を破棄しますか？')); }
   function onRotate() { if (S) draw(); }
 
   function onClick(e) {
@@ -596,7 +596,7 @@
       t.querySelector('img').src = sg.data; strip.appendChild(t);
       t.addEventListener('click', function (e) {
         if (e.target.closest('.pe-x')) {
-          if (!window.confirm(T('Xoá chữ ký này khỏi thư viện?', 'Remove this signature?', 'この署名を削除しますか?'))) return;
+          if (!window.confirm(T('Xoá chữ ký này khỏi thư viện?', 'Remove this signature?', 'この署名を削除しますか？'))) return;
           signs.remove(sg.id).then(function () { S.signs = S.signs.filter(function (x) { return x.id !== sg.id; }); toolbar(); refreshLayers(); });
           return;
         }

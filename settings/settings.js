@@ -104,7 +104,7 @@
     var text = x.state === 'busy' ? L('Đang đồng bộ…', 'Syncing…', '同期中…')
       : x.state === 'ok' ? L('Tự đồng bộ · ', 'Auto sync · ', '自動同期 · ') + when
       : x.state === 'wait' ? L('Chờ đồng bộ', 'Waiting to sync', '同期待ち')
-      : x.state === 'login' ? L('Phiên Google hết hạn · chạm để đồng bộ', 'Google session expired · tap to sync', 'Googleの期限切れ · タップして同期')
+      : x.state === 'login' ? L('Phiên Google hết hạn · chạm để đồng bộ', 'Google session expired · tap to sync', 'Googleのログイン期限切れ · タップして同期')
       : x.state === 'err' ? (x.err === 'perm' ? L('Google chưa cho ghi Sheet (403)', 'Google refused Sheet access (403)', 'シートの権限がありません (403)') : L('Chưa đồng bộ được (', 'Sync failed (', '同期できません (') + esc(x.err) + ')')
       : L('Tự đồng bộ', 'Auto sync', '自動同期');
     var body = '<span><b>Google Sheet</b><small' + (x.state === 'err' ? ' class="bad"' : '') + '>' + text + '</small></span>' +
@@ -113,7 +113,7 @@
     return x.url ? '<a class="sx-sync" target="_blank" rel="noopener" href="' + x.url + '">' + body + '</a>' : '<div class="sx-sync">' + body + '</div>';
   }
   document.addEventListener('sh:sync', function () { var el = document.getElementById('sxSync'); if (el) el.innerHTML = syncHTML(); });
-  function lockLabel(s) { return s === 0 ? L('Ngay', 'Immediately', 'すぐ') : L((s / 60) + ' phút', (s / 60) + ' min', (s / 60) + '分'); }
+  function lockLabel(s) { return s === 0 ? L('Ngay', 'Immediately', '即時') : L((s / 60) + ' phút', (s / 60) + ' min', (s / 60) + '分'); }
   function keyValue(store) {
     var key = localStorage.getItem(store) || '';
     return (key ? '<span class="sx-dot"></span>' + esc(key.slice(0, 4)) + '••••' + esc(key.slice(-3)) : L('Chưa có', 'Not set', '未設定')) + CHEV;
@@ -175,7 +175,7 @@
     var x = sh().drive.status();
     return x.busy ? L('Đang lưu…', 'Saving…', '保存中…')
       : !x.auto ? L('Đang tắt', 'Off', 'オフ')
-      : x.blocked ? L('Drive đã có bản lưu · khôi phục trước', 'Drive has a backup · restore first', '先に復元してください')
+      : x.blocked ? L('Drive đã có bản lưu · khôi phục trước', 'Drive has a backup · restore first', 'ドライブにバックアップあり · 先に復元')
       : x.err ? L('Chưa lưu được (', 'Save failed (', '保存できません (') + esc(x.err) + ')'
       : x.dirty && !x.live ? L('Tạm dừng · chạm để lưu', 'Paused · tap to save', '停止中 · タップして保存')
       : x.at ? L('Lần cuối ', 'Last saved ', '最終保存 ') + hm(x.at) : L('Tự lưu khi có thay đổi', 'Saves when data changes', '変更時に保存');
@@ -211,14 +211,14 @@
     var g = document.createElement('script'); g.src = 'https://accounts.google.com/gsi/client'; g.async = true; document.head.appendChild(g);
   }
   function doSignIn() {
-    if (!sh().signIn) { toast(L('Chưa tải xong, thử lại', 'Still loading, try again', '読み込み中です')); return; }
+    if (!sh().signIn) { toast(L('Chưa tải xong, thử lại', 'Still loading. Try again.', '読み込み中です。もう一度お試しください')); return; }
     sh().signIn(true).then(function () {
       if (sh().sync) sh().sync.tick();
       if (sh().drive) sh().drive.offer(true);
       var a = sh().account() || {};
-      if (!(a.email && a.email.indexOf('@') > 0)) toast(L('Google chưa trả về email, thử lại', 'Google did not return an email, try again', 'メールを取得できませんでした'));
+      if (!(a.email && a.email.indexOf('@') > 0)) toast(L('Google chưa trả về email, thử lại', 'Google didn’t return an email. Try again.', 'メールを取得できませんでした。もう一度お試しください'));
       render(host);
-    }, function (e) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログイン失敗: ') + e.message); });
+    }, function (e) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログインできません：') + e.message); });
   }
   function googleTap() {
     var acc = (sh().account && sh().account()) || {};
@@ -252,7 +252,7 @@
       fetch(k.url, { headers: k.head(v) }).then(function (r) {
         if (r.ok) { localStorage.setItem(k.store, v); if (k === KEYS.gemini) localStorage.removeItem('saleshub.geminiModel'); saved = v; inp.value = v; paint(); render(host); msg.textContent = L('Khóa hợp lệ, đã lưu', 'Key is valid and saved', '有効なキーを保存しました'); }
         else { paint(); msg.textContent = L('Khóa không dùng được (mã ', 'Key rejected (code ', 'キーが無効です (コード ') + r.status + ')'; }
-      }, function () { paint(); msg.textContent = L('Không kết nối được, thử lại', 'No connection, try again', '接続できません'); });
+      }, function () { paint(); msg.textContent = L('Không kết nối được, thử lại', 'No connection. Try again.', '接続できません。もう一度お試しください'); });
     };
   }
 
@@ -287,7 +287,7 @@
     var letters = ['', 'ABC', 'DEF', 'GHI', 'JKL', 'MNO', 'PQRS', 'TUV', 'WXYZ'];
     o.innerHTML = '<div class="sx-face">' + svg(opts.face ? 'face' : 'lock') + '</div><h2></h2><div class="sx-dots"><i></i><i></i><i></i><i></i></div><div class="sx-err"></div><div class="sx-pad">' +
       letters.map(function (l, i) { return '<button data-d="' + (i + 1) + '">' + (i + 1) + '<small>' + (l || '&nbsp;') + '</small></button>'; }).join('') +
-      '<button class="txt" data-d="alt">' + (opts.face ? 'Face ID' : opts.cancel ? L('Hủy', 'Cancel', '取消') : '') + '</button><button data-d="0">0</button><button class="txt" data-d="del" aria-label="Delete">⌫</button></div>';
+      '<button class="txt" data-d="alt">' + (opts.face ? 'Face ID' : opts.cancel ? L('Hủy', 'Cancel', 'キャンセル') : '') + '</button><button data-d="0">0</button><button class="txt" data-d="del" aria-label="Delete">⌫</button></div>';
     var h = o.querySelector('h2'), err = o.querySelector('.sx-err'), dots = o.querySelectorAll('.sx-dots i');
     var api = { el: o, title: function (t) { h.textContent = t; }, close: function () { o.remove(); }, face: null };
     function paint() { dots.forEach(function (d, i) { d.className = i < val.length ? 'f' : ''; }); }
@@ -297,7 +297,7 @@
       var d = b.getAttribute('data-d');
       if (d === 'alt') { if (opts.face && api.face) api.face(); else if (opts.cancel) api.close(); return; }
       if (busy) return;
-      if (Date.now() < until) { err.textContent = L('Sai nhiều lần, chờ 30 giây', 'Too many tries, wait 30 seconds', '30秒お待ちください'); return; }
+      if (Date.now() < until) { err.textContent = L('Sai nhiều lần, chờ 30 giây', 'Too many attempts. Wait 30 seconds.', '試行回数が多すぎます。30秒お待ちください'); return; }
       if (d === 'del') val = val.slice(0, -1); else if (val.length < 4) val += d;
       err.textContent = ''; paint();
       if (val.length === 4) {
@@ -316,16 +316,16 @@
   function wrong() { return L('Sai mã PIN', 'Wrong PIN', 'PINが違います'); }
   function setPin() {
     var first = null;
-    var pad = keypad({ title: L('Đặt mã PIN mới', 'Set a new PIN', '新しいPIN'), cancel: true, onPin: function (v, k) {
+    var pad = keypad({ title: L('Đặt mã PIN mới', 'Set a new PIN', '新しいPINを入力'), cancel: true, onPin: function (v, k) {
       if (first === null) { first = v; k.title(L('Nhập lại mã PIN', 'Repeat the PIN', 'PINを再入力')); return Promise.resolve(null); }
-      if (v !== first) { first = null; k.title(L('Đặt mã PIN mới', 'Set a new PIN', '新しいPIN')); return Promise.resolve(L('Hai lần không khớp', 'PINs do not match', '一致しません')); }
+      if (v !== first) { first = null; k.title(L('Đặt mã PIN mới', 'Set a new PIN', '新しいPINを入力')); return Promise.resolve(L('Hai lần không khớp', 'PINs don’t match', 'PINが一致しません')); }
       var salt = 'salesHub:' + b64(rnd(16));
       return hashPin(v, salt).then(function (hash) { upd(SEC_KEY, function (s) { s.pin = { salt: salt, hash: hash, len: 4 }; }); k.close(); render(host); toast(L('Đã đặt PIN', 'PIN set', 'PINを設定しました')); return null; });
     } });
     return pad;
   }
   function verifyThen(fn) {
-    keypad({ title: L('Nhập mã PIN hiện tại', 'Enter current PIN', '現在のPIN'), cancel: true, throttle: true, onPin: function (v, k) {
+    keypad({ title: L('Nhập mã PIN hiện tại', 'Enter current PIN', '現在のPINを入力'), cancel: true, throttle: true, onPin: function (v, k) {
       return checkPin(v).then(function (ok) { if (!ok) return wrong(); k.close(); fn(); return null; });
     } });
   }
@@ -364,7 +364,7 @@
     });
   }
   function forgotPin(open) {
-    var o = sheet('<h3>' + L('Quên mã PIN', 'Forgot PIN', 'PINを忘れた') + '</h3><p class="sx-note">' + L('Xác nhận bằng ', 'Confirm with ', '') + esc(savedEmail()) + L(' để đặt PIN mới. Dữ liệu được giữ nguyên.', ' to set a new PIN. Your data is kept.', ' で確認して新しいPINを設定します。データは残ります。') + '</p><button class="sx-btn btn3d" data-x="ok">' + L('Xác nhận bằng Google', 'Confirm with Google', 'Googleで確認') + '</button><button class="sx-btn btn3d ghost" data-close>' + L('Hủy', 'Cancel', '取消') + '</button><div class="sx-msg"></div>');
+    var o = sheet('<h3>' + L('Quên mã PIN', 'Forgot PIN', 'PINを忘れた') + '</h3><p class="sx-note">' + L('Xác nhận bằng ' + esc(savedEmail()) + ' để đặt PIN mới. Dữ liệu được giữ nguyên.', 'Confirm with ' + esc(savedEmail()) + ' to set a new PIN. Your data is kept.', esc(savedEmail()) + ' で確認して新しいPINを設定します。データはそのまま残ります。') + '</p><button class="sx-btn btn3d" data-x="ok">' + L('Xác nhận bằng Google', 'Confirm with Google', 'Googleで確認') + '</button><button class="sx-btn btn3d ghost" data-close>' + L('Hủy', 'Cancel', 'キャンセル') + '</button><div class="sx-msg"></div>');
     o.style.zIndex = 1100;
     var msg = o.querySelector('.sx-msg');
     o.querySelector('[data-x=ok]').onclick = function () {
@@ -374,8 +374,8 @@
         o.remove(); open(); setPin();
       }, function (e) {
         msg.textContent = e.message === 'other' ? L('Không đúng tài khoản đã đăng nhập', 'That is a different account', 'アカウントが違います')
-          : e.message === 'loading' ? L('Đang tải Google, bấm lại', 'Loading Google, tap again', '読み込み中です')
-          : L('Chưa xác nhận được, cần có mạng', 'Could not confirm, check your network', '確認できません');
+          : e.message === 'loading' ? L('Đang tải Google, bấm lại', 'Loading Google. Tap again.', 'Googleを読み込み中です。もう一度タップしてください')
+          : L('Chưa xác nhận được, cần có mạng', 'Couldn’t confirm. Check your connection.', '確認できません。通信環境を確認してください');
       });
     };
   }
@@ -473,7 +473,7 @@
     var list = [['sx-red', 'people', L('Danh bạ', 'Contacts', '連絡先'), c.contacts],
       ['sx-green', 'cal', L('Lịch', 'Calendar', 'カレンダー'), (c.leaves || 0) + (c.events || 0)],
       ['sx-orange', 'plane', L('Đợt công tác', 'Business trips', '出張'), c.trips],
-      ['sx-blue', 'clock', L('Lịch trình', 'Itinerary items', '行程'), c.tripItems],
+      ['sx-blue', 'clock', L('Lịch trình', 'Itinerary items', '日程'), c.tripItems],
       ['sx-purple', 'receipt', L('Chi phí', 'Expenses', '経費'), c.expenses],
       ['sx-blue', 'image', L('Ảnh, file hóa đơn', 'Receipt files', '領収書ファイル'), c.files],
       ['sx-grey', 'gear', L('Cài đặt', 'Settings', '設定'), '']];
@@ -497,7 +497,7 @@
     });
   }
   function collect() {
-    if (!sh().backup || !window.CardCalPkg) return Promise.reject(new Error(L('App chưa tải đủ, hãy tải lại trang', 'App not fully loaded, reload the page', '再読み込みしてください')));
+    if (!sh().backup || !window.CardCalPkg) return Promise.reject(new Error(L('App chưa tải đủ, hãy tải lại trang', 'App not fully loaded. Reload the page.', 'アプリの読み込みが完了していません。再読み込みしてください')));
     return ensureFileStore().then(function () { return sh().backup.collect(); });
   }
   function exportHTML() {
@@ -543,8 +543,8 @@
       }).catch(function (e) {
         make.disabled = false;
         // iOS có thể từ chối mở bảng chia sẻ sau khi tạo gói lâu: bấm thêm một lần là chia sẻ được
-        if (e.name === 'NotAllowedError') { make.textContent = L('Chia sẻ / lưu gói', 'Share / save', '共有・保存'); msg.textContent = L('Gói đã sẵn sàng', 'Package ready', '準備できました'); }
-        else if (e.name !== 'AbortError') msg.textContent = L('Lỗi: ', 'Error: ', 'エラー: ') + e.message;
+        if (e.name === 'NotAllowedError') { make.textContent = L('Chia sẻ / lưu gói', 'Share / save', '共有・保存'); msg.textContent = L('Gói đã sẵn sàng', 'Package ready', 'パッケージの準備ができました'); }
+        else if (e.name !== 'AbortError') msg.textContent = L('Lỗi: ', 'Error: ', 'エラー：') + e.message;
       });
     });
   }
@@ -576,14 +576,14 @@
     function progress(p) { prev.querySelector('.sx-prog i').style.width = p + '%'; prev.querySelector('#sxPct').textContent = p + '%'; }
     function restore() {
       // Ghi đè dữ liệu đang có trên máy này, nên hỏi lại một lần
-      var o = sheet('<h3>' + L('Thay toàn bộ dữ liệu trên máy này bằng gói?', 'Replace all data on this device with the package?', 'この端末のデータをすべて置き換えますか？') + '</h3><button class="sx-btn btn3d" data-x="ok">' + L('Khôi phục', 'Restore', '復元') + '</button><button class="sx-btn btn3d ghost" data-close>' + L('Hủy', 'Cancel', '取消') + '</button>');
+      var o = sheet('<h3>' + L('Thay toàn bộ dữ liệu trên máy này bằng gói?', 'Replace all data on this device with the package?', 'この端末のデータをすべて置き換えますか？') + '</h3><button class="sx-btn btn3d" data-x="ok">' + L('Khôi phục', 'Restore', '復元') + '</button><button class="sx-btn btn3d ghost" data-close>' + L('Hủy', 'Cancel', 'キャンセル') + '</button>');
       o.querySelector('[data-x=ok]').onclick = function () {
         o.remove(); var btn = prev.querySelector('#sxRestore'); btn.disabled = true;
         prev.querySelector('#sxProg').hidden = false; progress(30);
         ensureFileStore().then(function () { return sh().backup.restore(pkg); }).then(function () {
           progress(100); prev.querySelectorAll('.sx-ok').forEach(function (s) { s.textContent = '✓'; });
           sessionStorage.setItem(DONE, '1'); setTimeout(function () { location.reload(); }, 1200);
-        }).catch(function (e) { btn.disabled = false; msg.textContent = L('Lỗi khi khôi phục: ', 'Restore failed: ', '復元エラー: ') + e.message; });
+        }).catch(function (e) { btn.disabled = false; msg.textContent = L('Lỗi khi khôi phục: ', 'Restore failed: ', '復元できません：') + e.message; });
       };
     }
     file.addEventListener('change', function () {
@@ -637,7 +637,7 @@
       if (a === 'drive-get') return sh().drive.offer(false);
       if (a === 'docs') { if (sh().docs) sh().docs.openList(); return; }
       if (a === 'portraits') { if (sh().portraits) sh().portraits.open(); return; }
-      if (a === 'syncnow') { if (sh().sync && sh().sync.resume) sh().sync.resume().catch(function (er) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログイン失敗: ') + er.message); }); return; }
+      if (a === 'syncnow') { if (sh().sync && sh().sync.resume) sh().sync.resume().catch(function (er) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログインできません：') + er.message); }); return; }
       if (a === 'google') googleTap(); else if (a === 'gemini') keyTap(KEYS.gemini); else if (a === 'groq') keyTap(KEYS.groq); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();
       else go(a);
     });

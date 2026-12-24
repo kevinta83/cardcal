@@ -247,7 +247,7 @@
       '<div class="sc-flash"></div></div></div>' +
       '<div class="sc-ft">' + (SH.docscan ? modes() : '') +
       '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">' + svg('img') + T('Album', 'Album', 'アルバム') + '</button>' +
-      '<button class="sc-shut" data-a="shut" aria-label="Chụp"><i></i></button>' +
+      '<button class="sc-shut" data-a="shut" aria-label="' + T('Chụp', 'Take photo', '撮影') + '"><i></i></button>' +
       '<button class="sc-ghost" data-a="flip">' + svg('flip') + T('Đổi', 'Flip', '切替') + '</button></div></div>';
     o.querySelector('.sc-x').onclick = close; wireModes(o);
     var v = o.querySelector('video');
@@ -291,7 +291,7 @@
     var o = shell('pt-ed pt-pre'), pic = fit(src, FULL), P = { tilt: back ? back.tilt : 0, roll: 0, face: false, n: 0, job: null };
     o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'Portrait photo', '証明写真') + '</b><span></span></div>' +
       '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
-      '<div class="pt-bot"><div class="pt-panel on"><div class="pt-rt"><button data-r="-1" aria-label="Xoay trái">' + svg('left') + '</button><div class="pt-slr"><input type="range" class="pt-sl-mid" min="-10" max="10" step="0.5" value="' + P.tilt + '"></div><button data-r="1" aria-label="Xoay phải">' + svg('right') + '</button></div></div>' +
+      '<div class="pt-bot"><div class="pt-panel on"><div class="pt-rt"><button data-r="-1" aria-label="' + T('Xoay trái', 'Rotate left', '左に回転') + '">' + svg('left') + '</button><div class="pt-slr"><input type="range" class="pt-sl-mid" min="-10" max="10" step="0.5" value="' + P.tilt + '"></div><button data-r="1" aria-label="' + T('Xoay phải', 'Rotate right', '右に回転') + '">' + svg('right') + '</button></div></div>' +
       '<button class="btn3d pt-save" data-a="next" disabled>' + T('Tiếp tục', 'Continue', '次へ') + '</button></div>';
     var cvs = o.querySelector('.pt-cv'), stage = o.querySelector('.pt-stage'), busy = o.querySelector('.dc-busy'), next = o.querySelector('[data-a=next]'), sl = o.querySelector('input'), alive = function () { return ov && o.contains(cvs); };
     o.querySelector('.sc-x').onclick = open;
@@ -317,7 +317,7 @@
         busy.hidden = true; P.face = r !== null && Math.abs(r) < 0.8; P.roll = P.face ? r : 0; lay();
         if (!P.face) return SH.toast(r === null ? T('Không thấy khuôn mặt trong ảnh', 'No face found in this photo', '顔が見つかりません') : T('Xoay cho khuôn mặt đứng thẳng', 'Turn the photo so the face is upright', '顔がまっすぐになるように回転してください'), 3000);
         P.job = process(pic, function () { return !P.used && stale(); }); P.job.catch(function () { }); next.disabled = false;
-      }).catch(function (e) { if (stale()) return; busy.hidden = true; if (window.console) console.warn(e); SH.toast(T('Chưa tải được bộ xử lý ảnh, kiểm tra mạng rồi thử lại', 'Could not load the photo tools, check the network and try again', '処理モデルを読み込めません。通信を確認してください'), 3500); });
+      }).catch(function (e) { if (stale()) return; busy.hidden = true; if (window.console) console.warn(e); SH.toast(T('Chưa tải được bộ xử lý ảnh, kiểm tra mạng rồi thử lại', 'Couldn’t load the photo tools. Check your connection and try again.', '画像処理を読み込めません。通信環境を確認してもう一度お試しください'), 3500); });
     }
     o.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () { pic = turn(pic, +b.getAttribute('data-r')); P.roll = 0; P.tilt = 0; sl.value = 0; lay(); look(false); }; });
     sl.oninput = function () { P.tilt = +sl.value; P.tilting = true; lay(); };
@@ -503,7 +503,7 @@
       st = s; refit(); if (rec && rec.set.F) F = Object.assign({}, rec.set.F); return beauty().then(function () { lay(); o.querySelector('[data-a=save]').disabled = false; });
     }).catch(function (e) {
       busy.hidden = true;
-      SH.toast(e && e.noface ? T('Không thấy khuôn mặt trong ảnh', 'No face found in this photo', '顔が見つかりません') : T('Chưa tải được bộ xử lý ảnh, kiểm tra mạng rồi thử lại', 'Could not load the photo tools, check the network and try again', '処理モデルを読み込めません。通信を確認してください'), 3500);
+      SH.toast(e && e.noface ? T('Không thấy khuôn mặt trong ảnh', 'No face found in this photo', '顔が見つかりません') : T('Chưa tải được bộ xử lý ảnh, kiểm tra mạng rồi thử lại', 'Couldn’t load the photo tools. Check your connection and try again.', '画像処理を読み込めません。通信環境を確認してもう一度お試しください'), 3500);
       if (e && !e.noface && window.console) console.warn(e);
     });
     o.querySelector('[data-a=save]').onclick = function () { if (!st) return;

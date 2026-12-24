@@ -148,7 +148,7 @@
           }).catch(function (e) { ok.disabled = false; msg.textContent = e.message; });
         };
       });
-    }).catch(function (e) { if (!quiet) toast(L('Chưa làm được: ', 'Failed: ', '失敗: ') + e.message); });
+    }).catch(function (e) { if (!quiet) toast(L('Chưa làm được: ', 'Failed: ', '失敗しました：') + e.message); });
   }
 
   /* ---------- chấm nhắc cạnh tiêu đề Lịch / Công tác (nền đầu trang màu đỏ nên chấm màu trắng) ---------- */
@@ -178,7 +178,7 @@
     b.addEventListener('click', function () {
       // chấm xanh lá: chỉ báo giờ lưu, không mở Google
       if (b.className === 'ok') { toast(L('Đã sao lưu lúc ', 'Backed up at ', '保存 ') + when(st().at)); return; }
-      resume().then(place, function (e) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログイン失敗: ') + e.message); }); });
+      resume().then(place, function (e) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログインできません：') + e.message); }); });
     new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
     new MutationObserver(place).observe(t, { childList: true, characterData: true, subtree: true });
     document.addEventListener('sh:drive', function () { setTimeout(place, 0); });

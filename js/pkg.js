@@ -17,6 +17,8 @@
   var unb64 = function (s) { var bin = atob(s), u8 = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; };
 
   function fail(msg) { var e = new Error(msg); e.code = 'CARDCAL_PKG'; throw e; }
+  // Thông báo theo ngôn ngữ app (chạy trong node test thì dùng tiếng Việt)
+  function X(vi, en, ja) { var h = typeof window !== 'undefined' && window.SalesHub; return h && h.t ? h.t('', vi, en, ja) : vi; }
 
   function stripSecrets(obj) {
     var out = {};
@@ -44,7 +46,7 @@
   async function pack(data, files, password) {
     var plain = JSON.stringify(buildPlain(data, files));
     if (!password) return plain;
-    if (!subtle) fail('Trình duyệt không hỗ trợ mã hóa');
+    if (!subtle) fail(X('Trình duyệt không hỗ trợ mã hóa', 'This browser doesn’t support encryption', 'このブラウザは暗号化に対応していません'));
     var salt = rnd(16), iv = rnd(12);
     var key = await deriveKey(password, salt, ITER);
     var ct = await subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(plain));
@@ -55,25 +57,25 @@
   // Trả về {data, files, counts, createdAt}. Ném lỗi có thông điệp rõ nếu file sai / hỏng / sai mật khẩu.
   async function unpack(text, password) {
     var env;
-    try { env = JSON.parse(text); } catch (e) { fail('File không phải gói SalesHub hợp lệ'); }
-    if (!env || env.format !== FORMAT) fail('File không phải gói SalesHub');
-    if (typeof env.version !== 'number' || env.version > VERSION) fail('Gói tạo bởi phiên bản mới hơn, hãy cập nhật app');
+    try { env = JSON.parse(text); } catch (e) { fail(X('File không phải gói SalesHub hợp lệ', 'Not a valid SalesHub package', '有効なSalesHubパッケージではありません')); }
+    if (!env || env.format !== FORMAT) fail(X('File không phải gói SalesHub', 'Not a SalesHub package', 'SalesHubパッケージではありません'));
+    if (typeof env.version !== 'number' || env.version > VERSION) fail(X('Gói tạo bởi phiên bản mới hơn, hãy cập nhật app', 'This package was made by a newer version. Please update the app.', '新しいバージョンで作成されたパッケージです。アプリを更新してください。'));
     var obj = env;
     if (env.encrypted) {
-      if (!password) fail('Gói có mật khẩu, hãy nhập mật khẩu');
-      if (!subtle) fail('Trình duyệt không hỗ trợ giải mã');
+      if (!password) fail(X('Gói có mật khẩu, hãy nhập mật khẩu', 'This package is password-protected. Enter the password.', 'パスワード付きのパッケージです。パスワードを入力してください。'));
+      if (!subtle) fail(X('Trình duyệt không hỗ trợ giải mã', 'This browser doesn’t support decryption', 'このブラウザは復号に対応していません'));
       var key;
-      try { key = await deriveKey(password, unb64(env.kdf.salt), env.kdf.iter); } catch (e) { fail('Không đọc được mật khẩu'); }
+      try { key = await deriveKey(password, unb64(env.kdf.salt), env.kdf.iter); } catch (e) { fail(X('Không đọc được mật khẩu', 'Couldn’t read the password', 'パスワードを読み取れません')); }
       var pt;
       try { pt = await subtle.decrypt({ name: 'AES-GCM', iv: unb64(env.iv) }, key, unb64(env.payload)); }
-      catch (e) { fail('Sai mật khẩu hoặc file bị hỏng'); }
-      try { obj = JSON.parse(new TextDecoder().decode(pt)); } catch (e) { fail('File bị hỏng'); }
+      catch (e) { fail(X('Sai mật khẩu hoặc file bị hỏng', 'Wrong password or damaged file', 'パスワードが違うか、ファイルが破損しています')); }
+      try { obj = JSON.parse(new TextDecoder().decode(pt)); } catch (e) { fail(X('File bị hỏng', 'The file is damaged', 'ファイルが破損しています')); }
     }
-    if (!obj.data || typeof obj.data !== 'object') fail('Gói thiếu dữ liệu');
+    if (!obj.data || typeof obj.data !== 'object') fail(X('Gói thiếu dữ liệu', 'The package is missing data', 'パッケージのデータが不足しています'));
     var data = obj.data, files = obj.files || {}, counts = obj.counts || {};
     LISTS.forEach(function (k) {
       if (!Array.isArray(data[k])) data[k] = [];
-      if (counts[k] !== undefined && counts[k] !== data[k].length) fail('Số lượng "' + k + '" không khớp, file có thể bị hỏng');
+      if (counts[k] !== undefined && counts[k] !== data[k].length) fail(X('Số lượng "' + k + '" không khớp, file có thể bị hỏng', 'Count of "' + k + '" doesn’t match. The file may be damaged.', '「' + k + '」の件数が一致しません。ファイルが破損している可能性があります。'));
       // Dòng trùng id (hoặc thiếu id) chỉ bỏ riêng dòng đó, không chặn cả gói
       var seen = {};
       data[k] = data[k].filter(function (r) {

@@ -8,12 +8,23 @@
   var KEY = DEMO ? 'sh.trips.demo' : 'sh.trips.v1';
   var KC = { flight: '#D9362B', move: '#B07A12', hotel: '#7B4FC9', meet: '#1C9A5B', meal: '#E0701A', other: '#0E93A3' };
   var DAYC = ['#E8392B', '#1A6FD6', '#0F8B7B', '#C27A00', '#6B4FBB', '#D6336C'];
-  var DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-  var KINDS0 = [{ k: 'flight', e: '✈️', n: 'Bay' }, { k: 'move', e: '🚗', n: 'Di chuyển' }, { k: 'hotel', e: '🏨', n: 'Khách sạn' },
-    { k: 'meet', e: '🤝', n: 'Gặp khách' }, { k: 'meal', e: '🍽️', n: 'Ăn uống' }, { k: 'other', e: '📌', n: 'Khác' }];
-  var CATS0 = [{ k: 'meal', e: '🍜', n: 'Ăn uống' }, { k: 'taxi', e: '🚕', n: 'Taxi' }, { k: 'hotel', e: '🏨', n: 'Khách sạn' },
-    { k: 'fly', e: '✈️', n: 'Vé bay' }, { k: 'gift', e: '🎁', n: 'Quà tặng' }, { k: 'park', e: '🅿️', n: 'Gửi xe' },
-    { k: 'tel', e: '📱', n: 'Điện thoại' }, { k: 'visa', e: '🛂', n: 'Visa' }, { k: 'print', e: '🖨️', n: 'In ấn' }, { k: 'other', e: '🧾', n: 'Khác' }];
+  function T(vi, en, ja) { return window.SalesHub.t('', vi, en, ja); }
+  function L() { return window.SalesHub.lang(); }
+  var DOWS = { vi: ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], ja: ['日', '月', '火', '水', '木', '金', '土'] };
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var DOW = { length: 7 }; [0, 1, 2, 3, 4, 5, 6].forEach(function (i) { Object.defineProperty(DOW, i, { get: function () { return (DOWS[L()] || DOWS.vi)[i]; } }); });
+  var KINDS0 = [{ k: 'flight', e: '✈️', n: 'Bay', en: 'Flight', ja: 'フライト' }, { k: 'move', e: '🚗', n: 'Di chuyển', en: 'Transfer', ja: '移動' }, { k: 'hotel', e: '🏨', n: 'Khách sạn', en: 'Hotel', ja: 'ホテル' },
+    { k: 'meet', e: '🤝', n: 'Gặp khách', en: 'Meeting', ja: '商談' }, { k: 'meal', e: '🍽️', n: 'Ăn uống', en: 'Meal', ja: '食事' }, { k: 'other', e: '📌', n: 'Khác', en: 'Other', ja: 'その他' }];
+  var CATS0 = [{ k: 'meal', e: '🍜', n: 'Ăn uống', en: 'Meals', ja: '飲食' }, { k: 'taxi', e: '🚕', n: 'Taxi', en: 'Taxi', ja: 'タクシー' }, { k: 'hotel', e: '🏨', n: 'Khách sạn', en: 'Hotel', ja: '宿泊' },
+    { k: 'fly', e: '✈️', n: 'Vé bay', en: 'Airfare', ja: '航空券' }, { k: 'gift', e: '🎁', n: 'Quà tặng', en: 'Gifts', ja: '手土産' }, { k: 'park', e: '🅿️', n: 'Gửi xe', en: 'Parking', ja: '駐車場' },
+    { k: 'tel', e: '📱', n: 'Điện thoại', en: 'Phone', ja: '通信費' }, { k: 'visa', e: '🛂', n: 'Visa', en: 'Visa', ja: 'ビザ' }, { k: 'print', e: '🖨️', n: 'In ấn', en: 'Printing', ja: '印刷' }, { k: 'other', e: '🧾', n: 'Khác', en: 'Other', ja: 'その他' }];
+  // Tên mặc định hiện theo ngôn ngữ app; tên người dùng tự đặt giữ nguyên
+  function nmOf(list, x) {
+    var d = list.filter(function (o) { return o.k === x.k; })[0], n = String(x.n || '');
+    return d && (n === d.n || n === d.en || n === d.ja) ? T(d.n, d.en, d.ja) : n;
+  }
+  function nmK(x) { return nmOf(KINDS0, x); }
+  function nmC(x) { return nmOf(CATS0, x); }
   var SVG = {
     sch: '<svg viewBox="0 0 24 24"><path d="M8 2v4M16 2v4M3 9h18"/><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M12 13v3l2 1"/></svg>',
     exp: '<svg viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 13.5h.01"/></svg>',
@@ -31,8 +42,11 @@
   function pd(s) { var a = s.split('-'); return new Date(+a[0], a[1] - 1, +a[2]); }
   function addD(s, n) { var d = pd(s); d.setDate(d.getDate() + n); return ymd(d); }
   function diff(a, b) { return Math.round((pd(b) - pd(a)) / 864e5); }
-  function dl(s) { var d = pd(s); return DOW[d.getDay()] + ' ' + d.getDate() + '/' + (d.getMonth() + 1); }
-  function dm(s) { var d = pd(s); return d.getDate() + '/' + (d.getMonth() + 1); }
+  function dm(s) { var d = pd(s), l = L(); return l === 'en' ? d.getDate() + ' ' + MON[d.getMonth()] : l === 'ja' ? (d.getMonth() + 1) + '/' + d.getDate() : d.getDate() + '/' + (d.getMonth() + 1); }
+  function dl(s) { var d = pd(s), l = L(); return l === 'ja' ? dm(s) + '(' + DOW[d.getDay()] + ')' : DOW[d.getDay()] + ' ' + dm(s); }
+  function dly(s) { var l = L(), y = s.slice(0, 4); return l === 'ja' ? y + '/' + dl(s) : l === 'en' ? dl(s) + ' ' + y : dl(s) + '/' + y; }
+  function nDays(n) { return T(n + ' ngày', n + (n === 1 ? ' day' : ' days'), n + '日'); }
+  function nItems(n) { return T(n + ' mục', n + (n === 1 ? ' item' : ' items'), n + '件'); }
   function today() { return ymd(new Date()); }
   function days(t) { var n = Math.min(31, diff(t.start, t.end) + 1), a = []; for (var i = 0; i < n; i++) a.push(addD(t.start, i)); return a; }
   // Ngày của chuyến + ngày có chi phí nằm ngoài khoảng (sau khi rút ngắn chuyến): khoản đã nhập không bao giờ bị ẩn
@@ -114,7 +128,7 @@
     var fbtn = $('#trFilter'); if (fbtn) fbtn.style.display = t ? 'none' : '';
     var gear = $('#hTrSet'); if (gear) { gear.hidden = false; gear.onclick = function () { iconSheet(R.mode === 'exp' && R.trip ? 'c' : 'k'); }; }
     renderMode(t);
-    view.innerHTML = '<div class="tr-wrap">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<div class="tr-bar"><button class="btn3d tr-b1" data-a="newtrip">＋ Tạo công tác</button></div>');
+    view.innerHTML = '<div class="tr-wrap">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<div class="tr-bar"><button class="btn3d tr-b1" data-a="newtrip">' + T('＋ Tạo công tác', '＋ New trip', '＋ 出張を作成') + '</button></div>');
     afterRender(t);
   }
   function renderMode(t) {
@@ -122,9 +136,9 @@
     if (!t) { m.innerHTML = ''; m.style.display = 'none'; return; }
     m.style.display = '';
     var live = liveNow(t), its = allOf(t.id), ex = expsOf(t.id), nm = its.filter(function (i) { return i.kind === 'meet'; }).length;
-    m.innerHTML = '<button class="tr-mb ' + (R.mode === 'sch' ? 'on' : '') + '" data-m="sch">' + SVG.sch + '<div><b>Lịch trình</b><span>' + its.length + ' mục' + (nm ? ' · ' + nm + ' buổi gặp' : '') + '</span></div>' +
+    m.innerHTML = '<button class="tr-mb ' + (R.mode === 'sch' ? 'on' : '') + '" data-m="sch">' + SVG.sch + '<div><b>' + T('Lịch trình', 'Itinerary', '日程') + '</b><span>' + nItems(its.length) + (nm ? ' · ' + T(nm + ' buổi gặp', nm + (nm === 1 ? ' meeting' : ' meetings'), '商談' + nm + '件') : '') + '</span></div>' +
       (live ? '<span class="tr-rt ' + (S.rt ? 'on' : '') + '" data-rt="1" role="switch" aria-checked="' + !!S.rt + '"></span>' : '') + '</button>' +
-      '<button class="tr-mb ' + (R.mode === 'exp' ? 'on' : '') + '" data-m="exp">' + SVG.exp + '<div><b>Chi phí</b><span>' + esc(sumStr(ex)) + '</span></div></button>';
+      '<button class="tr-mb ' + (R.mode === 'exp' ? 'on' : '') + '" data-m="exp">' + SVG.exp + '<div><b>' + T('Chi phí', 'Expenses', '経費') + '</b><span>' + esc(sumStr(ex)) + '</span></div></button>';
   }
   function inScopeDay(d) {
     var q = R.stat;
@@ -135,9 +149,9 @@
   function inScopeTrip(t) { return days(t).some(inScopeDay); }
   function scopeLabel() {
     var q = R.stat;
-    if (q.scope === 'all') return 'Tất cả chuyến';
-    if (q.scope === 'year') return 'Năm ' + q.year;
-    return 'Tháng ' + pad(q.month) + '/' + q.year;
+    if (q.scope === 'all') return T('Tất cả chuyến', 'All trips', 'すべての出張');
+    if (q.scope === 'year') return T('Năm ' + q.year, String(q.year), q.year + '年');
+    return T('Tháng ' + pad(q.month) + '/' + q.year, MON[q.month - 1] + ' ' + q.year, q.year + '年' + q.month + '月');
   }
   function vnd(list) { var v = 0; list.forEach(function (e) { if (e.cur === 'VND') v += +e.amount || 0; }); return v; }
   function mv(v) { return (v / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }); }
@@ -147,6 +161,11 @@
     THD: ['Thanh Hóa', 'thanh hoa|tho xuan'], UIH: ['Quy Nhơn', 'quy nhon|phu cat'], BMV: ['Buôn Ma Thuột', 'buon ma thuot'], PXU: ['Pleiku', 'pleiku'], VDH: ['Đồng Hới', 'dong hoi'], VDO: ['Vân Đồn', 'van don'],
     VCL: ['Chu Lai', 'chu lai'], TBB: ['Tuy Hòa', 'tuy hoa'], DIN: ['Điện Biên', 'dien bien'], VCS: ['Côn Đảo', 'con dao'], VKG: ['Rạch Giá', 'rach gia'], CAH: ['Cà Mau', 'ca mau'],
     NRT: ['Tokyo', 'narita'], HND: ['Tokyo', 'haneda'], KIX: ['Osaka', 'osaka|kansai'], NGO: ['Nagoya', 'nagoya'], FUK: ['Fukuoka', 'fukuoka'], BKK: ['Bangkok', 'bangkok'], SIN: ['Singapore', 'singapore'], ICN: ['Seoul', 'seoul|incheon'], TPE: ['Đài Bắc', 'taipei'], HKG: ['Hong Kong', 'hong ?kong'] };
+  // Tên thành phố trên vé theo ngôn ngữ app (tiếng Việt lấy từ CITY)
+  var CITYL = { HAN: ['Hanoi', 'ハノイ'], SGN: ['Ho Chi Minh', 'ホーチミン'], DAD: ['Da Nang', 'ダナン'], HPH: ['Hai Phong', 'ハイフォン'], VII: ['Vinh', 'ヴィン'], VCA: ['Can Tho', 'カントー'], HUI: ['Hue', 'フエ'], CXR: ['Nha Trang', 'ニャチャン'], DLI: ['Da Lat', 'ダラット'], PQC: ['Phu Quoc', 'フーコック'],
+    THD: ['Thanh Hoa', 'タインホア'], UIH: ['Quy Nhon', 'クイニョン'], BMV: ['Buon Ma Thuot', 'バンメトート'], PXU: ['Pleiku', 'プレイク'], VDH: ['Dong Hoi', 'ドンホイ'], VDO: ['Van Don', 'ヴァンドン'], VCL: ['Chu Lai', 'チューライ'], TBB: ['Tuy Hoa', 'トゥイホア'], DIN: ['Dien Bien', 'ディエンビエン'], VCS: ['Con Dao', 'コンダオ'], VKG: ['Rach Gia', 'ラックザー'], CAH: ['Ca Mau', 'カマウ'],
+    NRT: ['Tokyo', '東京'], HND: ['Tokyo', '東京'], KIX: ['Osaka', '大阪'], NGO: ['Nagoya', '名古屋'], FUK: ['Fukuoka', '福岡'], BKK: ['Bangkok', 'バンコク'], SIN: ['Singapore', 'シンガポール'], ICN: ['Seoul', 'ソウル'], TPE: ['Taipei', '台北'], HKG: ['Hong Kong', '香港'] };
+  function cityNm(c) { var l = L(), x = CITYL[c]; return l === 'en' && x ? x[0] : l === 'ja' && x ? x[1] : CITY[c][0]; }
   var PLANE = '<svg viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>';
   function plain(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D'); }
   var FNO = /\b(VN|VJ|QH|VU|BL|NH|JL|KE|OZ|SQ|TG|FD|AK|CX|CI|BR|MU|CZ|CA|EK|QR|TK|HX|UO|TR|MM|GK|7C|LJ|TW) ?(\d{2,4})\b/i;
@@ -173,15 +192,15 @@
     return a.filter(function (l) { return l.from && l.to; });
   }
   function when(l) { return dl(l.date) + (l.start ? ' · ' + l.start : ''); }
-  function end(c, right) { return '<span class="ta-end' + (right ? ' r' : '') + '"><b>' + c + '</b><i>' + CITY[c][0] + '</i></span>'; }
+  function end(c, right) { return '<span class="ta-end' + (right ? ' r' : '') + '"><b>' + c + '</b><i>' + cityNm(c) + '</i></span>'; }
   function line(no, back) { return '<span class="ta-leg' + (back ? ' back' : '') + '">' + (no ? '<em>' + no + '</em>' : '') + '<span class="ta-fly">' + PLANE + '</span></span>'; }
   // Vẽ lộ trình: khứ hồi gộp một vé hai đường; một chiều một đường; nhiều chặng thì mỗi chặng một hàng
   function routeHTML(a) {
     var go = a[0], back = a[1];
-    if (a.length === 1) return '<span class="ta-route">' + end(go.from) + '<span class="ta-mid">' + line(go.no) + '</span>' + end(go.to, true) + '</span><span class="ta-times"><span>Đi ' + when(go) + '</span></span>';
+    if (a.length === 1) return '<span class="ta-route">' + end(go.from) + '<span class="ta-mid">' + line(go.no) + '</span>' + end(go.to, true) + '</span><span class="ta-times"><span>' + T('Đi ', 'Depart ', '出発 ') + when(go) + '</span></span>';
     if (a.length === 2 && back.from === go.to && back.to === go.from) {
       return '<span class="ta-route">' + end(go.from) + '<span class="ta-mid">' + line(go.no) + line(back.no, true) + '</span>' + end(go.to, true) + '</span>' +
-        '<span class="ta-times"><span>Đi ' + when(go) + '</span><span>Về ' + when(back) + '</span></span>';
+        '<span class="ta-times"><span>' + T('Đi ', 'Depart ', '往路 ') + when(go) + '</span><span>' + T('Về ', 'Return ', '復路 ') + when(back) + '</span></span>';
     }
     return '<span class="ta-legs">' + a.slice(0, 5).map(function (l) {
       return '<span><b>' + l.from + ' → ' + l.to + '</b><em>' + l.no + '</em><i>' + when(l) + '</i></span>';
@@ -189,30 +208,31 @@
   }
   function destName(t) { return String(t.name || '').replace(/\s*[·–-]\s*\d{1,2}\/\d{1,2}(\/\d{2,4})?(\s*[–-]\s*\d{1,2}\/\d{1,2}(\/\d{2,4})?)?\s*$/, '') || t.name; }
   function span(t) {
-    var y = +t.end.slice(0, 4), tail = y === new Date().getFullYear() ? '' : '/' + y;
+    var y = +t.end.slice(0, 4), tail = y === new Date().getFullYear() ? '' : T('/' + y, ' ' + y, ' (' + y + '年)');
     return (t.start === t.end ? dm(t.start) : dm(t.start) + ' – ' + dm(t.end)) + tail;
   }
   function kvnd(v) { return Math.round(v / 1000).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
   function swRow(t, cls, inner) {
-    return '<div class="tr-sw ' + cls + '"><div class="tr-act"><button class="sh" data-a="share" data-id="' + t.id + '">Chia sẻ</button><button class="rm" data-a="deltrip" data-id="' + t.id + '">Xoá</button></div><button class="tr-trip" data-a="opentrip" data-id="' + t.id + '">' + inner + '</button></div>';
+    return '<div class="tr-sw ' + cls + '"><div class="tr-act"><button class="sh" data-a="share" data-id="' + t.id + '">' + T('Chia sẻ', 'Share', '共有') + '</button><button class="rm" data-a="deltrip" data-id="' + t.id + '">' + T('Xoá', 'Delete', '削除') + '</button></div><button class="tr-trip" data-a="opentrip" data-id="' + t.id + '">' + inner + '</button></div>';
   }
   function heroHTML(t) {
     var st = state(t), now = today(), n = diff(t.start, t.end) + 1, its = allOf(t.id), a = legs(its), name = destName(t);
     var ago = diff(t.end, now);
-    var pill = st === 'live' ? 'Ngày ' + (diff(t.start, now) + 1) + '/' + n : st === 'future' ? (diff(now, t.start) === 1 ? 'Ngày mai' : 'Còn ' + diff(now, t.start) + ' ngày') : (ago === 1 ? 'Hôm qua' : ago + ' ngày trước');
-    var label = st === 'live' ? 'Đang công tác' : st === 'future' ? 'Chuyến sắp tới' : 'Chuyến gần nhất';
+    var dd = diff(now, t.start), di = diff(t.start, now) + 1;
+    var pill = st === 'live' ? T('Ngày ' + di + '/' + n, 'Day ' + di + '/' + n, di + '/' + n + '日目') : st === 'future' ? (dd === 1 ? T('Ngày mai', 'Tomorrow', '明日') : T('Còn ' + dd + ' ngày', 'In ' + dd + ' days', 'あと' + dd + '日')) : (ago === 1 ? T('Hôm qua', 'Yesterday', '昨日') : T(ago + ' ngày trước', ago + ' days ago', ago + '日前'));
+    var label = st === 'live' ? T('Đang công tác', 'On trip', '出張中') : st === 'future' ? T('Chuyến sắp tới', 'Upcoming trip', '次の出張') : T('Chuyến gần nhất', 'Latest trip', '直近の出張');
     var isCity = a.length && new RegExp('^(?:' + CITY[a[0].to][1] + ')$').test(plain(name).toLowerCase());
     var body = a.length ? routeHTML(a) + (isCity ? '' : '<span class="ta-sub">' + esc(name) + '</span>')
       : '<span class="ta-dest' + (name.length > 14 ? ' long' : '') + '">' + esc(name) + '</span><span class="ta-sub">' + dl(t.start) + (n > 1 ? ' – ' + dl(t.end) : '') + '</span>';
     return swRow(t, 'ta-hero ' + st, '<span class="ta-top"><span class="ta-head"><span class="ta-pill">' + pill + '</span><em>' + label + '</em></span>' + body + '</span>' +
-      '<span class="ta-cut"></span><span class="ta-bot"><span><small>Thời gian</small><b>' + span(t) + '</b></span><span><small>Số ngày</small><b>' + n + ' ngày</b></span><span><small>Sự kiện</small><b>' + its.length + ' mục</b></span></span>');
+      '<span class="ta-cut"></span><span class="ta-bot"><span><small>' + T('Thời gian', 'Dates', '期間') + '</small><b>' + span(t) + '</b></span><span><small>' + T('Số ngày', 'Days', '日数') + '</small><b>' + nDays(n) + '</b></span><span><small>' + T('Sự kiện', 'Events', '予定') + '</small><b>' + nItems(its.length) + '</b></span></span>');
   }
   function rowHTML(t, payer) {
     var st = state(t), n = diff(t.start, t.end) + 1;
     var cost = vnd(expsOf(t.id).filter(function (e) { return e.payer === payer; }));
-    return swRow(t, 'ta-row', '<span class="ta-day"><b>' + pd(t.start).getDate() + '</b><small>THG ' + (pd(t.start).getMonth() + 1) + '</small></span>' +
-      '<span class="ta-t"><b>' + esc(destName(t)) + '</b><span>' + n + ' ngày · ' + span(t) + '</span></span>' +
-      (st === 'live' ? '<span class="tr-play" title="Đang diễn ra" aria-label="Đang diễn ra"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span>' : '<span class="ta-c"><b>' + kvnd(cost) + '</b><small>K.VND</small></span>'));
+    return swRow(t, 'ta-row', '<span class="ta-day"><b>' + pd(t.start).getDate() + '</b><small>' + T('THG ' + (pd(t.start).getMonth() + 1), MON[pd(t.start).getMonth()].toUpperCase(), (pd(t.start).getMonth() + 1) + '月') + '</small></span>' +
+      '<span class="ta-t"><b>' + esc(destName(t)) + '</b><span>' + nDays(n) + ' · ' + span(t) + '</span></span>' +
+      (st === 'live' ? '<span class="tr-play" title="' + T('Đang diễn ra', 'In progress', '進行中') + '" aria-label="' + T('Đang diễn ra', 'In progress', '進行中') + '"><svg viewBox="0 0 24 24"><path d="M6 4l14 8-14 8z"/></svg></span>' : '<span class="ta-c"><b>' + kvnd(cost) + '</b><small>K.VND</small></span>'));
   }
   function statsHTML() {
     var pf = R.stat.payer || '', now = today(), dayN = 0;
@@ -221,9 +241,9 @@
     var exps = S.exps.filter(function (e) { return inScopeDay(e.date) && trips.some(function (t) { return t.id === e.tripId; }); });
     function money(p, label) {
       var v = mv(vnd(exps.filter(function (e) { return e.payer === p; }))).replace(',', '.');
-      return '<div class="tr-tile ' + p + (pf === p ? ' sel' : pf ? ' dim' : '') + '" data-a="payer" data-p="' + p + '" role="button" aria-pressed="' + (pf === p) + '"><b>' + v + '</b><small>' + label + ' · M</small></div>';
+      return '<div class="tr-tile ' + p + (pf === p ? ' sel' : pf ? ' dim' : '') + '" data-a="payer" data-p="' + p + '" role="button" aria-pressed="' + (pf === p) + '"><b>' + v + '</b><small>' + label + T(' · M', ' · M', '（百万）') + '</small></div>';
     }
-    var tiles = '<div class="tr-stats"><div class="tr-tile"><b>' + trips.length + '</b><small>Chuyến</small></div><div class="tr-tile"><b>' + dayN + '</b><small>Ngày CT</small></div>' + money('co', 'Công ty') + money('me', 'Cá nhân') + '</div>';
+    var tiles = '<div class="tr-stats"><div class="tr-tile"><b>' + trips.length + '</b><small>' + T('Chuyến', 'Trips', '出張') + '</small></div><div class="tr-tile"><b>' + dayN + '</b><small>' + T('Ngày CT', 'Trip days', '出張日数') + '</small></div>' + money('co', T('Công ty', 'Company', '会社')) + money('me', T('Cá nhân', 'Personal', '個人')) + '</div>';
     function byStart(x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; }
     var upcoming = trips.filter(function (t) { return t.end >= now; }).sort(byStart);
     var past = trips.filter(function (t) { return t.end < now; }).sort(byStart);
@@ -232,17 +252,17 @@
     upcoming = upcoming.filter(function (t) { return t !== hero; });
     past = past.filter(function (t) { return t !== hero; });
     if (R.stat.sort === 'desc') past.reverse();
-    var scope = (R.stat.scope === 'all' ? '' : scopeLabel()) + (pf ? (R.stat.scope === 'all' ? '' : ' · ') + (pf === 'co' ? 'Công ty' : 'Cá nhân') : '');
-    var sortBtn = '<button class="tr-sortb" data-a="sort" aria-label="Đổi thứ tự" title="Đổi thứ tự"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>';
+    var scope = (R.stat.scope === 'all' ? '' : scopeLabel()) + (pf ? (R.stat.scope === 'all' ? '' : ' · ') + (pf === 'co' ? T('Công ty', 'Company', '会社') : T('Cá nhân', 'Personal', '個人')) : '');
+    var sortBtn = '<button class="tr-sortb" data-a="sort" aria-label="' + T('Đổi thứ tự', 'Change order', '並び替え') + '" title="' + T('Đổi thứ tự', 'Change order', '並び替え') + '"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>';
     function section(title, list, btn) {
       return list.length ? '<div class="tr-lb ta-sec"><span>' + title + '</span>' + (btn || '') + '</div>' + list.map(function (t) { return rowHTML(t, pf || 'co'); }).join('') : '';
     }
     var top = (scope ? '<div class="tr-lb ta-scope"><span>' + esc(scope) + '</span></div>' : '') + (hero ? heroHTML(hero) : '') + tiles;
-    var rest = trips.length ? section('Sắp tới', upcoming) + section('Đã đi', past, past.length > 1 ? sortBtn : '') : '<div class="tr-empty">Không có chuyến công tác trong kỳ này.</div>';
+    var rest = trips.length ? section(T('Sắp tới', 'Upcoming', '今後'), upcoming) + section(T('Đã đi', 'Past', '過去'), past, past.length > 1 ? sortBtn : '') : '<div class="tr-empty">' + T('Không có chuyến công tác trong kỳ này.', 'No trips in this period.', 'この期間の出張はありません。') + '</div>';
     return '<div class="ta"><div>' + top + '</div><div>' + rest + '</div></div>';
   }
   function listHTML() {
-    if (!S.trips.length) return '<div class="tr-empty">Chưa có chuyến công tác nào.<br>Nhấn “Tạo công tác” để tạo mới hoặc nhận lịch trình từ đồng nghiệp.</div>';
+    if (!S.trips.length) return '<div class="tr-empty">' + T('Chưa có chuyến công tác nào.<br>Nhấn “Tạo công tác” để tạo mới hoặc nhận lịch trình từ đồng nghiệp.', 'No trips yet.<br>Tap “New trip” to create one or import a colleague’s itinerary.', 'まだ出張はありません。<br>「出張を作成」から新規作成するか、同僚の日程を取り込めます。') + '</div>';
     return statsHTML();
   }
   function openPicker() {
@@ -251,16 +271,16 @@
     var years = Object.keys(ys).map(Number).sort(function (a, b) { return a - b; });
     var q = JSON.parse(JSON.stringify(R.stat));
     function draw() {
-      var s = sheet('<h2>Chọn thời gian thống kê</h2>' +
-        '<button class="tr-opt ' + (q.scope === 'all' ? 'pri' : '') + '" data-p="all" style="grid-template-columns:1fr;justify-items:center"><b>Tất cả chuyến</b></button>' +
-        '<div class="tr-lb" style="margin-top:14px">Năm · vuốt để chọn</div><div class="tr-strip">' + years.map(function (y) {
+      var s = sheet('<h2>' + T('Chọn thời gian thống kê', 'Select period', '集計期間を選択') + '</h2>' +
+        '<button class="tr-opt ' + (q.scope === 'all' ? 'pri' : '') + '" data-p="all" style="grid-template-columns:1fr;justify-items:center"><b>' + T('Tất cả chuyến', 'All trips', 'すべての出張') + '</b></button>' +
+        '<div class="tr-lb" style="margin-top:14px">' + T('Năm · vuốt để chọn', 'Year · swipe to choose', '年 · スワイプで選択') + '</div><div class="tr-strip">' + years.map(function (y) {
           return '<button data-y="' + y + '" class="' + (q.scope !== 'all' && q.year === y ? 'on' : '') + '">' + y + '</button>';
         }).join('') + '</div>' +
-        '<div class="tr-lb" style="margin-top:14px">Tháng trong năm ' + q.year + ' · vuốt để chọn</div><div class="tr-strip">' + [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) {
+        '<div class="tr-lb" style="margin-top:14px">' + T('Tháng trong năm ' + q.year + ' · vuốt để chọn', 'Months of ' + q.year + ' · swipe to choose', q.year + '年の月 · スワイプで選択') + '</div><div class="tr-strip">' + [1,2,3,4,5,6,7,8,9,10,11,12].map(function (m) {
           var has = S.trips.some(function (t) { return t.start.slice(0, 7) === q.year + '-' + pad(m) || t.end.slice(0, 7) === q.year + '-' + pad(m); });
-          return '<button data-mo="' + m + '" class="' + (q.scope === 'month' && q.month === m ? 'on' : '') + (has ? '' : ' dis') + '">T' + m + '</button>';
+          return '<button data-mo="' + m + '" class="' + (q.scope === 'month' && q.month === m ? 'on' : '') + (has ? '' : ' dis') + '">' + T('T' + m, MON[m - 1], m + '月') + '</button>';
         }).join('') + '</div>' +
-        '<div class="tr-save"><button class="tr-btn" id="pk-ok">Xem thống kê</button></div>');
+        '<div class="tr-save"><button class="tr-btn" id="pk-ok">' + T('Xem thống kê', 'Show stats', '集計を表示') + '</button></div>');
       s.addEventListener('click', function (ev) {
         var b = ev.target.closest('button'); if (!b) return;
         if (b.dataset.p) { q.scope = 'all'; draw(); }
@@ -274,8 +294,8 @@
   }
   function looseEv(t) { return window.SalesHub.meet.loose(t).filter(function (e) { return (t.skipEv || []).indexOf(e.id) < 0; }); }
   function detailHTML(t) {
-    var head = '<div class="tr-hd"><button class="tr-back" data-a="back" aria-label="Về List công tác"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' +
-      '<button class="tr-nm" data-a="edittrip" aria-label="Sửa tên và ngày"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button></div>';
+    var head = '<div class="tr-hd"><button class="tr-back" data-a="back" aria-label="' + T('Về List công tác', 'Back to trips', '出張一覧に戻る') + '"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' +
+      '<button class="tr-nm" data-a="edittrip" aria-label="' + T('Sửa tên và ngày', 'Edit name and dates', '名前と日付を編集') + '"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button></div>';
     return head + (R.mode === 'sch' ? schHTML(t) : expHTML(t));
   }
 
@@ -317,7 +337,7 @@
       lbl += '<div class="dl' + (d === today() ? ' today' : '') + '" style="left:' + i * cw + 'px;width:' + cw + 'px">' + (cw < 50 ? dm(d) : dl(d)) + '</div>';
     });
     var nowX = '', di = diff(t.start, today());
-    if (rt && di >= 0 && di < n) { var nx2 = di * cw + 6 + frac(pad(now.getHours()) + ':' + pad(now.getMinutes())) * (cw - 12); nowX = '<div class="now' + (nx2 > tot - 50 ? ' r' : '') + '" style="left:' + nx2 + 'px;top:' + top0 + 'px;height:' + (H - top0) + 'px"><b>Bây giờ</b></div>'; }
+    if (rt && di >= 0 && di < n) { var nx2 = di * cw + 6 + frac(pad(now.getHours()) + ':' + pad(now.getMinutes())) * (cw - 12); nowX = '<div class="now' + (nx2 > tot - 50 ? ' r' : '') + '" style="left:' + nx2 + 'px;top:' + top0 + 'px;height:' + (H - top0) + 'px"><b>' + T('Bây giờ', 'Now', '現在') + '</b></div>'; }
     var mini = '';
     if (near ? n > nearN(n) : tot > W + 1) mini = '<div class="tl-mini" id="trMini">' + ds.map(function (d) { return '<i>' + dm(d) + '</i>'; }).join('') + '<div class="win"></div></div>';
     return '<div class="tl' + (rt ? ' glow' : '') + (near ? ' near' : tot > W + 1 ? ' snap' : '') + '" id="trTl" data-cw="' + cw + '" data-tot="' + tot + '" data-w="' + W + '"><div class="tl-sc"><div class="tl-in" style="width:' + tot + 'px;height:' + H + 'px">' +
@@ -335,10 +355,10 @@
     var its = allOf(t.id), M = window.SalesHub.meet, live = liveNow(t), now = new Date(), rt = live && S.rt, out = '';
     out += tlHTML(t, its, live);
     var le = looseEv(t);
-    if (le.length) out += '<div class="tr-link"><button data-a="linkev"><span>Có ' + le.length + ' sự kiện trong Lịch trùng ngày</span><b>Gắn vào</b></button><button class="x" data-a="skipev" aria-label="Bỏ qua">✕</button></div>';
-    if (!its.length) out += '<div class="tr-new"><button data-a="addphoto"><i>📷</i><b>Từ ảnh</b></button><button data-a="addit"><i>✍️</i><b>Nhập tay</b></button></div>';
+    if (le.length) out += '<div class="tr-link"><button data-a="linkev"><span>' + T('Có ' + le.length + ' sự kiện trong Lịch trùng ngày', le.length + (le.length === 1 ? ' calendar event falls' : ' calendar events fall') + ' on these dates', '同じ日の予定が' + le.length + '件あります') + '</span><b>' + T('Gắn vào', 'Add', '取り込む') + '</b></button><button class="x" data-a="skipev" aria-label="' + T('Bỏ qua', 'Dismiss', '閉じる') + '">✕</button></div>';
+    if (!its.length) out += '<div class="tr-new"><button data-a="addphoto"><i>📷</i><b>' + T('Từ ảnh', 'From photo', '写真から') + '</b></button><button data-a="addit"><i>✍️</i><b>' + T('Nhập tay', 'Manual', '手入力') + '</b></button></div>';
     var nx = live ? nextItem(its, now) : null;
-    if (nx) out += '<div class="nxt"><div class="h">SẮP TỚI<em>' + dm(nx.date) + ' · ' + esc(nx.start || '') + '</em></div><b>' + esc(nx.title) + '</b><span>' + esc(kindOf(nx.kind).e + ' ' + (nx.loc || kindOf(nx.kind).n)) + '</span></div>';
+    if (nx) out += '<div class="nxt"><div class="h">' + T('SẮP TỚI', 'NEXT', '次の予定') + '<em>' + dm(nx.date) + ' · ' + esc(nx.start || '') + '</em></div><b>' + esc(nx.title) + '</b><span>' + esc(kindOf(nx.kind).e + ' ' + (nx.loc || nmK(kindOf(nx.kind)))) + '</span></div>';
     return out + '<div id="trList">' + schList(t, its, rt, now) + '</div>';
   }
   function schList(t, its, rt, now) {
@@ -347,13 +367,13 @@
     var xb = {}; expsOf(t.id).forEach(function (e) { (xb[e.date] = xb[e.date] || []).push(e); });
     days(t).concat(Object.keys(by), Object.keys(xb)).filter(function (d, i, l) { return l.indexOf(d) === i && (!only || only.indexOf(d) >= 0); }).sort().forEach(function (d) {
       var a = by[d] || [], xs = xb[d] || []; if (!its.length && !xs.length) return;
-      out += '<div class="tr-dh add">' + dl(d) + '<span>' + (xs.length ? xs.length + ' khoản · ' + esc(sumStr(xs)) : '') + '</span><button class="tr-plus" data-a="addit" data-d="' + d + '" aria-label="Thêm lịch trình ngày ' + dm(d) + '">＋</button></div>';
+      out += '<div class="tr-dh add">' + dl(d) + '<span>' + (xs.length ? nItems(xs.length) + ' · ' + esc(sumStr(xs)) : '') + '</span><button class="tr-plus" data-a="addit" data-d="' + d + '" aria-label="' + T('Thêm lịch trình ngày ' + dm(d), 'Add item on ' + dm(d), dm(d) + 'に日程を追加') + '">＋</button></div>';
       if (a.length || xs.length) out += '<div class="tr-card">' + a.map(function (i) {
         var done = rt && isDone(i, now), src = M.find(i.id), sb = [M.names(src), i.loc].filter(Boolean).join(' · '), bd = M.badges(src, { noTrip: true });
         var row = '<div class="tr-it ' + (done ? 'dn' : '') + '" data-a="it" data-id="' + i.id + '"><div class="tm">' + esc(i.start || '--:--') + '</div><div class="ic">' + kindOf(i.kind).e + '</div><div><b>' + esc(i.title) + '</b>' +
           (sb ? '<div class="s">' + esc(sb) + '</div>' : '') + '</div>' + (done && !bd ? '<span class="tr-ok">✓</span>' : bd ? '<span class="mt-bs">' + bd + '</span>' : '') + '</div>';
         return row;
-      }).join('') + xs.map(function (e) { return '<div class="tr-ex" data-a="view" data-id="' + e.id + '">' + catOf(e.cat).e + ' ' + esc(e.note || catOf(e.cat).n) + '<b>' + fmt(e.amount, e.cur) + '</b></div>'; }).join('') + '</div>';
+      }).join('') + xs.map(function (e) { return '<div class="tr-ex" data-a="view" data-id="' + e.id + '">' + catOf(e.cat).e + ' ' + esc(e.note || nmC(catOf(e.cat))) + '<b>' + fmt(e.amount, e.cur) + '</b></div>'; }).join('') + '</div>';
     });
     return out;
   }
@@ -365,7 +385,7 @@
   // Ẩn ít (≤5) thì mở ngay trong cột; ẩn nhiều thì mở lưới 3 cột rộng hết thẻ để cột không kéo dài.
   function dmw(s) { return dm(s) + ' (' + DOW[pd(s).getDay()] + ')'; }
   function chip(e) { return '<button class="xb-e ' + e.payer + '" data-a="view" data-id="' + e.id + '"><i>' + catOf(e.cat).e + '</i><span>' + fmt(e.amount, e.cur) + '</span></button>'; }
-  function attHTML(e) { return (e.att || []).map(function (f) { return '<button class="xv-f" data-f="' + f.id + '" aria-label="Xem ' + esc(f.name || 'ảnh') + '">' + ((f.type || '').indexOf('image') === 0 ? '' : 'PDF') + '</button>'; }).join(''); }
+  function attHTML(e) { return (e.att || []).map(function (f) { return '<button class="xv-f" data-f="' + f.id + '" aria-label="' + T('Xem ', 'View ', '表示: ') + esc(f.name || T('ảnh', 'photo', '画像')) + '">' + ((f.type || '').indexOf('image') === 0 ? '' : 'PDF') + '</button>'; }).join(''); }
   function fillAtt(root, e) {
     (e.att || []).forEach(function (f) {
       var el = root.querySelector('.xv-f[data-f="' + f.id + '"]'); if (!el) return;
@@ -376,7 +396,7 @@
         el.onclick = function (ev) {
           ev.stopPropagation();
           if (!img) { window.open(url, '_blank'); return; }
-          var o = document.createElement('div'); o.className = 'xv-full'; o.innerHTML = '<img alt="" src="' + url + '"><button aria-label="Đóng">✕</button>';
+          var o = document.createElement('div'); o.className = 'xv-full'; o.innerHTML = '<img alt="" src="' + url + '"><button aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button>';
           o.onclick = function () { o.remove(); }; document.body.appendChild(o);
         };
       });
@@ -384,8 +404,8 @@
   }
   function expView(t, ex) {
     var n = (ex.att || []).length, c = catOf(ex.cat), di = xdays(t).indexOf(ex.date);
-    var s = sheet('<div class="xv-hero"><div class="bar"><i>' + c.e + '</i><h3>' + esc(ex.note || c.n) + '<small>' + (ex.note ? esc(c.n) + ' · ' : '') + dmw(ex.date) + '</small></h3><button class="xv-ed" data-a="ex" aria-label="Sửa">' + PEN + '</button><button class="xv-x" aria-label="Đóng">✕</button></div>' +
-      '<div class="amt"><strong>' + fmt(ex.amount, ex.cur) + '</strong><em class="' + ex.payer + '"><u></u>' + (ex.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</em></div></div>' +
+    var s = sheet('<div class="xv-hero"><div class="bar"><i>' + c.e + '</i><h3>' + esc(ex.note || nmC(c)) + '<small>' + (ex.note ? esc(nmC(c)) + ' · ' : '') + dmw(ex.date) + '</small></h3><button class="xv-ed" data-a="ex" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + PEN + '</button><button class="xv-x" aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button></div>' +
+      '<div class="amt"><strong>' + fmt(ex.amount, ex.cur) + '</strong><em class="' + ex.payer + '"><u></u>' + (ex.payer === 'co' ? T('Công ty', 'Company', '会社') : T('Cá nhân', 'Personal', '個人')) + '</em></div></div>' +
       (n ? '<div class="xv-pics n' + Math.min(n, 3) + '">' + attHTML(ex) + '</div>' : ''), true);
     s.classList.add('xv'); s.style.setProperty('--c', DAYC[Math.max(0, di) % DAYC.length]); fillAtt(s, ex);
     $('.xv-x', s).onclick = closeSheet;
@@ -397,12 +417,12 @@
       var a = list.filter(function (e) { return e.date === d; }).sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); });
       var col = DAYC[i % DAYC.length], hid = a.length - 3, inCol = R.open[d] && hid <= 5, inBig = R.open[d] && hid > 5;
       var vis = inBig ? [] : inCol ? a : a.slice(0, 3); // mở lưới thì cột không lặp lại khoản
-      if (inBig) big = '<div class="xb-big" style="--c:' + col + '"><div class="h"><b>' + dmw(d) + '</b><span>' + a.length + ' khoản · ' + esc(sumStr(a)) + '</span></div><div class="g">' + a.map(chip).join('') + '</div></div>';
+      if (inBig) big = '<div class="xb-big" style="--c:' + col + '"><div class="h"><b>' + dmw(d) + '</b><span>' + nItems(a.length) + ' · ' + esc(sumStr(a)) + '</span></div><div class="g">' + a.map(chip).join('') + '</div></div>';
       return '<div class="xb-c' + (R.selDay === d ? ' on' : '') + '" style="--c:' + col + '">' +
         '<button class="xb-d" data-a="selday" data-d="' + d + '" aria-pressed="' + (R.selDay === d) + '"><b>' + dm(d) + ' <small>(' + DOW[pd(d).getDay()] + ')</small></b></button>' +
-        '<button class="xb-p" data-a="addex" data-d="' + d + '" aria-label="Thêm chi phí ' + dl(d) + '">' + PLUS + '</button>' +
+        '<button class="xb-p" data-a="addex" data-d="' + d + '" aria-label="' + T('Thêm chi phí ', 'Add expense ', '経費を追加 ') + dl(d) + '">' + PLUS + '</button>' +
         (a.length ? '<div class="xb-l">' + vis.map(chip).join('') + '</div>' : '') +
-        (hid > 0 ? '<button class="xb-m" data-a="more" data-d="' + d + '">' + (R.open[d] ? 'Thu gọn' : '+' + hid + ' khoản') + '</button>' : '') + '</div>';
+        (hid > 0 ? '<button class="xb-m" data-a="more" data-d="' + d + '">' + (R.open[d] ? T('Thu gọn', 'Show less', '閉じる') : T('+' + hid + ' khoản', '+' + hid + ' more', '他' + hid + '件')) + '</button>' : '') + '</div>';
     }).join('');
     return '<div class="xb"><div class="xb-sc"><div class="xb-in" style="grid-template-columns:repeat(' + ds.length + ',minmax(112px,1fr))">' + cols + '</div></div>' + big + '</div>';
   }
@@ -412,10 +432,10 @@
     function sum(l) { return l.reduce(function (n, e) { return n + (+e.amount || 0); }, 0); }
     var one = all.length && all.every(function (e) { return e.cur === all[0].cur; });
     function pay(p, nm, l) { return '<button class="xh-p ' + p + (R.flt[p] ? ' on' : '') + '" data-a="flt" data-p="' + p + '" aria-pressed="' + !!R.flt[p] + '"><small><i></i>' + nm + '</small><b>' + esc(sumStr(l)) + '</b></button>'; }
-    var out = '<div class="xh"><div class="xh-top"><div><small>Tổng chi phí</small><div class="xh-n' + (tot.length > 12 ? ' long' : '') + '">' + esc(tot) + '</div></div>' +
-      '<button class="xh-r" data-a="receipts" aria-label="Xuất ảnh chứng từ"' + (na ? '' : ' disabled') + '>' + SVG.clip + '<span>Xuất ảnh' + (na ? ' (' + na + ')' : '') + '</span></button></div>' +
+    var out = '<div class="xh"><div class="xh-top"><div><small>' + T('Tổng chi phí', 'Total', '合計') + '</small><div class="xh-n' + (tot.length > 12 ? ' long' : '') + '">' + esc(tot) + '</div></div>' +
+      '<button class="xh-r" data-a="receipts" aria-label="' + T('Xuất ảnh chứng từ', 'Export receipts', '領収書を書き出す') + '"' + (na ? '' : ' disabled') + '>' + SVG.clip + '<span>' + T('Xuất ảnh', 'Receipts', '領収書') + (na ? ' (' + na + ')' : '') + '</span></button></div>' +
       (one ? '<div class="xh-b"><i class="co" style="flex-grow:' + sum(co) + '"></i><i class="me" style="flex-grow:' + sum(me) + '"></i></div>' : '') +
-      '<div class="xh-g">' + pay('co', 'Công ty', co) + pay('me', 'Cá nhân', me) + '</div></div>';
+      '<div class="xh-g">' + pay('co', T('Công ty', 'Company', '会社'), co) + pay('me', T('Cá nhân', 'Personal', '個人'), me) + '</div></div>';
     var list = filtered(t);
     out += exHTML(t, list);
     var by = {}; list.forEach(function (e) { (by[e.date] = by[e.date] || []).push(e); });
@@ -423,7 +443,7 @@
     xdays(t).forEach(function (d, di) {
       var a = by[d]; if (!a || (only && d !== only)) return;
       out += '<div class="tr-dh ex-dh' + (R.selDay === d ? ' on' : '') + '"><b><i style="background:' + DAYC[di % DAYC.length] + '"></i>' + dmw(d) + '</b><span>' + esc(sumStr(a)) + '</span></div><div class="tr-card">' + a.sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); }).map(function (e) {
-        return '<div class="tr-sw"><div class="tr-act one"><button class="rm" data-a="delex" data-id="' + e.id + '">Xoá</button></div><div class="tr-row" data-a="view" data-id="' + e.id + '"><div class="ic">' + catOf(e.cat).e + '</div><div><b>' + esc(e.note || catOf(e.cat).n) + '</b><span class="tg ' + e.payer + '">' + (e.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</span>' + (e.att && e.att.length ? ' <span class="tg" style="background:#F1EDED">📎 ' + e.att.length + '</span>' : '') + '</div><div class="v">' + fmt(e.amount, e.cur) + '</div></div></div>';
+        return '<div class="tr-sw"><div class="tr-act one"><button class="rm" data-a="delex" data-id="' + e.id + '">' + T('Xoá', 'Delete', '削除') + '</button></div><div class="tr-row" data-a="view" data-id="' + e.id + '"><div class="ic">' + catOf(e.cat).e + '</div><div><b>' + esc(e.note || nmC(catOf(e.cat))) + '</b><span class="tg ' + e.payer + '">' + (e.payer === 'co' ? T('Công ty', 'Company', '会社') : T('Cá nhân', 'Personal', '個人')) + '</span>' + (e.att && e.att.length ? ' <span class="tg" style="background:#F1EDED">📎 ' + e.att.length + '</span>' : '') + '</div><div class="v">' + fmt(e.amount, e.cur) + '</div></div></div>';
       }).join('') + '</div>';
     });
     return out;
@@ -492,21 +512,21 @@
 
   function tripSheet(t) {
     var d0 = today(), d1 = addD(d0, 2), held = !t && S.draft && S.draft.aiPending;
-    var s = sheet('<h2>' + (t ? 'Sửa chuyến công tác' : 'Chuyến công tác mới') + '</h2>' +
-      '<div class="tr-f"><label>Tên chuyến</label><input class="tr-in" id="tn" placeholder="Khảo sát nhà máy A HN-HCM" value="' + esc(t ? t.name : '') + '"></div>' +
-      '<div class="tr-f tr-2"><div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY ĐI</label><input class="tr-in" type="date" id="ts" value="' + (t ? t.start : d0) + '"></div>' +
-      '<div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">NGÀY VỀ</label><input class="tr-in" type="date" id="te" value="' + (t ? t.end : d1) + '"></div></div>' +
-      (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">Lưu</button></div><button class="tr-del" id="tdl">Xoá chuyến này</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tai" style="height:50px">📷 Tạo chuyến từ ảnh</button>' + (held ? '<button class="tr-btn ghost" id="thl" style="height:50px">↻ Thử lại với ảnh đã giữ</button>' : '') + '<button class="tr-btn ghost" id="tman" style="height:50px">Tạo chuyến thủ công</button><button class="tr-btn ghost" id="trc" style="height:50px">📥 Nhận từ file đồng nghiệp gửi</button></div>'));
+    var s = sheet('<h2>' + (t ? T('Sửa chuyến công tác', 'Edit trip', '出張を編集') : T('Chuyến công tác mới', 'New trip', '新しい出張')) + '</h2>' +
+      '<div class="tr-f"><label>' + T('Tên chuyến', 'Trip name', '出張名') + '</label><input class="tr-in" id="tn" placeholder="' + T('Khảo sát nhà máy A HN-HCM', 'e.g. Plant A site survey', '例：A工場 現地調査') + '" value="' + esc(t ? t.name : '') + '"></div>' +
+      '<div class="tr-f tr-2"><div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">' + T('NGÀY ĐI', 'DEPART', '出発日') + '</label><input class="tr-in" type="date" id="ts" value="' + (t ? t.start : d0) + '"></div>' +
+      '<div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">' + T('NGÀY VỀ', 'RETURN', '帰着日') + '</label><input class="tr-in" type="date" id="te" value="' + (t ? t.end : d1) + '"></div></div>' +
+      (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">' + T('Lưu', 'Save', '保存') + '</button></div><button class="tr-del" id="tdl">' + T('Xoá chuyến này', 'Delete trip', 'この出張を削除') + '</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tai" style="height:50px">' + T('📷 Tạo chuyến từ ảnh', '📷 Create from photo', '📷 写真から作成') + '</button>' + (held ? '<button class="tr-btn ghost" id="thl" style="height:50px">' + T('↻ Thử lại với ảnh đã giữ', '↻ Retry with saved photo', '↻ 保存した写真で再試行') + '</button>' : '') + '<button class="tr-btn ghost" id="tman" style="height:50px">' + T('Tạo chuyến thủ công', 'Create manually', '手動で作成') + '</button><button class="tr-btn ghost" id="trc" style="height:50px">' + T('📥 Nhận từ file đồng nghiệp gửi', '📥 Import a colleague’s file', '📥 同僚のファイルを取り込む') + '</button></div>'));
     function create(next) {
       var n = $('#tn', s).value.trim(), a = $('#ts', s).value, b = $('#te', s).value;
       var fromAI = next === 'ai';
       if (fromAI) { if (!a) a = today(); if (!b || b < a) b = a; }
       else {
-        if (!n) { toast('Nhập tên chuyến'); return; }
-        if (!a || !b || b < a) { toast('Ngày về phải sau ngày đi'); return; }
+        if (!n) { toast(T('Nhập tên chuyến', 'Enter a trip name', '出張名を入力してください')); return; }
+        if (!a || !b || b < a) { toast(T('Ngày về phải sau ngày đi', 'Return date must be after departure', '帰着日は出発日以降にしてください')); return; }
       }
       if (t) { t.name = n || t.name; t.start = a || t.start; t.end = b || t.end; save(); closeSheet(); render(); return; }
-      var nt = { id: uid(), name: n || 'Chuyến công tác mới', start: a, end: b, autoName: !n && fromAI };
+      var nt = { id: uid(), name: n || T('Chuyến công tác mới', 'New trip', '新しい出張'), start: a, end: b, autoName: !n && fromAI };
       if (fromAI) { nt.autoDate = a === d0 && b === d1; closeSheet(); R.mode = 'sch'; pickPhotoFor(nt); return; } // chưa tạo chuyến, chờ xác nhận các mục
       S.trips.push(nt); save(); closeSheet();
       R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render();
@@ -517,7 +537,7 @@
     if (t) $('#tdl', s).onclick = function () { delTrip(t); };
   }
   function delTrip(t) {
-    if (!t || !confirm('Xoá chuyến này cùng lịch trình và chi phí?' + (itemsOf(t.id).some(function (i) { return i.gcalId; }) ? '\nCác mục trên Google Calendar cũng bị xoá.' : ''))) return;
+    if (!t || !confirm(T('Xoá chuyến này cùng lịch trình và chi phí?', 'Delete this trip with its itinerary and expenses?', 'この出張を日程・経費ごと削除しますか？') + (itemsOf(t.id).some(function (i) { return i.gcalId; }) ? T('\nCác mục trên Google Calendar cũng bị xoá.', '\nMatching Google Calendar events will also be deleted.', '\nGoogleカレンダーの予定も削除されます。') : ''))) return;
     S.exps.filter(function (e) { return e.tripId === t.id; }).forEach(function (e) { (e.att || []).forEach(function (f) { fdel(f.id); }); });
     var M = window.SalesHub.meet; itemsOf(t.id).forEach(M.dropGoogle); M.ofTrip(t.id).forEach(function (e) { e.tripId = ''; }); window.SalesHub.calendar.save();
     S.trips = S.trips.filter(function (x) { return x.id !== t.id; }); S.items = S.items.filter(function (i) { return i.tripId !== t.id; }); S.exps = S.exps.filter(function (e) { return e.tripId !== t.id; });
@@ -542,16 +562,16 @@
     var e = it ? JSON.parse(JSON.stringify(it)) : { id: null, tripId: t.id, kind: kinds()[0].k, title: '', date: clampDate(day || R.selDay || today(), t), start: '09:00', end: '10:00', loc: '', gcal: false };
     function sync(s) { var g = function (id) { var x = $(id, s); return x ? x.value : null; }; if ($('#it_t', s)) { e.title = g('#it_t'); e.date = g('#it_d'); e.start = g('#it_s'); e.end = g('#it_e'); e.loc = g('#it_l'); if (X) { X.write(e); e.gcal = X.gcal(); } } }
     function draw() {
-      var s = sheet('<h2>' + (ed ? 'Sửa lịch trình' : 'Thêm lịch trình') + '</h2>' +
-        (ed ? '' : '<div class="tr-seg"><button data-tab="ai" class="' + (tab === 'ai' ? 'on' : '') + '">Từ ảnh (AI)</button><button data-tab="man" class="' + (tab === 'man' ? 'on' : '') + '">Thủ công</button></div>') +
-        (tab === 'ai' ? '<div class="tr-note">Chọn ảnh vé máy bay, lịch họp hoặc email lịch trình. App tự đọc trên máy, chỉ dùng AI khi máy không đọc được.</div>' + (t.aiPending ? '<div class="tr-note" style="color:#B3261E">AI đang bận nên ảnh vừa chọn đang được giữ lại.</div><button class="tr-btn block" id="air">↻ Thử lại với ảnh đã giữ</button>' : '') + '<button class="tr-btn ' + (t.aiPending ? 'ghost ' : '') + 'block" id="aip" style="margin-top:8px">📷 Chọn ảnh lịch trình' + (t.aiPending ? ' khác' : '') + '</button><input type="file" id="aif" accept="image/*" hidden>' :
-          '<div class="tr-f"><label>Loại</label><div class="tr-ty">' + kinds().map(function (k) { return '<button data-k="' + k.k + '" class="' + (e.kind === k.k ? 'on' : '') + '"><i>' + esc(k.e) + '</i>' + esc(k.n) + '</button>'; }).join('') + '</div></div>' +
-          '<div class="tr-f"><label>Nội dung</label><input class="tr-in" id="it_t" value="' + esc(e.title) + '" placeholder="VD: Họp với Packaging Co."></div>' +
-          '<div class="tr-f tr-3"><div><label>Ngày</label><input class="tr-in" type="date" id="it_d" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></div><div><label>Bắt đầu</label><input class="tr-in" type="time" id="it_s" value="' + esc(e.start) + '"></div><div><label>Kết thúc</label><input class="tr-in" type="time" id="it_e" value="' + esc(e.end) + '"></div></div>' +
-          '<div class="tr-f"><label>Địa điểm</label><div style="display:flex;gap:8px"><input class="tr-in" id="it_l" value="' + esc(e.loc) + '" placeholder="Địa chỉ hoặc tên nơi"><button class="tr-btn ghost" id="it_m" style="height:44px;padding:0 12px">🗺️</button></div></div>' +
+      var s = sheet('<h2>' + (ed ? T('Sửa lịch trình', 'Edit item', '日程を編集') : T('Thêm lịch trình', 'Add to itinerary', '日程を追加')) + '</h2>' +
+        (ed ? '' : '<div class="tr-seg"><button data-tab="ai" class="' + (tab === 'ai' ? 'on' : '') + '">' + T('Từ ảnh (AI)', 'From photo (AI)', '写真から（AI）') + '</button><button data-tab="man" class="' + (tab === 'man' ? 'on' : '') + '">' + T('Thủ công', 'Manual', '手入力') + '</button></div>') +
+        (tab === 'ai' ? '<div class="tr-note">' + T('Chọn ảnh vé máy bay, lịch họp hoặc email lịch trình. App tự đọc trên máy, chỉ dùng AI khi máy không đọc được.', 'Pick a photo of a flight ticket, meeting schedule or itinerary email. The app reads it on your phone and uses AI only if that fails.', '航空券・会議予定・日程メールの写真を選んでください。端末で読み取り、読めない場合のみAIを使います。') + '</div>' + (t.aiPending ? '<div class="tr-note" style="color:#B3261E">' + T('AI đang bận nên ảnh vừa chọn đang được giữ lại.', 'AI is busy, so your photo has been kept.', 'AIが混み合っているため、写真を保存しました。') + '</div><button class="tr-btn block" id="air">' + T('↻ Thử lại với ảnh đã giữ', '↻ Retry with saved photo', '↻ 保存した写真で再試行') + '</button>' : '') + '<button class="tr-btn ' + (t.aiPending ? 'ghost ' : '') + 'block" id="aip" style="margin-top:8px">' + (t.aiPending ? T('📷 Chọn ảnh lịch trình khác', '📷 Choose another photo', '📷 別の写真を選ぶ') : T('📷 Chọn ảnh lịch trình', '📷 Choose itinerary photo', '📷 日程の写真を選ぶ')) + '</button><input type="file" id="aif" accept="image/*" hidden>' :
+          '<div class="tr-f"><label>' + T('Loại', 'Type', '種類') + '</label><div class="tr-ty">' + kinds().map(function (k) { return '<button data-k="' + k.k + '" class="' + (e.kind === k.k ? 'on' : '') + '"><i>' + esc(k.e) + '</i>' + esc(nmK(k)) + '</button>'; }).join('') + '</div></div>' +
+          '<div class="tr-f"><label>' + T('Nội dung', 'Title', '内容') + '</label><input class="tr-in" id="it_t" value="' + esc(e.title) + '" placeholder="' + T('VD: Họp với Packaging Co.', 'e.g. Meeting with Packaging Co.', '例：Packaging社と打ち合わせ') + '"></div>' +
+          '<div class="tr-f tr-3"><div><label>' + T('Ngày', 'Date', '日付') + '</label><input class="tr-in" type="date" id="it_d" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></div><div><label>' + T('Bắt đầu', 'Start', '開始') + '</label><input class="tr-in" type="time" id="it_s" value="' + esc(e.start) + '"></div><div><label>' + T('Kết thúc', 'End', '終了') + '</label><input class="tr-in" type="time" id="it_e" value="' + esc(e.end) + '"></div></div>' +
+          '<div class="tr-f"><label>' + T('Địa điểm', 'Location', '場所') + '</label><div style="display:flex;gap:8px"><input class="tr-in" id="it_l" value="' + esc(e.loc) + '" placeholder="' + T('Địa chỉ hoặc tên nơi', 'Address or place name', '住所または場所名') + '"><button class="tr-btn ghost" id="it_m" style="height:44px;padding:0 12px">🗺️</button></div></div>' +
           '<div class="tr-f" id="it_al"></div>' +
           '<div class="tr-f" id="it_x"></div>' +
-          '<div class="tr-save"><button class="tr-btn" id="it_sv">Lưu</button></div>' + (ed ? '<button class="tr-del" id="it_dl">Xoá mục này</button>' : '')));
+          '<div class="tr-save"><button class="tr-btn" id="it_sv">' + T('Lưu', 'Save', '保存') + '</button></div>' + (ed ? '<button class="tr-del" id="it_dl">' + T('Xoá mục này', 'Delete item', 'この日程を削除') + '</button>' : '')));
       s.addEventListener('click', function (ev) {
         var b = ev.target.closest('button'); if (!b) return;
         if (b.dataset.tab) { sync(s); tab = b.dataset.tab; draw(); }
@@ -565,33 +585,33 @@
         if (pendingFile) { var pf = pendingFile; pendingFile = null; setTimeout(function () { readIt(pf); }, 0); }
         function readIt(f) { // máy tự đọc trước, chỉ hỏi AI khi máy không dựng được lịch trình
           if (!H.itin) return askAI(f);
-          var b = $('#aip', s); b.disabled = true; b.textContent = 'Đang đọc ảnh trên máy...';
-          H.itin.read(f, function (i, n) { b.textContent = 'Đang đọc ô ' + i + '/' + n; }).then(function (r) {
+          var b = $('#aip', s); b.disabled = true; b.textContent = T('Đang đọc ảnh trên máy...', 'Reading photo on device…', '端末で読み取り中…');
+          H.itin.read(f, function (i, n) { b.textContent = T('Đang đọc ô ' + i + '/' + n, 'Reading ' + i + '/' + n + '…', '読み取り中 ' + i + '/' + n); }).then(function (r) {
             if (!s.isConnected) return; // đã đóng cửa sổ
             if (r.ok) aiPick(t, r.items, function () { askAI(f); });
             else if (hasKey()) askAI(f);
             else if (r.items.length) aiPick(t, r.items);
-            else { toast('Máy chưa đọc được lịch trình trong ảnh này. Dán khóa Gemini hoặc Groq ở Cài đặt để AI đọc giúp.', 5000); draw(); }
+            else { toast(T('Máy chưa đọc được lịch trình trong ảnh này. Dán khóa Gemini hoặc Groq ở Cài đặt để AI đọc giúp.', 'Couldn’t read an itinerary from this photo. Add a Gemini or Groq key in Settings to let AI read it.', 'この写真から日程を読み取れませんでした。設定でGeminiまたはGroqのキーを入力すると、AIで読み取れます。'), 5000); draw(); }
           }, function () { if (s.isConnected) askAI(f); });
         }
         function hasKey() { return !!((H.geminiKey && H.geminiKey()) || (H.groqKey && H.groqKey())); }
         function askAI(f) {
-          if (!H.ai || !H.ai.extractItinerary || !hasKey()) { toast('Chưa có khóa AI. Vào Cài đặt để dán khóa Gemini hoặc Groq.'); draw(); return; }
-          toast('AI đang đọc ảnh...');
+          if (!H.ai || !H.ai.extractItinerary || !hasKey()) { toast(T('Chưa có khóa AI. Vào Cài đặt để dán khóa Gemini hoặc Groq.', 'No AI key yet. Add a Gemini or Groq key in Settings.', 'AIキーが未設定です。設定でGeminiまたはGroqのキーを入力してください。')); draw(); return; }
+          toast(T('AI đang đọc ảnh...', 'AI is reading the photo…', 'AIで読み取り中…'));
           t.aiPending = true;
           if (!trip(t.id)) { if (S.draft && S.draft.id !== t.id) fdel('aipend:' + S.draft.id); S.draft = t; } // giữ bản nháp để Thử lại được cả khi đã đóng app
           save(); fput('aipend:' + t.id, f);
           Promise.resolve(H.ai.extractItinerary(f, t.autoName || t.autoDate ? null : t)).then(function (list) {
             t.aiPending = false; save(); fdel('aipend:' + t.id);
-            if (!list || !list.length) { toast('AI không tìm thấy mục lịch trình nào trong ảnh'); draw(); return; }
+            if (!list || !list.length) { toast(T('AI không tìm thấy mục lịch trình nào trong ảnh', 'AI found no itinerary items in the photo', '写真から日程が見つかりませんでした')); draw(); return; }
             aiPick(t, list);
           }).catch(function (err) {
-            if (err && err.busy) { toast('AI đang bận. Ảnh đã được giữ lại, bấm Thử lại hoặc quay lại sau.', 5000); draw(); return; }
-            t.aiPending = false; save(); fdel('aipend:' + t.id); toast('Không đọc được ảnh: ' + ((err && err.message) || 'lỗi')); draw();
+            if (err && err.busy) { toast(T('AI đang bận. Ảnh đã được giữ lại, bấm Thử lại hoặc quay lại sau.', 'AI is busy. Your photo is saved, so tap Retry or try again later.', 'AIが混み合っています。写真は保存済みです。再試行するか、しばらくしてからお試しください。'), 5000); draw(); return; }
+            t.aiPending = false; save(); fdel('aipend:' + t.id); toast(T('Không đọc được ảnh: ', 'Couldn’t read the photo: ', '写真を読み取れません：') + ((err && err.message) || T('lỗi', 'error', 'エラー'))); draw();
           });
         }
         $('#aif', s).onchange = function (ev) { var f = ev.target.files[0]; if (f) readIt(f); };
-        var rb = $('#air', s); if (rb) rb.onclick = function () { fget('aipend:' + t.id).then(function (f) { if (!f) { t.aiPending = false; save(); toast('Không còn ảnh đã giữ, hãy chọn lại ảnh'); draw(); return; } askAI(f); }); };
+        var rb = $('#air', s); if (rb) rb.onclick = function () { fget('aipend:' + t.id).then(function (f) { if (!f) { t.aiPending = false; save(); toast(T('Không còn ảnh đã giữ, hãy chọn lại ảnh', 'The saved photo is gone. Please choose it again.', '保存した写真がありません。もう一度選んでください。')); draw(); return; } askAI(f); }); };
         return;
       }
       var al = null;
@@ -600,16 +620,16 @@
       al = window.SalesHub.meet.alarmRow($('#it_al', s), typeof e.alarm === 'number' ? e.alarm : (e.gcalId ? undefined : -1), function (v) { e.alarm = v; if (v >= 0) X.setGcal(true); });
       var m = $('#it_m', s); m.onclick = function () { var q = $('#it_l', s).value.trim(); if (q) window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), '_blank'); };
       $('#it_sv', s).onclick = function () {
-        sync(s); if (!e.title.trim()) { toast('Nhập nội dung'); return; }
-        if (!e.date) { toast('Chọn ngày'); return; }
-        if (e.start && e.end && e.end < e.start) { toast('Giờ kết thúc phải sau giờ bắt đầu'); return; }
+        sync(s); if (!e.title.trim()) { toast(T('Nhập nội dung', 'Enter a title', '内容を入力してください')); return; }
+        if (!e.date) { toast(T('Chọn ngày', 'Choose a date', '日付を選んでください')); return; }
+        if (e.start && e.end && e.end < e.start) { toast(T('Giờ kết thúc phải sau giờ bắt đầu', 'End time must be after start time', '終了時刻は開始時刻より後にしてください')); return; }
         if (al.get() !== undefined) e.alarm = al.get();
         if (ed) { Object.assign(it, e); } else { e.id = uid(); commitTrip(t); S.items.push(e); }
         save(); closeSheet(); render();
         if (e.gcal) {
           var g = window.SalesHub && window.SalesHub.gcal;
-          if (g && g.upsertEvent) { var tgt = S.items.filter(function (x) { return x.id === e.id; })[0] || e; Promise.resolve(g.upsertEvent(tgt, t)).then(function (id) { if (id) { tgt.gcalId = id; save(); } toast('Đã thêm vào Google Calendar'); }).catch(function (er) { toast('Chưa đồng bộ được Google Calendar: ' + ((er && er.message) || '')); }); }
-          else toast('Sẽ đồng bộ Google Calendar khi kết nối Google');
+          if (g && g.upsertEvent) { var tgt = S.items.filter(function (x) { return x.id === e.id; })[0] || e; Promise.resolve(g.upsertEvent(tgt, t)).then(function (id) { if (id) { tgt.gcalId = id; save(); } toast(T('Đã thêm vào Google Calendar', 'Added to Google Calendar', 'Googleカレンダーに追加しました')); }).catch(function (er) { toast(T('Chưa đồng bộ được Google Calendar: ', 'Couldn’t sync with Google Calendar: ', 'Googleカレンダーと同期できませんでした：') + ((er && er.message) || '')); }); }
+          else toast(T('Sẽ đồng bộ Google Calendar khi kết nối Google', 'Will sync to Google Calendar once Google is connected', 'Googleに接続するとカレンダーに同期されます'));
         }
       };
       if (ed) $('#it_dl', s).onclick = function () { if (!window.SalesHub.meet.askDel(it)) return; window.SalesHub.meet.dropGoogle(it); S.items = S.items.filter(function (x) { return x.id !== it.id; }); save(); closeSheet(); render(); };
@@ -618,18 +638,18 @@
   }
   var PEN = '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
   function pkRow(x, i, open) {
-    return '<div class="tr-it" style="grid-template-columns:22px 44px 34px 1fr 36px"><input type="checkbox" ' + (x._off ? '' : 'checked ') + 'data-i="' + i + '" aria-label="Chọn mục"><div class="tm">' + esc(x.start || '--:--') + (x.end ? '<br><span style="font-weight:400;opacity:.7">' + esc(x.end) + '</span>' : '') + '</div><div class="ic">' + kindOf(x.kind).e + '</div><div><b>' + esc(x.title) + '</b>' + (x.loc ? '<div class="s">' + esc(x.loc) + '</div>' : '') + '</div>' +
-      '<button type="button" class="tr-pen' + (open ? ' on' : '') + '" data-pen="' + i + '" aria-label="Sửa mục này">' + PEN + '</button></div>' +
-      (open ? '<div class="tr-pe"><div class="tr-2"><div><label>Bắt đầu</label><input class="tr-in" type="time" data-f="start" value="' + esc(x.start || '') + '"></div><div><label>Kết thúc</label><input class="tr-in" type="time" data-f="end" value="' + esc(x.end || '') + '"></div></div>' +
-        '<div class="tr-ty">' + kinds().map(function (k) { return '<button type="button" data-k="' + k.k + '" class="' + (x.kind === k.k ? 'on' : '') + '"><i>' + esc(k.e) + '</i>' + esc(k.n) + '</button>'; }).join('') + '</div>' +
-        '<input class="tr-in" data-f="title" value="' + esc(x.title) + '" placeholder="Tiêu đề"></div>' : '');
+    return '<div class="tr-it" style="grid-template-columns:22px 44px 34px 1fr 36px"><input type="checkbox" ' + (x._off ? '' : 'checked ') + 'data-i="' + i + '" aria-label="' + T('Chọn mục', 'Select', '選択') + '"><div class="tm">' + esc(x.start || '--:--') + (x.end ? '<br><span style="font-weight:400;opacity:.7">' + esc(x.end) + '</span>' : '') + '</div><div class="ic">' + kindOf(x.kind).e + '</div><div><b>' + esc(x.title) + '</b>' + (x.loc ? '<div class="s">' + esc(x.loc) + '</div>' : '') + '</div>' +
+      '<button type="button" class="tr-pen' + (open ? ' on' : '') + '" data-pen="' + i + '" aria-label="' + T('Sửa mục này', 'Edit', '編集') + '">' + PEN + '</button></div>' +
+      (open ? '<div class="tr-pe"><div class="tr-2"><div><label>' + T('Bắt đầu', 'Start', '開始') + '</label><input class="tr-in" type="time" data-f="start" value="' + esc(x.start || '') + '"></div><div><label>' + T('Kết thúc', 'End', '終了') + '</label><input class="tr-in" type="time" data-f="end" value="' + esc(x.end || '') + '"></div></div>' +
+        '<div class="tr-ty">' + kinds().map(function (k) { return '<button type="button" data-k="' + k.k + '" class="' + (x.kind === k.k ? 'on' : '') + '"><i>' + esc(k.e) + '</i>' + esc(nmK(k)) + '</button>'; }).join('') + '</div>' +
+        '<input class="tr-in" data-f="title" value="' + esc(x.title) + '" placeholder="' + T('Tiêu đề', 'Title', 'タイトル') + '"></div>' : '');
   }
   function aiPick(t, list, retry) {
-    if (!list.length) { toast('Không tìm thấy lịch trình trong ảnh'); return; }
-    var last = '', s = sheet('<h2>Chọn mục muốn thêm</h2>' + list.map(function (x, i) {
-      var h = x.date !== last ? (last ? '</div>' : '') + '<div class="tr-dh">' + (/^\d{4}-\d\d-\d\d$/.test(x.date) ? dl(x.date) : 'Chưa rõ ngày') + '</div><div class="tr-card">' : ''; last = x.date;
+    if (!list.length) { toast(T('Không tìm thấy lịch trình trong ảnh', 'No itinerary found in the photo', '写真に日程が見つかりません')); return; }
+    var last = '', s = sheet('<h2>' + T('Chọn mục muốn thêm', 'Choose items to add', '追加する日程を選択') + '</h2>' + list.map(function (x, i) {
+      var h = x.date !== last ? (last ? '</div>' : '') + '<div class="tr-dh">' + (/^\d{4}-\d\d-\d\d$/.test(x.date) ? dl(x.date) : T('Chưa rõ ngày', 'Date unknown', '日付不明')) + '</div><div class="tr-card">' : ''; last = x.date;
       return h + '<div class="tr-pk" data-r="' + i + '">' + pkRow(x, i) + '</div>';
-    }).join('') + '</div><div class="tr-save"><button class="tr-btn" id="aiok">Tạo lịch trình công tác từ mục đã chọn</button></div>' + (retry ? '<button class="tr-del" id="aire" style="color:var(--ink3)">Chưa đúng? Đọc lại bằng AI</button>' : ''));
+    }).join('') + '</div><div class="tr-save"><button class="tr-btn" id="aiok">' + T('Tạo lịch trình công tác từ mục đã chọn', 'Add selected items', '選択した日程を追加') + '</button></div>' + (retry ? '<button class="tr-del" id="aire" style="color:var(--ink3)">' + T('Chưa đúng? Đọc lại bằng AI', 'Not right? Read again with AI', '違う場合はAIで読み直す') + '</button>' : ''));
     if (retry) $('#aire', s).onclick = retry;
     var openI = -1;
     function redraw(i) { var r = s.querySelector('[data-r="' + i + '"]'); if (r) r.innerHTML = pkRow(list[i], i, openI === i); }
@@ -648,7 +668,7 @@
     });
     $('#aiok', s).onclick = function () {
       var pick = []; list.forEach(function (x) { if (!x._off) pick.push(x); });
-      if (!pick.length) { toast('Chọn ít nhất một mục'); return; }
+      if (!pick.length) { toast(T('Chọn ít nhất một mục', 'Select at least one item', '1件以上選択してください')); return; }
       list = pick;
       // Ngày trên ảnh quyết định ngày của chuyến, phải đặt trước khi thêm mục (nếu không mục bị dồn về ngày tạm)
       var n = pick.length, ds = pick.map(function (x) { return x.date; }).filter(Boolean).sort();
@@ -657,13 +677,13 @@
         else { var a = ds[0] < t.start ? ds[0] : t.start, z = ds[ds.length - 1] > t.end ? ds[ds.length - 1] : t.end; if (diff(a, z) < 31) { t.start = a; t.end = z; } }
       }
       commitTrip(t); delete t.autoDate;
-      pick.forEach(function (x) { S.items.push({ id: uid(), tripId: t.id, kind: x.kind || 'other', title: x.title || 'Lịch trình', date: clampDate(x.date || t.start, t), start: x.start || '', end: x.end || '', loc: x.loc || '', note: x.note || '', gcal: false }); });
+      pick.forEach(function (x) { S.items.push({ id: uid(), tripId: t.id, kind: x.kind || 'other', title: x.title || T('Lịch trình', 'Itinerary item', '日程'), date: clampDate(x.date || t.start, t), start: x.start || '', end: x.end || '', loc: x.loc || '', note: x.note || '', gcal: false }); });
       if (t.autoName) {
         var place = (list.filter(function (x) { return x.loc; })[0] || {}).loc || '';
         t.name = (list[0] && list[0].tripName) || ((place ? place + ' · ' : '') + dm(t.start) + (t.end !== t.start ? ' – ' + dm(t.end) : ''));
         t.autoName = false;
       }
-      save(); closeSheet(); render(); toast('Đã thêm ' + n + ' mục');
+      save(); closeSheet(); render(); toast(T('Đã thêm ' + n + ' mục', 'Added ' + nItems(n), n + '件を追加しました'));
     };
   }
 
@@ -673,7 +693,7 @@
     S.exps = S.exps.filter(function (e) { return e.id !== id; }); save(); render();
     document.querySelectorAll('.tr-undo').forEach(function (n) { n.remove(); });
     var n = document.createElement('div'); n.className = 'tr-toast tr-undo';
-    n.innerHTML = '<span>Đã xoá ' + esc(x.note || catOf(x.cat).n) + '</span><button type="button">Hoàn tác</button>';
+    n.innerHTML = '<span>' + T('Đã xoá ', 'Deleted ', '削除しました：') + esc(x.note || nmC(catOf(x.cat))) + '</span><button type="button">' + T('Hoàn tác', 'Undo', '元に戻す') + '</button>';
     document.body.appendChild(n);
     var tm = setTimeout(function () { n.remove(); (x.att || []).forEach(function (f) { fdel(f.id); }); }, 5000);
     $('button', n).onclick = function () { clearTimeout(tm); n.remove(); S.exps.push(x); save(); render(); };
@@ -682,7 +702,7 @@
   function padHTML(dec) {
     var k = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000'].concat(dec ? ['.'] : [], ['0', 'del']);
     return '<div class="tr-pad' + (dec ? ' dec' : '') + '">' + k.map(function (c) {
-      return '<button type="button" data-key="' + c + '"' + (c === 'del' ? ' aria-label="Xoá số"><svg viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/></svg>' : '>' + c) + '</button>';
+      return '<button type="button" data-key="' + c + '"' + (c === 'del' ? ' aria-label="' + T('Xoá số', 'Backspace', '1文字削除') + '"><svg viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/></svg>' : '>' + c) + '</button>';
     }).join('') + '</div>';
   }
   function padKey(v, k) {
@@ -707,19 +727,19 @@
     function shown(v) { if (v === '' || v == null) return ''; if (e.cur === 'USD') return v; return (+v).toLocaleString('vi-VN'); }
     function draw() {
       var cs = cats(), pg = cs.slice(page * 5, page * 5 + 5), multi = cs.length > 5;
-      var s = sheet('<h2>' + (ed ? 'Sửa chi phí' : 'Thêm chi phí') + '</h2>' +
+      var s = sheet('<h2>' + (ed ? T('Sửa chi phí', 'Edit expense', '経費を編集') : T('Thêm chi phí', 'Add expense', '経費を追加')) + '</h2>' +
         '<div class="tr-ex1">' +
-        '<div class="tr-slider ' + e.payer + '" data-pay="1" role="button" tabindex="0"><i class="k"></i><span class="' + (e.payer === 'co' ? 'on' : '') + '">Công ty</span><span class="' + (e.payer === 'me' ? 'on' : '') + '">Cá nhân</span></div>' +
-        '<div class="tr-d"><button data-s="-1">‹</button><label class="tr-dl"><span>' + dl(e.date) + '/' + e.date.slice(0, 4) + '</span><input type="date" id="ex_d" aria-label="Ngày" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></label><button data-s="1">›</button></div></div>' +
-        '<div class="tr-big"><input id="ex_a" aria-label="Số tiền" autocomplete="off" inputmode="none" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1" aria-label="Đổi loại tiền"><b>' + CUR[e.cur] + '</b><small>' + e.cur + ' ▾</small></button>' +
+        '<div class="tr-slider ' + e.payer + '" data-pay="1" role="button" tabindex="0"><i class="k"></i><span class="' + (e.payer === 'co' ? 'on' : '') + '">' + T('Công ty', 'Company', '会社') + '</span><span class="' + (e.payer === 'me' ? 'on' : '') + '">' + T('Cá nhân', 'Personal', '個人') + '</span></div>' +
+        '<div class="tr-d"><button data-s="-1">‹</button><label class="tr-dl"><span>' + dly(e.date) + '</span><input type="date" id="ex_d" aria-label="' + T('Ngày', 'Date', '日付') + '" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></label><button data-s="1">›</button></div></div>' +
+        '<div class="tr-big"><input id="ex_a" aria-label="' + T('Số tiền', 'Amount', '金額') + '" autocomplete="off" inputmode="none" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1" aria-label="' + T('Đổi loại tiền', 'Change currency', '通貨を変更') + '"><b>' + CUR[e.cur] + '</b><small>' + e.cur + ' ▾</small></button>' +
         (pop ? '<div class="tr-pop">' + ['VND', 'JPY', 'USD'].map(function (c) { return '<button data-c="' + c + '" class="' + (e.cur === c ? 'on' : '') + '"><span>' + CUR[c] + ' ' + c + '</span></button>'; }).join('') + '</div>' : '') + '</div>' +
-        '<div class="tr-cats">' + pg.map(function (c) { return '<button class="tr-cat ' + (e.cat === c.k ? 'on' : '') + '" data-cat="' + c.k + '"><span class="e">' + esc(c.e) + '</span><span class="t">' + esc(c.n) + '</span></button>'; }).join('') + (multi ? '<button class="tr-arr" data-pg="1">' + (page ? '‹' : '›') + '</button>' : '<span></span>') + '</div>' +
+        '<div class="tr-cats">' + pg.map(function (c) { return '<button class="tr-cat ' + (e.cat === c.k ? 'on' : '') + '" data-cat="' + c.k + '"><span class="e">' + esc(c.e) + '</span><span class="t">' + esc(nmC(c)) + '</span></button>'; }).join('') + (multi ? '<button class="tr-arr" data-pg="1">' + (page ? '‹' : '›') + '</button>' : '<span></span>') + '</div>' +
         (multi ? '<div class="tr-dots"><i class="' + (page ? '' : 'on') + '"></i><i class="' + (page ? 'on' : '') + '"></i></div>' : '') +
         '<div class="tr-att" id="ex_at"></div>' +
-        '<div class="tr-f"><input class="tr-in" id="ex_n" placeholder="Ghi chú" value="' + esc(e.note) + '"></div>' +
+        '<div class="tr-f"><input class="tr-in" id="ex_n" placeholder="' + T('Ghi chú', 'Note', 'メモ') + '" value="' + esc(e.note) + '"></div>' +
         padHTML(e.cur === 'USD') +
-        '<div class="tr-save"><label class="tr-clip" aria-label="Đính kèm">' + SVG.clip + (e.att.length + files.length ? '<b>' + (e.att.length + files.length) + '</b>' : '') + '<input type="file" id="ex_f" multiple accept="image/*,application/pdf" hidden></label><button class="tr-btn" id="ex_sv">Lưu</button></div>' +
-        (ed ? '<button class="tr-del" id="ex_dl">Xoá khoản chi này</button>' : ''), true);
+        '<div class="tr-save"><label class="tr-clip" aria-label="' + T('Đính kèm', 'Attach', '添付') + '">' + SVG.clip + (e.att.length + files.length ? '<b>' + (e.att.length + files.length) + '</b>' : '') + '<input type="file" id="ex_f" multiple accept="image/*,application/pdf" hidden></label><button class="tr-btn" id="ex_sv">' + T('Lưu', 'Save', '保存') + '</button></div>' +
+        (ed ? '<button class="tr-del" id="ex_dl">' + T('Xoá khoản chi này', 'Delete expense', 'この経費を削除') + '</button>' : ''), true);
       var at = $('#ex_at', s);
       e.att.forEach(function (f) { var d = document.createElement('div'); d.innerHTML = (f.type || '').indexOf('image') === 0 ? '' : 'PDF'; fget(f.id).then(function (b) { if (b && (f.type || '').indexOf('image') === 0) d.innerHTML = '<img src="' + URL.createObjectURL(b) + '">'; }); d.insertAdjacentHTML('beforeend', '<i data-rm="' + f.id + '">✕</i>'); at.appendChild(d); });
       files.forEach(function (f, i) { var d = document.createElement('div'); d.innerHTML = f.file.type.indexOf('image') === 0 ? '<img src="' + URL.createObjectURL(f.file) + '">' : 'PDF'; d.insertAdjacentHTML('beforeend', '<i data-rn="' + i + '">✕</i>'); at.appendChild(d); });
@@ -746,7 +766,7 @@
       });
       $('#ex_sv', s).onclick = function () {
         sync(s); var v = parseFloat(e.amount);
-        if (!(v > 0)) { toast('Nhập số tiền'); return; }
+        if (!(v > 0)) { toast(T('Nhập số tiền', 'Enter an amount', '金額を入力してください')); return; }
         e.amount = v;
         files.forEach(function (f) { fput(f.id, f.file); e.att.push({ id: f.id, name: f.file.name, type: f.file.type }); });
         if (ed) { var removed = (ex.att || []).filter(function (o) { return !e.att.some(function (f) { return f.id === o.id; }); }); removed.forEach(function (f) { fdel(f.id); }); Object.assign(ex, e); }
@@ -777,23 +797,23 @@
     function row(k, ic, title, sub, dis) { return '<div class="tr-tg" style="margin-top:8px"><span>' + ic + '</span><div>' + title + '<small>' + sub + '</small></div><button class="sw ' + (o[k] ? 'on' : '') + '" data-k="' + k + '" role="switch" ' + (dis ? 'disabled style="opacity:.4"' : '') + '></button></div>'; }
     function draw() {
       var risky = o.mom || o.note || o.exp;
-      var s = sheet('<h2>Chia sẻ lịch trình</h2>' +
-        '<div class="tr-tg" style="margin-top:8px;background:#F6F3F3;color:var(--ink)"><span>📅</span><div>Lịch trình các sự kiện<small>' + its.length + ' mục · luôn được gửi</small></div></div>' +
-        row('mom', '📝', 'Kèm MOM', nMom ? nMom + ' mục có MOM đã lưu' : 'Chưa có MOM nào', !nMom) +
-        row('note', '🔒', 'Kèm ghi chú cá nhân', nNote ? nNote + ' mục có ghi chú' : 'Chưa có ghi chú nào', !nNote) +
-        row('exp', '💳', 'Kèm chi phí', 'Mặc định tắt') +
-        (risky ? '<div class="tr-note" style="color:#B3261E">MOM, ghi chú và chi phí có thể chứa thông tin khách hàng hoặc nội bộ. Chỉ gửi cho người cần biết, theo chính sách bảo mật SESV.</div>' : '<div class="tr-note">Chỉ gửi lịch, giờ, địa điểm. Người nhận mở SalesHub vào Công tác → “Tạo công tác” → “Nhận từ file”.</div>') +
-        '<div class="tr-save"><button class="tr-btn" id="shGo">Chia sẻ (AirDrop, Zalo, Mail...)</button></div>');
+      var s = sheet('<h2>' + T('Chia sẻ lịch trình', 'Share itinerary', '日程を共有') + '</h2>' +
+        '<div class="tr-tg" style="margin-top:8px;background:#F6F3F3;color:var(--ink)"><span>📅</span><div>' + T('Lịch trình các sự kiện', 'Itinerary', '日程') + '<small>' + nItems(its.length) + T(' · luôn được gửi', ' · always included', ' · 常に送信') + '</small></div></div>' +
+        row('mom', '📝', T('Kèm MOM', 'Include MOM', '議事録を含める'), nMom ? T(nMom + ' mục có MOM đã lưu', nMom + ' with MOM', '議事録あり ' + nMom + '件') : T('Chưa có MOM nào', 'No MOM yet', '議事録はまだありません'), !nMom) +
+        row('note', '🔒', T('Kèm ghi chú cá nhân', 'Include private notes', '個人メモを含める'), nNote ? T(nNote + ' mục có ghi chú', nNote + ' with notes', 'メモあり ' + nNote + '件') : T('Chưa có ghi chú nào', 'No notes yet', 'メモはまだありません'), !nNote) +
+        row('exp', '💳', T('Kèm chi phí', 'Include expenses', '経費を含める'), T('Mặc định tắt', 'Off by default', '初期設定はオフ')) +
+        (risky ? '<div class="tr-note" style="color:#B3261E">' + T('MOM, ghi chú và chi phí có thể chứa thông tin khách hàng hoặc nội bộ. Chỉ gửi cho người cần biết, theo chính sách bảo mật SESV.', 'MOM, notes and expenses may include customer or internal information. Share only with people who need it, in line with SESV’s security policy.', '議事録・メモ・経費には顧客情報や社内情報が含まれる場合があります。SESVの情報セキュリティ方針に従い、必要な人にだけ共有してください。') + '</div>' : '<div class="tr-note">' + T('Chỉ gửi lịch, giờ, địa điểm. Người nhận mở SalesHub vào Công tác → “Tạo công tác” → “Nhận từ file”.', 'Only dates, times and places are sent. The recipient opens SalesHub → Trips → “New trip” → “Import a colleague’s file”.', '送信されるのは日付・時刻・場所のみです。受け取った人は SalesHub の「出張」→「出張を作成」→「同僚のファイルを取り込む」で開きます。') + '</div>') +
+        '<div class="tr-save"><button class="tr-btn" id="shGo">' + T('Chia sẻ (AirDrop, Zalo, Mail...)', 'Share (AirDrop, Zalo, Mail…)', '共有（AirDrop・Zalo・メールなど）') + '</button></div>');
       s.addEventListener('click', function (ev) { var b = ev.target.closest('.sw'); if (!b || b.disabled) return; o[b.dataset.k] = !o[b.dataset.k]; draw(); });
       $('#shGo', s).onclick = function () {
         var blob = new Blob([JSON.stringify(buildPkg(t, o))], { type: 'application/json' });
         var nm = ('SalesHub-' + t.name).replace(/[^\w\u00C0-\u1EF9 -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + '.json';
         var f = new File([blob], nm, { type: 'application/json' });
         if (navigator.canShare && navigator.canShare({ files: [f] })) {
-          navigator.share({ files: [f] }).then(closeSheet).catch(function (err) { if (err && err.name !== 'AbortError') toast('Không mở được bảng chia sẻ'); });
+          navigator.share({ files: [f] }).then(closeSheet).catch(function (err) { if (err && err.name !== 'AbortError') toast(T('Không mở được bảng chia sẻ', 'Couldn’t open the share sheet', '共有画面を開けません')); });
         } else {
           var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nm; document.body.appendChild(a); a.click(); a.remove();
-          toast('Đã tải file về máy'); closeSheet();
+          toast(T('Đã tải file về máy', 'File downloaded', 'ファイルを保存しました')); closeSheet();
         }
       };
     }
@@ -803,18 +823,18 @@
     var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.style.display = 'none';
     inp.onchange = function () {
       var f = inp.files[0]; inp.remove(); if (!f) return;
-      if (f.size > 2e6) { toast('File quá lớn'); return; }
+      if (f.size > 2e6) { toast(T('File quá lớn', 'File is too large', 'ファイルが大きすぎます')); return; }
       var r = new FileReader();
       r.onload = function () {
-        var d; try { d = JSON.parse(r.result); } catch (e) { toast('File không đúng định dạng'); return; }
+        var d; try { d = JSON.parse(r.result); } catch (e) { toast(T('File không đúng định dạng', 'Unsupported file format', 'ファイル形式が正しくありません')); return; }
         var ok = function (x) { return /^\d{4}-\d\d-\d\d$/.test(String(x || '')); };
-        if (!d || d.type !== 'saleshub-trip' || d.v !== 1 || !d.trip || !ok(d.trip.start) || !ok(d.trip.end) || !Array.isArray(d.items) || d.items.length > 500) { toast('Đây không phải file lịch trình SalesHub'); return; }
+        if (!d || d.type !== 'saleshub-trip' || d.v !== 1 || !d.trip || !ok(d.trip.start) || !ok(d.trip.end) || !Array.isArray(d.items) || d.items.length > 500) { toast(T('Đây không phải file lịch trình SalesHub', 'This isn’t a SalesHub itinerary file', 'SalesHubの日程ファイルではありません')); return; }
         var str = function (v, n) { return String(v == null ? '' : v).slice(0, n || 300); };
-        var nt = { id: uid(), name: str(d.trip.name, 120) || 'Chuyến công tác nhận được', start: d.trip.start, end: d.trip.end };
+        var nt = { id: uid(), name: str(d.trip.name, 120) || T('Chuyến công tác nhận được', 'Received trip', '受け取った出張'), start: d.trip.start, end: d.trip.end };
         S.trips.push(nt); var n = 0;
         d.items.forEach(function (i) {
           if (!ok(i.date)) return;
-          var it = { id: uid(), tripId: nt.id, kind: str(i.kind, 20) || 'other', title: str(i.title, 200) || 'Lịch trình', date: i.date, start: str(i.start, 5), end: str(i.end, 5), loc: str(i.loc, 300), gcal: false };
+          var it = { id: uid(), tripId: nt.id, kind: str(i.kind, 20) || 'other', title: str(i.title, 200) || T('Lịch trình', 'Itinerary item', '日程'), date: i.date, start: str(i.start, 5), end: str(i.end, 5), loc: str(i.loc, 300), gcal: false };
           if (i.mom) it.mom = str(i.mom, 5000); if (i.note) it.note = str(i.note, 2000);
           S.items.push(it); n++;
         });
@@ -822,7 +842,7 @@
           if (!ok(e.date) || !(+e.amount > 0)) return;
           S.exps.push({ id: uid(), tripId: nt.id, date: e.date, amount: +e.amount, cur: ['VND', 'JPY', 'USD'].indexOf(e.cur) >= 0 ? e.cur : 'VND', payer: e.payer === 'me' ? 'me' : 'co', cat: str(e.cat, 20) || 'other', note: str(e.note, 300), att: [], ts: Date.now() + k });
         });
-        save(); R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render(); toast('Đã nhận ' + n + ' mục lịch trình');
+        save(); R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render(); toast(T('Đã nhận ' + n + ' mục lịch trình', 'Imported ' + nItems(n), n + '件の日程を取り込みました'));
       };
       r.readAsText(f);
     };
@@ -832,11 +852,11 @@
   function iconSheet(g) {
     var K = kinds().map(function (x) { return Object.assign({}, x); }), C = cats().map(function (x) { return Object.assign({}, x); });
     function rows(a, g) {
-      return a.map(function (x, i) { return '<div class="tr-ie"><input class="ib" data-g="' + g + '" data-i="' + i + '" data-f="e" value="' + esc(x.e) + '"><input data-g="' + g + '" data-i="' + i + '" data-f="n" value="' + esc(x.n) + '"><button data-mv="-1" data-g="' + g + '" data-i="' + i + '" ' + (i === 0 ? 'disabled' : '') + '>▲</button><button data-mv="1" data-g="' + g + '" data-i="' + i + '" ' + (i === a.length - 1 ? 'disabled' : '') + '>▼</button></div>'; }).join('');
+      return a.map(function (x, i) { return '<div class="tr-ie"><input class="ib" data-g="' + g + '" data-i="' + i + '" data-f="e" value="' + esc(x.e) + '"><input data-g="' + g + '" data-i="' + i + '" data-f="n" value="' + esc(g === 'k' ? nmK(x) : nmC(x)) + '"><button data-mv="-1" data-g="' + g + '" data-i="' + i + '" ' + (i === 0 ? 'disabled' : '') + '>▲</button><button data-mv="1" data-g="' + g + '" data-i="' + i + '" ' + (i === a.length - 1 ? 'disabled' : '') + '>▼</button></div>'; }).join('');
     }
     function draw() {
-      var s = sheet('<h2>Sửa icon</h2><div class="tr-seg"><button data-tab="k" class="' + (g === 'k' ? 'on' : '') + '">Lịch trình</button><button data-tab="c" class="' + (g === 'c' ? 'on' : '') + '">Chi phí</button></div><div class="tr-card">' + rows(g === 'k' ? K : C, g) + '</div>' +
-        '<div class="tr-note">Xoá icon cũ rồi gõ hoặc chèn emoji từ bàn phím iPhone. Xoá trống tên để bỏ mục.</div><div class="tr-save"><button class="tr-btn ghost" id="ie_r">Mặc định</button><button class="tr-btn" id="ie_s">Lưu</button></div>');
+      var s = sheet('<h2>' + T('Sửa icon', 'Edit icons', 'アイコンを編集') + '</h2><div class="tr-seg"><button data-tab="k" class="' + (g === 'k' ? 'on' : '') + '">' + T('Lịch trình', 'Itinerary', '日程') + '</button><button data-tab="c" class="' + (g === 'c' ? 'on' : '') + '">' + T('Chi phí', 'Expenses', '経費') + '</button></div><div class="tr-card">' + rows(g === 'k' ? K : C, g) + '</div>' +
+        '<div class="tr-note">' + T('Xoá icon cũ rồi gõ hoặc chèn emoji từ bàn phím iPhone. Xoá trống tên để bỏ mục.', 'Delete the old icon, then type an emoji from the iPhone keyboard. Clear a name to remove that item.', '古いアイコンを消して、iPhoneのキーボードから絵文字を入力してください。名前を空にすると項目を削除します。') + '</div><div class="tr-save"><button class="tr-btn ghost" id="ie_r">' + T('Mặc định', 'Reset', '初期設定') + '</button><button class="tr-btn" id="ie_s">' + T('Lưu', 'Save', '保存') + '</button></div>');
       function rd() { s.querySelectorAll('input[data-g]').forEach(function (inp) { var a = inp.dataset.g === 'k' ? K : C, x = a[+inp.dataset.i]; var v = inp.value.trim(); if (inp.dataset.f === 'e') { var g = (window.Intl && Intl.Segmenter) ? Array.from(new Intl.Segmenter().segment(v), function (z) { return z.segment; })[0] : Array.from(v)[0]; x.e = g || x.e; } else x.n = inp.value; }); }
       s.addEventListener('click', function (ev) {
         var b = ev.target.closest('button'); if (!b) return;
@@ -847,7 +867,7 @@
       $('#ie_r', s).onclick = function () { if (g === 'k') K = KINDS0.map(function (x) { return Object.assign({}, x); }); else C = CATS0.map(function (x) { return Object.assign({}, x); }); draw(); };
       $('#ie_s', s).onclick = function () {
         rd(); var fk = K.filter(function (x) { return x.n.trim(); }), fc = C.filter(function (x) { return x.n.trim(); });
-        if (!fk.length || !fc.length) { toast('Cần giữ ít nhất một mục'); return; }
+        if (!fk.length || !fc.length) { toast(T('Cần giữ ít nhất một mục', 'Keep at least one item', '1つ以上の項目が必要です')); return; }
         S.icons = { kinds: fk, cats: fc }; save(); closeSheet(); render();
       };
     }
@@ -860,8 +880,8 @@
     expsOf(t.id).slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (e) {
       (e.att || []).forEach(function (f, i) { list.push({ e: e, f: f, i: i }); });
     });
-    if (!list.length) { toast('Chuyến này chưa có ảnh hóa đơn nào'); return; }
-    toast('Đang chuẩn bị ' + list.length + ' chứng từ...');
+    if (!list.length) { toast(T('Chuyến này chưa có ảnh hóa đơn nào', 'No receipts in this trip yet', 'この出張には領収書がありません')); return; }
+    toast(T('Đang chuẩn bị ' + list.length + ' chứng từ...', 'Preparing ' + list.length + ' receipts…', '領収書' + list.length + '件を準備中…'));
     Promise.all(list.map(function (x) { return fget(x.f.id); })).then(function (blobs) {
       var files = [], cnt = {};
       blobs.forEach(function (b, k) {
@@ -871,7 +891,7 @@
         cnt[base] = (cnt[base] || 0) + 1;
         files.push(new File([b], base + (cnt[base] > 1 ? '_' + cnt[base] : '') + ext, { type: x.f.type || b.type || 'application/octet-stream' }));
       });
-      if (!files.length) { toast('Không tìm thấy file hóa đơn trên máy'); return; }
+      if (!files.length) { toast(T('Không tìm thấy file hóa đơn trên máy', 'Receipt files not found on this device', '端末に領収書ファイルが見つかりません')); return; }
       if (navigator.canShare && navigator.canShare({ files: files })) {
         navigator.share({ files: files }).catch(function () { });
       } else {
@@ -884,7 +904,7 @@
     var SH = window.SalesHub, out = [];
     S.trips.forEach(function (t) { if (SH.match(q, [t.name])) out.push({ ic: '✈️', title: t.name, sub: dm(t.start) + ' – ' + dm(t.end), go: function () { R.trip = t.id; R.mode = 'sch'; render(); } }); });
     S.items.forEach(function (i) { var t = trip(i.tripId); if (t && SH.match(q, [i.title, i.loc])) out.push({ ic: kindOf(i.kind).e, title: i.title, sub: dl(i.date) + (i.start ? ' ' + i.start : '') + ' · ' + t.name, go: function () { R.trip = t.id; R.mode = 'sch'; render(); } }); });
-    S.exps.forEach(function (e) { var t = trip(e.tripId); if (t && SH.match(q, [e.note, catOf(e.cat).n])) out.push({ ic: catOf(e.cat).e, title: (e.note || catOf(e.cat).n) + ' · ' + fmt(e.amount, e.cur), sub: dl(e.date) + ' · ' + t.name, go: function () { R.trip = t.id; R.mode = 'exp'; R.selDay = e.date; render(); } }); });
+    S.exps.forEach(function (e) { var t = trip(e.tripId); if (t && SH.match(q, [e.note, catOf(e.cat).n, nmC(catOf(e.cat))])) out.push({ ic: catOf(e.cat).e, title: (e.note || nmC(catOf(e.cat))) + ' · ' + fmt(e.amount, e.cur), sub: dl(e.date) + ' · ' + t.name, go: function () { R.trip = t.id; R.mode = 'exp'; R.selDay = e.date; render(); } }); });
     return out;
   }
   // Chuyến tạo từ Lịch trước khi có module Công tác nằm ở calData.trips: chuyển hết sang kho chung
@@ -903,7 +923,7 @@
     if (active) return;
     view = $('#view'); if (!view) return;
     active = true; saved = view.innerHTML; document.body.classList.add('view-trips');
-    if (!$('#trFilter')) { var fb = document.createElement('button'); fb.className = 'b'; fb.id = 'trFilter'; fb.setAttribute('aria-label', 'Lọc theo năm, tháng'); fb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8.2V19l-4 2v-7.8z"/></svg>'; fb.onclick = openPicker; var first = $('.hero .top .b'); if (first) first.parentNode.insertBefore(fb, first); else $('.hero .top').appendChild(fb); }
+    if (!$('#trFilter')) { var fb = document.createElement('button'); fb.className = 'b'; fb.id = 'trFilter'; fb.setAttribute('aria-label', T('Lọc theo năm, tháng', 'Filter by year or month', '年・月で絞り込み')); fb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8.2V19l-4 2v-7.8z"/></svg>'; fb.onclick = openPicker; var first = $('.hero .top .b'); if (first) first.parentNode.insertBefore(fb, first); else $('.hero .top').appendChild(fb); }
     if (!R.rot) { R.rot = true; document.addEventListener('sh:rotate', function () { if (active) { render(); } }); }
     if (!$('#trMode')) { var m = document.createElement('div'); m.className = 'tr-mode'; m.id = 'trMode'; $('.hero .in').appendChild(m); m.addEventListener('click', onMode); }
     render();

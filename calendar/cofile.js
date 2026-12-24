@@ -13,7 +13,7 @@
   function script(src) {
     if (!loaded[src]) loaded[src] = new Promise(function (res, rej) {
       var s = document.createElement('script'); s.src = src; s.onload = res;
-      s.onerror = function () { delete loaded[src]; s.remove(); rej(new Error(T('Không tải được bộ đọc, kiểm tra mạng', 'Could not load the reader, check the network', '読み取り機能を読み込めません'))); };
+      s.onerror = function () { delete loaded[src]; s.remove(); rej(new Error(T('Không tải được bộ đọc, kiểm tra mạng', 'Couldn’t load the reader. Check your connection.', '読み取り機能を読み込めません。通信環境を確認してください'))); };
       document.head.appendChild(s);
     });
     return loaded[src];
@@ -141,7 +141,7 @@
     'Không lấy thứ Bảy, Chủ nhật thông thường, không lấy ngày thành lập công ty. Số nhỏ cạnh ngày là âm lịch, bỏ qua. Không tự thêm ngày không có trên lịch. ' +
     'Trả về JSON {"year":2028,"holidays":[{"name":"tên tiếng Việt","start":"YYYY-MM-DD","end":"YYYY-MM-DD"}]}. Chỉ trả JSON.';
   function askAI(blobs) {
-    if (!SH.geminiKey()) return Promise.reject(new Error(T('Máy không đọc được file này và chưa có khóa Gemini. Vào Cài đặt để dán khóa.', 'This file could not be read on the phone and there is no Gemini key yet.', '端末で読み取れず、Geminiキーも未設定です')));
+    if (!SH.geminiKey()) return Promise.reject(new Error(T('Máy không đọc được file này và chưa có khóa Gemini. Vào Cài đặt để dán khóa.', 'Couldn’t read this file on the phone, and no Gemini key is set yet.', '端末で読み取れず、Geminiキーも未設定です。')));
     return SH.gemini(PROMPT, blobs).then(function (r) {
       if (Array.isArray(r)) r = r[0] || {};
       var y = +r.year, list = [];
@@ -150,7 +150,7 @@
         var d = a && b && +a[1] === y && +b[1] === y && span(y, { m: +a[2], d: +a[3] }, { m: +b[2], d: +b[3] });
         if (d && h.name) list.push({ name: h.name, days: d });
       });
-      if (!(y >= 2020 && y <= 2099) || !list.length) throw new Error(T('Không tìm thấy kỳ nghỉ nào trong file này', 'No holidays found in this file', '休日が見つかりません'));
+      if (!(y >= 2020 && y <= 2099) || !list.length) throw new Error(T('Không tìm thấy kỳ nghỉ nào trong file này', 'No holidays found in this file', 'このファイルに休日が見つかりません'));
       return { year: y, groups: group(list), ai: true };
     });
   }

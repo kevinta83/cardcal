@@ -213,7 +213,7 @@
   function stage(p, k, panel, o) {
     o = o || {}; var ed = p.ed.slice(), hist = [], bg = null, t = { p: p }, inZ = carry && carry.p === p ? carry.v : null; carry = null;
     var root = X.page(nameOf(k), '<div class="dv-st"><div class="dv-sl"><div class="dv-pg"><canvas></canvas><div class="dv-top"></div></div></div></div>',
-      '<div class="dv-panel">' + panel + '<div class="dc-two">' + (o.only ? '' : '<button class="dc-soft" data-a="no">' + T('Huỷ', 'Cancel', '取消') + '</button>') + '<button class="btnp btn3d" data-a="ok">' + T('Xong', 'Done', '完了') + '</button></div></div>',
+      '<div class="dv-panel">' + panel + '<div class="dc-two">' + (o.only ? '' : '<button class="dc-soft" data-a="no">' + T('Huỷ', 'Cancel', 'キャンセル') + '</button>') + '<button class="btnp btn3d" data-a="ok">' + T('Xong', 'Done', '完了') + '</button></div></div>',
       function () { cancel(); }, 'dc-v dc-tl', o.right !== undefined ? o.right : '<button class="dc-rb" data-a="undo" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '" disabled>' + I('undo') + '</button>');
     var st = root.querySelector('.dv-st'), box = root.querySelector('.dv-pg'), c = box.querySelector('canvas'), top = box.querySelector('.dv-top'), ub = root.querySelector('[data-a=undo]'), raf = 0, lv = null;
     t.root = root; t.box = box; t.top = top; t.st = st; t.q = function (s) { return root.querySelector(s); };
