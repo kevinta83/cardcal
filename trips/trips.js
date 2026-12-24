@@ -298,7 +298,7 @@
   function looseEv(t) { return window.SalesHub.meet.loose(t).filter(function (e) { return (t.skipEv || []).indexOf(e.id) < 0; }); }
   function detailHTML(t) {
     var head = '<div class="tr-hd"><button class="tr-back" data-a="back" aria-label="' + T('Về List công tác', 'Back to trips', '出張一覧に戻る') + '"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' +
-      '<button class="tr-nm" data-a="edittrip" aria-label="' + T('Sửa tên và ngày', 'Edit name and dates', '名前と日付を編集') + '"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button></div>';
+      '<button class="tr-nm" data-a="edittrip" aria-label="' + T('Sửa tên và ngày', 'Edit name and dates', '名前と日付を編集') + '"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button>' + (R.mode === 'sch' ? gHTML(t) : '') + '</div>';
     return head + (R.mode === 'sch' ? schHTML(t) : expHTML(t));
   }
 
@@ -390,18 +390,19 @@
   function gAlarm(t, v) {
     t.alarm = v; gAll(t).forEach(function (x) { x.alarm = v; }); gKeep(); gPush(t, gAll(t));
   }
+  // Gọn trên dòng tên chuyến: [lịch ✓] [chuông 30 phút ▾] [nút gạt]
+  var CAL = '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
   function gHTML(t) {
-    var all = gAll(t), n = all.filter(gDone).length, st = '';
+    var all = gAll(t), n = all.filter(gDone).length, left = all.length - n;
     if (!all.length) return '';
-    if (gBusy) st = '<small>' + T('Đang đồng bộ…', 'Syncing…', '同期中…') + '</small>';
-    else if (t.gsync) st = n === all.length ? '<small class="ok">✓ ' + T('Đã đồng bộ ' + n + ' mục', n + ' item(s) synced', n + '件を同期済み') + '</small>' :
-      '<button class="retry" data-a="gretry">' + T('Còn ' + (all.length - n) + ' mục · Đồng bộ', (all.length - n) + ' left · Sync', '残り' + (all.length - n) + '件 · 同期') + '</button>';
-    return '<div class="tr-gs"><div class="r"><i>📅</i><div><b>Google Calendar</b>' + st + '</div><button class="mt-sw' + (t.gsync ? ' on' : '') + '" data-a="gsync" role="switch" aria-checked="' + !!t.gsync + '" aria-label="Google Calendar"></button></div>' +
-      (t.gsync ? '<div id="trAl"></div>' : '') + '</div>';
+    var mark = gBusy ? '<em class="busy"></em>' : !t.gsync ? '' : left ? '<em class="left">' + left + '</em>' : '<em class="ok">✓</em>';
+    var say = !t.gsync ? 'Google Calendar' : left ? T('Còn ' + left + ' mục chưa đồng bộ', left + ' item(s) not synced', '未同期 ' + left + '件') : T('Đã đồng bộ ' + n + ' mục', n + ' item(s) synced', n + '件を同期済み');
+    return '<div class="tr-gs' + (t.gsync ? ' on' : '') + '"><button class="ic" data-a="gretry" aria-label="' + say + '">' + CAL + mark + '</button>' + (t.gsync ? '<div id="trAl"></div>' : '') +
+      '<button class="mt-sw' + (t.gsync ? ' on' : '') + '" data-a="gsync" role="switch" aria-checked="' + !!t.gsync + '" aria-label="Google Calendar"></button></div>';
   }
   function schHTML(t) {
     var its = allOf(t.id), M = window.SalesHub.meet, live = liveNow(t), now = new Date(), rt = live && S.rt, out = '';
-    out += tlHTML(t, its, live) + gHTML(t);
+    out += tlHTML(t, its, live);
     var le = looseEv(t);
     if (le.length) out += '<div class="tr-link"><button data-a="linkev"><span>' + T('Có ' + le.length + ' sự kiện trong Lịch trùng ngày', le.length + (le.length === 1 ? ' calendar event falls' : ' calendar events fall') + ' on these dates', '同じ日の予定が' + le.length + '件あります') + '</span><b>' + T('Gắn vào', 'Add', '取り込む') + '</b></button><button class="x" data-a="skipev" aria-label="' + T('Bỏ qua', 'Dismiss', '閉じる') + '">✕</button></div>';
     if (!its.length) out += '<div class="tr-new"><button data-a="addphoto"><i>📷</i><b>' + T('Từ ảnh', 'From photo', '写真から') + '</b></button><button data-a="addit"><i>✍️</i><b>' + T('Nhập tay', 'Manual', '手入力') + '</b></button></div>';
@@ -548,7 +549,7 @@
     else if (a === 'it') { var its = S.items.filter(function (i) { return i.id === el.dataset.id; })[0]; if (its) itemSheet(t, its); else window.SalesHub.meet.open(el.dataset.id); }
     else if (a === 'linkev') window.SalesHub.meet.linkSheet(t);
     else if (a === 'gsync') gToggle(t);
-    else if (a === 'gretry') { if (!gBusy) gPush(t, gAll(t).filter(function (x) { return !x.gcalId; })); }
+    else if (a === 'gretry') { var gl = gAll(t).filter(function (x) { return !x.gcalId; }); if (!t.gsync) gToggle(t); else if (gBusy) return; else if (gl.length) gPush(t, gl); else toast(T('Đã đồng bộ Google Calendar', 'Synced to Google Calendar', 'Googleカレンダーに同期しました')); }
     else if (a === 'addex') expSheet(t, el.dataset.d || R.selDay || clampDate(today(), t), null);
     else if (a === 'ex') expSheet(t, null, S.exps.filter(function (x) { return x.id === el.dataset.id; })[0]);
     else if (a === 'view') { var vx = S.exps.filter(function (x) { return x.id === el.dataset.id; })[0]; if (vx) expView(t, vx); }
