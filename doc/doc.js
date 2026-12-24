@@ -34,7 +34,7 @@
    * ✕ ở góc trên = thoát, ‹ ở dải nút dưới = về bước trước, nút đỏ = bước tiếp theo. */
   function stepPage(n, body, foot, cls, right) {
     var all = cap ? 2 : 3, t = [
-      [T('Chọn trang', 'Choose pages', 'ページを選ぶ'), T('Chạm ảnh theo thứ tự muốn xếp', 'Tap photos in the order you want', '並べたい順に写真をタップ')],
+      [T('Chọn trang', 'Choose pages', 'ページを選ぶ'), T('Chạm vào vòng tròn để chọn, giữ ảnh để xem', 'Tap the circle to pick, hold a photo to read it', '丸をタップで選択、写真を長押しで拡大')],
       [T('Sửa trang', 'Edit pages', 'ページを編集'), T('Chạm để sửa, giữ và kéo để đổi chỗ', 'Tap to edit, hold and drag to move', 'タップで編集、長押しで並べ替え')],
       [T('Tạo PDF', 'Create PDF', 'PDFを作成'), T('Chọn độ nét, khổ giấy rồi đặt tên', 'Choose sharpness and paper, then name it', '画質と用紙を選び、名前を付ける')]];
     var s = page(T('Quét tài liệu', 'Scan document', '書類スキャン'), body, foot, null, cls + ' dc-st', right), h = '';
@@ -400,10 +400,29 @@
       nums();
     }
     draw();
+    // chỉ chạm đúng vòng tròn (vùng chạm rộng hơn vòng một chút) mới chọn ảnh; giữ ngón lên ảnh để phóng to xem, nhấc ngón thì về lưới
+    var held = 0, hold = null, peek = null;
+    function inCircle(c, e) { var r = c.getBoundingClientRect(); return e.clientX > r.right - 58 && e.clientY < r.top + 58; }
+    function endPeek() { clearTimeout(hold); hold = null; if (peek) { peek.remove(); peek = null; } }
     g.onclick = function (e) {
-      var c = e.target.closest('.dc-pg'); if (!c) return; var p = show[+c.dataset.i], n = seq.indexOf(p);
+      var c = e.target.closest('.dc-pg'); if (!c || Date.now() - held < 450 || !inCircle(c, e)) return;
+      var p = show[+c.dataset.i], n = seq.indexOf(p);
       if (n >= 0) seq.splice(n, 1); else seq.push(p); nums();
     };
+    g.addEventListener('pointerdown', function (e) {
+      var c = e.target.closest('.dc-pg'); if (!c || inCircle(c, e)) return; endPeek();
+      var p = show[+c.dataset.i];
+      hold = setTimeout(function () {
+        hold = null; held = Date.now(); if (navigator.vibrate) navigator.vibrate(10);
+        peek = el('<div class="dc-peek"><canvas></canvas></div>'); root.appendChild(peek);
+        var cv0 = peek.firstChild, shown = 0;
+        function put(img) { var K = Math.min((peek.clientWidth - 24) / img.width, (peek.clientHeight - 24) / img.height); cv0.width = img.width; cv0.height = img.height; cv0.getContext('2d').drawImage(img, 0, 0); cv0.style.width = img.width * K + 'px'; cv0.style.height = img.height * K + 'px'; shown = 1; }
+        if (p.mini) put(p.mini);
+        (p.srcB ? unpack(p.srcB, 1800) : p.src ? Promise.resolve(p.src) : Promise.reject()).then(function (big) { if (peek && peek.contains(cv0)) put(big); if (big !== p.src) free(big); }).catch(function () { });
+      }, 300);
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) { g.addEventListener(ev, endPeek); });
+    g.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     // ảnh chưa đánh số: để cuối, không chọn (không mất ảnh)
     ok.onclick = function () {
       var rest = show.filter(function (p) { return seq.indexOf(p) < 0; });

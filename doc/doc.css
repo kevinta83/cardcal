@@ -339,3 +339,8 @@ body.pe-open .dc-ov{z-index:45}
   body .sc-ov .dc-modes button,body .dc-ov.dark .dc-modes button{height:39px;gap:0;font-size:12.5px}
   body .sc-ov .dc-modes button::before,body .dc-ov.dark .dc-modes button::before{width:18px;height:18px}
 }
+
+/* Chọn trang: giữ ngón lên ảnh để xem to, nhấc ngón là về lưới */
+.dc-og,.dc-og .dc-pg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.dc-peek{position:fixed;inset:0;z-index:60;background:rgba(28,23,25,.82);display:flex;align-items:center;justify-content:center;pointer-events:none}
+.dc-peek canvas{display:block;border-radius:6px;background:#fff;box-shadow:0 12px 40px rgba(0,0,0,.5)}
