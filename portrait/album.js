@@ -64,20 +64,20 @@
   };
   function svg(k) { return '<svg viewBox="0 0 24 24">' + IC[k] + '</svg>'; }
   function p2(n) { return (n < 10 ? '0' : '') + n; }
-  function day(t) { var d = new Date(t); return p2(d.getDate()) + '/' + p2(d.getMonth() + 1) + '/' + d.getFullYear(); }
+  function day(t) { var d = new Date(t); return SH.dm(d, true); }
   function hm(t) { var d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
   function size(id) { var s = SH.portrait.SPECS.filter(function (x) { return x.id === id; })[0]; return s ? s.l : ''; }
   function mb(n) { return (n / 1048576).toFixed(1).replace('.', SH.lang() === 'vi' ? ',' : '.') + ' MB'; }
   function plain(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd'); }
   function match(r, q) { q = plain(q).trim(); return !q || plain([r.name, size(r.spec), day(r.created)].join(' ')).indexOf(q) >= 0; }
-  function fail(e) { if (window.console) console.warn(e); SH.toast(T('Không mở được ảnh, thử lại', 'Could not open the photo, try again', '写真を開けません。もう一度お試しください')); }
+  function fail(e) { if (window.console) console.warn(e); SH.toast(T('Không mở được ảnh, thử lại', 'Couldn’t open the photo, try again', '写真を開けません。もう一度お試しください')); }
 
   var ov = null, vw = null, q = '';
   function close() { shut(); if (ov) { ov.remove(); ov = null; document.removeEventListener('sh:portraits', draw); } }
   function open() {
     close(); q = '';
     ov = document.createElement('div'); ov.className = 'sc-ov dc-list pa-ov';
-    ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'Portrait photos', '証明写真') + '</b><span></span></div>' +
+    ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'ID photos', '証明写真') + '</b><span></span></div>' +
       '<div class="sc-bd"><label class="pa-find" hidden>' + svg('find') + '<input type="search" placeholder="' + T('Tên, cỡ ảnh, ngày', 'Name, size, date', '名前・サイズ・日付') + '"></label><div class="pa-grid"></div></div>' +
       '<div class="sc-ft"><button class="btnp btn3d" data-a="new">' + svg('cam') + T('Chụp ảnh mới', 'New photo', '新しく撮影') + '</button></div>';
     document.body.appendChild(ov);
@@ -107,7 +107,7 @@
       var a = all.filter(function (r) { return match(r, q); }), at = a.map(function (r) { return r.id; }).indexOf(id); if (at < 0 || !ov) return;
       shut();
       var e = document.createElement('div'), me = vw = { el: e, url: {}, file: {}, flush: flush }; e.className = 'sc-ov dc-ov pt-ov pt-ed pa-v';
-      e.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + svg('back') + '</button><b></b><span></span></div>' +
+      e.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b></b><span></span></div>' +
         '<div class="pt-stage pa-st">' + a.map(function (r) { return '<div><img alt="" src="' + esc(r.thumb) + '"></div>'; }).join('') + '</div>' +
         '<div class="pt-bot"><input class="sh-in pa-nm" maxlength="60" placeholder="' + T('Đặt tên ảnh', 'Name this photo', '写真に名前を付ける') + '"><p class="pt-inf"></p>' +
         '<div class="pa-bt"><button class="pa-sq" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + svg('del') + '</button><button class="pa-sq pa-ed" data-a="edit">' + svg('edit') + T('Chỉnh lại', 'Edit', '再編集') + '</button>' +
@@ -119,7 +119,7 @@
         var r = a[i]; if (!r || me.url[r.id]) return; me.url[r.id] = '';
         bytes(r.id).then(function (b) {
           if (vw !== me || !b) return;
-          me.file[r.id] = new File([b], (r.name || 'anh-chan-dung').replace(/[\\/:*?"<>|]+/g, ' ') + '-' + day(r.created).replace(/\//g, '-') + '.jpg', { type: 'image/jpeg' });
+          me.file[r.id] = new File([b], (r.name || T('anh-chan-dung', 'id-photo', '証明写真')).replace(/[\\/:*?"<>|]+/g, ' ') + '-' + day(r.created).replace(/\//g, '-') + '.jpg', { type: 'image/jpeg' });
           st.children[i].firstChild.src = me.url[r.id] = URL.createObjectURL(me.file[r.id]);
         }).catch(fail);
       }

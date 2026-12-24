@@ -23,17 +23,17 @@
     { id: '3x4', l: '3×4', w: 30, h: 40, head: [21, 26], t: 23.5, top: 4 },
     { id: '4x6', l: '4×6', w: 40, h: 60, head: [31, 38], t: 34, top: 6 },
     { id: '2x3', l: '2×3', w: 20, h: 30, head: [16, 19], t: 17.5, top: 3 },
-    { id: 'vnpp', l: T('Hộ chiếu VN', 'VN passport', 'ベトナム旅券'), sub: '4×6', w: 40, h: 60, head: [31, 38], t: 34, top: 6, bg: 'white' },
-    { id: 'jppp', l: T('Hộ chiếu Nhật', 'JP passport', '日本旅券'), sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white', strict: true },
-    { id: 'jpvisa', l: T('Visa Nhật', 'Japan visa', '日本ビザ'), sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white', strict: true },
-    { id: 'usvisa', l: T('Visa Mỹ', 'US visa', '米国ビザ'), sub: '5×5', w: 51, h: 51, head: [25, 35], t: 31, eye: 31, bg: 'white', strict: true },
+    { id: 'vnpp', l: T('Hộ chiếu VN', 'VN passport', 'ベトナム パスポート'), sub: '4×6', w: 40, h: 60, head: [31, 38], t: 34, top: 6, bg: 'white' },
+    { id: 'jppp', l: T('Hộ chiếu Nhật', 'JP passport', '日本 パスポート'), sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white', strict: true },
+    { id: 'jpvisa', l: T('Visa Nhật', 'JP visa', '日本 ビザ'), sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white', strict: true },
+    { id: 'usvisa', l: T('Visa Mỹ', 'US visa', '米国 ビザ'), sub: '5×5', w: 51, h: 51, head: [25, 35], t: 31, eye: 31, bg: 'white', strict: true },
     { id: 'icao', l: 'Schengen', sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white' }
   ];
   var COLORS = [
     { id: 'white', l: T('Trắng', 'White', '白'), c: [255, 255, 255] },
     { id: 'blue', l: T('Xanh da trời', 'Sky blue', '青'), c: [62, 139, 232] },
     { id: 'lblue', l: T('Xanh nhạt', 'Light blue', '水色'), c: [196, 222, 246] },
-    { id: 'grey', l: T('Xám', 'Grey', 'グレー'), c: [218, 221, 226] },
+    { id: 'grey', l: T('Xám', 'Gray', 'グレー'), c: [218, 221, 226] },
     { id: 'cream', l: T('Kem', 'Cream', 'クリーム'), c: [242, 234, 220] }
   ];
   var DPI = 300;
@@ -229,7 +229,7 @@
     ov.className = 'sc-ov dc-ov pt-ov ' + (cls || ''); ov._lay = null; return ov;
   }
   function modes() {
-    return '<div class="dc-modes pt-modes"><button data-m="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-m="doc">' + T('PDF tài liệu', 'PDF documents', 'PDF書類') + '</button><button class="on" data-m="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button></div>';
+    return '<div class="dc-modes pt-modes"><button data-m="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-m="doc">' + T('PDF tài liệu', 'Documents', '書類') + '</button><button class="on" data-m="pt">' + T('Chân dung', 'ID photo', '証明写真') + '</button></div>';
   }
   function wireModes(root) {
     root.querySelectorAll('.pt-modes [data-m]').forEach(function (b) {
@@ -241,7 +241,7 @@
   function open() {
     preload();
     var o = shell('dark');
-    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">✕</button><b>' + T('Ảnh chân dung', 'Portrait photo', '証明写真') + '</b><span></span></div>' +
+    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">✕</button><b>' + T('Ảnh chân dung', 'ID photo', '証明写真') + '</b><span></span></div>' +
       '<div class="sc-bd"><div class="sc-cam pt-cam"><video playsinline muted autoplay></video>' +
       '<svg class="pt-guide" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid meet"><ellipse cx="150" cy="138" rx="66" ry="86"/><path d="M118 214c2 18 2 30-6 38-14 12-60 18-84 34-18 12-24 40-26 114M182 214c-2 18-2 30 6 38 14 12 60 18 84 34 18 12 24 40 26 114"/></svg>' +
       '<div class="sc-flash"></div></div></div>' +
@@ -276,7 +276,7 @@
       var f = i.files && i.files[0]; i.remove(); if (!f) return;
       var u = URL.createObjectURL(f), img = new Image();
       img.onload = function () { URL.revokeObjectURL(u); stopCam(); prep(img); };
-      img.onerror = function () { URL.revokeObjectURL(u); SH.toast(T('Không mở được ảnh này', 'Cannot open this image', '画像を開けません')); };
+      img.onerror = function () { URL.revokeObjectURL(u); SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません')); };
       img.src = u;
     };
     i.click();
@@ -289,7 +289,7 @@
   function rollOf(lk, c) { var r = lk.detect(c), L = r && r.faceLandmarks && r.faceLandmarks[0]; return L ? Math.atan2((L[263].y - L[33].y) * c.height, (L[263].x - L[33].x) * c.width) : null; }
   function prep(src, back) {
     var o = shell('pt-ed pt-pre'), pic = fit(src, FULL), P = { tilt: back ? back.tilt : 0, roll: 0, face: false, n: 0, job: null };
-    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'Portrait photo', '証明写真') + '</b><span></span></div>' +
+    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'ID photo', '証明写真') + '</b><span></span></div>' +
       '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
       '<div class="pt-bot"><div class="pt-panel on"><div class="pt-rt"><button data-r="-1" aria-label="' + T('Xoay trái', 'Rotate left', '左に回転') + '">' + svg('left') + '</button><div class="pt-slr"><input type="range" class="pt-sl-mid" min="-10" max="10" step="0.5" value="' + P.tilt + '"></div><button data-r="1" aria-label="' + T('Xoay phải', 'Rotate right', '右に回転') + '">' + svg('right') + '</button></div></div>' +
       '<button class="btn3d pt-save" data-a="next" disabled>' + T('Tiếp tục', 'Continue', '次へ') + '</button></div>';
@@ -338,11 +338,11 @@
     var S = { spec: SPECS.filter(function (s) { return s.id === p.spec; })[0] || SPECS[0], col: p.col || [255, 255, 255], colId: p.colId || 'white', hue: p.hue == null ? 210 : p.hue, tone: p.tone == null ? 55 : p.tone, beau: p.beau == null ? 60 : p.beau, tilt: tilt || 0, tool: '', orig: false, fix: { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }, taps: [], fk: 'smooth', off: null };
     if (S.spec.strict) { S.off = { beau: S.beau, fix: Object.assign({}, S.fix), taps: [] }; S.beau = 0; }
     if (rec) { var rs = JSON.parse(JSON.stringify(rec.set)); ['col', 'colId', 'hue', 'tone', 'beau', 'tilt', 'fix', 'taps', 'off'].forEach(function (k) { S[k] = rs[k]; }); S.spec = SPECS.filter(function (s) { return s.id === rec.spec; })[0] || SPECS[0]; }
-    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'Portrait photo', '証明写真') + '</b><span></span></div>' +
+    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'ID photo', '証明写真') + '</b><span></span></div>' +
       '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="pt-mm"></div><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
       '<div class="pt-bot"><div class="pt-panel"></div>' +
       '<div class="dv-dock pt-dock"><div class="dv-tools">' +
-      [['wand', T('Đũa thần', 'Magic', '自動補正')], ['face', T('Chỉnh da', 'Retouch', '肌補正')], ['bg', T('Nền', 'Background', '背景')], ['size', T('Cỡ ảnh', 'Size', 'サイズ')], ['orig', T('Ảnh gốc', 'Original', '元画像')]]
+      [['wand', T('Đũa thần', 'Auto', '自動補正')], ['face', T('Chỉnh da', 'Retouch', '肌補正')], ['bg', T('Nền', 'Background', '背景')], ['size', T('Cỡ ảnh', 'Size', 'サイズ')], ['orig', T('Ảnh gốc', 'Original', '元画像')]]
         .map(function (t) { return '<button data-t="' + t[0] + '"><i>' + svg(t[0]) + '</i>' + t[1] + '</button>'; }).join('') +
       '</div></div><button class="btn3d pt-save" data-a="save" disabled>' + T('Lưu ảnh', 'Save photo', '保存') + '</button></div>';
     o.querySelector('.sc-x').onclick = function () { if (rec) close(); else prep(src, { tilt: S.tilt }); };
@@ -430,7 +430,7 @@
       var t = S.tool, h = '';
       if (t === 'wand') h = slider('beau', 0, 100, S.beau, 'pt-sl-red');
       if (t === 'face') h = '<div class="pt-fx">' + FIX.filter(function (f) { return f[0] !== 'teeth' || st.smile; }).map(function (f) { return '<button data-f="' + f[0] + '" class="' + (S.fk === f[0] ? 'on' : '') + (S.fix[f[0]] || (f[0] === 'spot' && S.taps.length) ? ' set' : '') + '"><i>' + svg(f[0]) + '</i>' + f[1] + '</button>'; }).join('') + '</div>' +
-        '<div class="pt-fr">' + slider('fix', 0, 100, S.fix[S.fk], 'pt-sl-red') + '<b class="pt-val">' + S.fix[S.fk] + '</b><button class="pt-un" aria-label="Undo">' + svg('undo') + '</button></div>';
+        '<div class="pt-fr">' + slider('fix', 0, 100, S.fix[S.fk], 'pt-sl-red') + '<b class="pt-val">' + S.fix[S.fk] + '</b><button class="pt-un" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button></div>';
       if (t === 'bg') h = '<div class="pt-sw">' + COLORS.map(function (c) { return sw(c.id, c.c, c.l); }).join('') + sw('wall', wallCol(), T('Màu tường', 'Wall', '壁の色')) + sw('custom', null, T('Tùy chọn', 'Custom', 'カスタム')) + '</div>' +
         (S.colId === 'custom' ? slider('hue', 0, 360, S.hue, 'pt-sl-hue') + slider('tone', 0, 100, S.tone, 'pt-sl-tone') : '');
       if (t === 'size') h = '<div class="pt-sizes">' + SPECS.map(function (s) {
@@ -515,7 +515,7 @@
       });
     };
   }
-  var FIX = [['smooth', T('Mịn da', 'Smooth', '美肌')], ['spot', T('Xóa mụn', 'Blemish', 'ニキビ')], ['shine', T('Bóng nhờn', 'Shine', 'テカリ')], ['even', T('Đều màu', 'Even tone', '色ムラ')], ['light', T('Sáng da', 'Brighten', '明るさ')], ['bag', T('Quầng mắt', 'Eye bags', 'クマ')], ['eye', T('Sáng mắt', 'Eyes', '目元')], ['teeth', T('Trắng răng', 'Teeth', '歯')]];
+  var FIX = [['smooth', T('Mịn da', 'Smooth', '美肌')], ['spot', T('Xóa mụn', 'Blemish', 'ニキビ')], ['shine', T('Bóng nhờn', 'Shine', 'テカリ')], ['even', T('Đều màu', 'Even tone', '色ムラ')], ['light', T('Sáng da', 'Brighten', '明るさ')], ['bag', T('Quầng mắt', 'Dark circles', 'クマ')], ['eye', T('Sáng mắt', 'Eyes', '目元')], ['teeth', T('Trắng răng', 'Teeth', '歯')]];
   function rgb(c) { return 'rgb(' + c.join(',') + ')'; }
   function hsl(h, t) {                                         // t 0..100: nhạt → đậm
     var l = 0.96 - t / 100 * 0.62, s = 0.72, a = s * Math.min(l, 1 - l), f = function (n) { var k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
@@ -549,13 +549,13 @@
     m.classList.add('pt-sv');
     fullPhoto(st, { cx: f.cx, cy: f.cy, hp: f.hp, ang: f.ang }, sp, col).then(function (c) {
       return jpeg(c, c.height / (sp.h / 25.4)).then(function (b) {
-        file = new File([b], 'anh-chan-dung-' + new Date().toISOString().slice(0, 10) + '.jpg', { type: 'image/jpeg' });
+        file = new File([b], T('anh-chan-dung', 'id-photo', '証明写真') + '-' + new Date().toISOString().slice(0, 10) + '.jpg', { type: 'image/jpeg' });
         var t = fit(c, 900); m.querySelector('.pt-one').innerHTML = ''; m.querySelector('.pt-one').appendChild(t);
         m.querySelector('.pt-inf').textContent = c.width + ' × ' + c.height + ' px · ' + (b.size / 1048576).toFixed(1).replace('.', SH.lang() === 'vi' ? ',' : '.') + ' MB'; go.disabled = false; m._blob = b;
-        store(c, b).then(function () { m.querySelector('.pt-kept').innerHTML = svg('ok') + T('Đã lưu trong mục Ảnh chân dung', 'Kept in Portrait photos', '「証明写真」に保存しました'); })
-          .catch(function (e) { if (window.console) console.warn(e); SH.toast(T('Máy hết chỗ nên chưa giữ ảnh trong app, hãy bấm Chia sẻ để lưu', 'Could not keep the photo in the app, use Share to save it', 'アプリに保存できませんでした。共有から保存してください'), 4000); });
+        store(c, b).then(function () { m.querySelector('.pt-kept').innerHTML = svg('ok') + T('Đã lưu trong mục Ảnh chân dung', 'Saved in ID photos', '「証明写真」に保存しました'); })
+          .catch(function (e) { if (window.console) console.warn(e); SH.toast(T('Máy hết chỗ nên chưa giữ ảnh trong app, hãy bấm Chia sẻ để lưu', 'Couldn’t keep the photo in the app, use Share to save it', 'アプリに保存できませんでした。共有から保存してください'), 4000); });
       });
-    }).catch(function (e) { if (window.console) console.warn(e); m.close(); SH.toast(T('Chưa tạo được ảnh, bấm Lưu ảnh lần nữa', 'Could not create the photo, tap Save again', '画像を作成できませんでした。もう一度お試しください')); });
+    }).catch(function (e) { if (window.console) console.warn(e); m.close(); SH.toast(T('Chưa tạo được ảnh, bấm Lưu ảnh lần nữa', 'Couldn’t create the photo, tap Save again', '画像を作成できませんでした。もう一度お試しください')); });
     go.onclick = function () {
       if (!(navigator.canShare && navigator.canShare({ files: [file] }))) return SH.toast(T('Máy này chưa hỗ trợ chia sẻ file từ app', 'This device cannot share files from the app', 'この端末はファイル共有に対応していません'));
       navigator.share({ files: [file] }).then(function () { m.close(); }, function () { });

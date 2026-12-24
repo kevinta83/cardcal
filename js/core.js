@@ -41,6 +41,14 @@
     return (DICT[l] && DICT[l][k]) || DICT.vi[k] || k;
   };
 
+  // Ngày theo ngôn ngữ app: 24/12 · 24 Dec · 12/24 (full = kèm năm)
+  SH.dm = function (d, full) {
+    var l = SH.lang(), z = function (n) { return (n < 10 ? '0' : '') + n; }, y = d.getFullYear();
+    if (l === 'ja') return (full ? y + '/' : '') + z(d.getMonth() + 1) + '/' + z(d.getDate());
+    if (l === 'en') return d.getDate() + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()] + (full ? ' ' + y : '');
+    return z(d.getDate()) + '/' + z(d.getMonth() + 1) + (full ? '/' + y : '');
+  };
+
   /* ---------- Google: đăng nhập một lần, token dùng lại trong 55 phút ---------- */
   function loadGIS() {
     return new Promise(function (res, rej) {

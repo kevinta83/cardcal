@@ -277,7 +277,7 @@
     if (yr) drawYear();
     document.getElementById('today').setAttribute('aria-label', T('Hôm nay', 'Today', '今日'));
     var lgd = document.getElementById('lgd');
-    lgd.innerHTML = (state.layers.co && state.layers.jp) ? '<span><i style="background:' + COLOR.co + '"></i>' + T('Nghỉ SESV', 'SESV off', 'SESV休') + '</span><span><i style="background:' + COLOR.jp + '"></i>' + T('Lễ Nhật', 'JP off', '祝日') + '</span>' : '';
+    lgd.innerHTML = (state.layers.co && state.layers.jp) ? '<span><i style="background:' + COLOR.co + '"></i>' + T('Nghỉ SESV', 'SESV off', 'SESV休日') + '</span><span><i style="background:' + COLOR.jp + '"></i>' + T('Lễ Nhật', 'JP off', '祝日') + '</span>' : '';
     var dw = lg === 'ja' ? ['月', '火', '水', '木', '金', '土', '日'] : lg === 'en' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
     var kj = ['月', '火', '水', '木', '金', '土', '日']; // chữ Nhật nhỏ dưới thứ (bản tiếng Nhật đã hiện sẵn)
     document.querySelectorAll('#calRoot .dow span').forEach(function (el, i) { el.textContent = dw[i]; if (lg !== 'ja') el.insertAdjacentHTML('beforeend', '<i class="dj">・</i><b class="jp">' + kj[i] + '</b>'); });
@@ -355,10 +355,10 @@
   // Thiếu chấm công: nghỉ (ngày làm việc, không phải ngày nghỉ công ty) + ngày công tác (ngày làm việc)
   function renderStats() {
     var hs = document.querySelectorAll('#calRoot .st .sth b'), ns = document.querySelectorAll('#calRoot .st .note');
-    if (hs[0]) hs[0].textContent = T('Thiếu chấm công', 'Missing attendance', '打刻漏れ');
+    if (hs[0]) hs[0].textContent = T('Thiếu chấm công', 'No clock-in', '打刻なし');
     if (hs[1]) hs[1].textContent = T('Khác', 'Other', 'その他');
-    if (ns[0]) ns[0].textContent = T('Chỉ tính ngày làm việc, đã trừ T7, CN và ngày nghỉ công ty.', 'Working days only; weekends and company holidays are excluded.', '平日のみ集計。土日と会社休業日は除きます。');
-    if (ns[1]) ns[1].textContent = T('Không tính vào Thiếu chấm công.', 'Not counted in Missing attendance.', '打刻漏れには含みません。');
+    if (ns[0]) ns[0].textContent = T('Chỉ tính ngày làm việc, đã trừ T7, CN và ngày nghỉ công ty.', 'Working days only. Weekends and company holidays are excluded.', '営業日のみ集計。土日と会社休日は除きます。');
+    if (ns[1]) ns[1].textContent = T('Không tính vào Thiếu chấm công.', 'Not counted in No clock-in.', '「打刻なし」には含みません。');
     var days = new Date(state.y, state.m + 1, 0).getDate(), paid = 0, unpaid = 0, paidRows = [], unpaidRows = [], tripDays = 0, tripRows = {};
     for (var d = 1; d <= days; d++) {
       var dt = new Date(state.y, state.m, d), s = ymd(dt);
@@ -382,7 +382,7 @@
     var oth = '';
     var co = [], ev = [];
     Object.keys(COMPANY).forEach(function (k) { if (k.slice(0, 7) === iso(state.y, state.m, 1).slice(0, 7)) co.push(k); });
-    oth += row('🏢', '#E5484D', T('Nghỉ công ty', 'Company holidays', '会社休業日'), String(co.length), co.map(function (k) { return '<div class="sr sub"><span></span><span>' + fmtDM(k) + ' · ' + esc(coName(k)) + '</span><em></em></div>'; }));
+    oth += row('🏢', '#E5484D', T('Nghỉ công ty', 'Company holidays', '会社休日'), String(co.length), co.map(function (k) { return '<div class="sr sub"><span></span><span>' + fmtDM(k) + ' · ' + esc(coName(k)) + '</span><em></em></div>'; }));
     var evs = state.data.events.filter(function (e) { return e.date.slice(0, 7) === iso(state.y, state.m, 1).slice(0, 7); });
     companyDays().forEach(function (x) { if (x.m === state.m + 1) { var k = iso(state.y, state.m, x.d); evs.push({ date: k, title: special(k).t }); } });
     oth += row('📌', '#E0A100', T('Sự kiện', 'Events', '予定'), String(evs.length), evs.map(function (e) { return '<div class="sr sub"><span></span><span>' + fmtDM(e.date) + ' · ' + esc(e.title) + '</span><em></em></div>'; }));
@@ -406,7 +406,7 @@
   function openInfo(s) {
     var dt = dayOf(s), lg = LG(), L = lunarOf(dt), jr = jpInfo(dt), rows = [], ix = lg === 'ja' ? 2 : lg === 'en' ? 1 : 0;
     var sp = special(s), JPON = !!state.layers.jp, holRows = [], jpRows = [], lunRows = [], bdRows = [], lvRows = [], gcRows = [];
-    if (COMPANY[s]) holRows.push(['🏢', T('Ngày nghỉ công ty: ', 'Company holiday: ', '会社休業日：') + esc(coName(s))]);
+    if (COMPANY[s]) holRows.push(['🏢', T('Ngày nghỉ công ty: ', 'Company holiday: ', '会社休日：') + esc(coName(s))]);
     if (sp) holRows.push(['📌', esc(sp.t)]);
     // Thông tin lịch Nhật: chỉ tiếng Nhật, không kèm phụ đề Việt/Anh (Kevin 24/12)
     if (JP[s] && JPON) jpRows.push(['🇯🇵', jx('祝日　' + JP[s])]);
@@ -441,7 +441,7 @@
     el.className = 'dlg pop';
     state.sel = s; render();
     el.innerHTML = '<h2>' + dayTitle(dt) + '</h2>' + tripHtml +
-      rows.map(function (r) { return '<div class="ir' + (r[2] ? ' x' : '') + (r[2] && r[2].indexOf('ev:') === 0 ? ' evr' : '') + '"' + (r[3] ? ' data-ev="' + r[3] + '"' : '') + '><span>' + r[0] + '</span><div>' + r[1] + '</div>' + (r[2] ? '<button class="del" data-del="' + r[2] + '" aria-label="Delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>' : '') + '</div>'; }).join('') +
+      rows.map(function (r) { return '<div class="ir' + (r[2] ? ' x' : '') + (r[2] && r[2].indexOf('ev:') === 0 ? ' evr' : '') + '"' + (r[3] ? ' data-ev="' + r[3] + '"' : '') + '><span>' + r[0] + '</span><div>' + r[1] + '</div>' + (r[2] ? '<button class="del" data-del="' + r[2] + '" aria-label="' + T('Xóa', 'Delete', '削除') + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>' : '') + '</div>'; }).join('') +
       '<button class="save pop-add" id="infoAdd">' + T('+ Thêm sự kiện', '+ Add event', '＋ 予定を追加') + '</button>';
     document.getElementById('infoAdd').onclick = function () { el.hidden = true; openDlg(s, 'event'); };
     el.querySelectorAll('[data-trip]').forEach(function (r) { r.onclick = function () { closeDlg(); SalesHub.show('trips'); SalesHub.trips.open(r.dataset.trip); }; });
@@ -516,7 +516,7 @@
         state.data.leaves = state.data.leaves.filter(function (x) { return x.date !== k || (state.leavePart !== 'full' && x.part !== 'full' && x.part !== state.leavePart); });
         state.data.leaves.push({ id: uid(), date: k, type: state.leaveType, part: state.leavePart, note: note }); n++;
       }
-      if (!n) return SalesHub.toast(T('Khoảng này toàn ngày nghỉ, không có ngày làm việc nào', 'No working days in this range', 'この期間に平日はありません'));
+      if (!n) return SalesHub.toast(T('Khoảng này toàn ngày nghỉ, không có ngày làm việc nào', 'No working days in this range', 'この期間に営業日はありません'));
       document.getElementById('leaveNote').value = '';
     } else if (state.tab === 'event') {
       if (!evForm.save()) return;
@@ -542,7 +542,7 @@
   };
   var CHIPS = ['all', 'co', 'lu', 'jp', 'bd', 'tr', 'ev'], LAYER_IDS = ['co', 'lu', 'jp', 'bd', 'tr', 'ev'];
   function chipLabel(id) {
-    return { all: T('Tất cả', 'All', 'すべて'), co: T('Lịch làm việc SESV', 'SESV work calendar', 'SESV勤務カレンダー'), lu: T('Âm lịch', 'Lunar calendar', '旧暦'), jp: T('Lịch Nhật', 'Japan calendar', '日本の暦'), bd: T('Sinh nhật', 'Birthdays', '誕生日'), tr: T('Công tác', 'Trips', '出張'), ev: T('Sự kiện', 'Events', '予定') }[id];
+    return { all: T('Tất cả', 'All', 'すべて'), co: T('Lịch làm việc SESV', 'SESV company calendar', 'SESV会社カレンダー'), lu: T('Âm lịch', 'Lunar calendar', '旧暦'), jp: T('Lịch Nhật', 'Japan calendar', '日本の暦'), bd: T('Sinh nhật', 'Birthdays', '誕生日'), tr: T('Công tác', 'Trips', '出張'), ev: T('Sự kiện', 'Events', '予定') }[id];
   }
   function writeLayers(map) {
     var o = {}; try { o = JSON.parse(localStorage.getItem('salesHub.settings')) || {}; } catch (e) { }
@@ -561,9 +561,9 @@
   var toastTimer = null;
   function layerToast(id, on) {
     var title, sub = '';
-    if (id === 'all') title = on ? T('Đã bật tất cả lịch', 'All calendars on', 'すべての暦をオン') : T('Đã tắt tất cả lịch', 'All calendars off', 'すべての暦をオフ');
+    if (id === 'all') title = on ? T('Đã bật tất cả lịch', 'Showing all calendars', 'すべてのカレンダーを表示') : T('Đã tắt tất cả lịch', 'All calendars hidden', 'すべてのカレンダーを非表示');
     else {
-      title = (on ? T('Đã bật: ', 'On: ', 'オン：') : T('Đã tắt: ', 'Off: ', 'オフ：')) + chipLabel(id);
+      title = (on ? T('Đã bật: ', 'Shown: ', '表示：') : T('Đã tắt: ', 'Hidden: ', '非表示：')) + chipLabel(id);
       var S = {
         co: [['Hiện ngày nghỉ và ngày riêng công ty', 'Showing company holidays and company days', '会社休業日と記念日を表示'], ['Ẩn ngày nghỉ và ngày riêng công ty', 'Company holidays and company days hidden', '会社休業日と記念日を非表示']],
         lu: [['Hiện mùng 1 và rằm trên ô ngày', 'Showing the 1st and 15th on day cells', '1日と15日を日付に表示'], ['Ẩn âm lịch', 'Lunar dates hidden', '旧暦を非表示']],
@@ -693,7 +693,7 @@
       '<button class="gear-row" id="gBd"><span>🎂</span><div>' + T('Sinh nhật thành viên', 'Member birthdays', 'メンバーの誕生日') + '</div><em>›</em></button>' +
       '<button class="gear-row" id="gCd"><span>🏢</span><div>' + T('Lịch công ty SESV', 'SESV company calendar', 'SESV会社カレンダー') + '</div><em>›</em></button>' +
       '<button class="gear-row" id="gGc"><span>📅</span><div>' + T('Hiển thị lịch Google trong app', 'Show Google Calendar in the app', 'Googleカレンダーをアプリに表示') + '</div><i class="gsw' + (gcOn() ? ' on' : '') + '"></i></button>' +
-      '<p class="edn">' + T('Chỉ đọc. Sự kiện app đã đẩy lên Google không hiện lại lần hai. Dùng quyền Google đã cấp khi đăng nhập.', 'Read only. Events the app already pushed to Google are not shown twice. Uses the Google access you already granted.', '閲覧のみ。アプリから送信済みの予定は重複表示しません。ログイン時に許可済みのGoogle権限を使います。') + '</p>';
+      '<p class="edn">' + T('Chỉ đọc. Sự kiện app đã đẩy lên Google không hiện lại lần hai. Dùng quyền Google đã cấp khi đăng nhập.', 'View only. Events you sent from this app are not shown twice.', '閲覧のみ。このアプリから登録した予定は重複して表示されません。') + '</p>';
     ed.querySelector('#gBd').onclick = function () { openList('bd'); };
     ed.querySelector('#gCd').onclick = openCompany;
     ed.querySelector('#gGc').onclick = function () { var on = !gcOn(); ed.querySelector('.gsw').classList.toggle('on', on); setGc(on); };
@@ -702,7 +702,7 @@
     closeEd();
     var ed = mkEd();
     ed.innerHTML = '<div class="grab"></div><h2>' + T('Lịch công ty SESV', 'SESV company calendar', 'SESV会社カレンダー') + '</h2>' +
-      '<button class="gear-row" id="coDays"><span>⭐</span><div>' + T('Chỉnh sửa ngày đặc biệt', 'Edit special days', '特別な日を編集') + '</div><em>›</em></button>' +
+      '<button class="gear-row" id="coDays"><span>⭐</span><div>' + T('Chỉnh sửa ngày đặc biệt', 'Edit special days', '誕生日・記念日を編集') + '</div><em>›</em></button>' +
       '<button class="gear-row" id="coFile"><span>📄</span><div>' + T('Tạo lịch từ file', 'Create calendar from a file', 'ファイルから作成') + '</div><em>›</em></button>';
     ed.querySelector('#coDays').onclick = function () { openList('cd'); };
     ed.querySelector('#coFile').onclick = pickCoFile;
@@ -724,7 +724,7 @@
       if (alive()) reviewCo(f, r);
     }).catch(function (e) {
       if (!alive()) return;
-      ed.querySelector('.hf-b').className = 'hf-b err'; msg.textContent = (e && e.message) || T('Không đọc được file này', 'Could not read this file', '読み取れませんでした');
+      ed.querySelector('.hf-b').className = 'hf-b err'; msg.textContent = (e && e.message) || T('Không đọc được file này', 'Couldn’t read this file', '読み取れませんでした');
     });
   }
   // Gom các đoạn ngày liền nhau: 04/02 – 10/02
@@ -753,7 +753,7 @@
     Object.keys(COMPANY).sort().forEach(function (k) { if (k.slice(0, 4) === y) { cur[k] = COMPANY[k]; list.push({ name: COMPANY[k], days: [k] }); } });
     var fresh = !list.length, rows = fresh ? r.groups.map(function (g) { return { t: 'new', g: g }; }) : coDiff(SalesHub.coFile.group(list), r.groups);
     rows.forEach(function (x) { x.on = true; });
-    var L = { add: T('Thêm', 'Add', '追加'), chg: T('Đổi ngày', 'Changed', '変更'), del: T('Bỏ', 'Remove', '削除') };
+    var L = { add: T('Thêm', 'Add', '追加'), chg: T('Đổi ngày', 'Moved', '日付変更'), del: T('Bỏ', 'Remove', '削除') };
     closeEd(); var ed = mkEd();
     function nm(n) { return LG() === 'vi' ? n : (COMPANY_EN[n] || n); }
     function draw() {
@@ -761,7 +761,7 @@
       ed.innerHTML = '<div class="grab"></div><h2>' + T('Lịch ' + y, 'Calendar ' + y, y + '年カレンダー') + '</h2>' + fileLine(f) +
         '<div class="hf-h"><b>' + (fresh ? T(on.length + ' kỳ nghỉ · ' + n + ' ngày', on.length + ' holidays · ' + n + ' days', on.length + '件 · ' + n + '日') :
           rows.length ? T(rows.length + ' thay đổi so với lịch đang có', rows.length + ' changes from the current calendar', '現在のカレンダーとの差分 ' + rows.length + '件') : T('Giống hệt lịch đang có', 'Same as the current calendar', '現在のカレンダーと同じです')) + '</b>' +
-        (fresh ? '<span class="hf-t add">' + T('Năm mới', 'New year', '新規') + '</span>' : rows.length ? '<span class="hf-t chg">' + T('Cập nhật', 'Update', '更新') + '</span>' : '') + '</div><div class="hf-l">' +
+        (fresh ? '<span class="hf-t add">' + T('Năm mới', 'New', '新規') + '</span>' : rows.length ? '<span class="hf-t chg">' + T('Cập nhật', 'Update', '更新') + '</span>' : '') + '</div><div class="hf-l">' +
         rows.map(function (x, i) {
           return '<button class="hf-r' + (x.on ? ' on' : '') + '" data-i="' + i + '"><i>' + (x.on ? '✓' : '') + '</i><span><b>' + esc(nm(x.g.name)) + '</b><small>' + (x.t === 'chg' ? '<s>' + spans(x.o.days) + '</s> → ' : '') + spans(x.g.days) + '</small></span>' + (L[x.t] ? '<span class="hf-t ' + x.t + '">' + L[x.t] + '</span>' : '') + '</button>';
         }).join('') + '</div>' +
@@ -816,12 +816,12 @@
     function sortRows() { rows.sort(function (a, b) { return (a.m * 100 + a.d) - (b.m * 100 + b.d); }); }
     function draw() {
       sortRows();
-      ed.innerHTML = '<div class="grab"></div><h2>' + (isBd ? T('Sinh nhật thành viên', 'Member birthdays', 'メンバーの誕生日') : T('Chỉnh sửa ngày đặc biệt', 'Edit special days', '特別な日を編集')) + '</h2>' +
-        '<div class="cols"><span>' + T('Ngày', 'Date', '日付') + '</span><span>' + (isBd ? T('Tên', 'Name', '名前') : T('Sự kiện', 'Event', 'イベント')) + '</span><span></span></div>' +
+      ed.innerHTML = '<div class="grab"></div><h2>' + (isBd ? T('Sinh nhật thành viên', 'Member birthdays', 'メンバーの誕生日') : T('Chỉnh sửa ngày đặc biệt', 'Edit special days', '誕生日・記念日を編集')) + '</h2>' +
+        '<div class="cols"><span>' + T('Ngày', 'Date', '日付') + '</span><span>' + (isBd ? T('Tên', 'Name', '名前') : T('Sự kiện', 'Event', '行事')) + '</span><span></span></div>' +
         '<div class="edrows">' + rows.map(function (r, i) {
-          return '<div class="ln" data-i="' + i + '"><button class="dt" data-a="date">' + p2(r.d) + '/' + p2(r.m) + '</button><input class="nm" value="' + esc(r.text) + '" placeholder="' + (isBd ? 'Mr.' : '') + '"><button class="tr" data-a="del" aria-label="Delete">' + TRASH + '</button></div>';
+          return '<div class="ln" data-i="' + i + '"><button class="dt" data-a="date">' + p2(r.d) + '/' + p2(r.m) + '</button><input class="nm" value="' + esc(r.text) + '" placeholder="' + (isBd ? 'Mr.' : '') + '"><button class="tr" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + TRASH + '</button></div>';
         }).join('') + '</div>' +
-        '<button class="addrow" id="edAdd">' + (isBd ? T('+ Thêm người', '+ Add person', '＋ 追加') : T('+ Thêm ngày riêng', '+ Add day', '＋ 追加')) + '</button>' +
+        '<button class="addrow" id="edAdd">' + (isBd ? T('+ Thêm người', '+ Add person', '＋ メンバーを追加') : T('+ Thêm ngày riêng', '+ Add day', '＋ 行事を追加')) + '</button>' +
         (isBd ? '<button class="addrow" id="edPaste">' + T('Dán danh sách', 'Paste a list', 'リストを貼り付け') + '</button>' : '') +
         (isBd ? '<div class="fld" id="edRem">' + T('Nhắc trước', 'Remind me', '事前通知') + '<span class="v">' + remLabel(rem) + ' <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>' : '') +
         (isBd ? '' : '<p class="edn">' + T('Ngày nghỉ quốc gia giữ cố định, không sửa ở đây.', 'National holidays are fixed and cannot be edited here.', '国民の祝日は固定です。ここでは編集できません。') + '</p>') +
@@ -831,7 +831,7 @@
         ln.querySelector('.nm').addEventListener('input', function (e) { rows[i].text = e.target.value; if (isBd) persist(); });
         ln.querySelector('.dt').onclick = function () { pickDate(ed, rows[i].m, rows[i].d, function (m, d) { rows[i].m = m; rows[i].d = d; if (isBd) persist(); draw(); }); };
         ln.querySelector('.tr').onclick = function () {
-          if (isBd && rows[i].text.trim() && !confirm(T('Xóa sinh nhật của ', 'Delete the birthday of ', '誕生日を削除しますか：') + rows[i].text.trim() + '?')) return;
+          if (isBd && rows[i].text.trim() && !confirm(T('Xóa sinh nhật của ' + rows[i].text.trim() + '?', 'Delete ' + rows[i].text.trim() + '’s birthday?', rows[i].text.trim() + 'の誕生日を削除しますか？'))) return;
           rows.splice(i, 1); if (isBd) persist(); draw();
         };
       });

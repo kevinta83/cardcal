@@ -26,7 +26,7 @@
     }
     relay = null;
     root.className = 'sc-ov dc-ov' + (cls ? ' ' + cls : '');
-    root.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + (back ? '‹' : '✕') + '</button><b>' + esc(title) + '</b><span class="dc-hr">' + (right || '') + '</span></div><div class="sc-bd">' + body + '</div>' + (foot ? '<div class="sc-ft">' + foot + '</div>' : '');
+    root.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + (back ? '‹' : '✕') + '</button><b>' + esc(title) + '</b><span class="dc-hr">' + (right || '') + '</span></div><div class="sc-bd">' + body + '</div>' + (foot ? '<div class="sc-ft">' + foot + '</div>' : '');
     root.querySelector('.sc-x').onclick = back || ask;
     return root;
   }
@@ -171,7 +171,7 @@
   function dropBad() {
     var bad = pages.filter(function (p) { return p.bad; }); if (!bad.length) return;
     pages = pages.filter(function (p) { return !p.bad; });
-    SH.toast(T('Không mở được ' + bad.length + ' ảnh', 'Cannot open ' + bad.length + ' photos', bad.length + '枚の画像を開けません'));
+    SH.toast(T('Không mở được ' + bad.length + ' ảnh', 'Can’t open ' + bad.length + ' photos', bad.length + '枚の画像を開けません'));
   }
 
   /* Thứ tự ảnh: iPhone không cho app biết thứ tự bấm chọn trong Album, nên lấy giờ chụp ghi trong ảnh (EXIF),
@@ -219,7 +219,7 @@
     page(T('Quét tài liệu', 'Scan documents', '書類スキャン'),
       '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div>' +
       '<button class="dc-auto' + (autoOn ? ' on' : '') + '" data-a="auto"><i></i>' + T('Tự chụp', 'Auto', '自動撮影') + '</button></div>',
-      (cap ? '' : '<div class="dc-modes"><button data-a="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button class="on">' + T('PDF tài liệu', 'PDF documents', 'PDF書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button>' : '') + '</div>') +
+      (cap ? '' : '<div class="dc-modes"><button data-a="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button class="on">' + T('PDF tài liệu', 'Documents', '書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'ID photo', '証明写真') + '</button>' : '') + '</div>') +
       '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Album', 'Album', 'アルバム') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="' + T('Chụp', 'Take photo', '撮影') + '"><i></i></button>' +
       '<button class="sc-ghost sc-done" data-a="done"><span class="sc-stack"></span>' + T('Xong', 'Done', '完了') + ' <b>0</b></button></div>',
@@ -357,7 +357,7 @@
       f = n ? f / n : 1;
       if (done === n) {
         clearInterval(timer); prog = null; bar.style.width = '100%'; box.classList.add('done'); eta.textContent = '';
-        title.textContent = T('Đã xử lý xong ' + n + ' ảnh', 'All ' + n + (n > 1 ? ' photos' : ' photo') + ' ready', n + '枚の処理が完了しました');
+        title.textContent = T('Đã xử lý xong ' + n + ' ảnh', n + (n > 1 ? ' photos' : ' photo') + ' ready', n + '枚の処理が完了しました');
         return setTimeout(function () { box.remove(); }, 1500);
       }
       if (!prog || prog.n !== n || f < prog.f - 0.001) prog = { n: n, t0: now, f0: f, f: f, ms: 0, at: now };
@@ -372,7 +372,7 @@
   /* =====================================================================
    * Thứ tự trang: số hiện ngay trên ảnh, chạm ảnh theo thứ tự muốn xếp để đánh số 1, 2, 3...
    * ===================================================================== */
-  function allBtn(on) { return '<button class="dc-rb dc-all' + (on ? ' on' : '') + '" data-a="all" aria-label="' + T('Chọn tất cả', 'Select all', '全選択') + '"><svg viewBox="0 0 24 24"><path d="M8 4h11a2 2 0 0 1 2 2v11"/><rect x="3" y="8" width="13" height="13" rx="2.5"/><path d="m6.5 14.500 2.300 2.300 4.200-4.400"/></svg></button>'; }
+  function allBtn(on) { return '<button class="dc-rb dc-all' + (on ? ' on' : '') + '" data-a="all" aria-label="' + T('Chọn tất cả', 'Select all', 'すべて選択') + '"><svg viewBox="0 0 24 24"><path d="M8 4h11a2 2 0 0 1 2 2v11"/><rect x="3" y="8" width="13" height="13" rx="2.5"/><path d="m6.5 14.500 2.300 2.300 4.200-4.400"/></svg></button>'; }
   // had = số trang đã có thứ tự từ trước; ảnh vừa chọn trong Album để trống, bấm ảnh nào ghi số ảnh đó
   function order(had) {
     stopCam();
@@ -441,7 +441,7 @@
     var nSel = function () { return pages.filter(function (p) { return p.sel; }).length; };
     var allOn = nSel() === pages.length;
     stepPage(2, '<div class="dc-grid"></div>',
-      '<div class="dc-row2 dc-gft">' + (pages.length > 1 ? backBtn(T('Về bước Chọn trang', 'Back to Choose pages', 'ページ選択に戻る')) : '') + '<button class="dc-ze" data-a="ze"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5M10.500 8v5M8 10.500h5"/></svg>Zoom &amp; Edit</button><button class="btnp btn3d" data-a="pdf"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.500 14.700 12 17.200l2.500-2.500"/></svg><span></span></button></div>',
+      '<div class="dc-row2 dc-gft">' + (pages.length > 1 ? backBtn(T('Về bước Chọn trang', 'Back to Choose pages', 'ページ選択に戻る')) : '') + '<button class="dc-ze" data-a="ze"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5M10.500 8v5M8 10.500h5"/></svg>' + T('Zoom &amp; Edit', 'Zoom &amp; edit', '拡大・編集') + '</button><button class="btnp btn3d" data-a="pdf"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.500 14.700 12 17.200l2.500-2.500"/></svg><span></span></button></div>',
       'dc-gd2', allBtn(allOn));
     var gEl = root.querySelector('.dc-grid'), btn = root.querySelector('[data-a=pdf]');
     function foot() {
@@ -653,7 +653,7 @@
   function pdfSheet(sel) {
     var o = opts(), name = SH.docs.defName();
     var s = stepPage(3, '<div class="dc-pv"><div class="dc-zm" role="img" aria-label="' + T('Phóng to chữ trên trang', 'Zoomed text of the page', 'ページの拡大表示') + '"><div class="sc-spin"></div><div class="dc-mm"><i></i></div></div>' +
-      seg('qual', o.qual, [['s', T('Nhẹ', 'Small', '軽量') + '<small></small>'], ['m', T('Vừa', 'Medium', '標準') + '<small></small>'], ['h', T('Nét nhất', 'Best', '高画質') + '<small></small>']]) + '</div>',
+      seg('qual', o.qual, [['s', T('Nhẹ', 'Light', '軽量') + '<small></small>'], ['m', T('Vừa', 'Standard', '標準') + '<small></small>'], ['h', T('Nét nhất', 'Best', '高画質') + '<small></small>']]) + '</div>',
       '<div class="dv-panel">' + seg('paper', o.paper, [['A4', 'A4'], ['A3', 'A3'], ['img', T('Theo size gốc', 'Original size', '元のサイズ')]]) +
       '<div class="dc-pl" data-n="place">' + [['fill', T('Xếp kín trang', 'Fill the page', 'ページ全体に配置'), '<rect class="p" x="7" y="7" width="30" height="42" rx="1"/><path d="M12 14h13M12 20h20M12 25h20M12 30h20M12 35h20M12 40h12"/>'],
         ['white', T('Xếp lên một phần trang', 'Fill part of the page', 'ページの一部に配置'), '<rect class="p" x="9" y="9" width="17" height="19" rx="1"/><path d="M12.500 14h7M12.500 18h10M12.500 22h10"/><rect class="p" x="18" y="32" width="17" height="14" rx="1"/><path d="M21.500 37h10M21.500 41h7"/>']].map(function (x) {
@@ -683,7 +683,7 @@
       ready().then(function () { return finals(sel, o.place === 'white'); }).then(function (cs) {
         if (o.place === 'white') { busy(false); return compose(cs, { paper: o.paper, qual: o.qual, name: nm }); }
         return fillPdf(cs, o.paper, QUAL[o.qual]).then(function (pdf) { return deliver(nm, pdf, cs.length, sel.slice(0, 3).map(function (p) { return p.thumb ? p.thumb.toDataURL('image/jpeg', 0.8) : ''; }).filter(Boolean)); });
-      }).catch(function (e) { busy(false); SH.toast(T('Chưa tạo được PDF', 'Could not create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
+      }).catch(function (e) { busy(false); SH.toast(T('Chưa tạo được PDF', 'Couldn’t create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
     };
   }
   /* Ô phóng to ở bước 3: hiện đúng ảnh sẽ nằm trong PDF (cùng cỡ, cùng độ nén) của từng mức độ nét, mở sẵn ở chỗ nhiều chữ.
@@ -792,7 +792,7 @@
   };
   function drawComp(panel) {
     var C = comp, pg = C.pages[C.cur], n = C.pages.length;
-    page(T('Giấy trắng', 'White paper', '白紙') + ' ' + C.o.paper,
+    page(T('Giấy trắng', 'Blank page', '白紙') + ' ' + C.o.paper,
       '<div class="dc-comp"><div class="dc-desk"><div class="dc-page"><div class="dc-sheet"></div><div class="dc-top"></div></div><div class="dc-deg" hidden></div></div>' +
       (panel ? '<div class="dc-dial"><div class="dc-dh"><span>' + T('Độ xoay', 'Rotation', '回転') + '</span><b class="dc-dv"></b></div><input type="range" min="-180" max="180" step="1" class="dc-rg">' +
         '<div class="dc-qk">' + [0, 90, 180, 270].map(function (a) { return '<button data-q="' + a + '">' + a + '°</button>'; }).join('') + '<button data-d="-1">↺ 1°</button><button data-d="1">↻ 1°</button></div></div>'
@@ -959,7 +959,7 @@
     if (!list.length) return SH.toast(T('Trang còn trống, bấm Chụp để thêm ảnh', 'The page is empty, tap Scan to add photos', 'ページが空です。撮影して追加してください'));
     busy(true);
     makePdf(list, QUAL[C.o.qual]).then(function (pdf) { return deliver(C.o.name, pdf, list.length); })
-      .catch(function (e) { busy(false); SH.toast(T('Chưa tạo được PDF', 'Could not create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
+      .catch(function (e) { busy(false); SH.toast(T('Chưa tạo được PDF', 'Couldn’t create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
   }
 
   /* =====================================================================

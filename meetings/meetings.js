@@ -110,13 +110,13 @@
   };
   // Cửa sổ nhập MOM: chữ gõ tới đâu giữ tới đó, đóng cửa sổ không mất
   function momSheet(v, cb) {
-    var s = SH.sheet('<div class="mt-mh"><h2>' + T('MOM', 'MOM', '議事録') + '</h2><button type="button" class="mt-pst" data-paste aria-label="' + T('Dán', 'Paste', '貼り付け') + '">' + IC.paste + '</button></div><textarea class="mt-in" rows="9" aria-label="MOM">' + esc(v) + '</textarea><button type="button" class="btnp mt-save" data-ok>' + T('Xong', 'Done', '完了') + '</button>');
+    var s = SH.sheet('<div class="mt-mh"><h2>' + T('MOM', 'MOM', '議事録') + '</h2><button type="button" class="mt-pst" data-paste aria-label="' + T('Dán', 'Paste', '貼り付け') + '">' + IC.paste + '</button></div><textarea class="mt-in" rows="9" aria-label="' + T('MOM', 'MOM', '議事録') + '">' + esc(v) + '</textarea><button type="button" class="btnp mt-save" data-ok>' + T('Xong', 'Done', '完了') + '</button>');
     var m = s.querySelector('textarea');
     m.oninput = function () { cb(m.value); };
     s.querySelector('[data-ok]').onclick = function () { s.close(); };
     s.querySelector('[data-paste]').onclick = function () {
       (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject()).then(function (t) { if (t) { m.value = m.value.trim() ? m.value + '\n\n' + t : t; cb(m.value); } })
-        .catch(function () { m.focus(); SH.toast(T('Chưa dán được, giữ vào ô MOM rồi chọn Dán', 'Could not paste. Hold the box and choose Paste', '貼り付けできません。入力欄を長押しして貼り付けてください')); });
+        .catch(function () { m.focus(); SH.toast(T('Chưa dán được, giữ vào ô MOM rồi chọn Dán', 'Couldn’t paste. Hold the box and choose Paste', '貼り付けできません。入力欄を長押しして貼り付けてください')); });
     };
   }
 
@@ -127,12 +127,12 @@
     var mom = e.mom || '', g = !!opt.gcal;
     el.innerHTML = '<div class="mt-chips"></div><div class="mt-slot"></div>' +
       '<label class="mt-lb">' + T('Ghi chú riêng', 'Private note', '自分用メモ') + '<textarea class="mt-in mt-grow mt-note" data-f="note" rows="1">' + esc(e.note || '') + '</textarea></label>' +
-      '<div class="mt-acts"><button type="button" data-x="ct">' + IC.ct + '<span>' + T('Gắn contact', 'Add contact', '連絡先を追加') + '</span></button><button type="button" data-x="mom">' + IC.mom + '<span></span></button>' +
+      '<div class="mt-acts"><button type="button" data-x="ct">' + IC.ct + '<span>' + T('Gắn contact', 'Contacts', '連絡先') + '</span></button><button type="button" data-x="mom">' + IC.mom + '<span></span></button>' +
       '<button type="button" data-x="g" role="switch"' + (opt.gcalLock ? ' disabled' : '') + '><span class="two">Google<br>Calendar</span><i class="mt-ms"></i></button></div>';
     var chips = el.querySelector('.mt-chips');
     function act(k) { return el.querySelector('[data-x=' + k + ']'); }
     function drawActs() {
-      act('mom').classList.toggle('on', !!mom.trim()); act('mom').querySelector('span').textContent = mom.trim() ? T('MOM ✓', 'MOM ✓', '議事録 ✓') : T('Chèn MOM', 'Add MOM', '議事録');
+      act('mom').classList.toggle('on', !!mom.trim()); act('mom').querySelector('span').textContent = mom.trim() ? T('MOM ✓', 'MOM ✓', '議事録 ✓') : T('Chèn MOM', 'MOM', '議事録');
       act('g').classList.toggle('on', g); act('g').setAttribute('aria-checked', g);
     }
     function drawChips() {
@@ -171,14 +171,14 @@
   function alarmText(v, long) {
     if (v === undefined) return T('Mặc định Google', 'Google default', 'Googleの既定');
     if (v < 0) return T('Không báo', 'None', '通知なし');
-    if (v === 0) return T('Đúng giờ', 'At start time', '開始時刻');
+    if (v === 0) return T('Đúng giờ', 'At start time', '開始時');
     var a = splitAlarm(v), U = UNITS[a.u], t = T(a.n + ' ' + U.vi, a.n + ' ' + U.en + (U.en === 'day' && a.n > 1 ? 's' : ''), a.n + U.ja);
     return long ? T(t + ' trước', t + ' before', t + '前') : t;
   }
   function alarmWheel(v, cb) {
     var a = v > 0 ? splitAlarm(v) : { u: 1, n: 1 };
     var w = document.createElement('div'); w.className = 'mt-wh';
-    w.innerHTML = '<div class="mt-whbg"></div><div class="mt-whbox"><b>' + T('Báo trước bao lâu', 'Remind me before', '何分前に通知') + '</b><div class="mt-whcols"><i class="mt-band"></i><div class="mt-col" data-c="n"></div><div class="mt-col" data-c="u"></div></div><div class="mt-whacts"><button type="button" data-no>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ok" data-yes>' + T('Xong', 'Done', '完了') + '</button></div></div>';
+    w.innerHTML = '<div class="mt-whbg"></div><div class="mt-whbox"><b>' + T('Báo trước bao lâu', 'Remind me', '通知のタイミング') + '</b><div class="mt-whcols"><i class="mt-band"></i><div class="mt-col" data-c="n"></div><div class="mt-col" data-c="u"></div></div><div class="mt-whacts"><button type="button" data-no>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ok" data-yes>' + T('Xong', 'Done', '完了') + '</button></div></div>';
     document.body.appendChild(w);
     var cn = w.querySelector('[data-c=n]'), cu = w.querySelector('[data-c=u]');
     function idx(c) { return Math.max(0, Math.min(c.children.length - 1, Math.round(c.scrollTop / 36))); }
@@ -276,7 +276,7 @@
     var it = isItem(e), t = trip(e.tripId);
     var s = SH.sheet('<button type="button" class="mt-x" data-xc aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button><h2 class="mt-h">' + esc(e.title) + '</h2><div class="mt-sub">' + esc(join([full(e.date), times(e), e.loc])) + '</div>' +
       '<div class="mt-chips">' + people(e).map(function (c) { return chip(c); }).join('') + (t ? '<span class="mt-chip trip" data-trip>✈ ' + esc(t.name) + '</span>' : '') + '</div>' +
-      (e.note ? '<div class="mt-card"><div class="mt-lb">' + T('Ghi chú riêng', 'Private note', '個人メモ') + '</div><div class="mt-txt">' + esc(e.note) + '</div></div>' : '') +
+      (e.note ? '<div class="mt-card"><div class="mt-lb">' + T('Ghi chú riêng', 'Private note', '自分用メモ') + '</div><div class="mt-txt">' + esc(e.note) + '</div></div>' : '') +
       (e.mom ? '<div class="mt-card"><div class="mt-hd"><span class="mt-lb">' + T('MOM', 'MOM', '議事録') + '</span><button type="button" class="mt-sm" data-copy>' + T('⧉ Chép', '⧉ Copy', '⧉ コピー') + '</button></div><div class="mt-txt">' + esc(e.mom) + '</div></div>' : '') +
       '<div class="mt-two"><button type="button" class="ct-ghost" data-edit>' + T('Sửa', 'Edit', '編集') + '</button><button type="button" class="ct-ghost mt-danger" data-del>' + T('Xoá', 'Delete', '削除') + '</button></div>');
     s.addEventListener('click', function (ev) {

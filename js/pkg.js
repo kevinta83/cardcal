@@ -57,12 +57,12 @@
   // Trả về {data, files, counts, createdAt}. Ném lỗi có thông điệp rõ nếu file sai / hỏng / sai mật khẩu.
   async function unpack(text, password) {
     var env;
-    try { env = JSON.parse(text); } catch (e) { fail(X('File không phải gói SalesHub hợp lệ', 'Not a valid SalesHub package', '有効なSalesHubパッケージではありません')); }
-    if (!env || env.format !== FORMAT) fail(X('File không phải gói SalesHub', 'Not a SalesHub package', 'SalesHubパッケージではありません'));
-    if (typeof env.version !== 'number' || env.version > VERSION) fail(X('Gói tạo bởi phiên bản mới hơn, hãy cập nhật app', 'This package was made by a newer version. Please update the app.', '新しいバージョンで作成されたパッケージです。アプリを更新してください。'));
+    try { env = JSON.parse(text); } catch (e) { fail(X('File không phải gói SalesHub hợp lệ', 'Not a valid SalesHub file', '有効なSalesHubのデータファイルではありません')); }
+    if (!env || env.format !== FORMAT) fail(X('File không phải gói SalesHub', 'Not a SalesHub file', 'SalesHubのデータファイルではありません'));
+    if (typeof env.version !== 'number' || env.version > VERSION) fail(X('Gói tạo bởi phiên bản mới hơn, hãy cập nhật app', 'This file was made by a newer version. Please update the app.', '新しいバージョンで作成されたファイルです。アプリを更新してください。'));
     var obj = env;
     if (env.encrypted) {
-      if (!password) fail(X('Gói có mật khẩu, hãy nhập mật khẩu', 'This package is password-protected. Enter the password.', 'パスワード付きのパッケージです。パスワードを入力してください。'));
+      if (!password) fail(X('Gói có mật khẩu, hãy nhập mật khẩu', 'This file is password-protected. Enter the password.', 'パスワード付きのファイルです。パスワードを入力してください。'));
       if (!subtle) fail(X('Trình duyệt không hỗ trợ giải mã', 'This browser doesn’t support decryption', 'このブラウザは復号に対応していません'));
       var key;
       try { key = await deriveKey(password, unb64(env.kdf.salt), env.kdf.iter); } catch (e) { fail(X('Không đọc được mật khẩu', 'Couldn’t read the password', 'パスワードを読み取れません')); }
@@ -71,7 +71,7 @@
       catch (e) { fail(X('Sai mật khẩu hoặc file bị hỏng', 'Wrong password or damaged file', 'パスワードが違うか、ファイルが破損しています')); }
       try { obj = JSON.parse(new TextDecoder().decode(pt)); } catch (e) { fail(X('File bị hỏng', 'The file is damaged', 'ファイルが破損しています')); }
     }
-    if (!obj.data || typeof obj.data !== 'object') fail(X('Gói thiếu dữ liệu', 'The package is missing data', 'パッケージのデータが不足しています'));
+    if (!obj.data || typeof obj.data !== 'object') fail(X('Gói thiếu dữ liệu', 'The file is missing data', 'ファイルのデータが不足しています'));
     var data = obj.data, files = obj.files || {}, counts = obj.counts || {};
     LISTS.forEach(function (k) {
       if (!Array.isArray(data[k])) data[k] = [];

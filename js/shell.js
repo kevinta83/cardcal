@@ -218,10 +218,10 @@
       '<p style="margin:0 4px 10px;font-size:13.5px;line-height:1.5;color:#A8150F"><b>' +
         t('', 'Lưu ý: xoá icon sẽ xoá dữ liệu lưu trong app.', 'Note: removing the icon deletes the app data.', '注意：アイコンを削除するとアプリのデータも消えます。') + '</b></p>' +
       '<ol style="margin:0 4px 16px;padding-left:20px;font-size:14px;line-height:1.6">' +
-        '<li>' + t('', 'Cài đặt → Sao lưu & Google → <b>Xuất gói dữ liệu</b>, lưu vào app Tệp.', 'Settings → Backup & Google → <b>Export data package</b>, save to Files.', '「設定」→「バックアップとGoogle」→<b>データを書き出し</b>、ファイルに保存。') + '</li>' +
-        '<li>' + t('', 'Giữ icon SalesHub → Xoá ứng dụng.', 'Hold the SalesHub icon → Remove app.', 'SalesHub アイコンを長押し → 削除。') + '</li>' +
-        '<li>' + t('', 'Mở Safari, vào kevinta83.github.io/cardcal → nút Chia sẻ → <b>Thêm vào MH chính</b>.', 'Open Safari at kevinta83.github.io/cardcal → Share → <b>Add to Home Screen</b>.', 'Safari で kevinta83.github.io/cardcal を開き → 共有 → <b>ホーム画面に追加</b>。') + '</li>' +
-        '<li>' + t('', 'Mở app mới: <b>Nhập gói dữ liệu</b>, đăng nhập Google, dán lại khóa Gemini.', 'Open the new app: <b>Import the package</b>, sign in to Google, paste the Gemini key.', '新しいアプリで<b>データを読み込み</b>、Google にログインし Gemini キーを再入力。') + '</li>' +
+        '<li>' + t('', 'Cài đặt → Sao lưu & Google → <b>Xuất gói dữ liệu</b>, lưu vào app Tệp.', 'Settings → Backup & Google → <b>Export data file</b>, save to Files.', '「設定」→「バックアップとGoogle」→<b>データを書き出す</b>で「ファイル」に保存。') + '</li>' +
+        '<li>' + t('', 'Giữ icon SalesHub → Xoá ứng dụng.', 'Hold the SalesHub icon → Remove app.', 'SalesHubのアイコンを長押し → 削除。') + '</li>' +
+        '<li>' + t('', 'Mở Safari, vào kevinta83.github.io/cardcal → nút Chia sẻ → <b>Thêm vào MH chính</b>.', 'Open Safari at kevinta83.github.io/cardcal → Share → <b>Add to Home Screen</b>.', 'Safariで kevinta83.github.io/cardcal を開く → 共有 → <b>ホーム画面に追加</b>。') + '</li>' +
+        '<li>' + t('', 'Mở app mới: <b>Nhập gói dữ liệu</b>, đăng nhập Google, dán lại khóa Gemini.', 'Open the new app: <b>Import data file</b>, sign in to Google, paste the Gemini key.', '新しいアプリで<b>データを読み込む</b>を実行し、Googleにログインして、Geminiキーを再入力。') + '</li>' +
       '</ol>' +
       '<button class="btnp btn3d" data-close style="width:100%">OK</button>'
     );

@@ -118,7 +118,7 @@
         var k = Math.min(3, 3400 / Math.max(im.naturalWidth, im.naturalHeight)), c = canvas(im.naturalWidth * k, im.naturalHeight * k), x = c.getContext('2d');
         x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c);
       };
-      im.onerror = function () { URL.revokeObjectURL(u); rej(new Error(T('Không mở được ảnh này', 'Could not open this image', '画像を開けません'))); };
+      im.onerror = function () { URL.revokeObjectURL(u); rej(new Error(T('Không mở được ảnh này', 'Couldn’t open this image', '画像を開けません'))); };
       im.src = u;
     });
   }

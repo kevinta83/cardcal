@@ -35,7 +35,7 @@
     });
   }
   function clean(name) { return String(name || '').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || defName(); }
-  function defName() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return T('Tai lieu', 'Document', '書類') + ' ' + p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear() + ' ' + p(d.getHours()) + p(d.getMinutes()); }
+  function defName() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return T('Tai lieu', 'Document', '書類') + ' ' + T(p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear(), d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())) + ' ' + p(d.getHours()) + p(d.getMinutes()); }
   function countPages(bytes) {
     var s = ''; for (var i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
     var m = s.match(/\/Type\s*\/Page(?![s\w])/g); return m ? m.length : 1;
@@ -94,14 +94,14 @@
   function when(t) {
     var d = new Date(t), n = new Date(), p = function (x) { return (x < 10 ? '0' : '') + x; }, hm = p(d.getHours()) + ':' + p(d.getMinutes());
     var day = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
-    return day === 0 ? T('Hôm nay', 'Today', '今日') + ' ' + hm : day === 1 ? T('Hôm qua', 'Yesterday', '昨日') + ' ' + hm : p(d.getDate()) + '/' + p(d.getMonth() + 1);
+    return day === 0 ? T('Hôm nay', 'Today', '今日') + ' ' + hm : day === 1 ? T('Hôm qua', 'Yesterday', '昨日') + ' ' + hm : SH.dm(d);
   }
   function mb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', SH.lang() === 'vi' ? ',' : '.') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   function closeList() { if (ov) { ov.remove(); ov = null; document.removeEventListener('sh:docs', draw); } }
   function openList() {
     closeList();
     ov = document.createElement('div'); ov.className = 'sc-ov dc-list';
-    ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">‹</button><b>' + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</b><span></span></div>' +
+    ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button><b>' + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</b><span></span></div>' +
       '<div class="sc-bd"><div class="dc-rows"></div></div>' +
       '<div class="sc-ft"><div class="dc-row2"><button class="dc-sq" data-a="imp" aria-label="' + T('Nhập PDF', 'Import PDF', 'PDFを読み込む') + '">' + IC.imp + '</button><button class="dc-sq" data-a="album" aria-label="' + T('Từ Album', 'From Album', 'アルバムから') + '">' + IC.img + '</button><button class="btnp btn3d" data-a="new">' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div></div>';
     document.body.appendChild(ov);
