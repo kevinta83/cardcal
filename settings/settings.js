@@ -68,7 +68,7 @@
     var b = document.getElementById('sxBack');
     if (back && !b && t) {
       b = document.createElement('button'); b.id = 'sxBack'; b.textContent = '‹'; b.setAttribute('aria-label', 'Back');
-      b.onclick = function () { go('main'); }; t.parentNode.insertBefore(b, t);
+      b.onclick = function () { go(screen === 'export' || screen === 'import' ? 'google' : 'main'); }; t.parentNode.insertBefore(b, t);
     } else if (!back && b) b.remove();
   }
   function leave() { document.body.classList.remove('sx-on'); var b = document.getElementById('sxBack'); if (b) b.remove(); screen = 'main'; }
@@ -117,7 +117,7 @@
     return '<div class="sx-sec">' + L('Tài liệu', 'Documents', '書類') + '</div><div class="sx-g">' +
       row('sx-red', 'doc', L('Tài liệu PDF', 'PDF documents', 'PDF書類'), '<span id="sxDocN"></span>' + CHEV, 'data-a="docs"') + '</div>' +
       '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
-      '<div class="sx-g">' + accountHTML() +
+      '<div class="sx-g">' + row('sx-red', 'up', L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), '<small id="sxBk">' + bkShort() + '</small>' + CHEV, 'data-a="google-page"') +
       row('sx-purple', 'key', 'Gemini API Key', keyValue(KEY_STORE), 'data-a="gemini" style="border-top:1px solid #F3EFEF"') +
       row('sx-orange', 'key', 'Groq API Key', keyValue('saleshub.groqKey'), 'data-a="groq"') +
       '</div><div class="sx-sec">' + L('Bảo mật', 'Security', 'セキュリティ') + '</div><div class="sx-g">' +
@@ -125,12 +125,53 @@
       row('sx-blue', 'lock', L('Mã PIN', 'PIN code', 'PINコード'), (sec.pin ? '••••' : L('Chưa đặt', 'Not set', '未設定')) + CHEV, 'data-a="pin"') +
       '<label class="sx-row"><span class="sx-ib sx-orange">' + svg('clock') + '</span><span>' + L('Tự khóa sau', 'Auto-lock', '自動ロック') + '</span><span class="sx-v">' + lockLabel(lockSec()) + CHEV + '</span><select id="sxLockSel">' +
       [0, 60, 300, 900].map(function (s) { return '<option value="' + s + '"' + (s === lockSec() ? ' selected' : '') + '>' + lockLabel(s) + '</option>'; }).join('') + '</select></label>' +
-      '</div>' +
-      '<div class="sx-sec">' + L('Chuyển đổi thiết bị', 'Move to a new device', '機種変更') + '</div><div class="sx-g">' +
-      row('sx-red', 'up', L('Xuất gói dữ liệu', 'Export data package', 'データ書き出し'), undefined, 'data-a="export"') +
-      row('sx-blue', 'down', L('Nhập gói dữ liệu', 'Import data package', 'データ読み込み'), undefined, 'data-a="import"') +
       '</div>';
   }
+
+  /* ---------- trang con Sao lưu & Google ---------- */
+  function hm(t) {
+    var d = new Date(t); function z(n) { return (n < 10 ? '0' : '') + n; }
+    return (d.toDateString() === new Date().toDateString() ? '' : d.getDate() + '/' + (d.getMonth() + 1) + ' ') + z(d.getHours()) + ':' + z(d.getMinutes());
+  }
+  function bkShort() {
+    var x = sh().drive && sh().drive.status();
+    if (!x || !x.signed) return L('Chưa đăng nhập', 'Not signed in', '未ログイン');
+    if (!x.auto) return L('Đang tắt', 'Off', 'オフ');
+    if (x.blocked) return L('Chờ khôi phục', 'Restore first', '復元待ち');
+    if (x.dirty) return L('Chưa lưu', 'Not saved', '未保存');
+    return x.at ? 'Drive · ' + hm(x.at) : 'Drive';
+  }
+  function driveHTML() {
+    var x = sh().drive.status();
+    return x.busy ? L('Đang lưu…', 'Saving…', '保存中…')
+      : !x.auto ? L('Đang tắt', 'Off', 'オフ')
+      : x.blocked ? L('Drive đã có bản lưu · khôi phục trước', 'Drive has a backup · restore first', '先に復元してください')
+      : x.err ? L('Chưa lưu được (', 'Save failed (', '保存できません (') + esc(x.err) + ')'
+      : x.dirty && !x.live ? L('Tạm dừng · chạm để lưu', 'Paused · tap to save', '停止中 · タップして保存')
+      : x.at ? L('Lần cuối ', 'Last saved ', '最終保存 ') + hm(x.at) : L('Tự lưu khi có thay đổi', 'Saves when data changes', '変更時に保存');
+  }
+  function tg(on) { return '<span class="sx-tg' + (on ? ' on' : '') + '"></span>'; }
+  function googleHTML() {
+    var head = '<div class="sx-sec">Google</div><div class="sx-g">' + accountHTML() + '</div>';
+    var file = '<div class="sx-sec">' + L('File dữ liệu', 'Data file', 'データファイル') + '</div><div class="sx-g">' +
+      row('sx-red', 'up', L('Gửi gói dữ liệu', 'Send data package', 'データを送る'), undefined, 'data-a="export"') +
+      row('sx-blue', 'down', L('Nhập từ file', 'Import from file', 'ファイルから読み込み'), undefined, 'data-a="import"') + '</div>';
+    if (!sh().drive || !signedIn()) return head + file;
+    var x = sh().drive.status();
+    return head + '<div class="sx-sec">Google Drive</div><div class="sx-g">' +
+      row('sx-red', 'up', L('Tự lưu lên Drive', 'Auto save to Drive', 'ドライブに自動保存') + '<small id="sxDrv">' + driveHTML() + '</small>', tg(x.auto), 'data-a="drive-auto" role="switch" aria-checked="' + x.auto + '"') +
+      row('sx-orange', 'lock', L('Mật khẩu gói', 'Package password', 'パスワード'), tg(x.pw), 'data-a="drive-pw" role="switch" aria-checked="' + x.pw + '"') +
+      row('sx-blue', 'down', L('Khôi phục từ Drive', 'Restore from Drive', 'ドライブから復元'), undefined, 'data-a="drive-get"') + '</div>' + file;
+  }
+  function drivePw() {
+    if (sh().drive.status().pw) { sh().drive.setPassword(''); return render(host); }
+    var o = sheet('<h3>' + L('Mật khẩu gói', 'Package password', 'パスワード') + '</h3><p class="sx-note">' + L('Quên mật khẩu thì không mở được bản lưu.', 'A forgotten password cannot be recovered.', '忘れると復元できません。') + '</p><input class="sx-inp" type="password" autocomplete="new-password"><button class="sx-btn btn3d" data-x="ok">OK</button>');
+    o.querySelector('[data-x=ok]').onclick = function () { var v = o.querySelector('input').value; if (!v) return; o.remove(); sh().drive.setPassword(v); render(host); };
+  }
+  document.addEventListener('sh:drive', function () {
+    var el = document.getElementById('sxDrv'); if (el) el.innerHTML = driveHTML();
+    el = document.getElementById('sxBk'); if (el) el.textContent = bkShort();
+  });
 
   /* ---------- tài khoản, Gemini ---------- */
   function signedIn() { return !!((sh().account && sh().account()) || localStorage.getItem('saleshub.account')); }
@@ -143,6 +184,7 @@
     if (!sh().signIn) { toast(L('Chưa tải xong, thử lại', 'Still loading, try again', '読み込み中です')); return; }
     sh().signIn(true).then(function () {
       if (sh().sync) sh().sync.tick();
+      if (sh().drive) sh().drive.offer(true);
       var a = sh().account() || {};
       if (!(a.email && a.email.indexOf('@') > 0)) toast(L('Google chưa trả về email, thử lại', 'Google did not return an email, try again', 'メールを取得できませんでした'));
       render(host);
@@ -492,19 +534,27 @@
   function render(view) {
     if (!view) return;
     host = view; document.body.classList.add('sx-on');
-    var titles = { main: L('Cài đặt', 'Settings', '設定'), cal: L('Hiển thị lịch', 'Calendar layers', 'カレンダー表示'), export: L('Xuất gói dữ liệu', 'Export', 'データ書き出し'), import: L('Nhập gói dữ liệu', 'Import', 'データ読み込み') };
+    var titles = { google: L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), main: L('Cài đặt', 'Settings', '設定'), cal: L('Hiển thị lịch', 'Calendar layers', 'カレンダー表示'), export: L('Xuất gói dữ liệu', 'Export', 'データ書き出し'), import: L('Nhập gói dữ liệu', 'Import', 'データ読み込み') };
     header(titles[screen], screen !== 'main');
     preloadGoogle();
-    view.innerHTML = '<div class="sx">' + (screen === 'cal' ? calHTML() : screen === 'export' ? exportHTML() : screen === 'import' ? importHTML() : mainHTML()) + '</div>';
+    view.innerHTML = '<div class="sx">' + (screen === 'cal' ? calHTML() : screen === 'export' ? exportHTML() : screen === 'import' ? importHTML() : screen === 'google' ? googleHTML() : mainHTML()) + '</div>';
     if (screen === 'cal') return wireLayers();
     if (screen === 'export') return wireExport();
     if (screen === 'import') return wireImport();
+    if (screen === 'google') return wireClicks(view);
     docCount();
     var sel = view.querySelector('#sxLockSel');
     sel.addEventListener('change', function () { upd(SET_KEY, function (o) { o.lockSec = Number(sel.value); }); render(host); });
+    wireClicks(view);
+  }
+  function wireClicks(view) {
     view.querySelector('.sx').addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
+      if (a === 'google-page') return go('google');
+      if (a === 'drive-auto') { var x = sh().drive.status(); if (x.auto && x.dirty && !x.live) return sh().drive.resume().catch(function (er) { toast(er.message); }); sh().drive.setAuto(!x.auto); return render(host); }
+      if (a === 'drive-pw') return drivePw();
+      if (a === 'drive-get') return sh().drive.offer(false);
       if (a === 'docs') { if (sh().docs) sh().docs.openList(); return; }
       if (a === 'syncnow') { if (sh().sync && sh().sync.resume) sh().sync.resume().catch(function (er) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログイン失敗: ') + er.message); }); return; }
       if (a === 'google') googleTap(); else if (a === 'gemini') keyTap(KEYS.gemini); else if (a === 'groq') keyTap(KEYS.groq); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();
@@ -516,6 +566,7 @@
   var tabs = document.getElementById('tabs');
   if (tabs) tabs.addEventListener('click', function (e) { if (e.target.closest('button')) leave(); }, true);
   window.renderSettings = render;
+  if (sessionStorage.getItem('saleshub.restored')) { sessionStorage.removeItem('saleshub.restored'); setTimeout(function () { toast(L('Đã khôi phục dữ liệu', 'Data restored', '復元しました')); }, 300); }
   lock();
   if (sessionStorage.getItem(DONE)) { sessionStorage.removeItem(DONE); setTimeout(function () { toast(L('Đã khôi phục dữ liệu', 'Data restored', '復元しました')); }, 300); }
 })();

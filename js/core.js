@@ -258,7 +258,9 @@
   /* ---------- sao lưu / khôi phục: gom dữ liệu của mọi tab ---------- */
   function idbAll(dbName, store) {
     return new Promise(function (res) {
-      var q = indexedDB.open(dbName); q.onerror = function () { res({}); };
+      var q = indexedDB.open(dbName); q.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); res({}); };
+      // Kho chưa có thì huỷ, không tạo kho rỗng thiếu bảng (sẽ làm hỏng lần ghi sau)
+      q.onupgradeneeded = function () { q.transaction.abort(); };
       q.onsuccess = function () {
         var db = q.result; if (!db.objectStoreNames.contains(store)) { db.close(); return res({}); }
         var out = {}, tx = db.transaction(store), st = tx.objectStore(store), c = st.openCursor();
