@@ -453,8 +453,9 @@
     // chữ thật luôn có bạn ở cạnh: vệt đặc, tròn, nhỏ hơn một chữ mà xung quanh trống hẳn là đốm
     function cells(c, f) { c.runs.forEach(function (q) { var yy = (q[0] / g | 0) * w; for (var xx = q[1] / g | 0; xx <= (q[2] / g | 0); xx++) f(yy + xx); }); }
     all.forEach(function (c) { if (c.sure) cells(c, function (i) { M[i] = 1; }); });
+    function big(c) { return c.r < 0.75 ? 3 : 1.1; } // đốm nhạt hơn mực thì có thể to hơn một chữ
     all.forEach(function (c) {
-      if (!c.sure || c.col > 34 || c.m > T * 1.1 || c.n < c.w * c.h * 0.6 || c.m > Math.min(c.w, c.h) * 2.6) return;
+      if (!c.sure || c.col > 34 || c.m > T * big(c) || c.n < c.w * c.h * 0.6 || c.m > Math.min(c.w, c.h) * 2.6) return;
       cells(c, function (i) { M[i] = 0; }); var z = 0;
       for (var yy = Math.max(0, (c.y0 - T * 2) / g | 0); yy <= Math.min(h - 1, (c.y1 + T * 2) / g | 0); yy++) for (var xx = Math.max(0, (c.x0 - T * 7) / g | 0); xx <= Math.min(w - 1, (c.x1 + T * 7) / g | 0); xx++) z += M[yy * w + xx];
       if (z) cells(c, function (i) { M[i] = 1; }); else c.sure = false;
@@ -473,7 +474,7 @@
       function add(o) { if (o === c || o.r < c.r * 0.55 || o.r > c.r * 1.8 || o.n > c.n * 2.6 || o.n * 2.6 < c.n) return; e = (o.x0 + o.x1) / 2 - cx; if (Math.abs(e) < T * 2.6 && Math.abs((o.y0 + o.y1) / 2 - cy) < Math.max(1.5, T * 0.16, c.h * 0.4)) P.push(e); }
       if (P.length < 2) return false; P.push(0); P.sort(function (a, b) { return a - b; }); z = P.indexOf(0);
       var near = [P[z - 1], P[z + 1], P[z - 2], P[z + 2]].map(function (v) { return v === undefined ? 0 : Math.abs(v); }), l = near[0], rr = near[1];
-      return l && rr ? Math.max(l, rr) < Math.min(l, rr) * 1.5 + 2 : l ? Math.abs(near[2] - 2 * l) < l * 0.6 + 2 : Math.abs(near[3] - 2 * rr) < rr * 0.6 + 2;
+      return l && rr && Math.max(l, rr) < Math.min(l, rr) * 1.5 + 2 || l && near[2] && Math.abs(near[2] - 2 * l) < l * 0.6 + 2 || rr && near[3] && Math.abs(near[3] - 2 * rr) < rr * 0.6 + 2;
     }
     function crowd(c) { var m = 0; small.forEach(function (o) { if (o !== c && o.r > 0.45 && Math.abs(o.y0 + o.y1 - c.y0 - c.y1) < T * 1.2 && Math.abs(o.x0 + o.x1 - c.x0 - c.x1) < T * 12) m++; }); return m >= 3 && c.r > 0.45 || inLine(c, 2) && gap(c) < 0.8; }
     var out = [], low = T < 10;
@@ -481,7 +482,7 @@
       if (c.col > 34) return;
       var G = gap(c), tiny = c.m < T * 0.6, why = 0;
       if (rim(c)) why = (c.m < T * 2.5 || c.r < 0.45) && !crowd(c) ? 1 : 0; // chữ bị cắt ở mép thì đứng thành dòng
-      else if (c.r > 0.45 && c.m <= T * 1.1 && c.m >= T * 0.6) why = G > 2 && !crowd(c) && !inLine(c, 7) && c.n > c.w * c.h * 0.6 && c.m < Math.min(c.w, c.h) * 2.6 ? 2 : 0;
+      else if (c.r > 0.45 && c.m <= T * big(c) && c.m >= T * 0.6) why = G > 2 && !crowd(c) && !inLine(c, 7) && c.n > c.w * c.h * 0.6 && c.m < Math.min(c.w, c.h) * 2.6 ? 2 : 0;
       else if (tiny && c.r > 0.45) why = G > 1.15 && !inLine(c, 4) ? 2 : 0; // đậm như mực: phải đứng hẳn một mình
       else if (c.r < 0.45) why = G > (c.r < 0.25 ? 0.45 : 0.8) ? 3 : 0;      // nhạt: bóng, vết bẩn
       var thin = Math.min(c.w, c.h) < T * 0.3 && c.m > Math.min(c.w, c.h) * 4 && c.m > T * 0.8;
