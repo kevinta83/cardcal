@@ -280,3 +280,9 @@ body.pe-open .dc-ov{z-index:45}
 .dc-gft{background:linear-gradient(#3A4468,#232B45);border-radius:26px;padding:9px;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.22),0 14px 28px rgba(35,20,40,.32)}
 .dc-gft .dc-sq,.dc-gft .dc-ze{background:rgba(255,255,255,.12);color:#fff;box-shadow:none}
 .dc-gft .dc-ze{color:#fff}
+/* tab Trước/Sau và các tab chỉnh sửa (dc-tl): nút phụ màu đen chì, nút chính đỏ */
+.dc-tl .dv-panel .dc-soft{background:#2F3446;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.dc-tl .dv-panel .btnp{background:linear-gradient(#FF4B3A,#DA251D);color:#fff;box-shadow:0 4px 0 #A8150F}
+.dc-tl .dc-rb{background:#2F3446;color:#fff}
+/* nút ‹ và icon trên các màn xử lý trang: đen chì; nút chính vẫn đỏ */
+.dc-v .sc-x,.dc-tl .sc-x,.dc-v .dc-rb,.dc-tl .dc-rb{background:#2F3446;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
