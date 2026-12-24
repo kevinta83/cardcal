@@ -317,7 +317,7 @@
   function rotC(c, k) {
     k = ((k % 4) + 4) % 4; if (!k) return c;
     var o = k % 2 ? cv(c.height, c.width) : cv(c.width, c.height), g = o.getContext('2d');
-    g.translate(o.width / 2, o.height / 2); g.rotate(k * Math.PI / 2); g.drawImage(c, -c.width / 2, -c.height / 2); return o;
+    g.translate(o.width / 2, o.height / 2); g.rotate(k * Math.PI / 2); g.drawImage(c, -c.width / 2, -c.height / 2); g.setTransform(1, 0, 0, 1, 0, 0); return o;
   }
   /* Màu giấy tại từng vùng: chia trang thành ô nhỏ, mỗi ô lấy màu phần sáng (bỏ chữ). Ô toàn chữ đậm, ảnh hay con dấu
    * không phải màu giấy nên bị loại, rồi được điền từ các ô giấy xung quanh. Kết quả chỉ còn ánh sáng và bóng đổ. */
@@ -356,7 +356,7 @@
   function lookName(k) { return { auto: T('Tự động', 'Auto', '自動'), color: T('Màu gốc', 'Original', '元の色'), gray: T('Xám', 'Gray', 'グレー'), bw: T('Đen trắng', 'B&W', '白黒') }[k]; }
   /* Làm đẹp: chia cho màu giấy tại chỗ (hết bóng, hết ám vàng) → nền về trắng đều, chữ mờ của mặt sau biến mất
    * → chữ đậm và nét hơn → mực màu, con dấu tươi hơn (chỉ tăng màu ở chỗ có màu thật, giấy và chữ đen vẫn trung tính). */
-  function beautify(c, mode) {
+  function beautify(c, mode, clean, o2) { // clean: 0 tắt, 1 nhẹ (mặc định), 2 vừa, 3 mạnh
     if (mode === 'color') return c;
     var W = c.width, H = c.height, n = W * H, o = cv(W, H), g = o.getContext('2d'); g.drawImage(c, 0, 0);
     var im = g.getImageData(0, 0, W, H), d = im.data, bg = paper(d, W, H), w = bg.w, h = bg.h, S = bg.S, L = new Uint8Array(n), x, y, i, j, ch;
@@ -371,23 +371,77 @@
       }
     }
     trimEdge(d, L, W, H);
+    // độ hạt của ảnh đo ngay trên giấy trống; chỗ tối được nâng sáng nhiều nên hạt cũng to hơn (gain)
+    var F, nd = new Uint32Array(256), nc = 0, gain = new Float32Array(w * h), g0 = 0, noise = 0;
+    for (y = 2; y < H - 2; y += 5) for (x = 2; x < W - 2; x += 3) { i = y * W + x; if (L[i] > 170) { nd[Math.abs(L[i] - ((L[i - 2] + L[i + 2] + L[i - 2 * W] + L[i + 2 * W]) >> 2))]++; nc++; } }
+    for (i = 0, j = 0; i < 256; i++) { j += nd[i]; if (j >= nc * 0.6) { noise = i; break; } } noise = Math.min(14, noise + 0.5);
+    for (i = 0; i < w * h; i++) { gain[i] = 1 / (bg.b[0][i] * 0.3 + bg.b[1][i] * 0.59 + bg.b[2][i] * 0.11); g0 += gain[i]; } for (i = 0; i < w * h; i++) gain[i] = Math.max(0.6, Math.min(2.4, gain[i] * w * h / g0));
+    if (noise > 1) L = grain(L, W, H, noise, gain, S, w, h);
     // điểm đen: mức của phần chữ đậm nhất; điểm trắng: sát dưới mức giấy, theo độ nhiễu thật của trang
     var hist = new Uint32Array(256); for (i = 0; i < n; i++) hist[L[i]]++;
     var acc = 0, lo = 0; for (i = 0; i < 256; i++) { acc += hist[i]; if (acc > n * 0.012) { lo = i; break; } } lo = Math.min(lo, 105);
     var pk = 230; for (i = 215; i < 256; i++) if (hist[i] > hist[pk]) pk = i;
     var half = 0, need = 0; for (i = pk; i > 150; i--) need += hist[i]; for (i = pk; i > 150; i--) { half += hist[i]; if (half > need * 0.8) break; }
     var wp = Math.max(206, Math.min(230, pk - Math.max(14, (pk - i) * 1.3))), lut = new Float32Array(256);
-    for (i = 0; i < 256; i++) { var t = Math.max(0, Math.min(1, (i - lo) / (wp - lo))); lut[i] = 255 * Math.pow(t, 1.35) * (1 - 0.12 * Math.sin(Math.PI * t)); }
+    if (clean !== 0) { var sp = specks(d, L, W, H, wp, clean || 1, o2 && o2.keep); wipe(d, L, W, H, sp); o.specks = sp.length; o.boxes = sp.boxes || []; }
+    // Như bản quét từ máy: mực than (không đen kịt), giấy trắng sạch, chuyển sắc mượt, không viền sáng quanh chữ
+    var sharp = 4 * (o2 && o2.sharp != null ? o2.sharp : 0.5);
+    F = soften(L, W, H, Math.max(0.8, Math.min(1.8, W / 1300)));
+    var core = 1.6;
+    // giấy đã hết hạt thì điểm trắng được đặt sát mức giấy hơn: nét mảnh, chữ xám, ô tô nền nhạt không bị mất
+    var BK = 24, GAM, hf = new Uint32Array(256), pf = 230, tot = 0, sf = 0; for (i = 0; i < n; i += 5) hf[F[i] | 0]++;
+    for (i = 215; i < 256; i++) if (hf[i] > hf[pf]) pf = i; for (i = pf; i > 180; i--) tot += hf[i]; for (i = pf; i > 180; i--) { sf += hf[i]; if (sf > tot * 0.8) break; }
+    var w2 = Math.max(wp, Math.min(236, pf - Math.max(10, (pf - i) * 1.8)));
+    // ảnh hơi mờ, chữ nhỏ thì mực bị loãng: kéo mức mực giữa về lại độ đậm bình thường; ảnh rõ thì không đụng tới
+    var hi2 = new Uint32Array(256), inkN = 0, inkM = lo; for (i = 0; i < n; i += 3) if (L[i] < w2 - 22) { hi2[L[i]]++; inkN++; } for (i = 0, j = 0; i < 256; i++) { j += hi2[i]; if (j >= inkN * 0.4) { inkM = i; break; } }
+    var tm = Math.max(0.02, Math.min(0.97, (inkM - lo) / (w2 - lo))); GAM = Math.max(1, Math.min(2, Math.log(0.42) / Math.log(tm)));
+    for (i = 0; i < 256; i++) { var t = Math.max(0, Math.min(1, (i - lo) / (w2 - lo))); lut[i] = BK + (255 - BK) * Math.pow(t, GAM); }
+    var A = null, C2 = null;
+    if (mode === 'auto') { // sắc màu làm mịn riêng để hết hạt màu và viền tím quanh chữ
+      A = new Int16Array(n); C2 = new Int16Array(n); for (i = 0, j = 0; i < n; i++, j += 4) { A[i] = (d[j] - L[i]) * 8; C2[i] = (d[j + 2] - L[i]) * 8; }
+      A = soften(A, W, H, 1.3); C2 = soften(C2, W, H, 1.3);
+    }
     for (y = 0, i = 0, j = 0; y < H; y++) for (x = 0; x < W; x++, i++, j += 4) {
-      var l = L[i];
-      if (x && y && x < W - 1 && y < H - 1) { l += 0.7 * (l - (L[i - 1] + L[i + 1] + L[i - W] + L[i + W]) / 4); l = l < 0 ? 0 : l > 255 ? 255 : l; } // làm nét chữ
-      if (mode === 'bw') { var z = (l - 158) * 255 / 34; d[j] = d[j + 1] = d[j + 2] = z < 0 ? 0 : z > 255 ? 255 : z; continue; }
-      var e = lut[l | 0]; if (mode === 'gray') { d[j] = d[j + 1] = d[j + 2] = e; continue; }
-      var R = d[j], G = d[j + 1], B2 = d[j + 2], cr = Math.max(R, G, B2) - Math.min(R, G, B2), k = cr < 16 ? 0 : cr > 44 ? 1 : (cr - 16) / 28;
-      if (k) e = e * (1 - k) + Math.min(255, l * 1.06) * k; // mực màu giữ độ sáng thật: không bị tẩy trắng, không bị xỉn
-      k *= 1.45; d[j] = e + (R - L[i]) * k; d[j + 1] = e + (G - L[i]) * k; d[j + 2] = e + (B2 - L[i]) * k;
+      var f = F[i], q = L[i] - f, s = Math.abs(q), l = s <= core * 0.5 ? f : f + (q > 0 ? 1 : -1) * Math.min(s, (s - core * 0.5) * 2) * (1 + sharp * Math.min(1, s / (core * 2)));
+      if (x && y && x < W - 1 && y < H - 1) { // không vượt quá sáng nhất / tối nhất quanh điểm đó: nét gọn mà không có viền
+        var m0 = Math.min(L[i], L[i - 1], L[i + 1], L[i - W], L[i + W], L[i - W - 1], L[i - W + 1], L[i + W - 1], L[i + W + 1]), m1 = Math.max(L[i], L[i - 1], L[i + 1], L[i - W], L[i + W], L[i - W - 1], L[i - W + 1], L[i + W - 1], L[i + W + 1]);
+        l = l < m0 ? m0 : l > m1 ? m1 : l;
+      } else l = L[i];
+      if (mode === 'bw') { var z = (l - 150) * 255 / 56; d[j] = d[j + 1] = d[j + 2] = z < 0 ? 0 : z > 255 ? 255 : z; continue; }
+      var e0 = l | 0, e = e0 > 254 ? 255 : lut[e0] + (lut[e0 + 1] - lut[e0]) * (l - e0); if (mode === 'gray') { d[j] = d[j + 1] = d[j + 2] = e; continue; }
+      var r = A[i] / 8, b2 = C2[i] / 8, gr = -(r * 77 + b2 * 29) / 150, cr = Math.max(r, b2, gr) - Math.min(r, b2, gr), k = cr < 9 ? 0 : cr > 34 ? 1 : (cr - 9) / 25; k = k * k * (3 - 2 * k);
+      if (k) e = e * (1 - k) + Math.min(255, l * 1.05) * k; // mực màu, con dấu, ảnh giữ độ sáng thật
+      k *= 1.18; d[j] = e + r * k; d[j + 1] = e + gr * k; d[j + 2] = e + b2 * k;
     }
     g.putImageData(im, 0, 0); return o;
+  }
+  // Khử hạt mà giữ cạnh: mỗi điểm chỉ lấy trung bình với các điểm quanh nó có độ sáng gần bằng, nên giấy sát chữ sạch mà nét chữ không nhoè
+  function grain(L, W, H, noise, gain, S, w, h) {
+    var o = new Uint8Array(L), T = [], q, k, x, y, i, off = [], sp = [], R = 2;
+    for (q = 0; q < 10; q++) { var sr = Math.max(2.5, noise * 2.4 * (0.6 + q * 0.2)), t = new Float32Array(256); for (k = 0; k < 256; k++) t[k] = Math.exp(-k * k / (2 * sr * sr)); T.push(t); }
+    for (y = -R; y <= R; y++) for (x = -R; x <= R; x++) if (x || y) { off.push(y * W + x); sp.push(Math.exp(-(x * x + y * y) / 5)); }
+    var N = off.length;
+    for (y = R; y < H - R; y++) {
+      var gr = Math.min(h - 1, y / S | 0) * w;
+      for (x = R; x < W - R; x++) {
+        i = y * W + x; var c = L[i], tb = T[Math.min(9, Math.round((gain[gr + Math.min(w - 1, x / S | 0)] - 0.6) * 5))], a = c, b = 1;
+        for (k = 0; k < N; k++) { var v = L[i + off[k]], u = tb[v > c ? v - c : c - v] * sp[k]; a += v * u; b += u; }
+        o[i] = a / b + 0.5;
+      }
+    }
+    return o;
+  }
+  // Làm mịn Gauss tách hai chiều (bán kính nhỏ), giữ nguyên kiểu mảng đủ chính xác cho bước làm nét
+  function soften(a, W, H, sg) {
+    var R = Math.max(1, Math.round(sg * 2)), K = [], t = 0, i, x, y, k, s, n = W * H, m = new Float32Array(n), o = new Float32Array(n);
+    for (k = -R; k <= R; k++) { K.push(Math.exp(-k * k / (2 * sg * sg))); t += K[K.length - 1]; } for (k = 0; k < K.length; k++) K[k] /= t;
+    for (y = 0; y < H; y++) for (x = 0, i = y * W; x < W; x++, i++) {
+      s = a[i] * K[R];
+      if (x >= R && x < W - R) for (k = 1; k <= R; k++) s += (a[i - k] + a[i + k]) * K[R + k]; else for (k = 1; k <= R; k++) s += (a[i - Math.min(k, x)] + a[i + Math.min(k, W - 1 - x)]) * K[R + k];
+      m[i] = s;
+    }
+    for (y = 0; y < H; y++) { var y0 = y * W; for (x = 0; x < W; x++) o[y0 + x] = m[y0 + x] * K[R]; for (k = 1; k <= R; k++) { var u = Math.max(0, y - k) * W, v = Math.min(H - 1, y + k) * W, w = K[R + k]; for (x = 0; x < W; x++) o[y0 + x] += (m[u + x] + m[v + x]) * w; } }
+    return o;
   }
   /* Mép giấy hơi cong nên sau khi căng phẳng còn dính viền mặt bàn mỏng: tô trắng viền đó.
    * Chỗ nào tối quá sâu vào trong (trang có dải màu, ảnh tràn lề) thì để nguyên. */
@@ -403,6 +457,116 @@
     }
     run(W, function (i, k) { return k * W + i; }); run(W, function (i, k) { return (H - 1 - k) * W + i; });
     run(H, function (i, k) { return i * W + k; }); run(H, function (i, k) { return i * W + W - 1 - k; });
+  }
+  /* Xoá đốm: tay cầm máy đổ bóng, bụi, vết bẩn còn sót thành đốm sau khi tăng tương phản.
+   * Tách trang thành từng vệt mực rồi hỏi: vệt này có thuộc nội dung không? Chỉ xoá khi chắc chắn là không:
+   *  - đốm nhỏ đứng một mình, xa mọi chữ (dấu thanh, dấu chấm, gạch đầu dòng, hàng chấm "....." luôn ở gần chữ hoặc thành hàng nên được giữ);
+   *  - vệt nhạt hơn mực thật của trang nhiều lần, viền nhoè, không nằm trong dòng chữ.
+   * Mực có màu (con dấu, chữ ký) không bao giờ bị xoá. L = độ sáng sau khi đã chia cho màu giấy. */
+  function specks(d, L, W, H, wp, lv, keep) {
+    var thr = wp - 10, n = W * H, runs = [], par = [], row0 = 0, x, y, i, j, k;
+    function root(a) { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; }
+    for (y = 0; y < H; y++) {
+      var from = row0, st = runs.length; i = y * W;
+      for (x = 0; x < W;) {
+        if (L[i + x] >= thr) { x++; continue; }
+        var x0 = x; while (x < W && L[i + x] < thr) x++;
+        var id = runs.length; runs.push([y, x0, x - 1]); par.push(id);
+        while (from < st && runs[from][2] < x0 - 1) from++;
+        for (k = from; k < st && runs[k][1] <= x; k++) { var a = root(k), b = root(id); if (a !== b) par[Math.max(a, b)] = Math.min(a, b); }
+      }
+      row0 = st;
+      if (runs.length > 400000) return []; // ảnh chụp, nền hoa văn: không phải trang chữ
+    }
+    var C = {}, all = [];
+    for (k = 0; k < runs.length; k++) {
+      var r = root(k), q = runs[k], c = C[r]; if (!c) { c = C[r] = { x0: q[1], x1: q[2], y0: q[0], y1: q[0], n: 0, lo: 255, col: 0, runs: [], hs: null }; all.push(c); }
+      if (q[1] < c.x0) c.x0 = q[1]; if (q[2] > c.x1) c.x1 = q[2]; c.y1 = q[0]; c.n += q[2] - q[1] + 1; c.runs.push(q);
+      for (x = q[1], i = q[0] * W; x <= q[2]; x++) { var l = L[i + x]; if (l < c.lo) c.lo = l; }
+    }
+    // cỡ chữ và độ đậm mực của chính trang này
+    var hs = [], ink = [];
+    all.forEach(function (c) { c.w = c.x1 - c.x0 + 1; c.h = c.y1 - c.y0 + 1; c.m = Math.max(c.w, c.h); if (c.h > W * 0.005 && c.h < W * 0.05 && c.w < c.h * 4 && c.w > c.h * 0.2) { hs.push(c.h); ink.push(c.lo); } });
+    if (hs.length < 25) return [];
+    hs.sort(function (a, b) { return a - b; }); ink.sort(function (a, b) { return a - b; });
+    var T = hs[hs.length >> 1], dark = wp - ink[Math.floor(ink.length * 0.4)]; if (dark < 40) return [];
+    all.forEach(function (c) {
+      c.r = (wp - c.lo) / dark; // 1 = đậm như chữ
+      if (c.m > T * 5 && c.r > 0.35) return;
+      var s = 0, v = 0; c.runs.forEach(function (q) { for (x = q[1]; x <= q[2]; x++) { j = (q[0] * W + x) * 4; var hi = Math.max(d[j], d[j + 1], d[j + 2]), lw = Math.min(d[j], d[j + 1], d[j + 2]); s += hi - lw; v++; } });
+      c.col = s / v;
+    });
+    // vùng tam giác ở 4 góc: nơi có ghim dập và vạt giấy gập
+    var MN = Math.min(W, H);
+    function atCorner(c, f) { return Math.min(c.x1, W - 1 - c.x0) + Math.min(c.y1, H - 1 - c.y0) < MN * f; }
+    // bản đồ khoảng cách tới nội dung chắc chắn (chữ, đường kẻ, dấu, hình)
+    var g = Math.max(2, Math.round(T / 6)), w = Math.ceil(W / g), h = Math.ceil(H / g), M = new Uint8Array(w * h), D = new Float32Array(w * h).fill(1e6);
+    function sure(c) { return c.r > 0.5 && (c.h > T * 0.55 || c.w > T * 1.6) || c.r > 0.3 && c.m > T * 5 || c.col > 34 && c.m > T * 0.5; }
+    // vệt sát mép trang (viền giấy, bóng mép) không được tính là chữ
+    var mg = Math.round(Math.min(W, H) * 0.028);
+    function rim(c) { return c.col < 34 && (c.x1 < mg || c.y1 < mg || c.x0 > W - mg || c.y0 > H - mg); }
+    all.forEach(function (c) { c.sure = sure(c) && !rim(c); });
+    // chữ in nhạt, chữ xám: nhiều vệt cỡ chữ, đậm ngang nhau, nằm thành dòng → cũng là nội dung, dấu câu quanh nó được giữ theo
+    var pale = all.filter(function (c) { return c.r > 0.14 && c.h > T * 0.4 && c.h < T * 2.6 && c.col < 40; });
+    pale.forEach(function (c) { if (c.sure || rim(c)) return; var m = 0; pale.forEach(function (o) { if (o !== c && o.r > c.r * 0.6 && o.r < c.r * 1.8 && Math.abs(o.y0 + o.y1 - c.y0 - c.y1) < T * 1.2 && Math.abs(o.x0 + o.x1 - c.x0 - c.x1) < T * 8 + c.w + o.w) m += o.w > T * 2 ? 3 : 1; }); if (m >= 3) c.pale = true; });
+    pale.forEach(function (c) { if (c.pale) c.sure = true; });
+    // chữ thật luôn có bạn ở cạnh: vệt đặc, tròn, nhỏ hơn một chữ mà xung quanh trống hẳn là đốm
+    function cells(c, f) { c.runs.forEach(function (q) { var yy = (q[0] / g | 0) * w; for (var xx = q[1] / g | 0; xx <= (q[2] / g | 0); xx++) f(yy + xx); }); }
+    all.forEach(function (c) { if (c.sure) cells(c, function (i) { M[i] = 1; }); });
+    function big(c) { return c.r < 0.75 ? 3 : 1.1; } // đốm nhạt hơn mực thì có thể to hơn một chữ
+    all.forEach(function (c) {
+      var staple = atCorner(c, 0.16) && c.m < T * 7 && c.m > T * 0.8 && c.n < c.m * T * 0.6; // ghim dập: vạch mảnh, một mình ở góc
+      if (!c.sure || c.col > 34 || !staple && (c.m > T * big(c) || c.n < c.w * c.h * 0.6 || c.m > Math.min(c.w, c.h) * 2.6)) return;
+      cells(c, function (i) { M[i] = 0; }); var z = 0;
+      for (var yy = Math.max(0, (c.y0 - T * 2) / g | 0); yy <= Math.min(h - 1, (c.y1 + T * 2) / g | 0); yy++) for (var xx = Math.max(0, (c.x0 - T * 7) / g | 0); xx <= Math.min(w - 1, (c.x1 + T * 7) / g | 0); xx++) z += M[yy * w + xx];
+      if (z) cells(c, function (i) { M[i] = 1; }); else { c.sure = false; c.staple = staple; }
+    });
+    all.forEach(function (c) { if (c.sure) c.runs.forEach(function (q) { var yy = (q[0] / g | 0) * w; for (x = q[1] / g | 0; x <= (q[2] / g | 0); x++) { M[yy + x] = 1; D[yy + x] = 0; } }); });
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { i = y * w + x; if (x) D[i] = Math.min(D[i], D[i - 1] + 1, y ? D[i - w - 1] + 1.4 : 1e6); if (y) D[i] = Math.min(D[i], D[i - w] + 1, x < w - 1 ? D[i - w + 1] + 1.4 : 1e6); }
+    for (y = h - 1; y >= 0; y--) for (x = w - 1; x >= 0; x--) { i = y * w + x; if (x < w - 1) D[i] = Math.min(D[i], D[i + 1] + 1, y < h - 1 ? D[i + w + 1] + 1.4 : 1e6); if (y < h - 1) D[i] = Math.min(D[i], D[i + w] + 1, x ? D[i + w - 1] + 1.4 : 1e6); }
+    function gap(c) { var m = 1e6; for (var yy = c.y0 / g | 0; yy <= (c.y1 / g | 0); yy++) for (var xx = c.x0 / g | 0; xx <= (c.x1 / g | 0); xx++) m = Math.min(m, D[yy * w + xx]); return m * g / T; }
+    // có chữ cùng dòng trong tầm f lần cỡ chữ về hai phía
+    function inLine(c, f) { var y0 = Math.max(0, ((c.y0 + c.y1) / 2 - T * 0.7) / g | 0), y1 = Math.min(h - 1, ((c.y0 + c.y1) / 2 + T * 0.7) / g | 0), x0 = Math.max(0, (c.x0 - T * f) / g | 0), x1 = Math.min(w - 1, (c.x1 + T * f) / g | 0), z = 0; for (var yy = y0; yy <= y1; yy++) for (var xx = x0; xx <= x1; xx++) z += M[yy * w + xx]; return z >= 4; }
+    var small = all.filter(function (c) { return !c.sure; }).sort(function (a, b) { return a.y0 - b.y0; });
+    // hàng chấm, hàng gạch: từ 3 vệt giống nhau, cách đều, thẳng hàng
+    function inRow(c, at) {
+      var cy = (c.y0 + c.y1) / 2, cx = (c.x0 + c.x1) / 2, P = [], z, e;
+      for (z = at; z >= 0 && small[z].y0 > c.y0 - T * 1.5; z--) add(small[z]); for (z = at + 1; z < small.length && small[z].y0 < c.y0 + T * 1.5; z++) add(small[z]);
+      function add(o) { if (o === c || o.r < c.r * 0.55 || o.r > c.r * 1.8 || o.n > c.n * 2.6 || o.n * 2.6 < c.n) return; e = (o.x0 + o.x1) / 2 - cx; if (Math.abs(e) < T * 2.6 && Math.abs((o.y0 + o.y1) / 2 - cy) < Math.max(1.5, T * 0.16, c.h * 0.4)) P.push(e); }
+      if (P.length < 2) return false; P.push(0); P.sort(function (a, b) { return a - b; }); z = P.indexOf(0);
+      var near = [P[z - 1], P[z + 1], P[z - 2], P[z + 2]].map(function (v) { return v === undefined ? 0 : Math.abs(v); }), l = near[0], rr = near[1];
+      return l && rr && Math.max(l, rr) < Math.min(l, rr) * 1.5 + 2 || l && near[2] && Math.abs(near[2] - 2 * l) < l * 0.6 + 2 || rr && near[3] && Math.abs(near[3] - 2 * rr) < rr * 0.6 + 2;
+    }
+    function crowd(c) { var m = 0; small.forEach(function (o) { if (o !== c && o.r > 0.45 && Math.abs(o.y0 + o.y1 - c.y0 - c.y1) < T * 1.2 && Math.abs(o.x0 + o.x1 - c.x0 - c.x1) < T * 12) m++; }); return m >= 3 && c.r > 0.45 || inLine(c, 2) && gap(c) < 0.8; }
+    var out = [], low = T < 10;
+    small.forEach(function (c, at) {
+      if (c.col > 34) return;
+      var G = gap(c), tiny = c.m < T * 0.6, why = 0;
+      if (rim(c)) why = (c.m < T * 2.5 || c.r < 0.45) && !crowd(c) ? 1 : 0; // chữ bị cắt ở mép thì đứng thành dòng
+      else if (c.r > 0.45 && c.m <= T * big(c) && c.m >= T * 0.6) why = lv > 1 && G > (lv > 2 ? 1.5 : 2) && !crowd(c) && !inLine(c, 7) && c.n > c.w * c.h * 0.6 && c.m < Math.min(c.w, c.h) * 2.6 ? 2 : 0;
+      else if (tiny && c.r > 0.45) why = G > [0, 2, 1.15, 0.8][lv] && !inLine(c, [0, 7, 4, 2.5][lv]) ? 2 : 0; // đậm như mực: phải đứng hẳn một mình
+      else if (c.r < 0.45) why = G > (c.r < 0.25 ? [0, 0.8, 0.5, 0.45][lv] : [0, 1.2, 0.8, 0.5][lv]) ? 3 : 0;      // nhạt: bóng, vết bẩn
+      var thin = Math.min(c.w, c.h) < T * 0.3 && c.m > Math.min(c.w, c.h) * 4 && c.m > T * 0.8;
+      if (why > 1 && thin) why = 0; // đoạn đường kẻ mảnh, nhạt
+      if (why > 1 && low) why = 0; // ảnh quá nhỏ, dấu chấm và bụi trông như nhau: chỉ dọn viền giấy
+      if (why > 1 && !(c.r < 0.2 && c.m < T * 0.35) && inRow(c, at)) why = 0;
+      if (c.staple) why = 1;
+      if (why && keep && keep.some(function (k) { return k[0] * W >= c.x0 - 3 && k[0] * W <= c.x1 + 3 && k[1] * H >= c.y0 - 3 && k[1] * H <= c.y1 + 3; })) why = 0; // người dùng đã lấy lại đốm này
+      if (why) { c.why = why; out.push(c); }
+    });
+    // bóng của vạt giấy gập còn sót ở góc: mảng xám to, mềm, nhạt hơn mực
+    all.forEach(function (c) { if (!c.why && !c.pale && c.col < 34 && c.r < 0.7 && c.m > T * 1.5 && Math.min(c.w, c.h) > T * 1.6 && atCorner(c, 0.3) && c.n > c.m * T * 0.5) { c.why = 1; out.push(c); } });
+    out.all = all; out.thr = thr;
+    out.boxes = out.filter(function (c) { return c.r > 0.2 && c.m > 2 && c.n > 5; }).sort(function (a, b) { return b.n * b.r - a.n * a.r; }).slice(0, 80).map(function (c) { return [(c.x0 + c.x1) / 2 / W, (c.y0 + c.y1) / 2 / H, c.m / MN]; });
+    return out;
+  }
+  function wipe(d, L, W, H, list) {
+    if (!list.all) return;
+    var R = 2; list.forEach(function (c) { c.runs.forEach(function (q) { for (var y = Math.max(0, q[0] - R); y <= Math.min(H - 1, q[0] + R); y++) for (var x = Math.max(0, q[1] - R); x <= Math.min(W - 1, q[2] + R); x++) { var i = y * W + x; L[i] = 245; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = 245; } }); });
+    // phần giấy còn lại: hạt nhiễu li ti trong vùng bóng về trắng hẳn; sát nét chữ và chỗ có màu nhạt thật thì để nguyên
+    var near = new Uint8Array(W * H); R = 3;
+    list.all.forEach(function (c) { if (!c.why) c.runs.forEach(function (q) { for (var y = Math.max(0, q[0] - R); y <= Math.min(H - 1, q[0] + R); y++) near.fill(1, y * W + Math.max(0, q[1] - R), y * W + Math.min(W - 1, q[2] + R) + 1); }); });
+    for (var i = 0, j = 0; i < W * H; i++, j += 4) if (!near[i] && L[i] >= Math.max(list.thr, 232) && Math.max(d[j], d[j + 1], d[j + 2]) - Math.min(d[j], d[j + 1], d[j + 2]) < 12) { L[i] = 245; d[j] = d[j + 1] = d[j + 2] = 245; }
   }
   // Trang đã căng phẳng + làm đẹp (lưu sẵn, chỉ tính lại khi đổi góc/kiểu/xoay)
   /* Góc bị gập (dập ghim) để lộ mặt bàn: tìm đường gập rồi tô phần ngoài bằng màu giấy nối tiếp từ vùng giấy quanh đó.
@@ -455,8 +619,8 @@
       return [best.a, best.b, flap];
     });
   }
-  function mend(c, inf) {
-    var F = foldsOf(c, inf); if (!F.some(Boolean)) return c;
+  function mend(c, inf, off) {
+    var F = foldsOf(c, inf).map(function (f, k) { return off && off[k] ? null : f; }); if (!F.some(Boolean)) return c;
     var W = c.width, H = c.height, M = Math.min(W, H), g = c.getContext('2d');
     F.forEach(function (f, k) {
       if (!f) return;
@@ -504,27 +668,37 @@
     });
   }
   function srcOf(p) { return p.src ? Promise.resolve(p.src) : p.srcB ? unpack(p.srcB) : p.wait.then(function () { return p.srcB ? unpack(p.srcB) : p.src || Promise.reject(new Error('image')); }); }
-  // Căng phẳng + làm đẹp một trang, giữ kết quả dạng JPEG (p.outB) và ảnh nhỏ (p.thumb)
-  function make(p) {
-    if (p.outB) return Promise.resolve();
-    if (p.job) return p.job;
-    var ver = p.ver, job = p.wait.then(function () { return srcOf(p); }).then(function (src) {
+  /* Mỗi trang có hai lớp: nền đã căng phẳng + làm đẹp (p.baseB), và các nét sửa tay vẽ đè lên (p.ed, xem doc/view.js).
+   * Sửa tay không phải tính lại nền. Kết quả cuối ở p.outB, ảnh nhỏ ở p.thumb. */
+  function base(p) {
+    if (p.baseB) return unpack(p.baseB);
+    var ver = p.ver;
+    return p.wait.then(function () { return srcOf(p); }).then(function (src) {
       return later(function () {
-        var w = warp(src, p.pts || fullPts(src)) || src, out = rotC(beautify(p.fix === false || w === src ? w : mend(w, p.inf), p.look), p.rot);
+        var w = warp(src, p.pts || fullPts(src)) || src, m = p.fix === false || w === src ? w : mend(w, p.inf, p.nofold);
+        var o = beautify(m, p.look, p.clean, { sharp: p.sharp, keep: p.keep }), out = rotC(o, p.rot);
+        if (p.ver === ver) { p.spk = o.boxes || []; p.folds = (m.mended || [0, 0, 0, 0]).map(Boolean); }
         if (src !== p.src && src !== out) free(src);
         return out;
       });
-    }).then(function (out) {
+    }).then(function (out) { return pack(out).then(function (b) { if (p.ver === ver) p.baseB = b; return out; }); });
+  }
+  function make(p) {
+    if (p.outB) return Promise.resolve();
+    if (p.job) return p.job;
+    var ver = p.ver, job = base(p).then(function (out) {
+      var n = p.ed.length; if (n) SH.docscan.drawEdits(out.getContext('2d'), out.width, out.height, p.ed);
       var t = scaled(out, out.width, out.height, 360), w = out.width, h = out.height;
-      return pack(out).then(function (b) { if (out !== p.src) free(out); if (p.ver === ver) { p.outB = b; p.thumb = t; p.w = w; p.h = h; } });
+      return (n || !p.baseB ? pack(out) : Promise.resolve(p.baseB)).then(function (b) { if (out !== p.src) free(out); if (p.ver === ver) { p.outB = b; p.thumb = t; p.w = w; p.h = h; } });
     });
     p.job = job;
     function end() { if (p.job === job) p.job = null; }
     job.then(end, end);
     return job.then(function () { return p.ver === ver ? undefined : make(p); });
   }
-  function dirty(p) { p.ver++; p.outB = null; p.thumb = null; p.job = null; }
-  function newPage() { return { src: null, srcB: null, pts: null, inf: [false, false, false, false], look: 'auto', rot: 0, outB: null, ver: 0, ready: false }; }
+  function dirtyEd(p) { p.ver++; p.outB = null; p.thumb = null; p.job = null; }
+  function dirty(p) { dirtyEd(p); p.baseB = null; }
+  function newPage() { return { src: null, srcB: null, pts: null, inf: [false, false, false, false], look: 'auto', rot: 0, clean: 1, sharp: 0.5, keep: [], nofold: [], ed: [], outB: null, baseB: null, ver: 0, ready: false }; }
   function locate(p) {
     return find(p.src).then(function (r) { if (r) { p.pts = r.pts; p.inf = r.inf; } return pack(p.src); }).then(function (b) {
       p.srcB = b; p.ready = true; if (!p.hold) free(p.src); p.src = null;
@@ -690,6 +864,12 @@
   }
   // Tạo PDF từ ảnh trong Album, không cần mở camera
   function fromAlbum(onPick) { pages = []; if (SH.vision) SH.vision.preload(); pickLib(false, null, onPick); }
+  // giữ khung nhập liệu nằm trên bàn phím iPhone
+  function lift(f) {
+    var v = window.visualViewport; if (!v || !f) return;
+    function go() { if (!f.isConnected) { v.removeEventListener('resize', go); v.removeEventListener('scroll', go); return; } var g = window.innerHeight - v.height - v.offsetTop; f.style.transform = g > 60 ? 'translateY(' + -g + 'px)' : ''; }
+    v.addEventListener('resize', go); v.addEventListener('scroll', go);
+  }
   function ready() { return Promise.all(pages.map(function (p) { return p.wait; })); }
   function busy(on) {
     var b = root && root.querySelector('.dc-busy');
@@ -713,20 +893,24 @@
   /* =====================================================================
    * Thứ tự trang: số hiện ngay trên ảnh, chạm ảnh theo thứ tự muốn xếp để đánh số 1, 2, 3...
    * ===================================================================== */
+  function allBtn(on) { return '<button class="dc-rb dc-all' + (on ? ' on' : '') + '" data-a="all" aria-label="' + T('Chọn tất cả', 'Select all', '全選択') + '"><svg viewBox="0 0 24 24"><path d="M8 4h11a2 2 0 0 1 2 2v11"/><rect x="3" y="8" width="13" height="13" rx="2.5"/><path d="m6.5 14.500 2.300 2.300 4.200-4.400"/></svg></button>'; }
   // had = số trang đã có thứ tự từ trước; ảnh vừa chọn trong Album để trống, bấm ảnh nào ghi số ảnh đó
   function order(had) {
     stopCam();
     var show = pages.slice(), seq = pages.slice(0, had), k = basis(pages);
     page(T('Thứ tự trang', 'Page order', 'ページ順'),
       '<div class="dc-grid dc-og"></div>',
-      '<button class="btnp btn3d" data-a="ok"></button>', function () { grid(); });
+      '<button class="btnp btn3d" data-a="ok"></button>', function () { grid(); }, 'dc-gd2', allBtn());
+    root.querySelector('[data-a=all]').onclick = function () {
+      if (seq.length === show.length) seq = []; else show.forEach(function (p) { if (seq.indexOf(p) < 0) seq.push(p); }); nums();
+    };
     var g = root.querySelector('.dc-og'), ok = root.querySelector('[data-a=ok]');
     function nums() {
       show.forEach(function (p, i) {
         var c = g.children[i], n = seq.indexOf(p); c.classList.toggle('sel', n >= 0); c.querySelector('.dc-on').textContent = n >= 0 ? n + 1 : '';
       });
-      ok.disabled = !seq.length;
-      ok.textContent = T('Xong', 'Done', '完了') + ' · ' + seq.length + (seq.length < show.length ? ' / ' + show.length : '') + ' ' + T('trang', 'pages', 'ページ');
+      ok.disabled = !seq.length; root.querySelector('[data-a=all]').classList.toggle('on', seq.length === show.length);
+      ok.textContent = T('Tiếp tục', 'Continue', '次へ') + ' (' + seq.length + ' / ' + show.length + ')';
     }
     function draw() {
       g.innerHTML = show.map(function (p, i) { return '<button class="dc-pg" data-i="' + i + '"><div class="dc-a4"></div><span class="dc-on"></span></button>'; }).join('');
@@ -751,7 +935,7 @@
   }
 
   /* =====================================================================
-   * 4. Lưới trang: chọn, đổi thứ tự (giữ rồi kéo), chạm ảnh để chỉnh góc
+   * 4. Lưới trang: chọn, đổi thứ tự (giữ rồi kéo), chạm ảnh để xem thành quả
    * ===================================================================== */
   function grid() {
     stopCam(); dropBad();
@@ -759,36 +943,38 @@
     pages.forEach(function (p) { if (p.sel === undefined) p.sel = true; });
     var nSel = function () { return pages.filter(function (p) { return p.sel; }).length; };
     var allOn = nSel() === pages.length;
-    page(T('Tài liệu', 'Document', '書類') + ' · ' + pages.length + ' ' + T('trang', pages.length > 1 ? 'pages' : 'page', 'ページ'),
-      '<div class="dc-top2">' + (pages.length > 1 ? '<button class="sc-ghost" data-a="ord">1·2·3 ' + T('Sắp thứ tự', 'Set order', '順番を変更') + '</button>' : '') + '<div class="dc-cnt"></div></div><div class="dc-grid"></div>',
-      '<button class="btnp btn3d" data-a="pdf"></button>', ask, '',
-      '<button class="dc-all" data-a="all">' + (allOn ? T('Bỏ chọn', 'Clear', '解除') : T('Chọn tất cả', 'Select all', '全選択')) + '</button>');
+    page(pages.length + ' ' + T('trang', pages.length > 1 ? 'pages' : 'page', 'ページ'), '<div class="dc-grid"></div>',
+      '<div class="dc-row2">' + (pages.length > 1 ? '<button class="dc-sq" data-a="ord" aria-label="' + T('Sắp thứ tự', 'Set order', '順番を変更') + '"><svg viewBox="0 0 24 24"><path d="M10 6h11M10 12h11M10 18h11M4 4v4M3 8h2M3 14h2l-2 3h2"/></svg></button>' : '') + '<button class="btnp btn3d" data-a="pdf"></button></div>',
+      ask, 'dc-gd2', allBtn(allOn));
     var gEl = root.querySelector('.dc-grid'), btn = root.querySelector('[data-a=pdf]');
     function foot() {
       var n = nSel(); btn.disabled = !n;
       btn.textContent = cap ? T('Chèn ' + n + ' trang', 'Insert ' + n + ' pages', n + 'ページを挿入') : T('Tạo PDF (' + n + ' trang)', 'Create PDF (' + n + (n > 1 ? ' pages)' : ' page)'), 'PDF作成（' + n + 'ページ）');
-      root.querySelector('.dc-cnt').textContent = n + ' / ' + pages.length + ' ' + T('đã chọn', 'selected', '選択中');
+      root.querySelector('[data-a=all]').classList.toggle('on', n === pages.length);
     }
     function cell(p, i) {
-      return '<div class="dc-pg' + (p.sel ? ' sel' : '') + '" data-i="' + i + '"><div class="dc-a4"></div><button class="dc-cb" data-a="cb">' + (p.sel ? '✓' : '') + '</button><div class="dc-no">' + (i + 1) + '</div></div>';
+      return '<div class="dc-pg' + (p.sel ? ' sel' : '') + '" data-i="' + i + '"><div class="dc-a4"></div><button class="dc-cb" data-a="cb">' + (p.sel ? '✓' : '') + '</button><div class="dc-no">' + (i + 1) + '</div>' + (p.ed.some(function (e) { return e.t === 'img'; }) ? '<i class="dc-sgn"></i>' : '') + '</div>';
     }
     function draw() {
-      gEl.innerHTML = pages.map(cell).join('') + '<button class="dc-pg dc-add" data-a="add"><div class="dc-a4">＋</div><div class="dc-no">&nbsp;</div></button>';
-      foot(); fill();
+      gEl.innerHTML = pages.map(cell).join('') + '<button class="dc-pg dc-add" data-a="add"><div class="dc-a4">＋</div></button>';
+      foot();
+      pages.forEach(function (p, i) { var m = p.thumb || p.mini; if (m) gEl.querySelector('.dc-pg[data-i="' + i + '"] .dc-a4').appendChild(copy(m)); }); // chưa làm đẹp xong thì hiện ảnh gốc
+      fill();
     }
+    function copy(m) { var o = cv(m.width, m.height); o.getContext('2d').drawImage(m, 0, 0); return o; }
     function fill() {
       // vẽ dần từng ô (tính góc + làm đẹp mất vài trăm ms mỗi trang)
       var q = Promise.resolve();
       pages.forEach(function (p, i) {
         q = q.then(function () { return root && root.contains(gEl) ? make(p) : null; }).then(function () { return later(function () {
           var c = gEl.querySelector('.dc-pg[data-i="' + i + '"] .dc-a4'); if (!c || !root || !root.contains(c) || !p.thumb) return;
-          var t = p.thumb, im = cv(t.width, t.height); im.getContext('2d').drawImage(t, 0, 0); c.innerHTML = ''; c.appendChild(im);
+          c.innerHTML = ''; c.appendChild(copy(p.thumb));
         }); }).catch(function () { if (p.bad && root && root.contains(gEl)) grid(); });
       });
     }
     draw();
     var ob = root.querySelector('[data-a=ord]'); if (ob) ob.onclick = function () { order(pages.length); };
-    root.querySelector('[data-a=all]').onclick = function () { var on = nSel() !== pages.length; pages.forEach(function (p) { p.sel = on; }); grid(); };
+    root.querySelector('[data-a=all]').onclick = function () { var on = nSel() !== pages.length; pages.forEach(function (p) { p.sel = on; }); draw(); };
     btn.onclick = function () {
       var sel = pages.filter(function (p) { return p.sel; }); if (!sel.length) return;
       if (cap) { busy(true); return ready().then(function () { return canvases(sel); }).then(function (out) { var c = cap; cap = null; c.resolve(out); restore(c); }); }
@@ -820,32 +1006,27 @@
       }
       if (e.type === 'pointercancel') return;
       if (pr.cb) { pages[pr.i].sel = !pages[pr.i].sel; pr.el.classList.toggle('sel', pages[pr.i].sel); pr.el.querySelector('.dc-cb').textContent = pages[pr.i].sel ? '✓' : ''; foot(); return; }
-      edit(pr.i);
+      SH.docscan.view(pages[pr.i]);
     };
     gEl.querySelector('[data-a=add]') && (gEl.onclick = function (e) { if (e.target.closest('[data-a=add]')) camera(); });
   }
 
   /* =====================================================================
-   * 5. Chỉnh 4 góc một trang + chọn kiểu làm đẹp
+   * 5. Chỉnh 4 góc một trang
    * ===================================================================== */
-  function edit(n) {
-    var p = pages[n]; if (!p) return grid();
+  function edit(p) {
+    var n = pages.indexOf(p); if (n < 0) return grid();
     busy(true); p.hold = true;
-    srcOf(p).then(function (S) { busy(false); editPage(n, p, S); }, function () { busy(false); grid(); });
+    srcOf(p).then(function (S) { busy(false); editPage(p, S); }, function () { busy(false); SH.docscan.view(p); });
   }
-  function editPage(n, p, S) {
-    var pts = (p.pts || fullPts(S)).map(function (q) { return q.slice(); }), inf = p.inf.slice(), look = p.look, rot = p.rot, fix = p.fix !== false, touched = false;
-    var IC = {
-      fix: '<svg viewBox="0 0 24 24"><path d="M10 4h8a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8"/><path d="M4 10l6-6" stroke-dasharray="2.5 2.5"/><path d="M12 10v6M9 13h6"/></svg>',
-      rot: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>',
-      del: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
-    };
-    page(T('Trang', 'Page', 'ページ') + ' ' + (n + 1) + ' / ' + pages.length,
+  function editPage(p, S) {
+    var pts = (p.pts || fullPts(S)).map(function (q) { return q.slice(); }), inf = p.inf.slice(), touched = false;
+    function out() { p.hold = false; if (S !== p.src) free(S); SH.docscan.view(p); }
+    page(T('Cắt góc', 'Corners', '四隅の調整'),
       '<div class="dc-edit"><div class="sc-stage"><canvas class="sc-src"></canvas><canvas class="sc-ovl"></canvas>' +
-      [0, 1, 2, 3].map(function (i) { return '<div class="sc-h dc-h' + (inf[i] ? ' inf' : '') + '" data-i="' + i + '"></div>'; }).join('') + '<canvas class="sc-loupe" hidden></canvas></div>' +
-      '<div class="dc-looks">' + LOOKS.map(function (k) { return '<button class="dc-lk' + (k === look ? ' on' : '') + '" data-k="' + k + '"><span class="dc-lt"></span>' + lookName(k) + '</button>'; }).join('') + '</div></div>',
-      '<div class="dc-eb"><button class="sc-ghost dc-ic dc-fx' + (fix ? ' on' : '') + '" data-a="fix" aria-label="' + T('Xoá góc gập', 'Repair folded corner', '折れ角を補修') + '">' + IC.fix + '</button><button class="sc-ghost dc-ic" data-a="rot" aria-label="Xoay">' + IC.rot + '</button><button class="sc-ghost dc-ic" data-a="del" aria-label="Xoá">' + IC.del + '</button><button class="btnp btn3d" data-a="ok">✓ ' + T('Duyệt', 'Done', '確定') + '</button></div>',
-      function () { grid(); }, 'dc-ed');
+      [0, 1, 2, 3].map(function (i) { return '<div class="sc-h dc-h' + (inf[i] ? ' inf' : '') + '" data-i="' + i + '"></div>'; }).join('') + '<canvas class="sc-loupe" hidden></canvas></div></div>',
+      '<div class="dc-two"><button class="dc-soft" data-a="no">' + T('Huỷ', 'Cancel', '取消') + '</button><button class="btnp btn3d" data-a="ok">' + T('Cắt trang', 'Crop page', '切り抜く') + '</button></div>',
+      out, 'dc-ed', '<button class="dc-rb" data-a="auto" aria-label="' + T('Tự tìm góc', 'Find corners', '自動検出') + '"><svg viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg></button>');
     var st = root.querySelector('.sc-stage'), sc = root.querySelector('.sc-src'), ov = root.querySelector('.sc-ovl'), lp = root.querySelector('.sc-loupe');
     var hs = root.querySelectorAll('.dc-h'), B = null;
     function lay() {
@@ -866,9 +1047,9 @@
       pts = pts.map(clampQ);
       var g = ov.getContext('2d'), dpr = window.devicePixelRatio || 1; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, B.W, B.H);
       var sp = pts.map(scr);
-      g.lineWidth = 2.5; g.strokeStyle = '#FFD24D'; g.fillStyle = 'rgba(255,255,255,.1)';
+      g.lineWidth = 2.5; g.strokeStyle = '#FFC93C'; g.fillStyle = 'rgba(255,255,255,.1)';
       g.beginPath(); sp.forEach(function (q, i) { if (i) g.lineTo(q[0], q[1]); else g.moveTo(q[0], q[1]); }); g.closePath(); g.fill();
-      for (var i = 0; i < 4; i++) { var a = sp[i], b = sp[(i + 1) % 4], d = inf[i] || inf[(i + 1) % 4]; g.setLineDash(d ? [7, 6] : []); g.strokeStyle = d ? '#FFB020' : '#FFD24D'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
+      for (var i = 0; i < 4; i++) { var a = sp[i], b = sp[(i + 1) % 4], d = inf[i] || inf[(i + 1) % 4]; g.setLineDash(d ? [7, 6] : []); g.strokeStyle = d ? '#FFB020' : '#FFC93C'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
       g.setLineDash([]);
       hs.forEach(function (h, i) { h.style.left = sp[i][0] + 'px'; h.style.top = sp[i][1] + 'px'; h.classList.toggle('inf', !!inf[i]); });
     }
@@ -888,40 +1069,21 @@
           pts[i] = clampQ([(ev.clientX - r.left - ox - B.x) / B.k, (ev.clientY - r.top - oy - B.y) / B.k]);
           inf[i] = false; touched = true; paint(); loupe(i);
         }
-        function up() { h.onpointermove = h.onpointerup = h.onpointercancel = null; lp.hidden = true; chipThumbs(); }
+        function up() { h.onpointermove = h.onpointerup = h.onpointercancel = null; lp.hidden = true; }
         h.onpointermove = mv; h.onpointerup = h.onpointercancel = up;
       };
     });
-    function chipThumbs() {
-      setTimeout(function () {
-        if (!root || !root.contains(st)) return;
-        var sm = scaled(S, S.width, S.height, 700), k = sm.width / S.width;
-        var w = warp(sm, pts.map(function (q) { return [q[0] * k, q[1] * k]; }), 560); if (!w) return;
-        if (fix) w = mend(w, inf);
-        w = rotC(scaled(w, w.width, w.height, 220), rot);
-        root.querySelectorAll('.dc-lk').forEach(function (b) {
-          var t = beautify(w, b.dataset.k), slot = b.querySelector('.dc-lt'); slot.innerHTML = ''; slot.appendChild(t);
-        });
-      }, 30);
-    }
-    root.querySelector('.dc-looks').onclick = function (e) {
-      var b = e.target.closest('.dc-lk'); if (!b) return; look = b.dataset.k;
-      root.querySelectorAll('.dc-lk').forEach(function (x) { x.classList.toggle('on', x === b); });
+    root.querySelector('[data-a=no]').onclick = out;
+    root.querySelector('[data-a=auto]').onclick = function () {
+      busy(true); find(S).then(function (r) { busy(false); if (!root || !root.contains(st)) return; if (r) { pts = r.pts; inf = r.inf; } else { pts = fullPts(S); inf = [false, false, false, false]; } touched = true; paint(); });
     };
-    root.querySelector('[data-a=fix]').onclick = function (e) {
-      fix = !fix; e.currentTarget.classList.toggle('on', fix); chipThumbs();
-      SH.toast(fix ? T('Đã bật xoá góc gập', 'Folded corner repair on', '折れ角の補修：オン') : T('Đã tắt xoá góc gập', 'Folded corner repair off', '折れ角の補修：オフ'), 1400);
-    };
-    root.querySelector('[data-a=rot]').onclick = function () { rot = (rot + 1) % 4; chipThumbs(); SH.toast(T('Đã xoay trang', 'Page rotated', '回転しました'), 1200); };
-    root.querySelector('[data-a=del]').onclick = function () { pages.splice(n, 1); grid(); };
     root.querySelector('[data-a=ok]').onclick = function () {
-      var changed = fix !== (p.fix !== false) || look !== p.look || rot !== p.rot || JSON.stringify(pts) !== JSON.stringify(p.pts);
-      p.pts = pts; p.inf = inf; p.look = look; p.rot = rot; p.fix = fix; p.hold = false; if (changed) dirty(p);
-      busy(true); make(p).then(grid, grid);
+      if (JSON.stringify(pts) !== JSON.stringify(p.pts)) { p.pts = pts; p.inf = inf; p.keep = []; dirty(p); }
+      out();
     };
     relay = lay;
-    requestAnimationFrame(function () { lay(); chipThumbs(); });
-    p.wait.then(function () { if (!root || !root.contains(st) || touched || !p.pts) return; pts = p.pts.map(function (q) { return q.slice(); }); inf = p.inf.slice(); paint(); chipThumbs(); });
+    requestAnimationFrame(lay);
+    p.wait.then(function () { if (!root || !root.contains(st) || touched || !p.pts) return; pts = p.pts.map(function (q) { return q.slice(); }); inf = p.inf.slice(); paint(); });
   }
 
   /* =====================================================================
@@ -933,34 +1095,37 @@
   function seg(name, cur, list) { return '<div class="dc-seg" data-n="' + name + '">' + list.map(function (x) { return '<button data-v="' + x[0] + '"' + (x[0] === cur ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div>'; }
   function pdfSheet(sel) {
     var o = opts(), name = SH.docs.defName();
-    var mini = function (fill) { return '<svg viewBox="0 0 46 65" width="40" height="56"><rect x=".5" y=".5" width="45" height="64" fill="#fff" stroke="#ccc"/>' + (fill ? '<rect x="1" y="1" width="44" height="63" fill="#FBF8F0"/>' : '<rect x="10" y="8" width="26" height="36" fill="#FBF8F0" stroke="#bbb"/>') + '<g fill="#444">' + [0, 1, 2, 3, 4, 5].map(function (i) { return fill ? '<rect x="6" y="' + (8 + i * 8) + '" width="' + (32 - i % 3 * 6) + '" height="2"/>' : '<rect x="13" y="' + (12 + i * 5) + '" width="' + (18 - i % 3 * 4) + '" height="1.5"/>'; }).join('') + '</g></svg>'; };
-    var s = SH.sheet('<h2>' + T('Tạo file PDF', 'Create PDF', 'PDF作成') + '</h2>' +
-      '<div class="dc-lb">' + T('Tên file', 'File name', 'ファイル名') + '</div><div class="dc-fld"><input class="sh-in" id="dcName" value="' + esc(name) + '"><span>.pdf</span></div>' +
-      '<div class="dc-lb">' + T('Khổ giấy', 'Paper size', '用紙サイズ') + '</div>' + seg('paper', o.paper, [['A4', 'A4'], ['A3', 'A3'], ['img', T('Theo ảnh', 'Fit photo', '画像に合わせる')]]) +
-      '<div class="dc-lb">' + T('Đặt ảnh', 'Placement', '配置') + '</div><div class="dc-place" data-n="place">' +
-      '<button data-v="fill"' + (o.place === 'fill' ? ' class="on"' : '') + '>' + mini(true) + '<span>' + T('Kín trang', 'Full page', '全面') + '</span></button>' +
-      '<button data-v="white"' + (o.place === 'white' ? ' class="on"' : '') + '>' + mini(false) + '<span>' + T('Trên giấy trắng', 'On white paper', '白紙に配置') + '</span></button></div>' +
-      '<div class="dc-lb">' + T('Chất lượng', 'Quality', '画質') + '</div>' + seg('qual', o.qual, [['s', T('Nhẹ', 'Small', '軽量')], ['m', T('Vừa', 'Medium', '標準')], ['h', T('Nét nhất', 'Best', '高画質')]]) +
-      '<button class="btnp btn3d dc-go" data-a="go"></button>');
+    var s = page(T('Tạo PDF', 'Create PDF', 'PDF作成'), '<div class="dc-fan"></div>', '<div class="dv-panel">' +
+      '<div class="dc-fld"><input class="sh-in" id="dcName" aria-label="' + T('Tên file', 'File name', 'ファイル名') + '" value="' + esc(name) + '"><span>.pdf</span></div>' +
+      '<div class="dc-paper" data-n="paper">' + [['A4', 'A4', 38, 54], ['A3', 'A3', 50, 70], ['img', T('Theo ảnh', 'Fit photo', '画像に合わせる'), 42, 46]].map(function (x) { return '<button data-v="' + x[0] + '"' + (x[0] === o.paper ? ' class="on"' : '') + '><i style="width:' + x[2] + 'px;height:' + x[3] + 'px"></i>' + x[1] + '</button>'; }).join('') + '</div>' +
+      seg('place', o.place, [['fill', T('Kín trang', 'Full page', '全面')], ['white', T('Trên giấy trắng', 'On white paper', '白紙に配置')]]) +
+      seg('qual', o.qual, [['s', T('Nhẹ', 'Small', '軽量')], ['m', T('Vừa', 'Medium', '標準')], ['h', T('Nét nhất', 'Best', '高画質')]]) +
+      '<button class="btnp btn3d dc-go" data-a="go"></button></div>', function () { grid(); }, 'dc-v dc-mk');
+    var fan = s.querySelector('.dc-fan');
+    sel.slice(0, 4).reverse().forEach(function (p, i, a) {
+      var t = p.thumb || p.mini; if (!t) return; var c = scaled(t, t.width, t.height, 360), k = a.length - 1 - i;
+      c.style.transform = 'translateX(' + (k * 20 - 12) + 'px) rotate(' + (k * 6 - 5) + 'deg)'; fan.appendChild(c);
+    });
+    lift(s.querySelector('.sc-ft'));
     var go = s.querySelector('[data-a=go]');
     function label() {
       var white = o.place === 'white';
-      go.textContent = white ? T('Tiếp: xếp ảnh lên giấy ›', 'Next: arrange on paper ›', '次へ：用紙に配置 ›') : T('Chia sẻ', 'Share', '共有');
+      go.textContent = white ? T('Xếp ảnh lên giấy', 'Arrange on paper', '用紙に配置') : T('Tạo và chia sẻ', 'Create and share', '作成して共有');
       var b = s.querySelector('[data-n=paper] [data-v=img]'); b.disabled = white; if (white && o.paper === 'img') { o.paper = 'A4'; mark(); }
     }
     function mark() { s.querySelectorAll('[data-n] [data-v]').forEach(function (b) { b.classList.toggle('on', o[b.parentNode.dataset.n] === b.dataset.v); }); }
-    s.addEventListener('click', function (e) {
+    s.querySelector('.dv-panel').addEventListener('click', function (e) {
       var b = e.target.closest('[data-v]'); if (!b || b.disabled) return;
       o[b.parentNode.dataset.n] = b.dataset.v; mark(); label();
       var sv = SH.jget(OPT_KEY) || {}; sv.paper = o.paper; sv.place = o.place; sv.qual = o.qual; SH.jset(OPT_KEY, sv);
     });
     label();
     go.onclick = function () {
-      var nm = SH.docs.cleanName(s.querySelector('#dcName').value); s.close();
+      var nm = SH.docs.cleanName(s.querySelector('#dcName').value);
       busy(true);
       ready().then(function () { return finals(sel, o.place === 'white'); }).then(function (cs) {
         if (o.place === 'white') { busy(false); return compose(cs, { paper: o.paper, qual: o.qual, name: nm }); }
-        return fillPdf(cs, o.paper, QUAL[o.qual]).then(function (pdf) { return deliver(nm, pdf, cs.length); });
+        return fillPdf(cs, o.paper, QUAL[o.qual]).then(function (pdf) { return deliver(nm, pdf, cs.length, sel.slice(0, 3).map(function (p) { return p.thumb ? p.thumb.toDataURL('image/jpeg', 0.8) : ''; }).filter(Boolean)); });
       }).catch(function (e) { busy(false); SH.toast(T('Chưa tạo được PDF', 'Could not create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
     };
   }
@@ -977,8 +1142,8 @@
     });
     return makePdf(list, q);
   }
-  function deliver(name, pdf, n) {
-    return SH.docs.save({ name: name, bytes: pdf, pages: n }).then(function (id) { return SH.docs.get(id); }).then(function (r) {
+  function deliver(name, pdf, n, thumbs) {
+    return SH.docs.save({ name: name, bytes: pdf, pages: n, thumbs: thumbs }).then(function (id) { return SH.docs.get(id); }).then(function (r) {
       busy(false);
       close();
       return SH.docs.share(r).then(function () { done(r); }, function () { shareAgain(r); });
@@ -1016,15 +1181,15 @@
   };
   function drawComp(panel) {
     var C = comp, pg = C.pages[C.cur], n = C.pages.length;
-    page(T('Trên giấy trắng', 'On white paper', '白紙に配置') + ' · ' + C.o.paper,
+    page(T('Giấy trắng', 'White paper', '白紙') + ' ' + C.o.paper,
       '<div class="dc-comp"><div class="dc-desk"><div class="dc-page"><div class="dc-sheet"></div><div class="dc-top"></div></div><div class="dc-deg" hidden></div></div>' +
       (panel ? '<div class="dc-dial"><div class="dc-dh"><span>' + T('Độ xoay', 'Rotation', '回転') + '</span><b class="dc-dv"></b></div><input type="range" min="-180" max="180" step="1" class="dc-rg">' +
         '<div class="dc-qk">' + [0, 90, 180, 270].map(function (a) { return '<button data-q="' + a + '">' + a + '°</button>'; }).join('') + '<button data-d="-1">↺ 1°</button><button data-d="1">↻ 1°</button></div></div>'
         : '<div class="dc-strip">' + C.pages.map(function (x, i) { return '<button class="dc-sp' + (i === C.cur ? ' on' : '') + '" data-p="' + i + '"><canvas></canvas><i>' + (i + 1) + '</i></button>'; }).join('') + '<button class="dc-sp dc-spadd" data-p="add">＋</button></div>' +
-        '<div class="dc-tools"><button class="btnp btn3d" data-a="cam">' + CIC.cam + '<span>' + T('Chụp', 'Scan', '撮影') + '</span></button><button class="sc-ghost" data-a="lib">' + CIC.img + '<span>' + T('Ảnh có sẵn', 'Photos', '写真') + '</span></button><button class="sc-ghost" data-a="top">' + CIC.top + '<span>' + T('Lên trên', 'To front', '前面へ') + '</span></button><button class="sc-ghost" data-a="del">' + CIC.del + '<span>' + T('Xoá', 'Delete', '削除') + '</span></button></div>') + '</div>',
+        '<div class="dc-tools"><button class="sc-ghost" data-a="cam">' + CIC.cam + '<span>' + T('Chụp', 'Scan', '撮影') + '</span></button><button class="sc-ghost" data-a="lib">' + CIC.img + '<span>' + T('Ảnh có sẵn', 'Photos', '写真') + '</span></button><button class="sc-ghost" data-a="top">' + CIC.top + '<span>' + T('Lên trên', 'To front', '前面へ') + '</span></button><button class="sc-ghost" data-a="del">' + CIC.del + '<span>' + T('Xoá', 'Delete', '削除') + '</span></button></div>') + '</div>',
       panel ? '<div class="dc-two"><button class="sc-ghost" data-a="cancel">' + T('Huỷ', 'Cancel', '取消') + '</button><button class="btnp btn3d" data-a="ok">✓ ' + T('Xong', 'Done', '完了') + '</button></div>'
         : '<button class="btnp btn3d" data-a="make">' + T('Tạo PDF (' + n + ' trang)', 'Create PDF (' + n + (n > 1 ? ' pages)' : ' page)'), 'PDF作成（' + n + 'ページ）') + '</button>',
-      function () { if (panel) return drawComp(); comp = null; grid(); }, 'dc-cp');
+      function () { if (panel) return drawComp(); comp = null; grid(); }, 'dc-v dc-cp');
     var desk = root.querySelector('.dc-desk'), pgEl = root.querySelector('.dc-page'), sheet = root.querySelector('.dc-sheet'), top = root.querySelector('.dc-top'), deg = root.querySelector('.dc-deg'), S = 1;
     function lay() {
       var W = desk.clientWidth - 24, H = desk.clientHeight - 24; S = Math.min(W / C.P[0], H / C.P[1]);
@@ -1236,6 +1401,13 @@
       return new Promise(function (res) { close(); pages = []; cap = { external: true, resolve: res }; if (SH.vision) SH.vision.preload(); camera(); });
     },
     makePdf: makePdf,
+    // phần dùng chung cho màn xem thành quả và các công cụ (doc/view.js)
+    _in: {
+      page: page, grid: function () { grid(); }, crop: edit, busy: busy, later: later, lift: lift, make: make, base: base, dirty: dirty, dirtyEd: dirtyEd, unpack: unpack, scaled: scaled, cv: cv, el: el, free: free,
+      srcOf: srcOf, warp: warp, fullPts: fullPts, mend: mend, beautify: beautify, rotC: rotC, LOOKS: LOOKS, lookName: lookName,
+      pages: function () { return pages; }, root: function () { return root; }, relay: function (f) { relay = f; },
+      drop: function (p) { var i = pages.indexOf(p); if (i >= 0) pages.splice(i, 1); }
+    },
     _test: { detectDoc: detectDoc, find: find, warp: warp, beautify: beautify, mend: mend, foldsOf: foldsOf, makePdf: makePdf, fillPdf: fillPdf, pages: function () { return pages; }, comp: function () { return comp; } }
   };
 })();
