@@ -3,7 +3,7 @@
  *  Ký tên: thư viện chữ ký / con dấu nền trong suốt (vẽ, chụp tự xoá nền, ảnh có sẵn), đặt lên trang, kéo, kéo góc.
  *  Chữ   : sửa chữ có sẵn (PDF xuất từ Word/Excel) và gõ thêm chữ mới.
  *  Lưu   : lưu đè hoặc lưu thành file mới, rồi chia sẻ qua bảng chia sẻ iOS.
- * Thư viện chữ ký chỉ nằm trên máy (IndexedDB "sh-sign"), không đưa vào gói sao lưu và không gửi đi đâu.
+ * Thư viện chữ ký nằm trong IndexedDB "sh-sign"; chỉ ra khỏi máy qua gói sao lưu .cardcal (xuất file hoặc Google Drive).
  * Thư viện ngoài (pdf.js, pdf-lib, fontkit, Roboto) nằm ở lib/pdf và chỉ tải khi mở trình sửa. */
 (function () {
   'use strict';
@@ -65,7 +65,7 @@
   }
   function pdfjsOpen(bytes) { return loadView().then(function (lib) { return lib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise; }); }
 
-  /* ---------- thư viện chữ ký (chỉ trên máy) ---------- */
+  /* ---------- thư viện chữ ký ---------- */
   var DB = 'sh-sign';
   function idb() {
     return new Promise(function (res, rej) {
@@ -86,7 +86,9 @@
   var signs = {
     list: function () { return tx('readonly', function (s) { return s.getAll(); }).then(function (a) { return (a || []).sort(function (x, y) { return y.at - x.at; }); }); },
     add: function (it) { it.id = it.id || uid(); it.at = Date.now(); return tx('readwrite', function (s) { s.put(it); }).then(function () { return it; }); },
-    remove: function (id) { return tx('readwrite', function (s) { s.delete(id); }); }
+    remove: function (id) { return tx('readwrite', function (s) { s.delete(id); }); },
+    // khôi phục từ gói: thêm vào, không xoá chữ ký đang có, giữ nguyên thời điểm cũ
+    merge: function (a) { return tx('readwrite', function (s) { a.forEach(function (it) { if (it && it.id && it.data) s.put(it); }); }); }
   };
   SH.signatures = signs;
 

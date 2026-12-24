@@ -306,7 +306,11 @@
     // Trả về {data, files, counts} theo định dạng gói .cardcal
     // Sinh nhật, ngày riêng, lịch nghỉ: lấy bản chính trên localStorage, thiếu thì lấy bản sao trong IndexedDB sh-cal
     collect: function () {
-      return idbAll('sh-cal', 'kv').then(function (m) { return SH.backup.collectNow(m || {}); });
+      return idbAll('sh-cal', 'kv').then(function (m) { return SH.backup.collectNow(m || {}); }).then(function (g) {
+        // thư viện chữ ký (pdf/editor.js); chỉ thêm khoá khi có chữ ký để mã so sánh của bản lưu cũ không đổi
+        if (!SH.signatures) return g;
+        return SH.signatures.list().then(function (a) { if (a.length) g.data.settings.signatures = a; return g; });
+      });
     },
     collectNow: function (mirror) {
       var cal = jget('calData', { leaves: [], events: [], trips: [] });
@@ -364,7 +368,8 @@
         var f = r.files[k]; if (k.indexOf('img/') !== 0) return;
         cards[k] = typeof f === 'string' ? b64Blob(f, 'image/jpeg') : b64Blob(f.d, f.t);
       });
-      return idbPut('sh-trips', 'f', map).then(function () { if (SH.cardFiles) return SH.cardFiles.put(cards); });
+      return idbPut('sh-trips', 'f', map).then(function () { if (SH.cardFiles) return SH.cardFiles.put(cards); })
+        .then(function () { if (SH.signatures && Array.isArray(st.signatures)) return SH.signatures.merge(st.signatures); });
     }
   };
 })();

@@ -45,7 +45,7 @@
       var h = 5381; for (var i = 0; i < str.length; i++) h = (h * 33 ^ str.charCodeAt(i)) >>> 0;
       g.hash = h + ':' + str.length;
       var d = g.data;
-      g.empty = !(d.contacts.length || d.leaves.length || d.events.length || d.trips.length || d.expenses.length);
+      g.empty = !(d.contacts.length || d.leaves.length || d.events.length || d.trips.length || d.expenses.length || d.settings.signatures);
       return g;
     });
   }
