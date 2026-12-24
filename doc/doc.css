@@ -188,6 +188,7 @@
 .dc-tools button{flex:1;height:auto;min-height:0;border:0;background:none;box-shadow:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 13px Inter,system-ui,sans-serif;color:#1C1719}
 .dc-tools svg{width:24px;height:24px;padding:12px;border-radius:17px;background:var(--b);color:var(--f);box-sizing:content-box}
 .dc-tools [data-a=cam]{--b:#E1E9FF;--f:#2B4FDB}.dc-tools [data-a=lib]{--b:#DDF5F0;--f:#0B8472}.dc-tools [data-a=top]{--b:#FFF0CC;--f:#A96A00}.dc-tools [data-a=del]{--b:#FFE3E0;--f:#C9221A}
+.dc-cp .dc-strip small,.dc-cp .dc-strip b{display:none}
 .dc-cp .sc-ft{border-radius:0;box-shadow:none}
 .dc-dial{margin:10px 12px 0;background:#fff;border-radius:16px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .dc-dh{display:flex;justify-content:space-between;font:700 13px Inter,system-ui,sans-serif}.dc-dh b{color:#DA251D}
@@ -249,7 +250,7 @@
   body .dc-ov.dark .dc-modes button{font-size:14px;height:32px}
   body .dc-comp{flex-direction:row}
   body .dc-comp>.dc-strip{flex-direction:column;padding:8px;overflow-y:auto;overflow-x:hidden}
-  body .dc-tools{flex-direction:column;width:84px;padding:10px 4px;border-radius:26px 0 0 26px;gap:4px;justify-content:center}
+  body .dc-tools{flex-direction:column;width:84px;padding:10px 4px;border-radius:26px;margin:4px 10px 10px 0;gap:4px;justify-content:center}
   body .dc-tools svg{padding:8px}body .dc-tools button{flex:none;gap:3px;font-size:12px}
   body .dc-dial{width:240px;margin:8px;align-self:center}
   body .dc-ov .dc-two{flex-direction:column}body .dc-ov .dc-two>*{flex:none;width:100%;height:46px}
