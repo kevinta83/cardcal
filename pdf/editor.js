@@ -130,7 +130,7 @@
     S = { id: o.id || null, name: (o.name || T('Tai lieu', 'Document', '書類')).replace(/\.pdf$/i, ''), srcs: {}, pages: [], sel: [], tab: 'pages', cols: Math.max(1, Math.min(4, +(localStorage.getItem('sh.pe.cols') || 3))), drag: false, hist: [], signs: [], cur: null, dirty: false };
     pageCache = {}; textCache = {};
     var root = S.root = el('<div class="pe" role="dialog">' +
-      '<div class="pe-hd"><button class="pe-rb" data-a="close" aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + IC.back + '</button>' +
+      '<div class="pe-hd"><button class="pe-rb" data-a="close" aria-label="' + T('Đóng', 'Close', '閉じる') + '">‹' + '</button>' +
       '<div class="pe-t"></div><button class="pe-rb" data-a="undo" disabled aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + IC.undo + '</button>' +
       '<button class="pe-save" data-a="save">' + T('Lưu', 'Save', '保存') + '</button></div>' +
       '<div class="pe-tabs">' +
@@ -382,7 +382,7 @@
   function splitView(src) {
     var key = 's' + uid(), depth = S.hist.length, dirty = S.dirty, pick = [], mode = 'copy';
     S.srcs[key] = { bytes: src.bytes, doc: src.doc, name: src.name };
-    var v = el('<div class="pe-split"><div class="pe-hd"><button class="pe-rb" data-q="no" aria-label="' + T('Huỷ', 'Cancel', 'キャンセル') + '">' + IC.back + '</button><div class="pe-t">' + T('Chèn trang', 'Insert pages', 'ページを挿入') + '</div>' +
+    var v = el('<div class="pe-split"><div class="pe-hd"><button class="pe-rb" data-q="no" aria-label="' + T('Hủy', 'Cancel', 'キャンセル') + '">‹' + '</button><div class="pe-t">' + T('Chèn trang', 'Insert pages', 'ページを挿入') + '</div>' +
       '<button class="pe-rb" data-q="undo" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + IC.undo + '</button><button class="pe-save" data-q="ok">' + T('Xong', 'Done', '完了') + '</button></div><div class="pe-two">' +
       '<section class="pe-half up"><div class="pe-hh">' + IC.file + '<b></b><i></i></div><div class="pe-hg"></div></section>' +
       '<div class="pe-mid"><div class="pe-seg"><button data-m="copy">' + IC.copy + 'Copy</button><button data-m="move">' + IC.mv + 'Move</button></div></div>' +
@@ -694,7 +694,7 @@
   /* ---------- chữ ký mới: Vẽ / Chụp ảnh / Ảnh có sẵn ---------- */
   function newSign(cb) { // cb: nơi khác (công cụ Chữ ký của phần quét tài liệu) nhận chữ ký vừa tạo
     var st = { mode: 'draw', color: COLORS[1], thick: 4, img: null, crop: null, tint: 'keep' };
-    var o = el('<div class="pe-new"><div class="pe-hd"><button class="pe-rb" data-x="back">' + IC.back + '</button><div class="pe-t">' + T('Chữ ký mới', 'New signature', '新しい署名') + '</div><button class="pe-rb" data-x="undo">' + IC.undo + '</button></div>' +
+    var o = el('<div class="pe-new"><div class="pe-hd"><button class="pe-rb" data-x="back" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹' + '</button><div class="pe-t">' + T('Chữ ký mới', 'New signature', '新しい署名') + '</div><button class="pe-rb" data-x="undo">' + IC.undo + '</button></div>' +
       '<div class="pe-nb"><div class="pe-seg pe-ms"><button data-m="draw">' + IC.pen + T('Vẽ', 'Draw', '手書き') + '</button><button data-m="cam">' + IC.cam + T('Chụp ảnh', 'Photo', '撮影') + '</button><button data-m="pic">' + IC.img + T('Ảnh có sẵn', 'Image', '画像') + '</button></div><div class="pe-mb"></div></div>' +
       '<div class="pe-nbot"></div><input type="file" accept="image/*" hidden class="pe-cfi" capture="environment"><input type="file" accept="image/*" hidden class="pe-pfi"></div>');
     document.body.appendChild(o);
@@ -944,7 +944,7 @@
         var share = b.dataset.g === 'share', name = mode === 'over' ? S.name : (inp.value.trim().replace(/\.pdf$/i, '') || suggested);
         name = name.replace(/[\\/:*?"<>|]+/g, '-');
         sh.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
-        b.lastChild.textContent = T('Đang lưu…', 'Saving…', '保存中…');
+        var lab = b.lastChild.textContent; b.lastChild.textContent = T('Đang lưu…', 'Saving…', '保存中…');
         build().then(function (bytes) {
           var file = new File([bytes], name + '.pdf', { type: 'application/pdf' });
           var store = !SH.docs ? Promise.resolve(null) : mode === 'over' ? SH.docs.replace(S.id, { name: name, bytes: bytes, pages: S.pages.length }).then(function () { return S.id; }) : SH.docs.save({ name: name, bytes: bytes, pages: S.pages.length });
@@ -956,7 +956,8 @@
             if (share) return shareFile(file);
           });
         }).catch(function (e) {
-          console.error(e); toast(T('Không lưu được: ', 'Couldn’t save: ', '保存できません: ') + (e && e.message || ''));
+          b.lastChild.textContent = lab;
+          if (!e || !e.cancel) { console.error(e); toast(T('Không lưu được: ', 'Couldn’t save: ', '保存できません: ') + (e && e.message || '')); }
           sh.querySelectorAll('button').forEach(function (x) { x.disabled = false; });
         });
       });

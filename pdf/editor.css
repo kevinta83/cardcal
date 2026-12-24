@@ -4,10 +4,12 @@
 .pe-new{font-family:Inter,"Noto Sans JP",system-ui,sans-serif;color:#1A1212;-webkit-user-select:none;user-select:none}
 .pe-new .pe-seg svg{width:16px;height:16px}
 .pe svg,.pe-new svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
-.pe-hd{flex:0 0 auto;background:linear-gradient(180deg,#C21A1F,#A8150F);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 10px;display:flex;align-items:center;gap:8px}
+.pe-hd{flex:0 0 auto;background:#B5131A;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 10px;display:flex;align-items:center;gap:8px}
 .pe-hd .pe-t{flex:1;min-width:0;text-align:center;font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pe-rb{width:36px;height:36px;border-radius:50%;border:0;background:rgba(110,0,8,.35);color:#fff;display:grid;place-items:center;cursor:pointer;flex:0 0 36px}
 .pe-rb:disabled{opacity:.4}
+.pe-hd>.pe-rb:first-child{width:40px;height:40px;flex-basis:40px;background:rgba(255,255,255,.18);font:20px Inter,system-ui,sans-serif;padding:0}
+.pe-hd .pe-t{font-size:17px}
 .pe-save{height:36px;padding:0 16px;border-radius:999px;border:0;background:#fff;color:#C21A1F;font:800 14px Inter,system-ui,sans-serif;box-shadow:0 2px 0 rgba(90,0,6,.45);cursor:pointer}
 .pe-tabs{flex:0 0 auto;height:52px;background:#fff;display:flex;align-items:center;gap:6px;padding:0 12px;border-bottom:1px solid #EEE6E5}
 .pe-tabs button{flex:1;height:38px;border:0;border-radius:10px;background:none;display:flex;align-items:center;justify-content:center;gap:6px;font:700 14px Inter,system-ui,sans-serif;color:#8A7F7F;cursor:pointer}

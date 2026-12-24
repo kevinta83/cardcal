@@ -1961,6 +1961,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   var saving = false, saved = 0;
   function done(id) {
     var many = queue && queue.list.length > 1, n = saved; saved = 0;
+    if (n && SH.offerPin) setTimeout(SH.offerPin, 3000);
     close(); if (SH.show) SH.show('contacts');
     if (many) { if (n) SH.toast(T('Đã lưu ' + n + ' thẻ', n + ' cards saved', n + '枚保存しました')); }
     else if (id && SH.contacts) SH.contacts.open(id);

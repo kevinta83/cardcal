@@ -380,3 +380,14 @@ body .dc-mk .dc-pl span{display:flex;align-items:center;justify-content:center;m
   body .dc-mk .dc-pl button{padding:4px 3px;gap:2px;font-size:11.5px}body .dc-mk .dc-pl svg{width:24px;height:30px}
   .dc-pick,.dc-pnum{max-height:38vh}
 }
+
+/* Ghim file, đếm số file, hỏi trước khi xoá file cũ */
+.dc-list .sc-x{border-radius:50%}
+.dc-mini.dc-pin{color:#A79C9C}.dc-mini.dc-pin.on{color:#DA251D}.dc-pin.on svg{fill:currentColor}
+.dc-cnt{margin:14px 18px 2px;font:600 13px Inter,system-ui,sans-serif;color:#7A7074}
+.dc-row{gap:2px}
+.dc-full{text-align:center;font:500 16px/1.5 Inter,system-ui,sans-serif;margin:6px 0 16px;overflow-wrap:anywhere}
+.dc-ask{display:grid;gap:10px}.dc-ask button{height:50px;margin:0}
+/* Chế độ chụp tắt trong Quản lý menu thì ẩn khỏi thanh chọn (chế độ đang mở luôn hiện) */
+body.nm-card .dc-modes [data-a=card]:not(.on),body.nm-card .dc-modes [data-m=card]:not(.on),body.nm-doc .dc-modes [data-a=doc]:not(.on),body.nm-doc .dc-modes [data-m=doc]:not(.on),body.nm-pt .dc-modes [data-a=pt]:not(.on),body.nm-pt .dc-modes [data-m=pt]:not(.on){display:none}
+.sc-camrow [data-a=lib]{white-space:nowrap;font-size:14px;padding-left:6px;padding-right:6px}

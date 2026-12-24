@@ -686,7 +686,7 @@
       ready().then(function () { return finals(sel, o.place === 'white'); }).then(function (cs) {
         if (o.place === 'white') { busy(false); return compose(cs, { paper: o.paper, qual: o.qual, name: nm }); }
         return fillPdf(cs, o.paper, QUAL[o.qual]).then(function (pdf) { return deliver(nm, pdf, cs.length, sel.slice(0, 3).map(function (p) { return p.thumb ? p.thumb.toDataURL('image/jpeg', 0.8) : ''; }).filter(Boolean)); });
-      }).catch(function (e) { busy(false); SH.toast(T('Chưa tạo được PDF', 'Couldn’t create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
+      }).catch(function (e) { busy(false); if (e && e.cancel) return; SH.toast(T('Chưa tạo được PDF', 'Couldn’t create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
     };
   }
   /* Ô phóng to ở bước 3: hiện đúng ảnh sẽ nằm trong PDF (cùng cỡ, cùng độ nén) của từng mức độ nét, mở sẵn ở chỗ nhiều chữ.
@@ -757,6 +757,7 @@
     return makePdf(list, q);
   }
   function deliver(name, pdf, n, thumbs) {
+    busy(false); // có thể phải hỏi xoá file cũ
     return SH.docs.save({ name: name, bytes: pdf, pages: n, thumbs: thumbs }).then(function (id) { return SH.docs.get(id); }).then(function (r) {
       busy(false);
       close();
@@ -857,7 +858,7 @@
     each(all, function (x) { return jpeg(x.it.c, QUAL[C.o.qual]).then(function (j) { var it = x.it; return { page: x.page, cx: it.cx, cy: it.cy, w: it.w, h: it.h, rot: it.rot, jpg: j.b }; }); })
       .then(function (items) { return SH.pdfEditor.stamp(C.pdf.bytes, items); })
       .then(function (pdf) { return deliver(C.o.name, pdf, C.pages.length); })
-      .catch(function (e) { busy(false); SH.toast(T('Chưa tạo được PDF', 'Couldn’t create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
+      .catch(function (e) { busy(false); if (e && e.cancel) return; SH.toast(T('Chưa tạo được PDF', 'Couldn’t create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
   }
   var CIC = {
     cam: '<svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
@@ -1044,7 +1045,7 @@
     if (!list.length) return SH.toast(T('Trang còn trống, bấm Chụp để thêm ảnh', 'The page is empty, tap Scan to add photos', 'ページが空です。撮影して追加してください'));
     busy(true);
     makePdf(list, QUAL[C.o.qual]).then(function (pdf) { return deliver(C.o.name, pdf, list.length); })
-      .catch(function (e) { busy(false); SH.toast(T('Chưa tạo được PDF', 'Couldn’t create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
+      .catch(function (e) { busy(false); if (e && e.cancel) return; SH.toast(T('Chưa tạo được PDF', 'Couldn’t create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
   }
 
   /* =====================================================================

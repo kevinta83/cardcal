@@ -1,4 +1,4 @@
-/* SalesHub — kho tài liệu PDF trên máy (Kevin 23/12: chỉ giữ 10 file mới nhất, file cũ hơn tự xoá).
+/* SalesHub — kho tài liệu PDF trên máy (Kevin 23/12: giữ 10 file; 24/12: đủ 10 thì hỏi trước khi xoá file cũ, file đã ghim không bị xoá).
  * IndexedDB "sh-docs" (v1), store "f", khoá "id". Mỗi bản ghi: {id, name, created, pages, size, bytes (Uint8Array)}.
  * Dùng chung với phần Sửa / Ký PDF (SalesHub.pdfEditor): list, get, save, replace, remove, openList, importFile.
  * Mọi thay đổi phát sự kiện document 'sh:docs' để màn danh sách vẽ lại. */
@@ -25,14 +25,30 @@
       });
     });
   }
-  function meta(r) { return { id: r.id, name: r.name, created: r.created, pages: r.pages, size: r.size, thumbs: r.thumbs, counted: r.counted }; }
+  function meta(r) { return { id: r.id, name: r.name, created: r.created, pages: r.pages, size: r.size, thumbs: r.thumbs, counted: r.counted, pin: !!r.pin }; }
   function all() { return tx('readonly', function (s) { return s.getAll(); }).then(function (a) { return (a || []).sort(function (x, y) { return y.created - x.created; }); }); }
   function changed() { document.dispatchEvent(new CustomEvent('sh:docs')); }
-  function trim() {
+  // Đủ 10 file: hỏi trước khi xoá file cũ nhất chưa ghim. Trả về các id sẽ xoá sau khi lưu xong; bấm Hủy thì báo lỗi {cancel: true}
+  function makeRoom() {
     return all().then(function (a) {
-      var old = a.slice(KEEP); if (!old.length) return;
-      return tx('readwrite', function (s) { old.forEach(function (r) { s.delete(r.id); }); });
+      var free = a.filter(function (r) { return !r.pin; }).reverse(), n = a.length - KEEP + 1;
+      if (n <= 0) return [];
+      var full = free.length < n, old = full ? a[a.length - 1] : free[0], nm = '<b>' + esc(old.name) + '.pdf</b>';
+      return new Promise(function (res, rej) {
+        var ok = false;
+        var s = SH.sheet('<h2>' + T('Đã đủ ' + KEEP + ' file', KEEP + ' files already saved', '保存数が上限の' + KEEP + '件です') + '</h2><p class="dc-full">' +
+          (full ? T('Các file đều đã ghim. File cũ nhất:', 'All files are pinned. The oldest is:', 'すべてピン留め中です。最も古いファイル：') : T('Lưu file mới sẽ xóa file cũ nhất:', 'Saving the new file deletes the oldest one:', '最も古いファイルを削除します：')) + '<br>' + nm + '</p><div class="dc-ask">' +
+          '<button class="btnp btn3d" data-a="ok">' + T('Lưu và xóa file cũ', 'Save and delete the old file', '保存して古いファイルを削除') + '</button>' +
+          (free.length > n ? '<button class="sc-ghost" data-a="pin">' + T('Ghim file cũ, xóa file kế tiếp', 'Pin it and delete the next one', 'ピン留めして次のファイルを削除') + '</button>' : '') +
+          '<button class="sc-ghost" data-close>' + T('Hủy', 'Cancel', 'キャンセル') + '</button></div>', { onClose: function () { if (!ok) rej({ cancel: true }); } });
+        s.querySelector('[data-a=ok]').onclick = function () { ok = true; s.close(); res((full ? a.slice().reverse() : free).slice(0, n).map(function (r) { return r.id; })); };
+        var p = s.querySelector('[data-a=pin]');
+        if (p) p.onclick = function () { ok = true; s.close(); setPinned(old.id, true).then(makeRoom).then(res, rej); };
+      });
     });
+  }
+  function setPinned(id, on) {
+    return tx('readonly', function (s) { return s.get(id); }).then(function (r) { if (!r) return; r.pin = !!on; return tx('readwrite', function (s) { s.put(r); }); }).then(changed);
   }
   function clean(name) { return String(name || '').replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|]+/g, ' ').trim() || defName(); }
   function defName() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return T('Tai lieu', 'Document', '書類') + ' ' + T(p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear(), d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()), d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())) + ' ' + p(d.getHours()) + p(d.getMinutes()); }
@@ -46,7 +62,7 @@
     get: function (id) { return tx('readonly', function (s) { return s.get(id); }); },
     save: function (o) {
       var r = { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: clean(o.name), created: Date.now(), pages: o.pages || countPages(o.bytes), size: o.bytes.length, bytes: o.bytes, thumbs: o.thumbs || null };
-      return tx('readwrite', function (s) { s.put(r); }).then(trim).then(function () { changed(); return r.id; });
+      return makeRoom().then(function (del) { return tx('readwrite', function (s) { s.put(r); del.forEach(function (id) { s.delete(id); }); }); }).then(function () { changed(); return r.id; });
     },
     replace: function (id, o) {
       return D.get(id).then(function (r) {
@@ -55,6 +71,7 @@
         return tx('readwrite', function (s) { s.put(r); }).then(function () { changed(); return id; });
       });
     },
+    pin: setPinned,
     remove: function (id) { return tx('readwrite', function (s) { s.delete(id); }).then(changed); },
     share: share, openList: openList, importFile: importFile
   };
@@ -78,13 +95,14 @@
         var u = new Uint8Array(b);
         if (String.fromCharCode(u[0], u[1], u[2], u[3]) !== '%PDF') return SH.toast(T('File này không phải PDF', 'This is not a PDF file', 'PDFファイルではありません'));
         return D.save({ name: f.name, bytes: u }).then(function () { SH.toast(T('Đã thêm vào Tài liệu PDF', 'Added to PDF documents', 'PDF書類に追加しました')); });
-      });
+      }).catch(function (e) { if (!e || !e.cancel) SH.toast(T('Không lưu được', 'Couldn’t save', '保存できません')); });
     };
     i.click();
   }
 
   /* ---------- màn "Tài liệu PDF": 10 file gần nhất ---------- */
   var IC = {
+    pin: '<svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4-1-6zM12 13v8"/></svg>',
     pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
     share: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>',
     imp: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M12 18v-7m-3 4 3 3 3-3"/></svg>',
@@ -117,12 +135,13 @@
     if (!ov) return;
     D.list().then(function (a) {
       if (!ov) return;
+      var np = a.filter(function (r) { return r.pin; }).length, pinB = function (r, c) { return '<button class="' + c + ' dc-pin' + (r.pin ? ' on' : '') + '" data-a="pin" aria-pressed="' + r.pin + '" aria-label="' + T('Ghim', 'Pin', 'ピン留め') + '">' + IC.pin + '</button>'; };
       var one = a[0], sub = function (r) { return when(r.created) + ', ' + r.pages + ' ' + T('trang', r.pages > 1 ? 'pages' : 'page', 'ページ') + ', ' + mb(r.size); };
       var hero = one ? '<div class="dl-hero dc-it2" data-id="' + esc(one.id) + '"><button class="dl-tx" data-a="open"><b>' + esc(one.name) + '</b><small>' + sub(one) + '</small></button>' +
-        '<button class="dl-fan" data-a="open" aria-label="PDF">' + fan(one) + '</button><div class="dl-bt"><button class="dc-rb" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-rb" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button></div></div>' : '';
-      ov.querySelector('.dc-rows').innerHTML = one ? hero + a.slice(1).map(function (r) {
+        '<button class="dl-fan" data-a="open" aria-label="PDF">' + fan(one) + '</button><div class="dl-bt">' + pinB(one, 'dc-rb') + '<button class="dc-rb" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-rb" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button></div></div>' : '';
+      ov.querySelector('.dc-rows').innerHTML = one ? hero + '<div class="dc-cnt">' + a.length + '/' + KEEP + T(' file', a.length > 1 ? ' files' : ' file', '件') + (np ? ' · ' + np + T(' đã ghim', ' pinned', '件ピン留め') : '') + '</div>' + a.slice(1).map(function (r) {
         return '<div class="dc-row dc-it2" data-id="' + esc(r.id) + '"><button class="dc-open" data-a="open"><span class="dc-pdf">' + (r.thumbs && r.thumbs[0] ? '<img alt="" src="' + esc(r.thumbs[0]) + '">' : '') + '</span><span class="dc-tx"><b>' + esc(r.name) + '</b><small>' + sub(r) + '</small></span></button>' +
-          '<button class="dc-mini" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-mini" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button></div>';
+          pinB(r, 'dc-mini') + '<button class="dc-mini" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-mini" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button></div>';
       }).join('') : '<div class="empty"><b>' + T('Chưa có tài liệu', 'No documents yet', '書類はまだありません') + '</b></div>';
       shots(a);
     });
@@ -139,6 +158,7 @@
   function tap(e) {
     var b = e.target.closest('[data-a]'), row = e.target.closest('.dc-it2'); if (!b || !row) return;
     var id = row.dataset.id, a = b.dataset.a;
+    if (a === 'pin') return setPinned(id, !b.classList.contains('on'));
     D.get(id).then(function (r) {
       if (!r) return;
       if ((a === 'edit' || a === 'open') && SH.pdfEditor && SH.pdfEditor.open) return SH.pdfEditor.open({ id: r.id, name: r.name, bytes: r.bytes });

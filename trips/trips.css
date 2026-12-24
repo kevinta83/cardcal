@@ -384,3 +384,21 @@ body .tr-sh.mid.xv{height:auto;max-height:calc(100dvh - 24px);padding:10px}
 .tr-sw .tr-row b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tr-sw .tr-row .v{font-size:15px}
 .tr-sw .tr-row .tg{font-size:10.5px;margin-top:1px;background:none;padding:0;font-weight:600}
 @media (max-width:359px){.xh{padding:12px 10px}.xh-n{font-size:27px}.xh-p{padding:0 8px;gap:4px}.xh-p small{font-size:11px;gap:4px}.xh-p b{font-size:13px}.xh-r span{display:none}.xh-r{width:38px;padding:0;justify-content:center}}
+
+/* Tiền nhiều loại, ngày thứ căn giữa, nút + to, chọn cách tạo chuyến (Kevin 24/12) */
+.fx{display:block;font-style:normal;font-weight:700;white-space:nowrap}
+.tr-tile{display:flex;flex-direction:column;justify-content:center}.tr-tile b{font-size:18px}.tr-tile .fx{font-size:11.5px;color:inherit;opacity:.9}
+.tr-tile.co .fx{color:#0F7A6A}.tr-tile.me .fx{color:#B06A00}
+.ta-c b{white-space:nowrap}.ta-c .fx{font-size:12px;color:var(--ink3)}
+.xh-n{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}.xh-n b{font-weight:800}.xh-n .fx{font-size:18px;color:#FFD766;letter-spacing:-.3px}
+.xh-p{height:auto;min-height:40px;padding-top:6px;padding-bottom:6px}
+.xh-v{min-width:0;text-align:right;font-variant-numeric:tabular-nums}.xh-v b{display:block}.xh-v .fx{font-size:12px;color:#FFD766}
+.xb-d{display:flex;align-items:center;justify-content:center;min-height:44px;text-align:center;padding:0 42px 0 4px}
+.xb-p{width:34px;height:34px;border-radius:10px}.xb-p:before{inset:-5px}
+.tr-btn.dim{opacity:.45}
+.tr-ways{display:grid;gap:11px;margin:16px 0 14px}
+.tr-btn.tr-way{height:58px;display:flex;align-items:center;gap:14px;width:100%;font-size:17px;color:#B3161A;text-align:left}
+.tr-way i{font-style:normal;font-size:22px;width:28px;text-align:center}.tr-way span{flex:1}.tr-way em{font-style:normal;font-size:20px}
+.xh-p{flex-wrap:wrap;gap:2px 6px}.xh-v{min-width:auto;margin-left:auto}
+.tr-stats{grid-template-columns:minmax(0,.8fr) minmax(0,.85fr) minmax(0,1.2fr) minmax(0,1.1fr)}.tr-tile .fx{font-size:11px;letter-spacing:-.2px}
+@media (max-width:380px){.ta-bot{padding-left:14px;padding-right:14px;grid-template-columns:1.6fr .9fr .9fr}.ta-bot b{font-size:13.5px;letter-spacing:-.2px}}

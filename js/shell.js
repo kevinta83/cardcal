@@ -95,6 +95,20 @@
     seq.forEach(function (id) { tb.appendChild(id === 'cam' ? $('#camBtn') : id ? btn(id) : gap()); });
     MENU_OPT.forEach(function (id) { var b = btn(id); if (!b) return; b.hidden = on.indexOf(id) < 0; if (b.hidden) tb.appendChild(b); });
   }
+  // Chế độ chụp trong màn camera: tắt bớt ở Quản lý menu, luôn còn ít nhất một
+  SH.camModes = function () {
+    var o = {}; try { o = (JSON.parse(localStorage.getItem('salesHub.settings')) || {}).camModes || {}; } catch (e) { }
+    var m = { card: o.card !== false, doc: o.doc !== false, pt: o.pt !== false };
+    if (!m.card && !m.doc && !m.pt) m.card = true;
+    return m;
+  };
+  SH.saveCamMode = function (id, on) {
+    var o = {}; try { o = JSON.parse(localStorage.getItem('salesHub.settings')) || {}; } catch (e) { }
+    var m = SH.camModes(); m[id] = !!on; o.camModes = m;
+    localStorage.setItem('salesHub.settings', JSON.stringify(o)); markModes();
+  };
+  function markModes() { var m = SH.camModes(); Object.keys(m).forEach(function (k) { document.body.classList.toggle('nm-' + k, !m[k]); }); }
+  markModes();
   SH.firstTab = function () { var m = SH.menuTabs().filter(function (x) { return x.on && x.id !== 'pdf'; })[0]; return m ? m.id : 'more'; };
   // Nút PDF mở danh sách tài liệu, không phải một tab: chặn trước mọi bộ nghe khác trên thanh menu
   window.addEventListener('click', function (e) {
@@ -106,6 +120,9 @@
 
   /* ---------- nút quét danh thiếp ---------- */
   function openScan() {
+    var m = SH.camModes();
+    if (!m.card && m.doc && SH.docscan) return SH.docscan.open();
+    if (!m.card && m.pt && SH.portrait) return SH.portrait.open();
     if (SH.scan && SH.scan.open) return SH.scan.open();
     SH.sheet('<h2>' + SH.t('scan') + '</h2><p style="margin:0 4px 14px;color:var(--ink2);font-size:14.5px;line-height:1.5">' +
       SH.t('', 'Phần quét danh thiếp (chụp 2 mặt, nắn thẳng thẻ, đọc chữ Anh/Nhật/Việt) đang được hoàn thiện và sẽ có trong bản cập nhật tới. Khi có bản mới, thanh “Có bản mới” sẽ hiện ở dưới màn hình.',

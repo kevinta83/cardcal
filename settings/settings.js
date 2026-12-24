@@ -315,13 +315,21 @@
     return api;
   }
   function wrong() { return L('Sai mã PIN', 'Wrong PIN', 'PINが違います'); }
+  // Sau lần lưu thẻ đầu tiên: gợi ý đặt mã PIN, chỉ hỏi một lần
+  function offerPin() {
+    if (jget(SEC_KEY).pin || localStorage.getItem('saleshub.pinAsk') || document.querySelector('.sc-ov,.dc-ov,.sx-lock') || document.querySelectorAll('.sh-ov').length > 1 || document.activeElement.matches('input,textarea')) return;
+    localStorage.setItem('saleshub.pinAsk', '1');
+    var s = sh().sheet('<h2>' + L('Đặt mã PIN cho app?', 'Set a PIN for the app?', 'アプリにPINを設定しますか？') + '</h2><p class="dc-full">' + L('Danh bạ đã có thông tin khách hàng.', 'Your contacts now hold customer information.', '連絡先に顧客情報が保存されています。') + '</p><div class="dc-ask"><button class="btnp btn3d" data-y>' + L('Đặt mã PIN', 'Set PIN', 'PINを設定') + '</button><button class="sc-ghost" data-close>' + L('Để sau', 'Not now', 'あとで') + '</button></div>');
+    s.querySelector('[data-y]').onclick = function () { s.close(); setPin(); };
+  }
+  window.SalesHub = window.SalesHub || {}; window.SalesHub.offerPin = offerPin;
   function setPin() {
     var first = null;
     var pad = keypad({ title: L('Đặt mã PIN mới', 'Set a new PIN', '新しいPINを入力'), cancel: true, onPin: function (v, k) {
       if (first === null) { first = v; k.title(L('Nhập lại mã PIN', 'Repeat the PIN', 'PINを再入力')); return Promise.resolve(null); }
       if (v !== first) { first = null; k.title(L('Đặt mã PIN mới', 'Set a new PIN', '新しいPINを入力')); return Promise.resolve(L('Hai lần không khớp', 'PINs don’t match', 'PINが一致しません')); }
       var salt = 'salesHub:' + b64(rnd(16));
-      return hashPin(v, salt).then(function (hash) { upd(SEC_KEY, function (s) { s.pin = { salt: salt, hash: hash, len: 4 }; }); k.close(); render(host); toast(L('Đã đặt PIN', 'PIN set', 'PINを設定しました')); return null; });
+      return hashPin(v, salt).then(function (hash) { upd(SEC_KEY, function (s) { s.pin = { salt: salt, hash: hash, len: 4 }; }); k.close(); if (document.body.classList.contains('sx-on')) render(host); toast(L('Đã đặt PIN', 'PIN set', 'PINを設定しました')); return null; });
     } });
     return pad;
   }
@@ -443,9 +451,19 @@
       '<div class="sx-sec">' + L('Hiển thị trên trang chính', 'Shown in the tab bar', 'タブバーに表示') + '</div><div class="sx-g" id="sxMenu">' + sh().menuTabs().map(function (m) {
         var d = MENU[m.id], t = L(d[2], d[3], d[4]);
         return '<div class="sx-row sx-layer' + (m.on ? '' : ' off') + '" data-id="' + m.id + '"><span class="sx-ib ' + d[0] + '">' + svg(d[1]) + '</span><span>' + t + '</span><button class="sx-sw" role="switch" aria-checked="' + m.on + '" aria-label="' + esc(t) + '"><span class="sx-tg"></span></button><span class="sx-grip">≡</span></div>';
+      }).join('') + '</div><div class="sx-sec">' + L('Chế độ chụp', 'Camera modes', '撮影モード') + '</div><div class="sx-g" id="sxModes">' + [['card', 'sx-blue', 'card', L('Danh thiếp', 'Cards', '名刺')], ['doc', 'sx-red', 'doc', L('PDF tài liệu', 'Documents', '書類')], ['pt', 'sx-orange', 'people', L('Chân dung', 'ID photo', '証明写真')]].map(function (d) {
+        var on = sh().camModes()[d[0]];
+        return '<div class="sx-row sx-layer' + (on ? '' : ' off') + '" data-id="' + d[0] + '"><span class="sx-ib ' + d[1] + '">' + svg(d[2]) + '</span><span>' + d[3] + '</span><button class="sx-sw" role="switch" aria-checked="' + on + '" aria-label="' + d[3] + '"><span class="sx-tg"></span></button><span></span></div>';
       }).join('') + '</div>';
   }
   function wireMenu() {
+    host.querySelector('#sxModes').addEventListener('click', function (e) {
+      var sw = e.target.closest('.sx-sw'); if (!sw) return;
+      var on = sw.getAttribute('aria-checked') !== 'true', m = sh().camModes();
+      if (!on && Object.keys(m).filter(function (k) { return m[k]; }).length < 2) return toast(L('Cần giữ ít nhất một chế độ', 'Keep at least one mode on', '1つ以上オンにしてください'));
+      sw.setAttribute('aria-checked', on); sw.closest('.sx-layer').classList.toggle('off', !on);
+      sh().saveCamMode(sw.closest('.sx-layer').dataset.id, on);
+    });
     var box = host.querySelector('#sxMenu');
     function read() { return Array.prototype.map.call(box.children, function (r) { return { id: r.dataset.id, on: r.querySelector('.sx-sw').getAttribute('aria-checked') === 'true' }; }); }
     box.addEventListener('click', function (e) {
