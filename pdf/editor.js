@@ -1051,5 +1051,37 @@
       return q.then(function () { out.total = doc.numPages; doc.destroy(); return out; });
     });
   }
-  SH.pdfEditor = { open: open, newSign: newSign, thumbs: thumbs, close: function () { close(true); }, build: function () { return build(); }, _state: function () { return S; } };
+  /* ---------- đặt ảnh lên trang của một PDF có sẵn (bước 3 của quét tài liệu) ---------- */
+  function sheets(bytes) {
+    return pdfjsOpen(bytes).then(function (doc) {
+      return {
+        n: doc.numPages,
+        size: function (i) { return doc.getPage(i + 1).then(function (pg) { var v = pg.getViewport({ scale: 1 }); return [v.width, v.height]; }); },
+        render: function (i, width) {
+          return doc.getPage(i + 1).then(function (pg) {
+            var vp = pg.getViewport({ scale: width / pg.getViewport({ scale: 1 }).width }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+            return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { return c.toDataURL('image/jpeg', 0.85); });
+          });
+        }
+      };
+    });
+  }
+  // items: [{page, cx, cy, w, h (pt, theo trang đang hiển thị), rot (độ, theo chiều kim đồng hồ), jpg: Uint8Array}]; file gốc không đổi
+  function stamp(bytes, items) {
+    return Promise.all([loadEdit(), pdfjsOpen(bytes)]).then(function (r) {
+      var L = r[0], view = r[1];
+      return L.PDFDocument.load(bytes.slice(0), { ignoreEncryption: true }).then(function (d) {
+        if (d.isEncrypted) throw new Error(T('File PDF này có mật khẩu', 'This PDF is password protected', 'このPDFはパスワードで保護されています'));
+        return items.reduce(function (p, it) {
+          return p.then(function () { return Promise.all([d.embedJpg(it.jpg), view.getPage(it.page + 1)]); }).then(function (x) {
+            var vp = x[1].getViewport({ scale: 1 }), a = it.rot * Math.PI / 180;
+            // góc dưới-trái của ảnh (trước khi xoay) nhìn trên màn, rồi đổi sang toạ độ PDF
+            var P = vp.convertToPdfPoint(it.cx - it.w / 2 * Math.cos(a) - it.h / 2 * Math.sin(a), it.cy - it.w / 2 * Math.sin(a) + it.h / 2 * Math.cos(a));
+            d.getPage(it.page).drawImage(x[0], { x: P[0], y: P[1], width: it.w, height: it.h, rotate: L.degrees(x[1].rotate - it.rot) });
+          });
+        }, Promise.resolve()).then(function () { view.destroy(); return d.save(); });
+      });
+    });
+  }
+  SH.pdfEditor = { sheets: sheets, stamp: stamp, open: open, newSign: newSign, thumbs: thumbs, close: function () { close(true); }, build: function () { return build(); }, _state: function () { return S; } };
 })();

@@ -188,7 +188,7 @@
 .dc-tools{display:flex;gap:8px;padding:16px 14px 0;background:#fff;border-radius:28px 28px 0 0;box-shadow:0 -8px 30px rgba(80,20,20,.12)}
 .dc-tools button{flex:1;height:auto;min-height:0;border:0;background:none;box-shadow:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;font:600 13px Inter,system-ui,sans-serif;color:#1C1719}
 .dc-tools svg{width:24px;height:24px;padding:12px;border-radius:17px;background:var(--b);color:var(--f);box-sizing:content-box}
-.dc-tools [data-a=cam]{--b:#E1E9FF;--f:#2B4FDB}.dc-tools [data-a=lib]{--b:#DDF5F0;--f:#0B8472}.dc-tools [data-a=top]{--b:#FFF0CC;--f:#A96A00}.dc-tools [data-a=del]{--b:#FFE3E0;--f:#C9221A}
+.dc-tools [data-a=cam]{--b:#E1E9FF;--f:#2B4FDB}.dc-tools [data-a=lib]{--b:#DDF5F0;--f:#0B8472}.dc-tools [data-a=top],.dc-tools [data-a=move]{--b:#FFF0CC;--f:#A96A00}.dc-tools [data-a=del]{--b:#FFE3E0;--f:#C9221A}
 .dc-cp .dc-strip small,.dc-cp .dc-strip b{display:none}
 .dc-cp .sc-ft{border-radius:0;box-shadow:none}
 .dc-dial{margin:10px 12px 0;background:#fff;border-radius:16px;padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -344,3 +344,39 @@ body.pe-open .dc-ov{z-index:45}
 .dc-og,.dc-og .dc-pg{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .dc-peek{position:fixed;inset:0;z-index:60;background:rgba(28,23,25,.82);display:flex;align-items:center;justify-content:center;pointer-events:none}
 .dc-peek canvas{display:block;border-radius:6px;background:#fff;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+/* bước 3: ba ô kiểu xếp cao bằng nhau, hình nằm ngang hàng */
+.dc-pl{gap:8px;align-items:stretch}
+body .dc-mk .dc-pl button{flex-direction:column;justify-content:flex-start;align-items:center;gap:6px;padding:9px 4px;text-align:center;font-size:12.5px;line-height:1.25}
+body .dc-mk .dc-pl svg{width:34px;height:43px}
+body .dc-mk .dc-pl span{display:flex;align-items:center;justify-content:center;min-height:2.5em}
+/* chọn file PDF để chèn ảnh lên */
+.dc-pick{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto}
+.dc-pick button{flex:none;display:flex;gap:12px;align-items:center;padding:10px;border:1px solid #ECE9E9;border-radius:14px;background:#fff;text-align:left;font-family:Inter,system-ui,sans-serif;color:#2F3446}
+.dc-pick img,.dc-pick i{flex:none;width:44px;height:60px;object-fit:cover;object-position:top;border:1px solid #E3E0E0;border-radius:6px;background:#fff}
+.dc-pick span{min-width:0}.dc-pick b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dc-pick small{font-size:13px;color:#7A7480}
+.dc-other{width:100%;height:52px;margin-top:10px;border:0;border-radius:14px;background:#FBECEB;color:#C21A1F;font:800 15px Inter,system-ui,sans-serif}
+.dc-pnum{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-height:46vh;overflow-y:auto}
+.dc-pnum button{height:48px;border:0;border-radius:12px;background:#F1EFF0;color:#2F3446;font:800 16px Inter,system-ui,sans-serif}
+.dc-pnum button:disabled{background:#C21A1F;color:#fff}
+@media (orientation:landscape) and (max-height:500px){
+  body .dc-mk .dc-pl button{padding:4px 3px;gap:2px;font-size:11.5px}body .dc-mk .dc-pl svg{width:24px;height:30px}
+  .dc-pick,.dc-pnum{max-height:38vh}
+}
+/* bước 3: ba ô kiểu xếp cao bằng nhau, hình nằm ngang hàng */
+.dc-pl{gap:8px;align-items:stretch}
+body .dc-mk .dc-pl button{flex-direction:column;justify-content:flex-start;align-items:center;gap:6px;padding:9px 4px;text-align:center;font-size:12.5px;line-height:1.25}
+body .dc-mk .dc-pl svg{width:34px;height:43px}
+body .dc-mk .dc-pl span{display:flex;align-items:center;justify-content:center;min-height:2.5em}
+/* chọn file PDF để chèn ảnh lên */
+.dc-pick{display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto}
+.dc-pick button{flex:none;display:flex;gap:12px;align-items:center;padding:10px;border:1px solid #ECE9E9;border-radius:14px;background:#fff;text-align:left;font-family:Inter,system-ui,sans-serif;color:#2F3446}
+.dc-pick img,.dc-pick i{flex:none;width:44px;height:60px;object-fit:cover;object-position:top;border:1px solid #E3E0E0;border-radius:6px;background:#fff}
+.dc-pick span{min-width:0}.dc-pick b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dc-pick small{font-size:13px;color:#7A7480}
+.dc-other{width:100%;height:52px;margin-top:10px;border:0;border-radius:14px;background:#FBECEB;color:#C21A1F;font:800 15px Inter,system-ui,sans-serif}
+.dc-pnum{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;max-height:46vh;overflow-y:auto}
+.dc-pnum button{height:48px;border:0;border-radius:12px;background:#F1EFF0;color:#2F3446;font:800 16px Inter,system-ui,sans-serif}
+.dc-pnum button:disabled{background:#C21A1F;color:#fff}
+@media (orientation:landscape) and (max-height:500px){
+  body .dc-mk .dc-pl button{padding:4px 3px;gap:2px;font-size:11.5px}body .dc-mk .dc-pl svg{width:24px;height:30px}
+  .dc-pick,.dc-pnum{max-height:38vh}
+}

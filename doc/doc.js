@@ -656,7 +656,8 @@
       seg('qual', o.qual, [['s', T('Nhẹ', 'Light', '軽量') + '<small></small>'], ['m', T('Vừa', 'Standard', '標準') + '<small></small>'], ['h', T('Nét nhất', 'Best', '高画質') + '<small></small>']]) + '</div>',
       '<div class="dv-panel">' + seg('paper', o.paper, [['A4', 'A4'], ['A3', 'A3'], ['img', T('Theo size gốc', 'Original size', '元のサイズ')]]) +
       '<div class="dc-pl" data-n="place">' + [['fill', T('Xếp kín trang', 'Fill the page', 'ページ全体に配置'), '<rect class="p" x="7" y="7" width="30" height="42" rx="1"/><path d="M12 14h13M12 20h20M12 25h20M12 30h20M12 35h20M12 40h12"/>'],
-        ['white', T('Xếp lên một phần trang', 'Fill part of the page', 'ページの一部に配置'), '<rect class="p" x="9" y="9" width="17" height="19" rx="1"/><path d="M12.500 14h7M12.500 18h10M12.500 22h10"/><rect class="p" x="18" y="32" width="17" height="14" rx="1"/><path d="M21.500 37h10M21.500 41h7"/>']].map(function (x) {
+        ['white', T('Xếp lên một phần trang', 'Fill part of the page', 'ページの一部に配置'), '<rect class="p" x="9" y="9" width="17" height="19" rx="1"/><path d="M12.500 14h7M12.500 18h10M12.500 22h10"/><rect class="p" x="18" y="32" width="17" height="14" rx="1"/><path d="M21.500 37h10M21.500 41h7"/>'],
+        ['onpdf', T('Chèn lên PDF có sẵn', 'Onto a saved PDF', '既存のPDFに配置'), '<path d="M10 12h24M10 18h24M10 24h24M10 30h11"/><rect class="p" x="22" y="34" width="15" height="14" rx="1"/>']].map(function (x) {
           return '<button data-v="' + x[0] + '"' + (x[0] === o.place ? ' class="on"' : '') + '><svg viewBox="0 0 44 56"><rect class="a" x="2" y="2" width="40" height="52" rx="3"/>' + x[2] + '</svg><span>' + x[1] + '</span></button>'; }).join('') + '</div>' +
       '<div class="dc-fld"><input class="sh-in" id="dcName" aria-label="' + T('Tên file', 'File name', 'ファイル名') + '" value="' + esc(name) + '"><span>.pdf</span></div>' +
       '<div class="dc-row2 dc-gft">' + backBtn(T('Về bước Sửa trang', 'Back to Edit pages', 'ページ編集に戻る')) + '<button class="btnp btn3d dc-go" data-a="go"></button></div></div>', 'dc-v dc-mk');
@@ -665,8 +666,9 @@
     lift(s.querySelector('.sc-ft'));
     var go = s.querySelector('[data-a=go]');
     function label() {
-      var white = o.place === 'white';
-      go.textContent = white ? T('Xếp ảnh lên giấy', 'Arrange on paper', '用紙に配置') : T('Tạo và chia sẻ', 'Create and share', '作成して共有');
+      var white = o.place === 'white', onpdf = o.place === 'onpdf';
+      go.textContent = onpdf ? T('Chọn file PDF', 'Choose a PDF', 'PDFを選ぶ') : white ? T('Xếp ảnh lên giấy', 'Arrange on paper', '用紙に配置') : T('Tạo và chia sẻ', 'Create and share', '作成して共有');
+      s.querySelector('[data-n=paper]').style.display = onpdf ? 'none' : '';   // khổ giấy theo file PDF đã có
       var b = s.querySelector('[data-n=paper] [data-v=img]'); b.disabled = white; if (white && o.paper === 'img') { o.paper = 'A4'; mark(); }
     }
     function mark() { pv(o.qual); s.querySelectorAll('[data-n] [data-v]').forEach(function (b) { b.classList.toggle('on', o[b.parentNode.dataset.n] === b.dataset.v); }); }
@@ -679,6 +681,7 @@
     label(); pv(o.qual);
     go.onclick = function () {
       var nm = SH.docs.cleanName(s.querySelector('#dcName').value);
+      if (o.place === 'onpdf') return pickPdf(function (file) { onPdf(sel, file, { qual: o.qual, name: nm === SH.docs.cleanName(name) ? '' : nm }); });
       busy(true);
       ready().then(function () { return finals(sel, o.place === 'white'); }).then(function (cs) {
         if (o.place === 'white') { busy(false); return compose(cs, { paper: o.paper, qual: o.qual, name: nm }); }
@@ -784,6 +787,78 @@
     comp = { o: o, P: P, pages: cs.length ? cs.map(function (c) { return { items: [item(c, P)] }; }) : [{ items: [] }], cur: 0, sel: null };
     drawComp();
   }
+  /* ---------- chèn ảnh lên một phần của file PDF có sẵn ---------- */
+  function pickPdf(done) {
+    SH.docs.list().then(function (list) {
+      var sh = SH.sheet('<h2>' + T('Chèn ảnh lên file nào?', 'Put the photo on which file?', 'どのファイルに配置しますか？') + '</h2><div class="dc-pick">' + list.map(function (r) {
+        var t = r.thumbs && r.thumbs[0];
+        return '<button data-id="' + r.id + '">' + (t ? '<img src="' + t + '" alt="">' : '<i></i>') + '<span><b>' + esc(r.name) + '</b><small>' + r.pages + T(' trang', r.pages > 1 ? ' pages' : ' page', 'ページ') + '</small></span></button>';
+      }).join('') + '</div><button class="dc-other" data-a="file">' + T('Mở file PDF khác trên máy', 'Open another PDF from this phone', '端末の別のPDFを開く') + '</button><input type="file" accept="application/pdf,.pdf" hidden>');
+      sh.parentNode.style.zIndex = 60;
+      var inp = sh.querySelector('input');
+      sh.querySelector('[data-a=file]').onclick = function () { inp.click(); };
+      inp.onchange = function () {
+        var f = inp.files[0]; if (!f) return; sh.close();
+        f.arrayBuffer().then(function (a) { done({ name: f.name.replace(/\.pdf$/i, ''), bytes: new Uint8Array(a) }); });
+      };
+      sh.querySelector('.dc-pick').onclick = function (e) {
+        var b = e.target.closest('[data-id]'); if (!b) return; sh.close();
+        SH.docs.get(b.dataset.id).then(function (r) { done({ name: r.name, bytes: new Uint8Array(r.bytes) }); });
+      };
+    });
+  }
+  function onPdf(sel, file, o) {
+    var view;
+    busy(true);
+    ready().then(function () { return Promise.all([finals(sel, true), SH.pdfEditor.sheets(file.bytes)]); }).then(function (x) {
+      var cs = x[0]; view = x[1];
+      var sizes = []; for (var i = 0; i < view.n; i++) sizes.push(view.size(i));
+      return Promise.all(sizes).then(function (ps) {
+        var list = ps.map(function (P) { return { items: [], P: P }; });
+        comp = { o: { qual: o.qual, name: o.name || SH.docs.cleanName(file.name + T('_chen anh', '_with photo', '_画像追加')) }, pdf: { bytes: file.bytes, view: view, title: file.name }, P: ps[0], pages: list, cur: 0, sel: null };
+        cs.forEach(function (c, i) { list[0].items.push(pdfItem(c, ps[0], i)); });
+        busy(false); drawComp(); minis(comp);
+      });
+    }).catch(function (e) { busy(false); SH.toast(T('Chưa mở được file PDF', 'Couldn’t open the PDF', 'PDFを開けません') + (e && e.message ? ': ' + e.message : '')); });
+  }
+  // ảnh mới thả xuống: rộng khoảng nửa trang, nằm ở góc dưới bên phải
+  function pdfItem(c, P, slot) {
+    var it = item(c, P), ia = c.width / c.height, w = P[0] * 0.45, h = w / ia;
+    if (h > P[1] * 0.4) { h = P[1] * 0.4; w = h * ia; }
+    it.w = w; it.h = h; it.cx = P[0] * 0.7 - (slot % 4) * 14; it.cy = P[1] * 0.75 - (slot % 4) * 14; return it;
+  }
+  function minis(C) {
+    var i = 0;
+    (function next() {
+      if (comp !== C || i >= C.pages.length) return;
+      var p = C.pages[i++];
+      C.pdf.view.render(i - 1, 80).then(function (u) {
+        var im = new Image(); im.onload = function () { p.mini = im; if (comp === C && C.redraw) C.redraw(); next(); }; im.src = u;
+      }, next);
+    })();
+  }
+  function moveSheet() {
+    var C = comp, i = C.sel;
+    if (i == null || !C.pages[C.cur].items[i]) return SH.toast(T('Chạm vào ảnh trước', 'Tap the photo first', '先に画像をタップ'));
+    var sh = SH.sheet('<h2>' + T('Chuyển ảnh sang trang', 'Move photo to page', '画像を移すページ') + '</h2><div class="dc-pnum">' + C.pages.map(function (p, k) { return '<button data-p="' + k + '"' + (k === C.cur ? ' disabled' : '') + '>' + (k + 1) + '</button>'; }).join('') + '</div>');
+    sh.parentNode.style.zIndex = 60;
+    sh.querySelector('.dc-pnum').onclick = function (e) {
+      var b = e.target.closest('[data-p]'); if (!b) return; sh.close();
+      var from = C.pages[C.cur], to = C.pages[+b.dataset.p], it = from.items.splice(i, 1)[0];
+      var k = Math.min(to.P[0] / from.P[0], to.P[1] / from.P[1]); it.w *= k; it.h *= k; it.cx *= to.P[0] / from.P[0]; it.cy *= to.P[1] / from.P[1];
+      to.items.push(it); C.cur = +b.dataset.p; C.sel = to.items.length - 1; drawComp();
+    };
+  }
+  function makeOnPdf() {
+    var C = comp, all = [];
+    C.pages.forEach(function (p, k) { p.items.forEach(function (it) { all.push({ page: k, it: it }); }); });
+    if (!all.length) return SH.toast(T('Chưa có ảnh nào trên trang, bấm Chụp để thêm', 'No photo placed yet, tap Scan to add one', '画像がありません。撮影して追加してください'));
+    busy(true);
+    each(all, function (x) { return jpeg(x.it.c, QUAL[C.o.qual]).then(function (j) { var it = x.it; return { page: x.page, cx: it.cx, cy: it.cy, w: it.w, h: it.h, rot: it.rot, jpg: j.b }; }); })
+      .then(function (items) { return SH.pdfEditor.stamp(C.pdf.bytes, items); })
+      .then(function (pdf) { return deliver(C.o.name, pdf, C.pages.length); })
+      .catch(function (e) { busy(false); SH.toast(T('Chưa tạo được PDF', 'Couldn’t create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });
+  }
   var CIC = {
     cam: '<svg viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3.5"/></svg>',
     img: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg>',
@@ -792,14 +867,16 @@
   };
   function drawComp(panel) {
     var C = comp, pg = C.pages[C.cur], n = C.pages.length;
-    page(T('Giấy trắng', 'Blank page', '白紙') + ' ' + C.o.paper,
+    if (C.pdf) C.P = pg.P;
+    page(C.pdf ? C.pdf.title : T('Giấy trắng', 'Blank page', '白紙') + ' ' + C.o.paper,
       '<div class="dc-comp"><div class="dc-desk"><div class="dc-page"><div class="dc-sheet"></div><div class="dc-top"></div></div><div class="dc-deg" hidden></div></div>' +
       (panel ? '<div class="dc-dial"><div class="dc-dh"><span>' + T('Độ xoay', 'Rotation', '回転') + '</span><b class="dc-dv"></b></div><input type="range" min="-180" max="180" step="1" class="dc-rg">' +
         '<div class="dc-qk">' + [0, 90, 180, 270].map(function (a) { return '<button data-q="' + a + '">' + a + '°</button>'; }).join('') + '<button data-d="-1">↺ 1°</button><button data-d="1">↻ 1°</button></div></div>'
-        : '<div class="dc-strip">' + C.pages.map(function (x, i) { return '<button class="dc-sp' + (i === C.cur ? ' on' : '') + '" data-p="' + i + '"><canvas></canvas><i>' + (i + 1) + '</i></button>'; }).join('') + '<button class="dc-sp dc-spadd" data-p="add">＋</button></div>' +
-        '<div class="dc-tools"><button class="sc-ghost" data-a="cam">' + CIC.cam + '<span>' + T('Chụp', 'Scan', '撮影') + '</span></button><button class="sc-ghost" data-a="lib">' + CIC.img + '<span>' + T('Ảnh có sẵn', 'Photos', '写真') + '</span></button><button class="sc-ghost" data-a="top">' + CIC.top + '<span>' + T('Lên trên', 'To front', '前面へ') + '</span></button><button class="sc-ghost" data-a="del">' + CIC.del + '<span>' + T('Xoá', 'Delete', '削除') + '</span></button></div>') + '</div>',
+        : '<div class="dc-strip">' + C.pages.map(function (x, i) { return '<button class="dc-sp' + (i === C.cur ? ' on' : '') + '" data-p="' + i + '"><canvas></canvas><i>' + (i + 1) + '</i></button>'; }).join('') + (C.pdf ? '' : '<button class="dc-sp dc-spadd" data-p="add">＋</button>') + '</div>' +
+        '<div class="dc-tools"><button class="sc-ghost" data-a="cam">' + CIC.cam + '<span>' + T('Chụp', 'Scan', '撮影') + '</span></button><button class="sc-ghost" data-a="lib">' + CIC.img + '<span>' + T('Ảnh có sẵn', 'Photos', '写真') + '</span></button>' + (C.pdf ? '<button class="sc-ghost" data-a="move">' + CIC.top + '<span>' + T('Sang trang', 'To page', 'ページ移動') + '</span></button>'
+          : '<button class="sc-ghost" data-a="top">' + CIC.top + '<span>' + T('Lên trên', 'To front', '前面へ') + '</span></button>') + '<button class="sc-ghost" data-a="del">' + CIC.del + '<span>' + T('Xoá', 'Delete', '削除') + '</span></button></div>') + '</div>',
       panel ? '<div class="dc-two"><button class="sc-ghost" data-a="cancel">' + T('Huỷ', 'Cancel', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">✓ ' + T('Xong', 'Done', '完了') + '</button></div>'
-        : '<button class="btnp btn3d" data-a="make">' + T('Tạo PDF (' + n + ' trang)', 'Create PDF (' + n + (n > 1 ? ' pages)' : ' page)'), 'PDF作成（' + n + 'ページ）') + '</button>',
+        : '<button class="btnp btn3d" data-a="make">' + (C.pdf ? T('Tạo PDF và chia sẻ', 'Create and share PDF', 'PDFを作成して共有') : T('Tạo PDF (' + n + ' trang)', 'Create PDF (' + n + (n > 1 ? ' pages)' : ' page)'), 'PDF作成（' + n + 'ページ）')) + '</button>',
       function () { if (panel) return drawComp(); comp = null; pdfSheet(pages.filter(function (p) { return p.sel; })); }, 'dc-v dc-cp');
     var desk = root.querySelector('.dc-desk'), pgEl = root.querySelector('.dc-page'), sheet = root.querySelector('.dc-sheet'), top = root.querySelector('.dc-top'), deg = root.querySelector('.dc-deg'), S = 1;
     function lay() {
@@ -808,6 +885,10 @@
     }
     function render() {
       sheet.innerHTML = ''; top.innerHTML = '';
+      if (C.pdf) {
+        sheet.style.background = (pg.bg || pg.mini) ? '#fff url("' + (pg.bg || pg.mini.src) + '") center/100% 100% no-repeat' : '#fff';
+        if (!pg.bg && !pg.loading) { pg.loading = true; C.pdf.view.render(C.pages.indexOf(pg), 1400).then(function (u) { pg.bg = u; if (comp === C && C.pages[C.cur] === pg && sheet.isConnected) sheet.style.background = '#fff url("' + u + '") center/100% 100% no-repeat'; }, function () { pg.loading = false; }); }
+      }
       pg.items.forEach(function (it, i) {
         var e = it.el || (it.el = (function () { var x = cv(it.ds.width, it.ds.height); x.getContext('2d').drawImage(it.ds, 0, 0); x.className = 'dc-it'; return x; })());
         place(e, it); e.dataset.i = i; sheet.appendChild(e);
@@ -825,7 +906,8 @@
     }
     function thumbs() {
       root.querySelectorAll('.dc-sp canvas').forEach(function (t, i) {
-        var P = C.P, k = 40 / P[0]; t.width = 40 * 2; t.height = Math.round(P[1] * k * 2); var g = t.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, t.width, t.height);
+        var P = C.pages[i].P || C.P, k = 40 / P[0]; t.width = 40 * 2; t.height = Math.round(P[1] * k * 2); var g = t.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, t.width, t.height);
+        if (C.pages[i].mini) g.drawImage(C.pages[i].mini, 0, 0, t.width, t.height);
         C.pages[i].items.forEach(function (it) { g.save(); g.translate(it.cx * k * 2, it.cy * k * 2); g.rotate(it.rot * Math.PI / 180); g.drawImage(it.ds, -it.w * k, -it.h * k, it.w * k * 2, it.h * k * 2); g.restore(); });
       });
     }
@@ -897,6 +979,7 @@
       if (!Object.keys(ptrs).length) { g0 = null; guides(null, null); deg.hidden = true; thumbs(); }
       else if (g0 && g0.kind === 'pinch') g0 = null;
     };
+    C.redraw = thumbs;
     relay = lay; requestAnimationFrame(lay);
     if (panel) return dial();
     root.querySelector('.dc-strip').onclick = function (e) {
@@ -907,13 +990,15 @@
     };
     root.querySelector('[data-a=cam]').onclick = function () { more(true); };
     root.querySelector('[data-a=lib]').onclick = function () { more(false); };
-    root.querySelector('[data-a=top]').onclick = function () { var i = C.sel; if (i == null || !pg.items[i]) return; pg.items.push(pg.items.splice(i, 1)[0]); C.sel = pg.items.length - 1; render(); };
+    if (C.pdf) root.querySelector('[data-a=move]').onclick = moveSheet;
+    else root.querySelector('[data-a=top]').onclick = function () { var i = C.sel; if (i == null || !pg.items[i]) return; pg.items.push(pg.items.splice(i, 1)[0]); C.sel = pg.items.length - 1; render(); };
     root.querySelector('[data-a=del]').onclick = function () {
       var i = C.sel;
       if (i != null && pg.items[i]) { pg.items.splice(i, 1); C.sel = null; return render(); }
-      if (!pg.items.length && C.pages.length > 1) { C.pages.splice(C.cur, 1); C.cur = Math.max(0, C.cur - 1); drawComp(); }
+      if (!C.pdf && !pg.items.length && C.pages.length > 1) { C.pages.splice(C.cur, 1); C.cur = Math.max(0, C.cur - 1); drawComp(); }
     };
-    root.querySelector('[data-a=make]').onclick = makeComp;
+    root.querySelector('[data-a=make]').onclick = C.pdf ? makeOnPdf : makeComp;
+    var cur = root.querySelector('.dc-sp.on'); if (cur && C.pdf) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
     function dial() {
       var it = pg.items[C.sel], before = it.rot, rg = root.querySelector('.dc-rg'), dv = root.querySelector('.dc-dv');
       function set(a) { a = norm(a); it.rot = a; rg.value = a; dv.textContent = a + '°'; if (it.el) place(it.el, it); var b = top.querySelector('.dc-sel'); if (b) place(b, it); }
@@ -930,7 +1015,7 @@
     var C = comp, keep = pages;
     cap = { direct: true, comp: C, keep: keep, resolve: function (cs) {
       var pg = C.pages[C.cur], base = pg.items.length;
-      cs.forEach(function (c, i) { pg.items.push(item(c, C.P, base + i + 1)); });
+      cs.forEach(function (c, i) { pg.items.push(C.pdf ? pdfItem(c, pg.P, base + i) : item(c, C.P, base + i + 1)); });
       if (cs.length) C.sel = pg.items.length - 1;
     } };
     pages = [];
