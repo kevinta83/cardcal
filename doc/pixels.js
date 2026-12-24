@@ -404,14 +404,14 @@
       /* Màu tính theo "độ màu trên mỗi phần mực": nét bút mảnh bị nhoè vào giấy trắng vẫn giữ đúng màu của mực,
        * không bị pha loãng thành xám. Mực đen (độ màu rất thấp) vẫn là đen. */
       var den = Math.max(24, Dk[i] / 8), r = A[i] / 8 / den, b2 = C2[i] / 8 / den, gr = -(r * 77 + b2 * 29) / 150, cs = Math.max(r, b2, gr) - Math.min(r, b2, gr);
-      var blue = b2 > r && b2 > gr, k = step01((cs - (blue ? 0.06 : 0.11)) / 0.07) * step01((cs * den - 7) / 10);
+      var vv = (o2 && o2.vivid) || 0, blue = b2 > r && b2 > gr, k = step01((cs - (blue ? 0.06 : 0.11) * (1 - 0.4 * vv)) / 0.07) * step01((cs * den - 7 + 2 * vv) / 10); // vv: thanh kéo Màu sắc
       if (!k) { d[j] = d[j + 1] = d[j + 2] = e; continue; }
       var red = r > b2 && r > gr && gr < r * 0.2 && b2 < r * 0.35, dark = Math.min(den, Math.max(0, 245 - l));
       if (den <= 24) dark = Math.max(dark, 24 * Math.min(1, cs)); // vùng màu nhạt (bút dạ quang, ô tô nền)
       var ec = Math.min(255, l * (blue ? 0.92 : 1.05)); if (e > ec) ec += (e - ec) * step01((l - 160) / 60); // sát giấy thì để trắng, không thành viền xám
       e = e * (1 - k) + ec * k; // mực màu, con dấu, ảnh giữ độ sáng thật
       // càng nhạt màu thì đẩy tươi càng nhiều; mực xanh đẩy mạnh hơn vì máy ảnh hay làm xỉn, con dấu đỏ tươi thêm một chút
-      k *= dark * ((blue ? 1.45 : red ? 1.48 : 1.18) + (blue ? 1 : 0.2) * Math.max(0, 1 - cs / 0.8)); d[j] = e + r * k; d[j + 1] = e + gr * k; d[j + 2] = e + b2 * k;
+      k *= dark * ((blue ? 1.45 : red ? 1.48 : 1.18) + (blue ? 1 : 0.2) * Math.max(0, 1 - cs / 0.8)) * (1 + 0.9 * vv); d[j] = e + r * k; d[j + 1] = e + gr * k; d[j + 2] = e + b2 * k;
     }
     g.putImageData(im, 0, 0); return o;
   }
@@ -689,7 +689,7 @@
   // Ảnh gốc + 4 góc + tuỳ chọn → trang nền hoàn chỉnh
   function base(src, a) {
     var pts = a.pts || fullPts(src), w = warp(src, pts, 0, a.fit) || src, m = a.raw || w === src ? w : mend(w, a.inf, a.nofold);
-    var o = a.raw ? w : beautify(m, a.look, a.clean, { sharp: a.sharp, keep: a.keep });
+    var o = a.raw ? w : beautify(m, a.look, a.clean, { sharp: a.sharp, vivid: a.vivid, keep: a.keep });
     return { c: rotC(o, a.rot || 0), spk: o.boxes || [], folds: (m.mended || [0, 0, 0, 0]).map(Boolean) };
   }
   var API = { detectDoc: detectDoc, fullPts: fullPts, shape: shape, warp: warp, rotC: rotC, beautify: beautify, mend: mend, foldsOf: foldsOf, base: base };

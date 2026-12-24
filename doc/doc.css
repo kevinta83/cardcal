@@ -153,11 +153,6 @@
 .dv-cut{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#FFC93C}
 .dv-cut i{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px;border-radius:50%;background:#FFC93C;box-shadow:0 2px 8px rgba(0,0,0,.3)}
 .dv-top>b{position:absolute;bottom:10px;background:rgba(30,20,22,.7);color:#fff;font:600 13px Inter,system-ui,sans-serif;padding:5px 10px;border-radius:10px}.dv-top>b.l{left:10px}.dv-top>b.r{right:10px}
-.dc-looks{display:flex;gap:9px}
-.dc-lk{flex:1;min-width:0;border:0;background:none;padding:0;font:600 13px Inter,system-ui,sans-serif;color:#7A7074;display:flex;flex-direction:column;align-items:center;gap:6px;white-space:nowrap}
-.dc-lt{width:100%;height:70px;border-radius:14px;background:#fff;border:3px solid #EAE3E5;box-sizing:border-box;overflow:hidden}
-.dc-lt canvas{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
-.dc-lk.on{color:#1C1719}.dc-lk.on .dc-lt{border-color:#DA251D}
 .dc-ic{width:58px;height:52px;display:grid;place-items:center;flex:none;padding:0}
 .dc-ic svg,.dc-tools svg,.dc-mini svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
@@ -242,8 +237,6 @@
   body .dv-more{display:none}
   body .dc-vw>.sc-bd{flex-direction:row}
   body .dv-strip{flex-direction:column;height:auto;width:66px;padding:8px 0;overflow-y:auto;overflow-x:hidden}
-  body .dc-looks{display:grid;grid-template-columns:repeat(4,1fr);width:auto;padding:0}
-  body .dc-lt{height:48px}body .dc-lk{font-size:11px}
   body .dv-sg{flex-wrap:wrap;overflow:visible}body .dv-sg button{width:calc(50% - 5px);height:60px}
   body .dc-ov.dark .sc-ft{margin:0;border-radius:26px 0 0 26px}
   body .dc-ov.dark .sc-hd{right:auto}

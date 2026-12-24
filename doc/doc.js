@@ -103,7 +103,7 @@
   function srcOf(p) { return p.src ? Promise.resolve(p.src) : p.srcB ? unpack(p.srcB) : p.wait.then(function () { return p.srcB ? unpack(p.srcB) : p.src || Promise.reject(new Error('image')); }); }
   /* Mỗi trang có hai lớp: nền đã căng phẳng + làm đẹp (p.baseB), và các nét sửa tay vẽ đè lên (p.ed, xem doc/view.js).
    * Sửa tay không phải tính lại nền. Kết quả cuối ở p.outB, ảnh nhỏ ở p.thumb. */
-  function argsOf(p) { return { pts: p.pts, inf: p.inf, nofold: p.nofold, look: p.look, clean: p.clean, sharp: p.sharp, keep: p.keep, rot: p.rot, fit: p.fit }; }
+  function argsOf(p) { return { pts: p.pts, inf: p.inf, nofold: p.nofold, look: p.look, clean: p.clean, sharp: p.sharp, vivid: p.vivid, keep: p.keep, rot: p.rot, fit: p.fit }; }
   function ensure(p) { // có sẵn p.baseB
     if (p.baseB) return Promise.resolve();
     if (p.bjob && p.bjob.v === p.bver) return p.bjob.j;
@@ -145,7 +145,7 @@
     var a = argsOf(p); a.raw = true;
     return p.wait.then(function () { return run(Object.assign({ op: 'base', blob: p.srcB }, a)); }).then(function (r) { return unpack(r.blob); }, function () { return srcOf(p).then(function (s) { var o = PX.base(s, a); return scaled(o.c, o.c.width, o.c.height); }); });
   }
-  function newPage() { return { src: null, srcB: null, pts: null, inf: [false, false, false, false], look: 'auto', rot: 0, clean: 1, sharp: 0.5, keep: [], nofold: [], ed: [], outB: null, baseB: null, fit: '', ver: 0, bver: 0, ready: false }; }
+  function newPage() { return { src: null, srcB: null, pts: null, inf: [false, false, false, false], look: 'auto', rot: 0, clean: 1, sharp: 0.5, vivid: 0, keep: [], nofold: [], ed: [], outB: null, baseB: null, fit: '', ver: 0, bver: 0, ready: false }; }
   function locate(p) {
     return pack(p.src).then(function (b) { p.srcB = b; return find(p.src, b); }).then(function (r) {
       if (r) { p.pts = r.pts; p.inf = r.inf; }
