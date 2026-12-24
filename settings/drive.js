@@ -163,8 +163,8 @@
   function mount() {
     var t = document.getElementById('title'); if (!t) return;
     var css = document.createElement('style');
-    // vùng chạm 44px, chấm 4,5px sát góc trên bên phải chữ tiêu đề
-    css.textContent = '#syncDot{position:absolute;width:44px;height:44px;margin:0;padding:0;border:0;background:none;z-index:3;cursor:pointer}#syncDot[hidden]{display:none}#syncDot::after{content:"";position:absolute;left:19.75px;top:19.75px;width:4.5px;height:4.5px;border-radius:50%;background:#1677FF;box-shadow:0 0 0 1px #fff}#syncDot.ok::after{background:#22C55E}';
+    // vùng chạm 44px: nút trắng hình đám mây (chưa lưu) / dấu tích xanh lá (đã lưu), cạnh chữ tiêu đề
+    css.textContent = '#syncDot{position:absolute;width:44px;height:44px;margin:0 0 0 14px;padding:0;border:0;background:none;z-index:3;cursor:pointer}#syncDot[hidden]{display:none}#syncDot::after{content:"";position:absolute;left:9px;top:9px;width:26px;height:26px;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23C4161C%27%20stroke-width%3D%272.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%2018a4.5%204.5%200%200%201-.6-9%206%206%200%200%201%2011.5%201.5A3.8%203.8%200%200%201%2017.5%2018%27%2F%3E%3Cpath%20d%3D%27M12%2020v-8M9%2014.5l3-3%203%203%27%2F%3E%3C%2Fsvg%3E") center/19px no-repeat;box-shadow:0 1px 6px rgba(0,0,0,.35)}#syncDot.ok::after{left:12px;top:12px;width:20px;height:20px;background:#16A34A url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23fff%27%20stroke-width%3D%273.6%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%2012.5l4%204%208-9%27%2F%3E%3C%2Fsvg%3E") center/14px no-repeat;box-shadow:0 0 0 2px #fff,0 1px 6px rgba(0,0,0,.35)}';
     document.head.appendChild(css);
     var b = document.createElement('button'); b.id = 'syncDot'; b.hidden = true;
     t.parentNode.appendChild(b);
@@ -173,7 +173,7 @@
       paint(); if (b.hidden) return;
       var r = document.createRange(); r.selectNodeContents(t);
       var tr = r.getBoundingClientRect(), pr = t.parentNode.getBoundingClientRect();
-      b.style.left = (tr.right - pr.left + 5 - 22) + 'px'; b.style.top = (tr.top - pr.top + 6 - 22) + 'px';
+      b.style.left = (tr.right - pr.left + 5 - 22) + 'px'; b.style.top = (tr.top - pr.top + 10 - 22) + 'px';
     }
     b.addEventListener('click', function () {
       // chấm xanh lá: chỉ báo giờ lưu, không mở Google
