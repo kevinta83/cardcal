@@ -1032,7 +1032,7 @@
           return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { out.push(c.toDataURL('image/jpeg', 0.8)); });
         });
       })(i);
-      return q.then(function () { doc.destroy(); return out; });
+      return q.then(function () { out.total = doc.numPages; doc.destroy(); return out; });
     });
   }
   SH.pdfEditor = { open: open, newSign: newSign, thumbs: thumbs, close: function () { close(true); }, build: function () { return build(); }, _state: function () { return S; } };
