@@ -243,7 +243,7 @@
       var v = mv(vnd(exps.filter(function (e) { return e.payer === p; }))).replace(',', '.');
       return '<div class="tr-tile ' + p + (pf === p ? ' sel' : pf ? ' dim' : '') + '" data-a="payer" data-p="' + p + '" role="button" aria-pressed="' + (pf === p) + '"><b>' + v + '</b><small>' + label + T(' · M', ' · M', '（百万）') + '</small></div>';
     }
-    var tiles = '<div class="tr-stats"><div class="tr-tile"><b>' + trips.length + '</b><small>' + T('Chuyến', 'Trips', '出張') + '</small></div><div class="tr-tile"><b>' + dayN + '</b><small>' + T('Ngày CT', 'Trip days', '出張日数') + '</small></div>' + money('co', T('Công ty', 'Company', '会社')) + money('me', T('Cá nhân', 'Personal', '立替')) + '</div>';
+    var tiles = '<div class="tr-stats"><div class="tr-tile"><b>' + trips.length + '</b><small>' + T('Chuyến', 'Trips', '出張') + '</small></div><div class="tr-tile"><b>' + dayN + '</b><small>' + T('Ngày CT', 'Trip days', '出張日数') + '</small></div>' + money('co', T('Công ty', 'Company', '会社')) + money('me', T('Cá nhân', 'Personal', '自費')) + '</div>';
     function byStart(x, y) { return x.start < y.start ? -1 : x.start > y.start ? 1 : 0; }
     var upcoming = trips.filter(function (t) { return t.end >= now; }).sort(byStart);
     var past = trips.filter(function (t) { return t.end < now; }).sort(byStart);
@@ -252,7 +252,7 @@
     upcoming = upcoming.filter(function (t) { return t !== hero; });
     past = past.filter(function (t) { return t !== hero; });
     if (R.stat.sort === 'desc') past.reverse();
-    var scope = (R.stat.scope === 'all' ? '' : scopeLabel()) + (pf ? (R.stat.scope === 'all' ? '' : ' · ') + (pf === 'co' ? T('Công ty', 'Company', '会社払い') : T('Cá nhân', 'Personal', '個人立替')) : '');
+    var scope = (R.stat.scope === 'all' ? '' : scopeLabel()) + (pf ? (R.stat.scope === 'all' ? '' : ' · ') + (pf === 'co' ? T('Công ty', 'Company', '会社払い') : T('Cá nhân', 'Personal', '自費')) : '');
     var sortBtn = '<button class="tr-sortb" data-a="sort" aria-label="' + T('Đổi thứ tự', 'Change order', '並び替え') + '" title="' + T('Đổi thứ tự', 'Change order', '並び替え') + '"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>';
     function section(title, list, btn) {
       return list.length ? '<div class="tr-lb ta-sec"><span>' + title + '</span>' + (btn || '') + '</div>' + list.map(function (t) { return rowHTML(t, pf || 'co'); }).join('') : '';
@@ -405,7 +405,7 @@
   function expView(t, ex) {
     var n = (ex.att || []).length, c = catOf(ex.cat), di = xdays(t).indexOf(ex.date);
     var s = sheet('<div class="xv-hero"><div class="bar"><i>' + c.e + '</i><h3>' + esc(ex.note || nmC(c)) + '<small>' + (ex.note ? esc(nmC(c)) + ' · ' : '') + dmw(ex.date) + '</small></h3><button class="xv-ed" data-a="ex" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + PEN + '</button><button class="xv-x" aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button></div>' +
-      '<div class="amt"><strong>' + fmt(ex.amount, ex.cur) + '</strong><em class="' + ex.payer + '"><u></u>' + (ex.payer === 'co' ? T('Công ty', 'Company', '会社払い') : T('Cá nhân', 'Personal', '個人立替')) + '</em></div></div>' +
+      '<div class="amt"><strong>' + fmt(ex.amount, ex.cur) + '</strong><em class="' + ex.payer + '"><u></u>' + (ex.payer === 'co' ? T('Công ty', 'Company', '会社払い') : T('Cá nhân', 'Personal', '自費')) + '</em></div></div>' +
       (n ? '<div class="xv-pics n' + Math.min(n, 3) + '">' + attHTML(ex) + '</div>' : ''), true);
     s.classList.add('xv'); s.style.setProperty('--c', DAYC[Math.max(0, di) % DAYC.length]); fillAtt(s, ex);
     $('.xv-x', s).onclick = closeSheet;
@@ -435,7 +435,7 @@
     var out = '<div class="xh"><div class="xh-top"><div><small>' + T('Tổng chi phí', 'Total', '合計') + '</small><div class="xh-n' + (tot.length > 12 ? ' long' : '') + '">' + esc(tot) + '</div></div>' +
       '<button class="xh-r" data-a="receipts" aria-label="' + T('Xuất ảnh chứng từ', 'Export receipts', '領収書を書き出す') + '"' + (na ? '' : ' disabled') + '>' + SVG.clip + '<span>' + T('Xuất ảnh', 'Receipts', '領収書') + (na ? ' (' + na + ')' : '') + '</span></button></div>' +
       (one ? '<div class="xh-b"><i class="co" style="flex-grow:' + sum(co) + '"></i><i class="me" style="flex-grow:' + sum(me) + '"></i></div>' : '') +
-      '<div class="xh-g">' + pay('co', T('Công ty', 'Company', '会社払い'), co) + pay('me', T('Cá nhân', 'Personal', '個人立替'), me) + '</div></div>';
+      '<div class="xh-g">' + pay('co', T('Công ty', 'Company', '会社払い'), co) + pay('me', T('Cá nhân', 'Personal', '自費'), me) + '</div></div>';
     var list = filtered(t);
     out += exHTML(t, list);
     var by = {}; list.forEach(function (e) { (by[e.date] = by[e.date] || []).push(e); });
@@ -443,7 +443,7 @@
     xdays(t).forEach(function (d, di) {
       var a = by[d]; if (!a || (only && d !== only)) return;
       out += '<div class="tr-dh ex-dh' + (R.selDay === d ? ' on' : '') + '"><b><i style="background:' + DAYC[di % DAYC.length] + '"></i>' + dmw(d) + '</b><span>' + esc(sumStr(a)) + '</span></div><div class="tr-card">' + a.sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); }).map(function (e) {
-        return '<div class="tr-sw"><div class="tr-act one"><button class="rm" data-a="delex" data-id="' + e.id + '">' + T('Xoá', 'Delete', '削除') + '</button></div><div class="tr-row" data-a="view" data-id="' + e.id + '"><div class="ic">' + catOf(e.cat).e + '</div><div><b>' + esc(e.note || nmC(catOf(e.cat))) + '</b><span class="tg ' + e.payer + '">' + (e.payer === 'co' ? T('Công ty', 'Company', '会社払い') : T('Cá nhân', 'Personal', '個人立替')) + '</span>' + (e.att && e.att.length ? ' <span class="tg" style="background:#F1EDED">📎 ' + e.att.length + '</span>' : '') + '</div><div class="v">' + fmt(e.amount, e.cur) + '</div></div></div>';
+        return '<div class="tr-sw"><div class="tr-act one"><button class="rm" data-a="delex" data-id="' + e.id + '">' + T('Xoá', 'Delete', '削除') + '</button></div><div class="tr-row" data-a="view" data-id="' + e.id + '"><div class="ic">' + catOf(e.cat).e + '</div><div><b>' + esc(e.note || nmC(catOf(e.cat))) + '</b><span class="tg ' + e.payer + '">' + (e.payer === 'co' ? T('Công ty', 'Company', '会社払い') : T('Cá nhân', 'Personal', '自費')) + '</span>' + (e.att && e.att.length ? ' <span class="tg" style="background:#F1EDED">📎 ' + e.att.length + '</span>' : '') + '</div><div class="v">' + fmt(e.amount, e.cur) + '</div></div></div>';
       }).join('') + '</div>';
     });
     return out;
@@ -729,7 +729,7 @@
       var cs = cats(), pg = cs.slice(page * 5, page * 5 + 5), multi = cs.length > 5;
       var s = sheet('<h2>' + (ed ? T('Sửa chi phí', 'Edit expense', '経費を編集') : T('Thêm chi phí', 'Add expense', '経費を追加')) + '</h2>' +
         '<div class="tr-ex1">' +
-        '<div class="tr-slider ' + e.payer + '" data-pay="1" role="button" tabindex="0"><i class="k"></i><span class="' + (e.payer === 'co' ? 'on' : '') + '">' + T('Công ty', 'Company', '会社払い') + '</span><span class="' + (e.payer === 'me' ? 'on' : '') + '">' + T('Cá nhân', 'Personal', '個人立替') + '</span></div>' +
+        '<div class="tr-slider ' + e.payer + '" data-pay="1" role="button" tabindex="0"><i class="k"></i><span class="' + (e.payer === 'co' ? 'on' : '') + '">' + T('Công ty', 'Company', '会社払い') + '</span><span class="' + (e.payer === 'me' ? 'on' : '') + '">' + T('Cá nhân', 'Personal', '自費') + '</span></div>' +
         '<div class="tr-d"><button data-s="-1">‹</button><label class="tr-dl"><span>' + dly(e.date) + '</span><input type="date" id="ex_d" aria-label="' + T('Ngày', 'Date', '日付') + '" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></label><button data-s="1">›</button></div></div>' +
         '<div class="tr-big"><input id="ex_a" aria-label="' + T('Số tiền', 'Amount', '金額') + '" autocomplete="off" inputmode="none" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1" aria-label="' + T('Đổi loại tiền', 'Change currency', '通貨を変更') + '"><b>' + CUR[e.cur] + '</b><small>' + e.cur + ' ▾</small></button>' +
         (pop ? '<div class="tr-pop">' + ['VND', 'JPY', 'USD'].map(function (c) { return '<button data-c="' + c + '" class="' + (e.cur === c ? 'on' : '') + '"><span>' + CUR[c] + ' ' + c + '</span></button>'; }).join('') + '</div>' : '') + '</div>' +
