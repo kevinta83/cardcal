@@ -169,4 +169,6 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   /* Sửa sinh nhật, ngày đặc biệt: cả bảng cuộn */
   body #calRoot .dlg.ed:has(.edrows){overflow-y:auto}
   body #calRoot .ed .edrows{flex:none;overflow:visible}
+  body #calRoot .bdseg button{height:40px;grid-auto-flow:column;align-items:center;justify-content:center;gap:7px}
+  body #calRoot .bdseg .bdi3{width:28px;height:28px}
 }

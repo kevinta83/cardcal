@@ -288,14 +288,16 @@ body.cal-yr{overflow:hidden}
 @keyframes bdPop{0%,100%{opacity:.45;transform:scale(.92)}50%{opacity:1;transform:scale(1.12)}}
 /* Nhóm sinh nhật: 3 thẻ, báo trước riêng từng nhóm */
 #calRoot .bdseg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#F4F2F2;border-radius:13px;padding:4px;margin:4px 0 10px;flex:none}
-#calRoot .bdseg button{border:0;background:none;border-radius:10px;height:38px;padding:0 4px;font:600 14px Inter,system-ui,sans-serif;color:#5F5454;white-space:nowrap;cursor:pointer}
+#calRoot .bdseg button{border:0;background:none;border-radius:10px;height:66px;padding:4px;display:grid;justify-items:center;align-content:center;gap:3px;font:600 14px Inter,system-ui,sans-serif;color:#5F5454;white-space:nowrap;cursor:pointer}
 #calRoot .bdseg button.on{background:#fff;color:var(--brand);font-weight:700;box-shadow:0 1px 4px rgba(60,20,20,.16)}
 #calRoot .bdseg small{font-size:12px;font-weight:700;opacity:.65}
 #calRoot .bdal{flex:none;position:relative;z-index:3}
 #calRoot .ed .cols.g,#calRoot .ed .ln.g{grid-template-columns:72px 1fr 44px 28px}
 #calRoot .ed .cols.g span:nth-child(3){text-align:center}
 #calRoot .bdg{position:relative;height:40px;border-radius:10px;background:#F4F2F2;display:grid;place-items:center}
-#calRoot .bdg i{font-style:normal;font-size:18px}
+#calRoot .bdg i{display:grid}
+#calRoot .bdi3{width:34px;height:34px;display:block}
+#calRoot .bdg .bdi3{width:30px;height:30px}
 #calRoot .bdg select{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;cursor:pointer}
 #calRoot .bdal .mt-dd{bottom:auto;top:calc(100% + 4px)}
 #calRoot .edadd{flex:none}
