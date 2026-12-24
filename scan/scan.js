@@ -1522,12 +1522,9 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if (CO.test(s) && !(was && AD.test(s))) {
         var l = langOf(s); if (!c.company[l]) c.company[l] = s; return;
       }
-      var lk = strongKey(s);
-      if (lk && cur && was && !AD.test(s)) {
-        // Dòng thành phố lạc cột: chỉ chuyển đi khi văn phòng đang đọc rõ là ở nơi khác, hoặc đã có văn phòng khác ở đúng thành phố đó
-        var here = strongKey(cur.label + ' ' + cur.lat), other = offices.some(function (o) { return o !== cur && strongKey(o.label + ' ' + o.lat) === lk; });
-        if (here ? here !== lk : other) { orphans.push({ k: lk, s: s }); return; }
-      }
+      var lk = strongKey(s), ck = cur && okey(cur.label, cur.lat + ' ' + cur.ja);
+      // Dòng thành phố lạc cột thì chuyển về đúng văn phòng; "Hanoi Head Office" + "Hanoi City" là cùng một nơi
+      if (lk && ck && lk !== ck && was && !AD.test(s) && strongKey(cur.label + ' ' + cur.lat) !== lk) { orphans.push({ k: lk, s: s }); return; }
       if (AD.test(s) || (cur && !cur.closed && was && (empty(cur) || PLACE.test(s) || PLACE_P.test(plain(s)) || (/,$/.test(cur.lat) && s.split(' ').length >= 2)) && !TI.test(s))) {
         if (!cur || cur.closed || (/〒/.test(s) && cur.ja)) open('');
         add(s); return;
