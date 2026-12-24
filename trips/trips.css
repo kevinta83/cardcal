@@ -310,6 +310,7 @@ body .tr-sh.mid{height:min(652px,calc(100dvh - 24px))}
 .xh-top small{display:block;font-size:12px;font-weight:600;opacity:.7}
 .xh-n{font-size:32px;font-weight:800;letter-spacing:-.9px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.xh-n.long{font-size:21px;letter-spacing:-.4px}
 .xh-r{flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border:0;border-radius:12px;background:rgba(255,255,255,.16);color:#fff;font:700 13px Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.xh-rs{flex:none;display:grid;gap:6px}
 .xh-r:disabled{opacity:.4;cursor:default}
 .xh-b{display:flex;gap:2px;height:5px;margin-top:10px}.xh-b i{flex:0 0 5px;border-radius:5px;transition:flex-grow .3s}
 .xh-b .co{background:#7FB0FF}.xh-b .me{background:#FFD35A}

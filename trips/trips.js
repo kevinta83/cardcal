@@ -28,6 +28,7 @@
   var SVG = {
     sch: '<svg viewBox="0 0 24 24"><path d="M8 2v4M16 2v4M3 9h18"/><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M12 13v3l2 1"/></svg>',
     exp: '<svg viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5"/><path d="M16 13.5h.01"/></svg>',
+    xls: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M4 15h16M10 4v16"/></svg>',
     clip: '<svg viewBox="0 0 24 24"><path d="m21.4 11.6-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/></svg>'
   };
   var S, R = { trip: null, mode: 'sch', near: false, selDay: null, open: {}, flt: { co: true, me: true }, stat: { scope: 'all', year: new Date().getFullYear(), month: new Date().getMonth() + 1, sort: 'desc' } };
@@ -262,7 +263,7 @@
     return '<div class="ta"><div>' + top + '</div><div>' + rest + '</div></div>';
   }
   function listHTML() {
-    if (!S.trips.length) return '<div class="tr-empty">' + T('Chưa có chuyến công tác nào.<br>Nhấn “Tạo công tác” để tạo mới hoặc nhận lịch trình từ đồng nghiệp.', 'No trips yet.<br>Tap “New trip” to create one or import a colleague’s itinerary.', 'まだ出張はありません。<br>「出張を作成」から新規作成するか、同僚の行程を取り込めます。') + '</div>';
+    if (!S.trips.length) return '<div class="tr-empty">' + T('Chưa có chuyến công tác nào.<br>Nhấn “Tạo công tác” để tạo mới hoặc nhận lịch trình người khác gửi.', 'No trips yet.<br>Tap “New trip” to create one or import one someone sent you.', 'まだ出張はありません。<br>「出張を作成」から新規作成するか、受け取った行程を取り込めます。') + '</div>';
     return statsHTML();
   }
   function openPicker() {
@@ -433,7 +434,8 @@
     var one = all.length && all.every(function (e) { return e.cur === all[0].cur; });
     function pay(p, nm, l) { return '<button class="xh-p ' + p + (R.flt[p] ? ' on' : '') + '" data-a="flt" data-p="' + p + '" aria-pressed="' + !!R.flt[p] + '"><small><i></i>' + nm + '</small><b>' + esc(sumStr(l)) + '</b></button>'; }
     var out = '<div class="xh"><div class="xh-top"><div><small>' + T('Tổng chi phí', 'Total', '合計') + '</small><div class="xh-n' + (tot.length > 12 ? ' long' : '') + '">' + esc(tot) + '</div></div>' +
-      '<button class="xh-r" data-a="receipts" aria-label="' + T('Xuất ảnh chứng từ', 'Export receipts', '領収書を書き出す') + '"' + (na ? '' : ' disabled') + '>' + SVG.clip + '<span>' + T('Xuất ảnh', 'Receipts', '領収書') + (na ? ' (' + na + ')' : '') + '</span></button></div>' +
+      '<div class="xh-rs"><button class="xh-r" data-a="excel" aria-label="' + T('Xuất Excel', 'Export to Excel', 'Excelに書き出す') + '"' + (all.length ? '' : ' disabled') + '>' + SVG.xls + '<span>' + T('Xuất Excel', 'Excel', 'Excel') + '</span></button>' +
+      '<button class="xh-r" data-a="receipts" aria-label="' + T('Xuất ảnh chứng từ', 'Export receipts', '領収書を書き出す') + '"' + (na ? '' : ' disabled') + '>' + SVG.clip + '<span>' + T('Xuất ảnh', 'Receipts', '領収書') + (na ? ' (' + na + ')' : '') + '</span></button></div></div>' +
       (one ? '<div class="xh-b"><i class="co" style="flex-grow:' + sum(co) + '"></i><i class="me" style="flex-grow:' + sum(me) + '"></i></div>' : '') +
       '<div class="xh-g">' + pay('co', T('Công ty', 'Company', '会社払い'), co) + pay('me', T('Cá nhân', 'Personal', '自費'), me) + '</div></div>';
     var list = filtered(t);
@@ -504,6 +506,7 @@
     else if (a === 'flt') { R.flt[el.dataset.p] = !R.flt[el.dataset.p]; if (!R.flt.co && !R.flt.me) R.flt = { co: true, me: true }; render(); }
     else if (a === 'more') { R.open[el.dataset.d] = !R.open[el.dataset.d]; render(); }
     else if (a === 'receipts') exportReceipts(t);
+    else if (a === 'excel') exportExcel(t);
     else if (a === 'share') shareSheet(trip(el.dataset.id));
     else if (a === 'payer') { R.stat.payer = R.stat.payer === el.dataset.p ? '' : el.dataset.p; render(); }
     else if (a === 'sort') { R.stat.sort = R.stat.sort === 'desc' ? 'asc' : 'desc'; render(); }
@@ -516,7 +519,7 @@
       '<div class="tr-f"><label>' + T('Tên chuyến', 'Trip name', '出張名') + '</label><input class="tr-in" id="tn" placeholder="' + T('Khảo sát nhà máy A HN-HCM', 'e.g. Plant A site survey', '例：A工場 現地調査') + '" value="' + esc(t ? t.name : '') + '"></div>' +
       '<div class="tr-f tr-2"><div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">' + T('NGÀY ĐI', 'DEPART', '出発日') + '</label><input class="tr-in" type="date" id="ts" value="' + (t ? t.start : d0) + '"></div>' +
       '<div><label style="display:block;font-size:12px;font-weight:700;color:var(--ink3);margin-bottom:4px">' + T('NGÀY VỀ', 'RETURN', '帰着日') + '</label><input class="tr-in" type="date" id="te" value="' + (t ? t.end : d1) + '"></div></div>' +
-      (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">' + T('Lưu', 'Save', '保存') + '</button></div><button class="tr-del" id="tdl">' + T('Xóa chuyến này', 'Delete trip', 'この出張を削除') + '</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tai" style="height:50px">' + T('📷 Tạo chuyến từ ảnh', '📷 Create from photo', '📷 写真から作成') + '</button>' + (held ? '<button class="tr-btn ghost" id="thl" style="height:50px">' + T('↻ Thử lại với ảnh đã giữ', '↻ Retry with saved photo', '↻ 保存した写真で再試行') + '</button>' : '') + '<button class="tr-btn ghost" id="tman" style="height:50px">' + T('Tạo chuyến thủ công', 'Create manually', '手動で作成') + '</button><button class="tr-btn ghost" id="trc" style="height:50px">' + T('📥 Nhận từ file đồng nghiệp gửi', '📥 Import a colleague’s file', '📥 同僚のファイルを取り込む') + '</button></div>'));
+      (t ? '<div class="tr-save"><button class="tr-btn" id="tsv">' + T('Lưu', 'Save', '保存') + '</button></div><button class="tr-del" id="tdl">' + T('Xóa chuyến này', 'Delete trip', 'この出張を削除') + '</button>' : '<div class="tr-f" style="display:grid;gap:10px;margin-top:16px"><button class="tr-btn" id="tai" style="height:50px">' + T('📷 Tạo chuyến từ ảnh', '📷 Create from photo', '📷 写真から作成') + '</button>' + (held ? '<button class="tr-btn ghost" id="thl" style="height:50px">' + T('↻ Thử lại với ảnh đã giữ', '↻ Retry with saved photo', '↻ 保存した写真で再試行') + '</button>' : '') + '<button class="tr-btn ghost" id="tman" style="height:50px">' + T('Tạo chuyến thủ công', 'Create manually', '手動で作成') + '</button><button class="tr-btn ghost" id="trc" style="height:50px">' + T('📥 Nhận từ file được gửi', '📥 Import a shared file', '📥 共有ファイルを取り込む') + '</button></div>'));
     function create(next) {
       var n = $('#tn', s).value.trim(), a = $('#ts', s).value, b = $('#te', s).value;
       var fromAI = next === 'ai';
@@ -802,7 +805,7 @@
         row('mom', '📝', T('Kèm MOM', 'Include MOM', '議事録を含める'), nMom ? T(nMom + ' mục có MOM đã lưu', nMom + ' with MOM', '議事録あり ' + nMom + '件') : T('Chưa có MOM nào', 'No MOM yet', '議事録はまだありません'), !nMom) +
         row('note', '🔒', T('Kèm ghi chú cá nhân', 'Include private notes', '自分用メモを含める'), nNote ? T(nNote + ' mục có ghi chú', nNote + ' with notes', 'メモあり ' + nNote + '件') : T('Chưa có ghi chú nào', 'No notes yet', 'メモはまだありません'), !nNote) +
         row('exp', '💳', T('Kèm chi phí', 'Include expenses', '経費を含める'), T('Mặc định tắt', 'Off by default', '初期設定はオフ')) +
-        (risky ? '<div class="tr-note" style="color:#B3261E">' + T('MOM, ghi chú và chi phí có thể chứa thông tin khách hàng hoặc nội bộ. Chỉ gửi cho người cần biết, theo chính sách bảo mật SESV.', 'MOM, notes and expenses may include customer or internal information. Share only with people who need it, in line with SESV’s security policy.', '議事録・メモ・経費には顧客情報や社内情報が含まれる場合があります。SESVの情報セキュリティ方針に従い、必要な人にだけ共有してください。') + '</div>' : '<div class="tr-note">' + T('Chỉ gửi lịch, giờ, địa điểm. Người nhận mở SalesHub vào Công tác → “Tạo công tác” → “Nhận từ file”.', 'Only dates, times and places are sent. The recipient opens SalesHub → Trips → “New trip” → “Import a colleague’s file”.', '送信されるのは日付・時刻・場所のみです。受け取った人は SalesHubの「出張」→「出張を作成」→「同僚のファイルを取り込む」で開きます。') + '</div>') +
+        (risky ? '<div class="tr-note" style="color:#B3261E">' + T('MOM, ghi chú và chi phí có thể chứa thông tin khách hàng hoặc nội bộ. Chỉ gửi cho người cần biết, theo quy định bảo mật của công ty bạn.', 'MOM, notes and expenses may include customer or internal information. Share only with people who need it, in line with your company’s security policy.', '議事録・メモ・経費には顧客情報や社内情報が含まれる場合があります。勤務先の情報セキュリティ方針に従い、必要な人にだけ共有してください。') + '</div>' : '<div class="tr-note">' + T('Chỉ gửi lịch, giờ, địa điểm. Người nhận mở SalesHub vào Công tác → “Tạo công tác” → “Nhận từ file”.', 'Only dates, times and places are sent. The recipient opens SalesHub → Trips → “New trip” → “Import a shared file”.', '送信されるのは日付・時刻・場所のみです。受け取った人は SalesHubの「出張」→「出張を作成」→「共有ファイルを取り込む」で開きます。') + '</div>') +
         '<div class="tr-save"><button class="tr-btn" id="shGo">' + T('Chia sẻ (AirDrop, Zalo, Mail...)', 'Share (AirDrop, Zalo, Mail…)', '共有（AirDrop・Zalo・メールなど）') + '</button></div>');
       s.addEventListener('click', function (ev) { var b = ev.target.closest('.sw'); if (!b || b.disabled) return; o[b.dataset.k] = !o[b.dataset.k]; draw(); });
       $('#shGo', s).onclick = function () {
@@ -898,6 +901,37 @@
         files.forEach(function (f, i) { setTimeout(function () { var a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); }, i * 300); });
       }
     });
+  }
+  // Bảng chi phí của chuyến ra Excel: từng khoản, rồi tổng theo người trả và loại tiền (không quy đổi)
+  function expSheet(t) {
+    var X = window.SalesHub.xlsx, list = expsOf(t.id).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+    var CO = T('Công ty', 'Company', '会社払い'), ME = T('Cá nhân', 'Personal', '自費'), num = function (c, tot) { return (tot ? 'tot' : '') + (c === 'USD' ? (tot ? 'u' : 'usd') : (tot ? 'v' : 'vnd')); };
+    var rows = [{ h: 28, c: [{ v: T('BẢNG CHI PHÍ CÔNG TÁC', 'TRIP EXPENSES', '出張経費一覧'), s: 'title' }] },
+      [{ v: t.name, s: 'sub' }], [{ v: dly(t.start) + ' – ' + dly(t.end) + ' (' + nDays(diff(t.start, t.end) + 1) + ')', s: 'sub' }], [],
+      { h: 30, c: [T('STT', 'No.', 'No.'), T('Ngày', 'Date', '日付'), T('Loại chi phí', 'Category', '費目'), T('Nội dung', 'Description', '内容'), T('Người trả', 'Paid by', '支払区分'), T('Số tiền', 'Amount', '金額'), T('Loại tiền', 'Currency', '通貨'), T('Số chứng từ', 'Receipts', '領収書数')].map(function (v) { return { v: v, s: 'head' }; }) }];
+    var a = rows.length + 1, b = rows.length + list.length;
+    list.forEach(function (e, i) {
+      rows.push([{ v: i + 1, s: 'center' }, { v: X.serial(e.date), s: 'date' }, { v: nmC(catOf(e.cat)), s: 'cell' }, { v: e.note || '', s: 'wrap' }, { v: e.payer === 'co' ? CO : ME, s: 'center' },
+        { v: +e.amount || 0, s: num(e.cur) }, { v: e.cur || 'VND', s: 'center' }, { v: (e.att || []).length, s: 'center' }]);
+    });
+    rows.push([]);
+    rows.push([null, null, null, null].concat([T('Tổng', 'Total', '合計'), T('Số tiền', 'Amount', '金額'), T('Loại tiền', 'Currency', '通貨')].map(function (v) { return { v: v, s: 'head' }; })));
+    ['VND', 'USD', 'JPY'].forEach(function (c) {
+      var of = list.filter(function (e) { return (e.cur || 'VND') === c; }); if (!of.length) return;
+      [['co', CO], ['me', ME], [null, T('Tất cả', 'All', '合計')]].forEach(function (p) {
+        var v = of.reduce(function (n, e) { return n + (!p[0] || (e.payer === 'co') === (p[0] === 'co') ? +e.amount || 0 : 0); }, 0), r = rows.length + 1, all = !p[0];
+        var f = 'SUMIFS($F$' + a + ':$F$' + b + ',$G$' + a + ':$G$' + b + ',G' + r + (all ? '' : ',$E$' + a + ':$E$' + b + ',E' + r) + ')';
+        rows.push([null, null, null, null, { v: p[1], s: all ? 'totl' : 'cell' }, { v: Math.round(v * 100) / 100, s: num(c, all), f: f }, { v: c, s: all ? 'totc' : 'center' }]);
+      });
+    });
+    return X.build({ name: T('Chi phí', 'Expenses', '経費'), cols: [6, 13, 18, 38, 13, 17, 11, 14], rows: rows, merges: ['A1:H1', 'A2:H2', 'A3:H3'], freeze: 5 });
+  }
+  function exportExcel(t) {
+    if (!expsOf(t.id).length) { toast(T('Chuyến này chưa có chi phí nào', 'No expenses in this trip yet', 'この出張には経費がありません')); return; }
+    var X = window.SalesHub.xlsx, name = T('ChiPhi', 'Expenses', '経費') + '_' + t.start + '_' + (plain(t.name).normalize('NFC').replace(/[^\w\u3040-\u9fff]+/g, '-').replace(/^-|-$/g, '') || 'trip') + '.xlsx';
+    var f = new File([expSheet(t)], name, { type: X.TYPE });
+    if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(function (err) { if (err && err.name !== 'AbortError') toast(T('Không mở được bảng chia sẻ', 'Couldn’t open the share sheet', '共有画面を開けません')); });
+    else { var a = document.createElement('a'), u = URL.createObjectURL(f); a.href = u; a.download = name; a.click(); setTimeout(function () { URL.revokeObjectURL(u); }, 30000); }
   }
   // Tìm kiếm trong Công tác: tên chuyến, lịch trình, chi phí
   function search(q) {

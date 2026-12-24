@@ -166,4 +166,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body .tr-sh.mid.xv>.xv-pics{grid-column:2;grid-row:1;margin-top:0;align-self:stretch}
   body .tr-sh.mid.xv>.xv-pics .xv-f{height:min(300px,calc(100dvh - 46px))}
   body .tr-sh.mid.xv>.xv-hero:last-child{grid-column:1/-1}
+  /* Sửa sinh nhật, ngày đặc biệt: cả bảng cuộn */
+  body #calRoot .dlg.ed:has(.edrows){overflow-y:auto}
+  body #calRoot .ed .edrows{flex:none;overflow:visible}
+  body #calRoot .bdseg button{height:40px;grid-auto-flow:column;align-items:center;justify-content:center;gap:7px}
+  body #calRoot .bdseg .bdi3{width:28px;height:28px}
 }
