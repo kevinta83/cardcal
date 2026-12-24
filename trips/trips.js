@@ -281,14 +281,15 @@
   /* ---------- itinerary ---------- */
   function nextItem(its, now) { for (var i = 0; i < its.length; i++) if (!isDone(its[i], now)) return its[i]; return null; }
   // Bề rộng thật của khung nội dung (dọc hay ngang đều đúng)
-  function boxW() { var cs = getComputedStyle(view); return Math.max(280, view.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 28); }
+  function boxW(min) { var cs = getComputedStyle(view); return Math.max(min || 280, view.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 28); }
   // Số ngày hiện cùng lúc khi phóng to
   function nearN(n) { return Math.min(n, boxW() > 520 ? 3 : 2); }
   function tlHTML(t, its, live) {
-    var ds = days(t), n = ds.length, near = R.near, now = new Date(), W = boxW();
-    var cw = near ? W / nearN(n) : Math.max(44, W / n), tot = cw * n, top0 = 28, LH = 35, TH = 31;
+    var ds = days(t), n = ds.length, near = R.near, now = new Date(), W = boxW(200);
+    var per = W > 520 ? Math.floor(W / 88) : 4; // màn dọc: vừa đủ 4 ngày
+    var cw = near ? W / nearN(n) : W / Math.min(n, per), tot = cw * n, top0 = 28, LH = 35, TH = 31;
     // Cột đủ rộng thì tag nằm gọn trong ngày của nó, nên cuộn theo ngày không bao giờ cắt tag
-    var fit = cw >= 80, wMin = near ? 78 : 56, wMax = near ? Math.min(cw - 8, 132) : fit ? Math.min(cw - 14, 100) : 78;
+    var fit = cw >= 60, wMin = near ? 78 : 54, wMax = near ? Math.min(cw - 8, 132) : fit ? Math.max(wMin, Math.min(cw - 10, 100)) : 78;
     // Tên dài thì tag dài hơn một chút, phần còn ẩn đọc bằng chữ chạy ngang
     function tagW(it) { return Math.round(wMin + (wMax - wMin) * Math.min(1, Math.max(0, (it.title.length - 8) / 28))); }
     var rt = live && S.rt, nx = live ? nextItem(its, now) : null, up = [], dn = [], list = [];
@@ -317,8 +318,8 @@
     var nowX = '', di = diff(t.start, today());
     if (rt && di >= 0 && di < n) { var nx2 = di * cw + 6 + frac(pad(now.getHours()) + ':' + pad(now.getMinutes())) * (cw - 12); nowX = '<div class="now' + (nx2 > tot - 50 ? ' r' : '') + '" style="left:' + nx2 + 'px;top:' + top0 + 'px;height:' + (H - top0) + 'px"><b>Bây giờ</b></div>'; }
     var mini = '';
-    if (near && n > nearN(n)) mini = '<div class="tl-mini" id="trMini">' + ds.map(function (d) { return '<i>' + dm(d) + '</i>'; }).join('') + '<div class="win"></div></div>';
-    return '<div class="tl' + (rt ? ' glow' : '') + (near ? ' near' : '') + '" id="trTl" data-cw="' + cw + '" data-tot="' + tot + '" data-w="' + W + '"><div class="tl-sc"><div class="tl-in" style="width:' + tot + 'px;height:' + H + 'px">' +
+    if (near ? n > nearN(n) : tot > W + 1) mini = '<div class="tl-mini" id="trMini">' + ds.map(function (d) { return '<i>' + dm(d) + '</i>'; }).join('') + '<div class="win"></div></div>';
+    return '<div class="tl' + (rt ? ' glow' : '') + (near ? ' near' : tot > W + 1 ? ' snap' : '') + '" id="trTl" data-cw="' + cw + '" data-tot="' + tot + '" data-w="' + W + '"><div class="tl-sc"><div class="tl-in" style="width:' + tot + 'px;height:' + H + 'px">' +
       cols + lbl + '<div class="axis" style="top:' + (ax - 1.5) + 'px"></div>' + stems + bars + nowX + tags + '</div></div>' + mini + '</div>';
   }
   // Tag dài hơn ô: chạm để chữ chạy ngang đến hết rồi trở về
@@ -351,68 +352,110 @@
         var row = '<div class="tr-it ' + (done ? 'dn' : '') + '" data-a="it" data-id="' + i.id + '"><div class="tm">' + esc(i.start || '--:--') + '</div><div class="ic">' + kindOf(i.kind).e + '</div><div><b>' + esc(i.title) + '</b>' +
           (sb ? '<div class="s">' + esc(sb) + '</div>' : '') + '</div>' + (done && !bd ? '<span class="tr-ok">✓</span>' : bd ? '<span class="mt-bs">' + bd + '</span>' : '') + '</div>';
         return row;
-      }).join('') + xs.map(function (e) { return '<div class="tr-ex" data-a="ex" data-id="' + e.id + '">' + catOf(e.cat).e + ' ' + esc(e.note || catOf(e.cat).n) + '<b>' + fmt(e.amount, e.cur) + '</b></div>'; }).join('') + '</div>';
+      }).join('') + xs.map(function (e) { return '<div class="tr-ex" data-a="view" data-id="' + e.id + '">' + catOf(e.cat).e + ' ' + esc(e.note || catOf(e.cat).n) + '<b>' + fmt(e.amount, e.cur) + '</b></div>'; }).join('') + '</div>';
     });
     return out;
   }
 
   /* ---------- expenses ---------- */
   function filtered(t) { return expsOf(t.id).filter(function (e) { return R.flt[e.payer]; }); }
-  function exHTML(t, list) {
-    var ds = days(t), L = 8, CW = Math.max(92, Math.floor((boxW() - L) / ds.length)), tot = ds.length * CW + L, maxv = 0, more = false, parts = '', sel = '';
-    var H0 = 74;
-    ds.forEach(function (d) {
-      var a = list.filter(function (e) { return e.date === d; }).sort(function (x, y) { return (y.ts || 0) - (x.ts || 0); });
-      var vis = R.open[d] ? a.length : Math.min(3, a.length); maxv = Math.max(maxv, vis + (a.length > 3 ? 1 : 0));
-    });
-    var H = H0 + maxv * 24 + 14;
-    ds.forEach(function (d, i) {
-      var x = L + i * CW, col = DAYC[i % DAYC.length];
-      var a = list.filter(function (e) { return e.date === d; }).sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); });
-      var vis = R.open[d] ? a : a.slice(0, 3);
-      if (R.selDay === d) sel = '<div class="sel" style="left:' + (x - 3) + 'px;width:' + (CW - 2) + 'px;height:' + (H - 8) + 'px"></div>';
-      parts += '<button class="seg" data-a="selday" data-d="' + d + '" style="left:' + x + 'px;width:' + (CW - 6) + 'px;background:' + col + '">' + dl(d) + '</button>' +
-        '<button class="addb" data-a="addex" data-d="' + d + '" aria-label="Thêm chi phí" style="left:' + (x + CW - 34) + 'px">＋</button>' +
-        '<div class="cnt" style="left:' + x + 'px;width:' + (CW - 6) + 'px">' + a.length + ' khoản</div>';
-      if (vis.length) parts += '<div class="stem" style="left:' + (x + 8) + 'px;top:60px;height:' + (vis.length * 24 + 6) + 'px;background:' + col + '"></div>';
-      vis.forEach(function (e, j) {
-        var cy = H0 + j * 24;
-        parts += '<div class="dot" style="left:' + (x + 8) + 'px;top:' + (cy + 5) + 'px;background:' + col + '"></div>' +
-          '<div class="amt ' + e.payer + '" data-a="ex" data-id="' + e.id + '" style="left:' + (x + 18) + 'px;top:' + cy + 'px">' + catOf(e.cat).e + ' ' + fmt(e.amount, e.cur) + '</div>';
+  var CK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.3 5 8.7l4.5-5"/></svg>';
+  // Bảng ngày: mỗi ngày một cột (ngày, ＋) và tối đa 3 khoản. Chạm đầu cột để chỉ xem ngày đó, chạm một khoản để xem đủ thông tin.
+  // Ẩn ít (≤5) thì mở ngay trong cột; ẩn nhiều thì mở lưới 3 cột rộng hết thẻ để cột không kéo dài.
+  function dmw(s) { return dm(s) + ' (' + DOW[pd(s).getDay()] + ')'; }
+  function chip(e) { return '<button class="xb-e ' + e.payer + (R.peek === e.id ? ' sel' : '') + '" data-a="peek" data-id="' + e.id + '" aria-expanded="' + (R.peek === e.id) + '"><i>' + catOf(e.cat).e + '</i><span>' + fmt(e.amount, e.cur) + '</span></button>'; }
+  function attHTML(e) { return (e.att || []).map(function (f) { return '<button class="xv-f" data-f="' + f.id + '" aria-label="Xem ' + esc(f.name || 'ảnh') + '">' + ((f.type || '').indexOf('image') === 0 ? '' : 'PDF') + '</button>'; }).join(''); }
+  function fillAtt(root, e) {
+    (e.att || []).forEach(function (f) {
+      var el = root.querySelector('.xv-f[data-f="' + f.id + '"]'); if (!el) return;
+      fget(f.id).then(function (b) {
+        if (!b) { el.disabled = true; return; }
+        var img = (f.type || '').indexOf('image') === 0, url = URL.createObjectURL(b);
+        if (img) el.innerHTML = '<img alt="" src="' + url + '">';
+        el.onclick = function (ev) {
+          ev.stopPropagation();
+          if (!img) { window.open(url, '_blank'); return; }
+          var o = document.createElement('div'); o.className = 'xv-full'; o.innerHTML = '<img alt="" src="' + url + '"><button aria-label="Đóng">✕</button>';
+          o.onclick = function () { o.remove(); }; document.body.appendChild(o);
+        };
       });
-      if (a.length > 3) parts += '<button class="more" data-a="more" data-d="' + d + '" style="left:' + (x + 30) + 'px;top:' + (H0 + vis.length * 24) + 'px" aria-label="Xem thêm">' + (R.open[d] ? '▲' : '▼') + '</button>';
     });
-    return '<div class="ex"><div class="ex-sc"><div class="ex-in" style="width:' + tot + 'px;height:' + H + 'px">' + sel + parts + '</div></div>' +
-      '<div class="legend"><span>Chạm ngày để chọn · ＋ để thêm</span><span><i style="background:#1A448A"></i>Công ty &nbsp;<i style="background:#C27A00"></i>Cá nhân</span></div></div>';
+  }
+  var PEN = '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></svg>';
+  function infoHTML(e) {
+    return '<div class="xv-top"><i>' + catOf(e.cat).e + '</i><div><b>' + esc(e.note || catOf(e.cat).n) + '</b><span>' + esc(catOf(e.cat).n) + ' · ' + dmw(e.date) + '</span></div>' +
+      '<button class="xv-ed" data-a="ex" data-id="' + e.id + '" aria-label="Sửa">' + PEN + '</button></div>' +
+      '<div class="xv-mid"><strong>' + fmt(e.amount, e.cur) + '</strong><span class="tg ' + e.payer + '">' + (e.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</span></div>' +
+      (e.att && e.att.length ? '<div class="xv-att">' + attHTML(e) + '</div>' : '');
+  }
+  function expView(t, ex) {
+    var n = (ex.att || []).length, c = catOf(ex.cat), di = days(t).indexOf(ex.date);
+    var s = sheet('<div class="xv-hero"><div class="bar"><i>' + c.e + '</i><h3>' + esc(ex.note || c.n) + '<small>' + (ex.note ? esc(c.n) + ' · ' : '') + dmw(ex.date) + '</small></h3><button class="xv-ed" data-a="ex" aria-label="Sửa">' + PEN + '</button><button class="xv-x" aria-label="Đóng">✕</button></div>' +
+      '<div class="amt"><strong>' + fmt(ex.amount, ex.cur) + '</strong><em class="' + ex.payer + '"><u></u>' + (ex.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</em></div></div>' +
+      (n ? '<div class="xv-pics n' + Math.min(n, 3) + '">' + attHTML(ex) + '</div>' : ''), true);
+    s.classList.add('xv'); s.style.setProperty('--c', DAYC[Math.max(0, di) % DAYC.length]); fillAtt(s, ex);
+    $('.xv-x', s).onclick = closeSheet;
+    $('.xv-ed', s).onclick = function () { expSheet(t, null, ex); };
+  }
+  function exHTML(t, list) {
+    var ds = days(t), PLUS = '<svg viewBox="0 0 12 12"><path d="M6 1.8v8.4M1.8 6h8.4"/></svg>', big = '', peek = null;
+    var cols = ds.map(function (d, i) {
+      var a = list.filter(function (e) { return e.date === d; }).sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); });
+      var col = DAYC[i % DAYC.length], hid = a.length - 3, inCol = R.open[d] && hid <= 5, inBig = R.open[d] && hid > 5;
+      var vis = inBig ? [] : inCol ? a : a.slice(0, 3); // mở lưới thì cột không lặp lại khoản
+      a.forEach(function (e) { if (e.id === R.peek && (inBig || vis.indexOf(e) >= 0)) peek = { e: e, c: col }; });
+      if (inBig) big = '<div class="xb-big" style="--c:' + col + '"><div class="h"><b>' + dmw(d) + '</b><span>' + a.length + ' khoản · ' + esc(sumStr(a)) + '</span></div><div class="g">' + a.map(chip).join('') + '</div></div>';
+      return '<div class="xb-c' + (R.selDay === d ? ' on' : '') + '" style="--c:' + col + '">' +
+        '<button class="xb-d" data-a="selday" data-d="' + d + '" aria-pressed="' + (R.selDay === d) + '"><b>' + dm(d) + ' <small>(' + DOW[pd(d).getDay()] + ')</small></b></button>' +
+        '<button class="xb-p" data-a="addex" data-d="' + d + '" aria-label="Thêm chi phí ' + dl(d) + '">' + PLUS + '</button>' +
+        (a.length ? '<div class="xb-l">' + vis.map(chip).join('') + '</div>' : '') +
+        (hid > 0 ? '<button class="xb-m" data-a="more" data-d="' + d + '">' + (R.open[d] ? 'Thu gọn' : '+' + hid + ' khoản') + '</button>' : '') + '</div>';
+    }).join('');
+    return '<div class="xb"><div class="xb-sc"><div class="xb-in" style="grid-template-columns:repeat(' + ds.length + ',minmax(98px,1fr))">' + cols + '</div></div>' + big +
+      (peek ? '<div class="xb-info" style="--c:' + peek.c + '">' + infoHTML(peek.e) + '</div>' : '') + '</div>';
   }
   function expHTML(t) {
     var all = expsOf(t.id), co = all.filter(function (e) { return e.payer === 'co'; }), me = all.filter(function (e) { return e.payer === 'me'; });
-    var out = '<div class="tr-tot"><button class="tr-fc co ' + (R.flt.co ? 'on' : '') + '" data-a="flt" data-p="co"><span class="k">Công ty</span><span class="ck">' + (R.flt.co ? '✓' : '') + '</span><b>' + esc(sumStr(co)) + '</b><em>' + co.length + ' khoản</em></button>' +
-      '<button class="tr-fc me ' + (R.flt.me ? 'on' : '') + '" data-a="flt" data-p="me"><span class="k">Cá nhân</span><span class="ck">' + (R.flt.me ? '✓' : '') + '</span><b>' + esc(sumStr(me)) + '</b><em>' + me.length + ' khoản</em></button></div>';
+    var na = all.reduce(function (n, e) { return n + (e.att || []).length; }, 0), tot = sumStr(all);
+    function sum(l) { return l.reduce(function (n, e) { return n + (+e.amount || 0); }, 0); }
+    var one = all.length && all.every(function (e) { return e.cur === all[0].cur; });
+    function pay(p, nm, l) { return '<button class="xh-p ' + p + (R.flt[p] ? ' on' : '') + '" data-a="flt" data-p="' + p + '" aria-pressed="' + !!R.flt[p] + '"><small><i></i>' + nm + '</small><b>' + esc(sumStr(l)) + '</b></button>'; }
+    var out = '<div class="xh"><div class="xh-top"><div><small>Tổng chi phí</small><div class="xh-n' + (tot.length > 12 ? ' long' : '') + '">' + esc(tot) + '</div></div>' +
+      '<button class="xh-r" data-a="receipts" aria-label="Xuất ảnh chứng từ"' + (na ? '' : ' disabled') + '>' + SVG.clip + '<span>Xuất ảnh' + (na ? ' (' + na + ')' : '') + '</span></button></div>' +
+      (one ? '<div class="xh-b"><i class="co" style="flex-grow:' + sum(co) + '"></i><i class="me" style="flex-grow:' + sum(me) + '"></i></div>' : '') +
+      '<div class="xh-g">' + pay('co', 'Công ty', co) + pay('me', 'Cá nhân', me) + '</div></div>';
     var list = filtered(t);
     out += exHTML(t, list);
     var by = {}; list.forEach(function (e) { (by[e.date] = by[e.date] || []).push(e); });
-    var any = false;
-    days(t).forEach(function (d) {
-      var a = by[d]; if (!a) return; any = true;
-      out += '<div class="tr-dh" ' + (R.selDay === d ? 'style="color:#DA251D"' : '') + '>' + dl(d) + '<span>' + esc(sumStr(a)) + '</span></div><div class="tr-card">' + a.sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); }).map(function (e) {
-        return '<div class="tr-row" data-a="ex" data-id="' + e.id + '"><div class="ic">' + catOf(e.cat).e + '</div><div><b>' + esc(e.note || catOf(e.cat).n) + '</b><span class="tg ' + e.payer + '">' + (e.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</span>' + (e.att && e.att.length ? ' <span class="tg" style="background:#F1EDED">📎 ' + e.att.length + '</span>' : '') + '</div><div class="v">' + fmt(e.amount, e.cur) + '</div></div>';
+    var only = days(t).indexOf(R.selDay) >= 0 ? R.selDay : null;
+    days(t).forEach(function (d, di) {
+      var a = by[d]; if (!a || (only && d !== only)) return;
+      out += '<div class="tr-dh ex-dh' + (R.selDay === d ? ' on' : '') + '"><b><i style="background:' + DAYC[di % DAYC.length] + '"></i>' + dmw(d) + '</b><span>' + esc(sumStr(a)) + '</span></div><div class="tr-card">' + a.sort(function (p, q) { return (q.ts || 0) - (p.ts || 0); }).map(function (e) {
+        return '<div class="tr-sw"><div class="tr-act one"><button class="rm" data-a="delex" data-id="' + e.id + '">Xoá</button></div><div class="tr-row" data-a="view" data-id="' + e.id + '"><div class="ic">' + catOf(e.cat).e + '</div><div><b>' + esc(e.note || catOf(e.cat).n) + '</b><span class="tg ' + e.payer + '">' + (e.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</span>' + (e.att && e.att.length ? ' <span class="tg" style="background:#F1EDED">📎 ' + e.att.length + '</span>' : '') + '</div><div class="v">' + fmt(e.amount, e.cur) + '</div></div></div>';
       }).join('') + '</div>';
     });
-    if (!any) out += '<div class="tr-empty">Chưa có khoản chi nào.</div>';
-    var na = all.reduce(function (n, e) { return n + (e.att || []).length; }, 0);
-    return out + '<div class="tr-duo"><button class="tr-btn ghost two" data-a="receipts"' + (na ? '' : ' disabled') + '><b>Xuất ảnh chứng từ</b><small>' + (na ? na + ' ảnh' : 'Chưa có ảnh') + '</small></button><button class="tr-btn" data-a="addex" data-d="">＋ Thêm chi phí</button></div>';
+    return out;
   }
 
   function afterRender(t) {
+    var pos = !t ? {} : R.pos && R.pos.id === t.id ? R.pos : (R.pos = { id: t.id });
+    var xs = $('.xb-sc');
+    if (xs) {
+      // Chuyến đang đi: mở ra ở ngày hôm nay
+      var ti = days(t).indexOf(today()), col = xs.querySelectorAll('.xb-c')[ti];
+      xs.scrollLeft = pos.xb != null ? pos.xb : col ? col.offsetLeft - 6 : 0;
+      xs.addEventListener('scroll', function () { pos.xb = xs.scrollLeft; });
+      var bx = $('.xb'); if (bx) { var info = $('.xb-info', bx); if (info) { var e = S.exps.filter(function (x) { return x.id === R.peek; })[0]; if (e) fillAtt(info, e); } }
+    }
     var tl = $('#trTl');
     if (tl) {
       var sc = $('.tl-sc', tl), cw = +tl.dataset.cw, W = +tl.dataset.w, tot = +tl.dataset.tot, mini = $('#trMini');
       if (R.near) sc.scrollLeft = (R.first || 0) * cw;
+      else sc.scrollLeft = pos.tl != null ? pos.tl : Math.max(0, days(t).indexOf(today())) * cw;
       var upd = function () {
-        var f = Math.round(sc.scrollLeft / cw);
+        var f = Math.round(sc.scrollLeft / cw); if (!R.near) pos.tl = sc.scrollLeft;
         if (R.near && f !== (R.first || 0)) { R.first = f; $('#trList').innerHTML = schList(t, allOf(t.id), liveNow(t) && S.rt, new Date()); }
-        if (mini) { var w = $('.win', mini); w.style.left = (sc.scrollLeft / tot * 100) + '%'; w.style.width = Math.min(100, W / tot * 100) + '%'; } };
+        if (mini) { var w = $('.win', mini); w.style.left = (sc.scrollLeft / tot * 100) + '%'; w.style.width = Math.min(100, sc.clientWidth / tot * 100) + '%'; } };
       sc.addEventListener('scroll', upd); upd();
       tl.querySelectorAll('.tag').forEach(function (g) { if ($('i', g).offsetWidth > $('b', g).clientWidth - 2) g.classList.add('of'); });
       var last = 0;
@@ -435,7 +478,7 @@
     else if (a === 'back') { R.trip = null; render(); }
     else if (a === 'deltrip') delTrip(trip(el.dataset.id));
     else if (a === 'newtrip') tripSheet();
-    else if (a === 'opentrip') { R.trip = el.dataset.id; R.mode = 'sch'; R.near = false; R.first = 0; R.selDay = null; render(); }
+    else if (a === 'opentrip') { R.trip = el.dataset.id; R.mode = 'sch'; R.near = false; R.first = 0; R.selDay = null; R.peek = null; R.open = {}; R.pos = null; render(); }
     else if (a === 'edittrip') tripSheet(t);
     else if (a === 'addit') itemSheet(t, null, 'man', null, el.dataset.d);
     else if (a === 'addphoto') { if (t.aiPending) itemSheet(t, null, 'ai'); else pickPhotoFor(t); }
@@ -444,6 +487,9 @@
     else if (a === 'linkev') window.SalesHub.meet.linkSheet(t);
     else if (a === 'addex') expSheet(t, el.dataset.d || R.selDay || clampDate(today(), t), null);
     else if (a === 'ex') expSheet(t, null, S.exps.filter(function (x) { return x.id === el.dataset.id; })[0]);
+    else if (a === 'view') { var vx = S.exps.filter(function (x) { return x.id === el.dataset.id; })[0]; if (vx) expView(t, vx); }
+    else if (a === 'peek') { R.peek = R.peek === el.dataset.id ? null : el.dataset.id; render(); }
+    else if (a === 'delex') delExp(el.dataset.id);
     else if (a === 'selday') { R.selDay = R.selDay === el.dataset.d ? null : el.dataset.d; render(); }
     else if (a === 'flt') { R.flt[el.dataset.p] = !R.flt[el.dataset.p]; if (!R.flt.co && !R.flt.me) R.flt = { co: true, me: true }; render(); }
     else if (a === 'more') { R.open[el.dataset.d] = !R.open[el.dataset.d]; render(); }
@@ -630,6 +676,33 @@
     };
   }
 
+  // Xoá nhanh một khoản: xoá ngay, có 5 giây để hoàn tác; ảnh chứng từ chỉ xoá khi hết hạn hoàn tác
+  function delExp(id) {
+    var x = S.exps.filter(function (e) { return e.id === id; })[0]; if (!x) return;
+    S.exps = S.exps.filter(function (e) { return e.id !== id; }); save(); render();
+    document.querySelectorAll('.tr-undo').forEach(function (n) { n.remove(); });
+    var n = document.createElement('div'); n.className = 'tr-toast tr-undo';
+    n.innerHTML = '<span>Đã xoá ' + esc(x.note || catOf(x.cat).n) + '</span><button type="button">Hoàn tác</button>';
+    document.body.appendChild(n);
+    var tm = setTimeout(function () { n.remove(); (x.att || []).forEach(function (f) { fdel(f.id); }); }, 5000);
+    $('button', n).onclick = function () { clearTimeout(tm); n.remove(); S.exps.push(x); save(); render(); };
+  }
+  // Bàn phím số trong app: iPhone không cho thêm phím 000 vào bàn phím của máy
+  function padHTML(dec) {
+    var k = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '000'].concat(dec ? ['.'] : [], ['0', 'del']);
+    return '<div class="tr-pad' + (dec ? ' dec' : '') + '">' + k.map(function (c) {
+      return '<button type="button" data-key="' + c + '"' + (c === 'del' ? ' aria-label="Xoá số"><svg viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5"/></svg>' : '>' + c) + '</button>';
+    }).join('') + '</div>';
+  }
+  function padKey(v, k) {
+    v = String(v == null ? '' : v);
+    if (k === 'del') return v.slice(0, -1);
+    if (k === '.') return v.indexOf('.') < 0 ? (v || '0') + '.' : v;
+    if (k === '000' && !(+v)) return v;
+    if ((v + k).replace('.', '').length > 12) return v;
+    return v === '0' ? k : v + k;
+  }
+
   function expSheet(t, date, ex) {
     var ed = !!ex, page = 0, pop = false, files = [];
     var e = ex ? JSON.parse(JSON.stringify(ex)) : { id: null, tripId: t.id, date: date, amount: '', cur: 'VND', payer: 'co', cat: cats()[0].k, note: '', att: [] };
@@ -647,12 +720,13 @@
         '<div class="tr-ex1">' +
         '<div class="tr-slider ' + e.payer + '" data-pay="1" role="button" tabindex="0"><i class="k"></i><span class="' + (e.payer === 'co' ? 'on' : '') + '">Công ty</span><span class="' + (e.payer === 'me' ? 'on' : '') + '">Cá nhân</span></div>' +
         '<div class="tr-d"><button data-s="-1">‹</button><label class="tr-dl"><span>' + dl(e.date) + '/' + e.date.slice(0, 4) + '</span><input type="date" id="ex_d" aria-label="Ngày" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></label><button data-s="1">›</button></div></div>' +
-        '<div class="tr-big"><input id="ex_a" aria-label="Số tiền" autocomplete="off" inputmode="' + (e.cur === 'USD' ? 'decimal' : 'numeric') + '" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1" aria-label="Đổi loại tiền"><b>' + CUR[e.cur] + '</b><small>' + e.cur + ' ▾</small></button>' +
+        '<div class="tr-big"><input id="ex_a" aria-label="Số tiền" autocomplete="off" inputmode="none" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1" aria-label="Đổi loại tiền"><b>' + CUR[e.cur] + '</b><small>' + e.cur + ' ▾</small></button>' +
         (pop ? '<div class="tr-pop">' + ['VND', 'JPY', 'USD'].map(function (c) { return '<button data-c="' + c + '" class="' + (e.cur === c ? 'on' : '') + '"><span>' + CUR[c] + ' ' + c + '</span></button>'; }).join('') + '</div>' : '') + '</div>' +
         '<div class="tr-cats">' + pg.map(function (c) { return '<button class="tr-cat ' + (e.cat === c.k ? 'on' : '') + '" data-cat="' + c.k + '"><span class="e">' + esc(c.e) + '</span><span class="t">' + esc(c.n) + '</span></button>'; }).join('') + (multi ? '<button class="tr-arr" data-pg="1">' + (page ? '‹' : '›') + '</button>' : '<span></span>') + '</div>' +
         (multi ? '<div class="tr-dots"><i class="' + (page ? '' : 'on') + '"></i><i class="' + (page ? 'on' : '') + '"></i></div>' : '') +
         '<div class="tr-att" id="ex_at"></div>' +
         '<div class="tr-f"><input class="tr-in" id="ex_n" placeholder="Ghi chú" value="' + esc(e.note) + '"></div>' +
+        padHTML(e.cur === 'USD') +
         '<div class="tr-save"><label class="tr-clip" aria-label="Đính kèm">' + SVG.clip + (e.att.length + files.length ? '<b>' + (e.att.length + files.length) + '</b>' : '') + '<input type="file" id="ex_f" multiple accept="image/*,application/pdf" hidden></label><button class="tr-btn" id="ex_sv">Lưu</button></div>' +
         (ed ? '<button class="tr-del" id="ex_dl">Xoá khoản chi này</button>' : ''), true);
       var at = $('#ex_at', s);
@@ -669,6 +743,7 @@
       s.addEventListener('click', function (ev) {
         var b = ev.target.closest('[data-pay],button,i'); if (!b) return;
         var ds = b.dataset;
+        if (ds.key) { e.amount = padKey(e.amount, ds.key); amt.value = shown(e.amount); fitAmt(); amt.focus({ preventScroll: true }); amt.setSelectionRange(amt.value.length, amt.value.length); return; }
         if (ds.s) { sync(s); var nd = addD(e.date, +ds.s); if (nd >= t.start && nd <= t.end) e.date = nd; draw(); }
         else if (ds.pay) { sync(s); e.payer = e.payer === 'co' ? 'me' : 'co'; draw(); }
         else if (ds.cur) { sync(s); pop = !pop; draw(); }
@@ -849,7 +924,7 @@
     if (!$('#trMode')) { var m = document.createElement('div'); m.className = 'tr-mode'; m.id = 'trMode'; $('.hero .in').appendChild(m); m.addEventListener('click', onMode); }
     render();
   }
-  function goTrip(id) { if (!active) { var b = $('#tabs .tab[data-view=trips]'); if (b) b.click(); } R.trip = id; R.mode = 'sch'; R.near = false; R.first = 0; render(); window.scrollTo(0, 0); }
+  function goTrip(id) { if (!active) { var b = $('#tabs .tab[data-view=trips]'); if (b) b.click(); } R.trip = id; R.mode = 'sch'; R.near = false; R.first = 0; R.selDay = null; R.peek = null; R.open = {}; R.pos = null; render(); window.scrollTo(0, 0); }
   function onMode(e) {
     if (e.target.closest('[data-rt]')) { e.stopPropagation(); S.rt = !S.rt; save(); render(); return; }
     var b = e.target.closest('[data-m]'); if (b) { R.mode = b.dataset.m; render(); }
@@ -862,14 +937,14 @@
     if (view && view.querySelector('.tr-wrap') && saved != null) view.innerHTML = saved;
     saved = null;
   }
-  // Vuốt (hoặc kéo chuột): từ mép trái sang phải để về danh sách; sang trái trên một chuyến để hiện Chia sẻ và Xoá
-  var swipe = { at: 0 }, SW = 152;
+  // Vuốt (hoặc kéo chuột): từ mép trái sang phải để về danh sách; sang trái trên một chuyến hoặc một khoản chi để hiện nút
+  var swipe = { at: 0 };
   function bindSwipe(root) {
     var st = null;
     function start(p, target) {
       if (target.closest('.tr-act')) { st = null; return; } // đang bấm Chia sẻ hoặc Xoá, giữ hàng mở
-      var row = target.closest('.tr-sw .tr-trip'), wrap = row && row.parentElement;
-      st = { x: p.clientX, y: p.clientY, row: row, open: !!wrap && wrap.classList.contains('open'), edge: p.clientX < 28 && !!R.trip };
+      var row = target.closest('.tr-sw .tr-trip,.tr-sw .tr-row'), wrap = row && row.parentElement;
+      st = { x: p.clientX, y: p.clientY, row: row, w: wrap ? wrap.querySelector('.tr-act').offsetWidth : 0, open: !!wrap && wrap.classList.contains('open'), edge: p.clientX < 28 && !!R.trip };
       root.querySelectorAll('.tr-sw.open').forEach(function (w) { if (w !== wrap) w.classList.remove('open'); });
     }
     function move(p) {
@@ -877,7 +952,7 @@
       if (Math.abs(dx) <= 10 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
       swipe.at = Date.now();
       if (st.row) st.row.parentElement.classList.add('drag');
-      if (st.row) st.row.style.transform = 'translateX(' + Math.min(0, Math.max(-SW, dx - (st.open ? SW : 0))) + 'px)';
+      if (st.row) st.row.style.transform = 'translateX(' + Math.min(0, Math.max(-st.w, dx - (st.open ? st.w : 0))) + 'px)';
     }
     function end(p) {
       if (!st) return; var dx = p.clientX - st.x, dy = p.clientY - st.y, s0 = st; st = null;
