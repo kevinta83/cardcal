@@ -1,1 +1,1 @@
-window.APP_VERSION = '1.38.1';
+window.APP_VERSION = '1.39.0';
