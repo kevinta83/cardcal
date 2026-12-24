@@ -276,3 +276,7 @@ body.pe-open .dc-ov{z-index:45}
 .dv-strip button{position:relative}
 .dv-x{position:absolute;top:-7px;right:-7px;z-index:3;width:24px;height:24px;border-radius:50%;background:#DA251D;border:2px solid #fff;color:#fff;font:700 12px/20px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 2px 5px rgba(0,0,0,.25)}
 .dv-done{height:40px;min-width:72px;padding:0 16px;border:0;border-radius:14px;background:rgba(110,0,8,.36);box-shadow:inset 0 1px 0 rgba(255,255,255,.28);color:#fff;font:700 16px Inter,system-ui,sans-serif}
+/* nút dưới kiểu A: dải xanh đậm bo tròn, nút phụ mờ, Tạo PDF đỏ */
+.dc-gft{background:linear-gradient(#3A4468,#232B45);border-radius:26px;padding:9px;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.22),0 14px 28px rgba(35,20,40,.32)}
+.dc-gft .dc-sq,.dc-gft .dc-ze{background:rgba(255,255,255,.12);color:#fff;box-shadow:none}
+.dc-gft .dc-ze{color:#fff}
