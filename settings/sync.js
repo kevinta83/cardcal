@@ -7,7 +7,7 @@
   var STATE = 'saleshub.sync', TOK = 'saleshub.tok';
   var API = 'https://sheets.googleapis.com/v4/spreadsheets';
   var TABS = ['Danh bạ', 'Lịch', 'Công tác', 'Chi phí'];
-  var busy = false, tried = false, err = '', errAt = 0;
+  var busy = false, err = '', errAt = 0;
 
   function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function account() { return SH.account ? SH.account() : null; }
@@ -55,7 +55,7 @@
 
   function status() {
     var x = snapshot(), mine = x.st.id && x.st.email === email();
-    return { signed: !!account(), state: busy ? 'busy' : err && x.pending ? 'err' : x.pending ? 'wait' : mine ? 'ok' : 'empty',
+    return { signed: !!account(), state: busy ? 'busy' : err && x.pending ? 'err' : x.pending && account() && !token() ? 'login' : x.pending ? 'wait' : mine ? 'ok' : 'empty',
       at: mine ? x.st.at : 0, url: mine ? 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(x.st.id) : '', err: err };
   }
   function emit() { document.dispatchEvent(new CustomEvent('sh:sync')); }
@@ -96,25 +96,22 @@
       .then(function () { busy = false; emit(); });
   }
 
-  /* ---------- phiên Google hết hạn: xin phiên mới bằng cú chạm đầu tiên sau khi mở app ---------- */
-  document.addEventListener('click', function (e) {
-    if (tried || busy || !account() || token() || !(window.google && google.accounts && google.accounts.oauth2)) return;
-    if (document.querySelector('.sx-lock, .sc-ov, .sx-ov, .sh-ov')) return;
-    // Không chen vào các nút đang cần cú chạm cho việc khác (máy ảnh, chọn file, chia sẻ, đăng nhập)
-    var b = e.target.closest('button, input, textarea, select, label, a, [data-a]');
-    if (b && !b.classList.contains('tab')) return;
-    if (!snapshot().pending) return;
-    tried = true; // mỗi lần mở app chỉ hỏi một lần, không hỏi dồn
-    SH.signIn(false).then(function () { errAt = 0; tick(); }, function () { emit(); });
-  }, true);
+  /* ---------- phiên Google hết hạn ----------
+     KHÔNG tự mở cửa sổ Google khi người dùng chạm vào app (trước đây làm màn hình Google
+     nháy lên 0.5–1 giây khi chuyển tab/nút). Chỉ xin phiên mới khi người dùng chạm vào
+     dòng "Google Sheet" trong Cài đặt, hoặc khi họ tự dùng một chức năng Google khác. */
+  function resume() {
+    if (!SH.signIn) return Promise.reject(new Error('loading'));
+    return SH.signIn(false).then(function () { errAt = 0; err = ''; return tick(); }, function (e) { emit(); throw e; });
+  }
 
   function preload() {
     if (!account() || (window.google && google.accounts) || document.querySelector('script[src="https://accounts.google.com/gsi/client"]')) return;
     var g = document.createElement('script'); g.src = 'https://accounts.google.com/gsi/client'; g.async = true; document.head.appendChild(g);
   }
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { tried = false; preload(); } tick(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') preload(); tick(); });
   setInterval(tick, 15000);
   setTimeout(function () { preload(); tick(); }, 1500);
 
-  SH.sync = { tick: tick, status: status, build: build };
+  SH.sync = { tick: tick, status: status, build: build, resume: resume };
 })();

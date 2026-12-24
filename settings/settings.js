@@ -98,10 +98,12 @@
     var text = x.state === 'busy' ? L('Đang đồng bộ…', 'Syncing…', '同期中…')
       : x.state === 'ok' ? L('Tự đồng bộ · ', 'Auto sync · ', '自動同期 · ') + when
       : x.state === 'wait' ? L('Chờ đồng bộ', 'Waiting to sync', '同期待ち')
+      : x.state === 'login' ? L('Phiên Google hết hạn · chạm để đồng bộ', 'Google session expired · tap to sync', 'Googleの期限切れ · タップして同期')
       : x.state === 'err' ? (x.err === 'perm' ? L('Google chưa cho ghi Sheet (403)', 'Google refused Sheet access (403)', 'シートの権限がありません (403)') : L('Chưa đồng bộ được (', 'Sync failed (', '同期できません (') + esc(x.err) + ')')
       : L('Tự đồng bộ', 'Auto sync', '自動同期');
     var body = '<span><b>Google Sheet</b><small' + (x.state === 'err' ? ' class="bad"' : '') + '>' + text + '</small></span>' +
       (x.state === 'ok' ? '<span class="sx-dot"></span>' : '<span></span>') + (x.url ? CHEV : '<span></span>');
+    if (x.state === 'login') return '<button class="sx-sync" data-a="syncnow">' + body + '</button>';
     return x.url ? '<a class="sx-sync" target="_blank" rel="noopener" href="' + x.url + '">' + body + '</a>' : '<div class="sx-sync">' + body + '</div>';
   }
   document.addEventListener('sh:sync', function () { var el = document.getElementById('sxSync'); if (el) el.innerHTML = syncHTML(); });
@@ -504,6 +506,7 @@
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
       if (a === 'docs') { if (sh().docs) sh().docs.openList(); return; }
+      if (a === 'syncnow') { if (sh().sync && sh().sync.resume) sh().sync.resume().catch(function (er) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログイン失敗: ') + er.message); }); return; }
       if (a === 'google') googleTap(); else if (a === 'gemini') keyTap(KEYS.gemini); else if (a === 'groq') keyTap(KEYS.groq); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();
       else go(a);
     });
