@@ -343,6 +343,6 @@ body.pe-open .dc-ov{z-index:45}
   body .sc-ov .dc-modes button::before,body .dc-ov.dark .dc-modes button::before{width:22px;height:22px}
 }
 @media (orientation:landscape) and (max-height:385px){
-  body .sc-ov .dc-modes button,body .dc-ov.dark .dc-modes button{height:42px;gap:1px;font-size:12.5px}
+  body .sc-ov .dc-modes button,body .dc-ov.dark .dc-modes button{height:39px;gap:0;font-size:12.5px}
   body .sc-ov .dc-modes button::before,body .dc-ov.dark .dc-modes button::before{width:18px;height:18px}
 }
