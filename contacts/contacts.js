@@ -134,11 +134,12 @@
   function alphaIndex(view) {
     var heads = {}, hs = view.querySelectorAll('.ct-h > span:first-child');
     Array.prototype.forEach.call(hs, function (sp) {
-      var t = (sp.textContent || '').trim().toUpperCase(), k = /^[A-Z]$/.test(t) ? t : '#';
+      if (sp.parentNode.dataset.g === '__none') return;   // nhóm chưa rõ công ty không tính theo chữ cái
+      var t = SH.norm((sp.textContent || '').trim()).charAt(0).toUpperCase(), k = /^[A-Z]$/.test(t) ? t : '#';
       if (!heads[k]) heads[k] = sp.parentNode;
     });
     var letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'.split('');
-    var el = document.createElement('div'); el.className = 'ct-idx';
+    var el = document.createElement('div'); el.className = mode === 'co' ? 'ct-idx co' : 'ct-idx';
     el.innerHTML = '<div class="ct-ipill">' + letters.map(function (l) { return '<i' + (heads[l] ? ' class="has"' : '') + '>' + l + '</i>'; }).join('') + '</div><b class="ct-ibub" hidden></b>';
     view.appendChild(el);
     var pill = el.firstChild, bub = el.lastChild, cur = '';
@@ -213,15 +214,76 @@
       });
       alphaIndex(view);
     } else {
-      var g = {};
-      list.forEach(function (c) { var none = !first(c.company), n = none ? T('Chưa rõ công ty', 'No company', '会社不明') : first(c.company); var k = none ? '__none' : SH.norm(n).replace(/[^a-z0-9\u3040-\u9fff]/g, ''); (g[k] = g[k] || { n: n, l: [] }).l.push(c); });
+      var g = {}, al = aliases(list);
+      list.forEach(function (c) { var nm = groupName(c, al), none = !nm, n = none ? T('Chưa rõ công ty', 'No company', '会社不明') : nm; var k = none ? '__none' : coKey(n); (g[k] = g[k] || { n: n, l: [] }).l.push(c); });
       Object.keys(g).sort(function (a, b) { if (a === '__none') return -1; if (b === '__none') return 1; return cmp(g[a].n, g[b].n); }).forEach(function (k) {
-        view.appendChild(head(g[k].n.toLocaleUpperCase('vi'), g[k].l.length));
+        var h = head(g[k].n.toLocaleUpperCase('vi'), g[k].l.length), ids = g[k].l.map(function (c) { return c.id; });
+        var tied = g[k].l.some(function (c) { return grouped(c, al); });
+        h.dataset.g = k; h.dataset.gn = g[k].n;
+        if (k !== '__none' && !selSet) h.appendChild(grip(function () { return { ids: ids, label: g[k].n, tied: tied }; }));
+        view.appendChild(h);
         g[k].l.sort(function (a, b) { return rank(a) - rank(b) || cmp(dispName(a), dispName(b)); }).forEach(function (c) {
-          view.appendChild(row(c, listLines(c)));
+          var w = row(c, listLines(c)); w.dataset.g = k; w.dataset.gn = g[k].n;
+          if (!selSet) { w.classList.add('ct-grp'); w.appendChild(grip(function () { return { ids: sameCompany(c).map(function (x) { return x.id; }), label: first(c.company) || listName(c), tied: grouped(c, al) }; })); }
+          view.appendChild(w);
         });
       });
+      alphaIndex(view);
     }
+  }
+
+  /* ---------- Nhóm công ty mẹ: kéo nút ⠿ của thẻ hoặc tên công ty thả vào nhóm khác (Kevin 24/12) ----------
+   * c.group = tên công ty mẹ. Tên công ty in trên thẻ giữ nguyên; thẻ mới của cùng công ty tự vào đúng nhóm. */
+  function coKey(n) { return SH.norm(n || '').replace(/[^a-z0-9\u3040-\u9fff]/g, ''); }
+  function aliases(list) { var m = {}; list.forEach(function (c) { if (c.group && first(c.company)) m[coKey(first(c.company))] = c.group; }); return m; }
+  function groupName(c, al) { return c.group || al[coKey(first(c.company))] || first(c.company); }
+  function grouped(c, al) { return !!(c.group || al[coKey(first(c.company))]); }
+  function sameCompany(c) {
+    var k = coKey(first(c.company));
+    return k ? SH.contactStore.all().filter(function (x) { return coKey(first(x.company)) === k; }) : [c];
+  }
+  function setGroup(ids, name) {
+    SH.contactStore.all().forEach(function (c) {
+      if (ids.indexOf(c.id) < 0) return;
+      if (name && coKey(name) !== coKey(first(c.company))) c.group = name; else delete c.group;
+      c.updatedAt = Date.now(); SH.contactStore.save(c);
+    });
+    refresh();   // vẽ lại cả số công ty trên khung đỏ
+  }
+  function askGroup(d, name) {
+    var s = SH.sheet('<h2>' + T('Gộp vào nhóm công ty?', 'Move into this company group?', 'この会社グループにまとめますか？') + '</h2><p class="ct-cd"><b>' + esc(d.label) + '</b> (' + d.ids.length + T(' thẻ', ' cards', '枚') + ')<br>→ <b>' + esc(name) + '</b></p>' +
+      '<div class="ct-two"><button type="button" class="ct-ghost" data-close>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ct-ghost ct-danger" data-yes>' + T('Gộp', 'Move', 'まとめる') + '</button></div>');
+    s.querySelector('[data-yes]').onclick = function () { s.close(); setGroup(d.ids, name); };
+  }
+  function grip(get) {
+    var h = document.createElement('span'); h.className = 'ct-grip'; h.setAttribute('aria-label', T('Kéo vào nhóm khác', 'Drag to another group', '別のグループへドラッグ'));
+    h.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><circle cx="9" cy="6" r="1.7"/><circle cx="15" cy="6" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="18" r="1.7"/><circle cx="15" cy="18" r="1.7"/></svg>';
+    h.addEventListener('touchstart', function (e) { e.preventDefault(); e.stopPropagation(); }, { passive: false });
+    h.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var d = get(), y = e.clientY, x = e.clientX, over = null;
+      var tag = document.createElement('div'); tag.className = 'ct-dragtag'; tag.textContent = d.label + (d.ids.length > 1 ? ' · ' + d.ids.length : ''); document.body.appendChild(tag);
+      var out = null; if (d.tied) { out = document.createElement('div'); out.className = 'ct-ungroup'; out.textContent = T('Thả vào đây để tách khỏi nhóm', 'Drop here to remove from group', 'ここにドロップしてグループ解除'); document.body.appendChild(out); }
+      function mark() {
+        tag.style.left = Math.max(8, Math.min(innerWidth - tag.offsetWidth - 8, x - tag.offsetWidth / 2)) + 'px'; tag.style.top = (y - 52) + 'px';
+        var el = document.elementFromPoint(x, y), t = el && el.closest('[data-g]');
+        over = el && el.closest('.ct-ungroup') ? '__out' : t && t.dataset.g !== '__none' ? { g: t.dataset.g, n: t.dataset.gn } : null;
+        if (over && over !== '__out' && SH.contactStore.all().filter(function (c) { return d.ids.indexOf(c.id) >= 0; }).every(function (c) { return coKey(groupName(c, aliases(SH.contactStore.all()))) === over.g; })) over = null;
+        curView.querySelectorAll('[data-g]').forEach(function (n) { n.classList.toggle('ct-drop', !!(over && over !== '__out' && n.dataset.g === over.g)); });
+        if (out) out.classList.toggle('on', over === '__out');
+      }
+      var scroll = setInterval(function () { var v = y < 230 ? -14 : y > innerHeight - 140 && over !== '__out' ? 14 : 0; if (v) { window.scrollBy(0, v); mark(); } }, 30);
+      function move(ev) { x = ev.clientX; y = ev.clientY; mark(); }
+      function end(ev) {
+        clearInterval(scroll); document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', end); document.removeEventListener('pointercancel', end);
+        var t = over; tag.remove(); if (out) out.remove(); curView.querySelectorAll('.ct-drop').forEach(function (n) { n.classList.remove('ct-drop'); });
+        if (ev.type !== 'pointerup' || !t) return;
+        if (t === '__out') setGroup(d.ids, ''); else askGroup(d, t.n);
+      }
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', end); document.addEventListener('pointercancel', end);
+      mark();
+    });
+    return h;
   }
 
   function copy(v) {

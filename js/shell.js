@@ -27,8 +27,11 @@
     $('#tile1v').textContent = list.length;
     $('#tile2k').textContent = SH.t('', 'Công ty', 'Companies', '会社');
     var seen = {}, n = 0; // cùng một công ty ghi bằng ngôn ngữ khác nhau vẫn tính là một
+    var al = {}, key = function (v) { return SH.norm(v || '').replace(/\s+/g, ''); };
+    list.forEach(function (c) { var o = c.company || {}; if (c.group) al[key(o.en || o.vi || o.ja)] = c.group; });
     list.forEach(function (c) {
-      var o = c.company || {}, ks = ['en', 'vi', 'ja'].map(function (l) { return SH.norm(o[l]).replace(/\s+/g, ''); }).filter(Boolean);
+      var o = c.company || {}, up = c.group || al[key(o.en || o.vi || o.ja)]; // công ty con đã gộp thì tính theo công ty mẹ
+      var ks = (up ? [up] : ['en', 'vi', 'ja'].map(function (l) { return o[l]; })).map(key).filter(Boolean);
       if (!ks.length || ks.some(function (k) { return seen[k]; })) { ks.forEach(function (k) { seen[k] = 1; }); return; }
       ks.forEach(function (k) { seen[k] = 1; }); n++;
     });

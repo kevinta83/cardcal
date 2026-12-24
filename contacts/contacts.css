@@ -133,3 +133,18 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
 body[data-view=contacts] #view>.ct-wrap{margin-bottom:0}
 /* chừa lề cho thanh chữ cái A-Z, không đè lên thẻ */
 body[data-view=contacts] #view:has(.ct-seg [data-m=az].on)>.ct-wrap{margin-right:10px}
+
+/* Nhóm công ty mẹ: nút kéo ⠿, thẻ tên đang kéo, ô được thả vào */
+.ct-grip{display:flex;align-items:center;justify-content:center;width:34px;height:34px;color:#B5A9A9;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.ct-h .ct-grip{margin:-8px -6px -8px 4px;flex:0 0 34px}
+.ct-h>span{flex:1;min-width:0}.ct-h{align-items:center}
+.ct-wrap>.ct-grip{position:absolute;right:2px;top:4px;z-index:2}
+.ct-wrap.ct-grp>.ct-row .ct-tx b{padding-right:24px}
+.ct-wrap.ct-drop>.ct-row{background:#FDE9E7;box-shadow:inset 0 0 0 2px #D92D20}
+.ct-h.ct-drop{background:#D92D20;color:#fff;border-radius:10px;padding:8px 10px}.ct-h.ct-drop em,.ct-h.ct-drop .ct-grip{color:#fff}
+.ct-dragtag{position:fixed;z-index:60;pointer-events:none;max-width:80vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#A8150F;color:#fff;font:600 13px Inter,system-ui,sans-serif;padding:10px 14px;border-radius:12px;box-shadow:0 10px 24px rgba(60,0,0,.35)}
+.ct-ungroup{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);z-index:55;background:#fff;border:2px dashed #D92D20;color:#C01D16;border-radius:14px;padding:18px;text-align:center;font:700 14px Inter,system-ui,sans-serif;box-shadow:0 8px 22px rgba(40,12,12,.18)}
+.ct-ungroup.on{background:#D92D20;color:#fff;border-style:solid}
+/* Tab Theo công ty: vùng chạm A-Z hẹp lại để không che nút kéo ⠿ */
+.ct-idx.co{width:24px}
+body[data-view=contacts] #view:has(.ct-seg [data-m=co].on)>.ct-wrap,body[data-view=contacts] #view:has(.ct-seg [data-m=co].on)>.ct-h{margin-right:10px}
