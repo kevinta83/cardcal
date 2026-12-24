@@ -412,12 +412,12 @@
     var nSel = function () { return pages.filter(function (p) { return p.sel; }).length; };
     var allOn = nSel() === pages.length;
     page(pages.length + ' ' + T('trang', pages.length > 1 ? 'pages' : 'page', 'ページ'), '<div class="dc-grid"></div>',
-      '<div class="dc-row2 dc-gft">' + (pages.length > 1 ? '<button class="dc-sq" data-a="ord" aria-label="' + T('Quay lại thứ tự trang', 'Back to page order', 'ページ順に戻る') + '"><svg viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></svg></button>' : '') + '<button class="dc-ze" data-a="ze">Zoom &amp; Edit</button><button class="btnp btn3d" data-a="pdf"></button></div>',
+      '<div class="dc-row2 dc-gft">' + (pages.length > 1 ? '<button class="dc-sq" data-a="ord" aria-label="' + T('Quay lại thứ tự trang', 'Back to page order', 'ページ順に戻る') + '"><svg viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></svg></button>' : '') + '<button class="dc-ze" data-a="ze"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5M10.500 8v5M8 10.500h5"/></svg>Zoom &amp; Edit</button><button class="btnp btn3d" data-a="pdf"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.500 14.700 12 17.200l2.500-2.500"/></svg><span></span></button></div>',
       ask, 'dc-gd2', allBtn(allOn));
     var gEl = root.querySelector('.dc-grid'), btn = root.querySelector('[data-a=pdf]');
     function foot() {
       var n = nSel(); btn.disabled = !n;
-      btn.textContent = cap ? T('Chèn trang', 'Insert', '挿入') : T('Tạo PDF', 'Create PDF', 'PDF作成'); root.querySelector('[data-a=ze]').disabled = !n;
+      btn.querySelector('span').textContent = cap ? T('Chèn trang', 'Insert', '挿入') : T('Tạo PDF', 'Create PDF', 'PDF作成'); root.querySelector('[data-a=ze]').disabled = !n;
       root.querySelector('[data-a=all]').classList.toggle('on', n === pages.length);
     }
     function cell(p, i) {
