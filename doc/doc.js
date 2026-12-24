@@ -36,10 +36,13 @@
     var all = cap ? 2 : 3, t = [
       [T('Chọn trang', 'Choose pages', 'ページを選ぶ'), T('Chạm ảnh theo thứ tự muốn xếp', 'Tap photos in the order you want', '並べたい順に写真をタップ')],
       [T('Sửa trang', 'Edit pages', 'ページを編集'), T('Chạm để sửa, giữ và kéo để đổi chỗ', 'Tap to edit, hold and drag to move', 'タップで編集、長押しで並べ替え')],
-      [T('Tạo PDF', 'Create PDF', 'PDFを作成'), T('Đặt tên và chọn khổ giấy', 'Name it and choose the paper size', '名前と用紙サイズを選ぶ')]][n - 1];
-    var s = page(T('Bước ', 'Step ', 'ステップ ') + n + '/' + all, body, foot, null, cls + ' dc-st', right), bar = '';
-    for (var i = 1; i <= all; i++) bar += '<i' + (i <= n ? ' class="on"' : '') + '></i>';
-    s.querySelector('.sc-hd').appendChild(el('<div class="dc-stp"><div class="dc-bar" aria-hidden="true">' + bar + '</div><h2>' + t[0] + '</h2><p>' + t[1] + '</p></div>'));
+      [T('Tạo PDF', 'Create PDF', 'PDFを作成'), T('Đặt tên và chọn khổ giấy', 'Name it and choose the paper size', '名前と用紙サイズを選ぶ')]];
+    var s = page(T('Quét tài liệu', 'Scan document', '書類スキャン'), body, foot, null, cls + ' dc-st', right), h = '';
+    for (var i = 1; i <= all; i++) h += '<button class="' + (i < n ? 'ok' : i === n ? 'cur' : '') + '" data-n="' + i + '"' + (i < n ? '' : ' disabled') + (i === n ? ' aria-current="step"' : '') + '><i>' + (i < n ? '✓' : i) + '</i>' + t[i - 1][0] + '</button>';
+    var st = el('<div class="dc-stp"><div class="dc-rt">' + h + '</div><p>' + t[n - 1][1] + '</p></div>');
+    s.querySelector('.sc-hd').appendChild(st);
+    // chạm bước đã xong = quay lại bước đó
+    st.onclick = function (e) { var b = e.target.closest('button.ok'); if (b) { if (b.dataset.n === '1') order(pages.length); else grid(); } };
     return s;
   }
   function backBtn(label) { return '<button class="dc-sq" data-a="ord" aria-label="' + label + '"><svg viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></svg></button>'; }
