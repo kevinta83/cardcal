@@ -77,6 +77,7 @@
   function cv(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
   function fit(src, max) {
     var w = src.naturalWidth || src.videoWidth || src.width, h = src.naturalHeight || src.videoHeight || src.height, k = Math.min(1, max / Math.max(w, h)), s = src, cw = w, ch = h;
+    if (k === 1 && src.getContext) return src;
     while (cw * k < cw * 0.5) { var hc = cv(cw / 2, ch / 2); hc.getContext('2d').drawImage(s, 0, 0, hc.width, hc.height); s = hc; cw = hc.width; ch = hc.height; k = Math.min(1, max / Math.max(cw, ch)); }
     var o = cv(cw * k, ch * k), g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, o.width, o.height); return o;
   }
@@ -130,8 +131,11 @@
   function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
 
   /* Ảnh vào → st (trạng thái chỉnh sửa). onStep(i) báo tiến độ cho vòng chờ. */
-  function process(src) {
-    var big = fit(src, FULL), c = fit(big, WORK), w = c.width, h = c.height, st = { src: c, big: big, w: w, h: h, job: Date.now() };
+  // lần lượt từng ảnh (một mô hình không chạy hai ảnh cùng lúc); ảnh đã bị thay (gone) thì bỏ qua
+  var jobN = 0, line = Promise.resolve();
+  function process(src, gone) { var p = line.then(function () { if (gone && gone()) throw new Error('stale'); return process1(src); }); line = p.catch(function () { }); return p; }
+  function process1(src) {
+    var big = fit(src, FULL), c = fit(big, WORK), w = c.width, h = c.height, st = { src: c, big: big, w: w, h: h, job: ++jobN };
     return Promise.all([loadSeg(), loadFace()]).then(function (m) {
       var r = m[1].detect(c), L = r && r.faceLandmarks && r.faceLandmarks[0];
       if (!L) { var e = new Error('noface'); e.noface = true; throw e; }
@@ -198,7 +202,7 @@
     wand: '<path d="m4 20 10-10M14 4v3M18 6l-2 2M20 10h-3M15 10l-1-1"/><path d="M6 4l.6 1.4L8 6l-1.4.6L6 8l-.6-1.4L4 6l1.4-.6z"/>',
     bg: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 17c-2.8 0-4.5-1.3-4.5-3 0-1 .6-1.6 1.4-2a3 3 0 1 1 6.2 0c.8.4 1.4 1 1.4 2 0 1.7-1.7 3-4.5 3z"/>',
     size: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2"/>',
-    tilt: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    right: '<path d="M21 12a9 9 0 1 1-3-6.700L21 8"/><path d="M21 3v5h-5"/>', left: '<path d="M3 12a9 9 0 1 0 3-6.700L3 8"/><path d="M3 3v5h5"/>',
     orig: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/><path d="m6 14 3-3 3 3"/>',
     face: '<circle cx="12" cy="12" r="9"/><path d="M8.500 10v.01M15.500 10v.01M8.500 14.500c1 1.200 2.200 1.800 3.500 1.800s2.500-.6 3.500-1.800"/>',
     smooth: '<path d="M12 3c3.500 4.200 5.500 7 5.500 10a5.500 5.500 0 0 1-11 0c0-3 2-5.800 5.500-10z"/><path d="M9.500 13.500a2.500 2.500 0 0 0 2 2.300"/>',
@@ -263,7 +267,7 @@
       if (!v.videoWidth) return;
       var c = cv(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, 0, 0);   // ảnh thật không lật gương
       var fl = o.querySelector('.sc-flash'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
-      stopCam(); edit(c);
+      stopCam(); prep(c);
     };
   }
   function album() {
@@ -271,29 +275,73 @@
     i.onchange = function () {
       var f = i.files && i.files[0]; i.remove(); if (!f) return;
       var u = URL.createObjectURL(f), img = new Image();
-      img.onload = function () { URL.revokeObjectURL(u); stopCam(); edit(img); };
+      img.onload = function () { URL.revokeObjectURL(u); stopCam(); prep(img); };
       img.onerror = function () { URL.revokeObjectURL(u); SH.toast(T('Không mở được ảnh này', 'Cannot open this image', '画像を開けません')); };
       img.src = u;
     };
     i.click();
   }
 
+  /* 1b. Vừa có ảnh: tự dựng đứng và nắn thẳng theo hai mắt, người dùng xoay thêm nếu muốn.
+   * Trong lúc xem, máy đã tách nền sẵn nên bấm Tiếp tục là vào chỉnh được ngay. */
+  function turn(c, q) { q = (q % 4 + 4) % 4; if (!q) return c; var o = cv(q % 2 ? c.height : c.width, q % 2 ? c.width : c.height), g = o.getContext('2d'); g.translate(o.width / 2, o.height / 2); g.rotate(q * Math.PI / 2); g.drawImage(c, -c.width / 2, -c.height / 2); return o; }
+  function level(r) { return Math.max(-0.14, Math.min(0.14, r)); }
+  function rollOf(lk, c) { var r = lk.detect(c), L = r && r.faceLandmarks && r.faceLandmarks[0]; return L ? Math.atan2((L[263].y - L[33].y) * c.height, (L[263].x - L[33].x) * c.width) : null; }
+  function prep(src, back) {
+    var o = shell('pt-ed pt-pre'), pic = fit(src, FULL), P = { tilt: back ? back.tilt : 0, roll: 0, face: false, n: 0, job: null };
+    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'Portrait photo', '証明写真') + '</b><span></span></div>' +
+      '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
+      '<div class="pt-bot"><div class="pt-panel on"><div class="pt-rt"><button data-r="-1" aria-label="Xoay trái">' + svg('left') + '</button><div class="pt-slr"><input type="range" class="pt-sl-mid" min="-10" max="10" step="0.5" value="' + P.tilt + '"></div><button data-r="1" aria-label="Xoay phải">' + svg('right') + '</button></div></div>' +
+      '<button class="btn3d pt-save" data-a="next" disabled>' + T('Tiếp tục', 'Continue', '次へ') + '</button></div>';
+    var cvs = o.querySelector('.pt-cv'), stage = o.querySelector('.pt-stage'), busy = o.querySelector('.dc-busy'), next = o.querySelector('[data-a=next]'), sl = o.querySelector('input'), alive = function () { return ov && o.contains(cvs); };
+    o.querySelector('.sc-x').onclick = open;
+    function lay() {
+      var d = window.devicePixelRatio || 1, W = stage.clientWidth, H = stage.clientHeight, a = -(level(P.roll) + P.tilt * Math.PI / 180), g;
+      cvs.width = Math.round(W * d); cvs.height = Math.round(H * d); cvs.style.width = W + 'px'; cvs.style.height = H + 'px'; g = cvs.getContext('2d');
+      var w = pic.width, h = pic.height, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), k = Math.min((W - 24) / w, (H - 24) / h) * d;
+      g.translate(cvs.width / 2, cvs.height / 2);
+      g.beginPath(); g.rect(-w * k / 2, -h * k / 2, w * k, h * k); g.clip();             // xoay trong khung cố định, phóng vừa đủ để không hở góc
+      var z = Math.max((w * c + h * s) / w, (w * s + h * c) / h); g.rotate(a); g.scale(k * z, k * z); g.imageSmoothingQuality = 'high'; g.drawImage(pic, -w / 2, -h / 2);
+      if (P.tilting) { g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = 'rgba(255,255,255,.45)'; g.lineWidth = d; for (var i = 1; i < 6; i++) { g.beginPath(); g.moveTo(cvs.width * i / 6, 0); g.lineTo(cvs.width * i / 6, cvs.height); g.moveTo(0, cvs.height * i / 6); g.lineTo(cvs.width, cvs.height * i / 6); g.stroke(); } }
+    }
+    o._lay = lay; lay();
+    if (window.ResizeObserver) new ResizeObserver(function () { if (alive()) lay(); }).observe(stage);
+    function look(auto) {                                      // tìm mặt; ảnh nằm ngang hoặc ngược thì tự dựng đứng
+      var me = ++P.n; next.disabled = true; busy.hidden = false;
+      var stale = function () { return me !== P.n || !alive(); };
+      loadFace().then(function (lk) {
+        if (stale()) return;
+        var small = fit(pic, 1024), r = null, q = 0;
+        for (var i = 0; i < (auto ? 4 : 1) && r === null; i++) { q = [0, 1, 3, 2][i]; r = rollOf(lk, turn(small, q)); }
+        if (auto && r !== null) { var m = Math.round(r / (Math.PI / 2)); q -= m; r -= m * Math.PI / 2; if (q % 4) pic = turn(pic, q); }
+        busy.hidden = true; P.face = r !== null && Math.abs(r) < 0.8; P.roll = P.face ? r : 0; lay();
+        if (!P.face) return SH.toast(r === null ? T('Không thấy khuôn mặt trong ảnh', 'No face found in this photo', '顔が見つかりません') : T('Xoay cho khuôn mặt đứng thẳng', 'Turn the photo so the face is upright', '顔がまっすぐになるように回転してください'), 3000);
+        P.job = process(pic, stale); P.job.catch(function () { }); next.disabled = false;
+      }).catch(function (e) { if (stale()) return; busy.hidden = true; if (window.console) console.warn(e); SH.toast(T('Chưa tải được bộ xử lý ảnh, kiểm tra mạng rồi thử lại', 'Could not load the photo tools, check the network and try again', '処理モデルを読み込めません。通信を確認してください'), 3500); });
+    }
+    o.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () { pic = turn(pic, +b.getAttribute('data-r')); P.roll = 0; P.tilt = 0; sl.value = 0; lay(); look(false); }; });
+    sl.oninput = function () { P.tilt = +sl.value; P.tilting = true; lay(); };
+    sl.onchange = function () { P.tilting = false; lay(); };
+    next.onclick = function () { edit(pic, P.job, P.tilt); };
+    look(!back);
+  }
+
   /* 2. Màn chỉnh: ảnh lớn trong khung cỡ ảnh, thanh công cụ dưới */
   var PREF = 'saleshub.portrait';
   function pref() { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } }
   function savePref(p) { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch (e) { } }
-  function edit(src) {
+  function edit(src, job, tilt) {
     var o = shell('pt-ed'), p = pref();
-    var S = { spec: SPECS.filter(function (s) { return s.id === p.spec; })[0] || SPECS[0], col: p.col || [255, 255, 255], colId: p.colId || 'white', hue: p.hue == null ? 210 : p.hue, tone: p.tone == null ? 55 : p.tone, beau: p.beau == null ? 60 : p.beau, tilt: 0, tool: '', orig: false, fix: { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }, taps: [], fk: 'smooth', off: null };
+    var S = { spec: SPECS.filter(function (s) { return s.id === p.spec; })[0] || SPECS[0], col: p.col || [255, 255, 255], colId: p.colId || 'white', hue: p.hue == null ? 210 : p.hue, tone: p.tone == null ? 55 : p.tone, beau: p.beau == null ? 60 : p.beau, tilt: tilt || 0, tool: '', orig: false, fix: { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }, taps: [], fk: 'smooth', off: null };
     if (S.spec.strict) { S.off = { beau: S.beau, fix: Object.assign({}, S.fix), taps: [] }; S.beau = 0; }
     o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'Portrait photo', '証明写真') + '</b><span></span></div>' +
       '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="pt-mm"></div><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
       '<div class="pt-bot"><div class="pt-panel"></div>' +
       '<div class="dv-dock pt-dock"><div class="dv-tools">' +
-      [['wand', T('Đũa thần', 'Magic', '自動補正')], ['face', T('Chỉnh da', 'Retouch', '肌補正')], ['bg', T('Nền', 'Background', '背景')], ['size', T('Cỡ ảnh', 'Size', 'サイズ')], ['tilt', T('Xoay', 'Rotate', '回転')], ['orig', T('Ảnh gốc', 'Original', '元画像')]]
+      [['wand', T('Đũa thần', 'Magic', '自動補正')], ['face', T('Chỉnh da', 'Retouch', '肌補正')], ['bg', T('Nền', 'Background', '背景')], ['size', T('Cỡ ảnh', 'Size', 'サイズ')], ['orig', T('Ảnh gốc', 'Original', '元画像')]]
         .map(function (t) { return '<button data-t="' + t[0] + '"><i>' + svg(t[0]) + '</i>' + t[1] + '</button>'; }).join('') +
       '</div></div><button class="btn3d pt-save" data-a="save" disabled>' + T('Lưu ảnh', 'Save photo', '保存') + '</button></div>';
-    o.querySelector('.sc-x').onclick = function () { open(); };
+    o.querySelector('.sc-x').onclick = function () { prep(src, { tilt: S.tilt }); };
     var cvs = o.querySelector('.pt-cv'), stage = o.querySelector('.pt-stage'), busy = o.querySelector('.dc-busy'), mm = o.querySelector('.pt-mm'), panel = o.querySelector('.pt-panel');
     var st = null, F = null, beauSeq = 0;
     function lay() {
@@ -336,10 +384,9 @@
     }
     // thẳng đầu theo hai mắt; nếu xoay làm khung hụt ra ngoài ảnh ở phía dưới thì xoay ít lại
     function refit() {
-      var t = S.tilt * Math.PI / 180, r = Math.max(-0.14, Math.min(0.14, st.roll));
+      var t = S.tilt * Math.PI / 180, r = level(st.roll);
       F = autoFrame(st, S.spec, r + t);
       if (!frameOk(st, F, S.spec) && r) { var f2 = autoFrame(st, S.spec, r * 0.4 + t); if (frameOk(st, f2, S.spec)) F = f2; else { f2 = autoFrame(st, S.spec, t); if (frameOk(st, f2, S.spec)) F = f2; } }
-      S.base = F.ang - t;
     }
     if (window.ResizeObserver) new ResizeObserver(function () { if (st && st.fg) lay(); }).observe(stage);
     // kéo để dời ảnh, chụm hai ngón để phóng to/thu nhỏ
@@ -385,7 +432,6 @@
       if (t === 'size') h = '<div class="pt-sizes">' + SPECS.map(function (s) {
         return '<button data-s="' + s.id + '"' + (s === S.spec ? ' class="on"' : '') + '><i style="aspect-ratio:' + s.w + '/' + s.h + '"></i><b>' + s.l + '</b>' + (s.sub ? '<small>' + s.sub + '</small>' : '<small>cm</small>') + '</button>';
       }).join('') + '</div>';
-      if (t === 'tilt') h = slider('tilt', -10, 10, S.tilt, 'pt-sl-red', 0.5);
       panel.innerHTML = h; panel.classList.toggle('on', !!h);
       panel.querySelectorAll('[data-f]').forEach(function (b) { b.onclick = function () { var sl = panel.querySelector('.pt-fx').scrollLeft; S.fk = b.getAttribute('data-f'); tools(); panel.querySelector('.pt-fx').scrollLeft = sl; }; });
       if (t === 'face') { undoBtn(); panel.querySelector('.pt-un').onclick = function () { if (S.fk === 'spot' && S.taps.length) S.taps.pop(); else { S.fix[S.fk] = 0; var ri = panel.querySelector('[data-k=fix]'); ri.value = 0; } panel.querySelector('.pt-val').textContent = S.fix[S.fk]; undoBtn(); refix(); }; }
@@ -408,7 +454,6 @@
           S[k] = +r.value;
           if (k === 'hue') { var tn = panel.querySelector('[data-k=tone]'); if (tn) tn.style.setProperty('--tc', 'linear-gradient(90deg,' + rgb(hsl(S.hue, 0)) + ',' + rgb(hsl(S.hue, 50)) + ',' + rgb(hsl(S.hue, 100)) + ')'); var cu = panel.querySelector('[data-c=custom] i'); if (cu) cu.style.background = rgb(hsl(S.hue, S.tone)); }
           if (k === 'tone') { var cu2 = panel.querySelector('[data-c=custom] i'); if (cu2) cu2.style.background = rgb(hsl(S.hue, S.tone)); }
-          if (k === 'tilt') F.ang = S.base + S.tilt * Math.PI / 180;
           if (k === 'beau') return;
           draw();
         };
@@ -449,7 +494,7 @@
       }); st.sent = true; return pr;
     }
     busy.hidden = false;
-    process(src).then(function (s) {
+    (job || process(src)).then(function (s) {
       if (!ov || !o.contains(cvs)) return;
       st = s; refit(); return beauty().then(function () { lay(); o.querySelector('[data-a=save]').disabled = false; });
     }).catch(function (e) {
@@ -504,5 +549,5 @@
     };
   }
 
-  SH.portrait = { _full: fullPhoto, open: open, edit: edit, preload: preload, process: process, autoFrame: autoFrame, headMm: headMm, SPECS: SPECS };
+  SH.portrait = { _full: fullPhoto, open: open, prep: prep, edit: edit, preload: preload, process: process, autoFrame: autoFrame, headMm: headMm, SPECS: SPECS };
 })();
