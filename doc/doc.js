@@ -317,7 +317,7 @@
   function rotC(c, k) {
     k = ((k % 4) + 4) % 4; if (!k) return c;
     var o = k % 2 ? cv(c.height, c.width) : cv(c.width, c.height), g = o.getContext('2d');
-    g.translate(o.width / 2, o.height / 2); g.rotate(k * Math.PI / 2); g.drawImage(c, -c.width / 2, -c.height / 2); return o;
+    g.translate(o.width / 2, o.height / 2); g.rotate(k * Math.PI / 2); g.drawImage(c, -c.width / 2, -c.height / 2); g.setTransform(1, 0, 0, 1, 0, 0); return o;
   }
   /* Màu giấy tại từng vùng: chia trang thành ô nhỏ, mỗi ô lấy màu phần sáng (bỏ chữ). Ô toàn chữ đậm, ảnh hay con dấu
    * không phải màu giấy nên bị loại, rồi được điền từ các ô giấy xung quanh. Kết quả chỉ còn ánh sáng và bóng đổ. */
