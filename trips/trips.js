@@ -134,6 +134,7 @@
     var fbtn = $('#trFilter'); if (fbtn) fbtn.style.display = t ? 'none' : '';
     var gear = $('#hTrSet'); if (gear) { gear.hidden = false; gear.onclick = function () { iconSheet(R.mode === 'exp' && R.trip ? 'c' : 'k'); }; }
     renderMode(t);
+    gHead(t);
     view.innerHTML = '<div class="tr-wrap">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<div class="tr-bar"><button class="btn3d tr-b1" data-a="newtrip">' + T('＋ Tạo công tác', '＋ New trip', '＋ 出張を作成') + '</button></div>');
     afterRender(t);
   }
@@ -298,7 +299,7 @@
   function looseEv(t) { return window.SalesHub.meet.loose(t).filter(function (e) { return (t.skipEv || []).indexOf(e.id) < 0; }); }
   function detailHTML(t) {
     var head = '<div class="tr-hd"><button class="tr-back" data-a="back" aria-label="' + T('Về List công tác', 'Back to trips', '出張一覧に戻る') + '"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' +
-      '<button class="tr-nm" data-a="edittrip" aria-label="' + T('Sửa tên và ngày', 'Edit name and dates', '名前と日付を編集') + '"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button>' + (R.mode === 'sch' ? gHTML(t) : '') + '</div>';
+      '<button class="tr-nm" data-a="edittrip" aria-label="' + T('Sửa tên và ngày', 'Edit name and dates', '名前と日付を編集') + '"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button>' + (R.mode === 'sch' ? (t.gsync ? '' : gHTML(t)) : '') + '</div>';
     return head + (R.mode === 'sch' ? schHTML(t) : expHTML(t));
   }
 
@@ -400,6 +401,31 @@
     return '<div class="tr-gs' + (t.gsync ? ' on' : '') + '"><button class="ic" data-a="gretry" aria-label="' + say + '">' + CAL + mark + '</button>' + (t.gsync ? '<div id="trAl"></div>' : '') +
       '<button class="mt-sw' + (t.gsync ? ' on' : '') + '" data-a="gsync" role="switch" aria-checked="' + !!t.gsync + '" aria-label="Google Calendar"></button></div>';
   }
+  // Đã bật đồng bộ: cụm nút thu thành nút G trên đầu trang (để dòng tên chuyến hiện đủ tên), chạm thì xổ ra
+  var gOpen = false, gPop = null;
+  function gShut() { gOpen = false; if (gPop) { gPop.remove(); gPop = null; } var h = $('#hTrG'); if (h) h.setAttribute('aria-expanded', 'false'); }
+  function gHead(t) {
+    var h = $('#hTrG'); if (!h) return;
+    var on = !!(t && R.mode === 'sch' && t.gsync && gAll(t).length);
+    h.hidden = !on;
+    if (!on) return gShut();
+    var left = gAll(t).filter(function (x) { return !gDone(x); }).length;
+    h.innerHTML = '<s></s>' + (gBusy ? '<em class="busy"></em>' : left ? '<em class="left">' + left + '</em>' : '<em class="ok">✓</em>');
+    h.onclick = function () { if (gOpen) return gShut(); gOpen = true; gShow(t); };
+    if (gOpen) gShow(t);
+  }
+  function gShow(t) {
+    var h = $('#hTrG'), b = h.getBoundingClientRect();
+    if (gPop) gPop.remove();
+    gPop = document.createElement('div'); gPop.className = 'tr-gpop'; gPop.innerHTML = gHTML(t);
+    gPop.style.top = (b.bottom + 8) + 'px';
+    gPop.style.right = Math.max(12, window.innerWidth - b.right - 96) + 'px';
+    gPop.addEventListener('click', function (e) { onClick(e); });
+    document.body.appendChild(gPop); h.setAttribute('aria-expanded', 'true');
+    var al = gPop.querySelector('#trAl');
+    if (al) window.SalesHub.meet.alarmRow(al, typeof t.alarm === 'number' ? t.alarm : 30, function (v) { gAlarm(t, v); });
+  }
+  document.addEventListener('click', function (e) { if (gOpen && !e.target.closest('.tr-gpop, #hTrG')) gShut(); }, true);
   function schHTML(t) {
     var its = allOf(t.id), M = window.SalesHub.meet, live = liveNow(t), now = new Date(), rt = live && S.rt, out = '';
     out += tlHTML(t, its, live);
@@ -500,8 +526,6 @@
   }
 
   function afterRender(t) {
-    var al = $('#trAl');
-    if (al && t) window.SalesHub.meet.alarmRow(al, typeof t.alarm === 'number' ? t.alarm : 30, function (v) { gAlarm(t, v); });
     var pos = !t ? {} : R.pos && R.pos.id === t.id ? R.pos : (R.pos = { id: t.id });
     var xs = $('.xb-sc');
     if (xs) {
