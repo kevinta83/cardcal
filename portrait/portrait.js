@@ -229,7 +229,7 @@
     ov.className = 'sc-ov dc-ov pt-ov ' + (cls || ''); ov._lay = null; return ov;
   }
   function modes() {
-    return '<div class="dc-modes pt-modes"><button data-m="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-m="doc">' + T('Tài liệu', 'Documents', '書類') + '</button><button class="on" data-m="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button></div>';
+    return '<div class="dc-modes pt-modes"><button data-m="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-m="doc">' + T('PDF tài liệu', 'PDF documents', 'PDF書類') + '</button><button class="on" data-m="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button></div>';
   }
   function wireModes(root) {
     root.querySelectorAll('.pt-modes [data-m]').forEach(function (b) {
