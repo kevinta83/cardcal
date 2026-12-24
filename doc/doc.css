@@ -46,7 +46,8 @@
 
 /* lưới trang */
 .dc-gd2 .sc-hd{padding-bottom:34px}
-.dc-gd2 .sc-bd{position:relative;z-index:2;margin-top:-22px;border-radius:26px 26px 0 0;background:var(--bg);padding:16px 14px 24px}
+/* nền là gradient chứ không phải màu trơn: Chrome coi khung cuộn bo góc có màu trơn là kín, không vẽ phần sau góc bo nên góc bị đen */
+.dc-gd2 .sc-bd{position:relative;z-index:2;margin-top:-22px;border-radius:26px 26px 0 0;background:linear-gradient(var(--bg),var(--bg));padding:16px 14px 24px}
 .dc-gd2 .sc-ft{position:relative;z-index:2;background:linear-gradient(rgba(244,241,242,0),#F4F1F2 14px)}
 .dc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 9px}
 .dc-pg{position:relative;border:0;background:none;padding:0;touch-action:pan-y;transition:transform .08s}
