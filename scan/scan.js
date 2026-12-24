@@ -145,11 +145,13 @@
   }
   // Máy không mở được camera trong app: dùng camera hệ thống (mỗi lần 1 ảnh) hoặc thư viện (chọn nhiều ảnh)
   function fallbackStart(denied) {
-    page(SH.t('scan'), '<div class="sc-start"><div class="sc-big">📇</div><p>' +
+    page(SH.t('scan'), (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('Tài liệu', 'Documents', '書類') + '</button></div>' : '') + '<div class="sc-start"><div class="sc-big">📇</div><p>' +
       (denied ? T('Chưa mở được camera trong app. Anh/chị có thể cho phép Camera trong Cài đặt iPhone, hoặc dùng các nút dưới.', 'Could not open the camera inside the app. Allow Camera in iPhone Settings, or use the buttons below.', 'アプリ内カメラを開けません。設定でカメラを許可するか、下のボタンを使ってください。')
         : T('Đặt thẻ trên nền tối, chụp đủ 4 góc.', 'Put the card on a dark surface and capture all 4 corners.', '暗い面に名刺を置いて四隅を撮影してください。')) + '</p></div>',
       '<button class="btnp" data-a="cam">📷 ' + T('Chụp danh thiếp', 'Take photo', '撮影する') + '</button><button class="sc-ghost" data-a="lib">🖼 ' + T('Chọn nhiều ảnh có sẵn', 'Choose photos', '写真を選ぶ') + '</button><button class="sc-ghost" data-a="manual">⌨️ ' + T('Nhập tay', 'Type manually', '手入力') + '</button>',
       function () { if (shots.length) review(); else close(); });
+    var toDoc2 = root.querySelector('[data-a=doc]');
+    if (toDoc2) toDoc2.onclick = function () { if (shots.length) return SH.toast(T('Duyệt xong các thẻ đã chụp trước', 'Finish the cards you shot first', '撮影済みの名刺を先に確認してください')); close(); SH.docscan.open(); };
     root.querySelector('[data-a=cam]').onclick = fromSystemCamera;
     root.querySelector('[data-a=lib]').onclick = fromLibrary;
     root.querySelector('[data-a=manual]').onclick = function () { form(blank()); };
