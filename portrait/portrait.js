@@ -224,11 +224,12 @@
       '<button class="sc-ghost" data-a="flip">' + svg('flip') + T('Đổi', 'Flip', '切替') + '</button></div></div>';
     o.querySelector('.sc-x').onclick = close; wireModes(o);
     var v = o.querySelector('video');
+    var ask = 0;
     function cam() {
-      stopCam(); v.classList.toggle('mir', facing === 'user');
+      stopCam(); v.classList.toggle('mir', facing === 'user'); var me = ++ask;
       if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return;
       navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } } }).then(function (s) {
-        if (!ov || !ov.contains(v)) return s.getTracks().forEach(function (t) { t.stop(); });
+        if (!ov || !ov.contains(v) || me !== ask) return s.getTracks().forEach(function (t) { t.stop(); });   // đã đóng, đổi chế độ hoặc đổi camera: tắt ngay
         stream = s; v.srcObject = s; var p = v.play(); if (p && p.catch) p.catch(function () { });
       }).catch(function () { });
     }
