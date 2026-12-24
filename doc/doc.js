@@ -389,9 +389,12 @@
     F = soften(L, W, H, Math.max(0.8, Math.min(1.8, W / 1300)));
     var core = 1.6;
     // giấy đã hết hạt thì điểm trắng được đặt sát mức giấy hơn: nét mảnh, chữ xám, ô tô nền nhạt không bị mất
-    var BK = 24, GAM = 1.0, hf = new Uint32Array(256), pf = 230, tot = 0, sf = 0; for (i = 0; i < n; i += 5) hf[F[i] | 0]++;
+    var BK = 24, GAM, hf = new Uint32Array(256), pf = 230, tot = 0, sf = 0; for (i = 0; i < n; i += 5) hf[F[i] | 0]++;
     for (i = 215; i < 256; i++) if (hf[i] > hf[pf]) pf = i; for (i = pf; i > 180; i--) tot += hf[i]; for (i = pf; i > 180; i--) { sf += hf[i]; if (sf > tot * 0.8) break; }
     var w2 = Math.max(wp, Math.min(236, pf - Math.max(10, (pf - i) * 1.8)));
+    // ảnh hơi mờ, chữ nhỏ thì mực bị loãng: kéo mức mực giữa về lại độ đậm bình thường; ảnh rõ thì không đụng tới
+    var hi2 = new Uint32Array(256), inkN = 0, inkM = lo; for (i = 0; i < n; i += 3) if (L[i] < w2 - 22) { hi2[L[i]]++; inkN++; } for (i = 0, j = 0; i < 256; i++) { j += hi2[i]; if (j >= inkN * 0.4) { inkM = i; break; } }
+    var tm = Math.max(0.02, Math.min(0.97, (inkM - lo) / (w2 - lo))); GAM = Math.max(1, Math.min(2, Math.log(0.42) / Math.log(tm)));
     for (i = 0; i < 256; i++) { var t = Math.max(0, Math.min(1, (i - lo) / (w2 - lo))); lut[i] = BK + (255 - BK) * Math.pow(t, GAM); }
     var A = null, C2 = null;
     if (mode === 'auto') { // sắc màu làm mịn riêng để hết hạt màu và viền tím quanh chữ
@@ -552,7 +555,7 @@
       if (why) { c.why = why; out.push(c); }
     });
     // bóng của vạt giấy gập còn sót ở góc: mảng xám to, mềm, nhạt hơn mực
-    all.forEach(function (c) { if (!c.why && c.col < 34 && c.r < 0.7 && c.m > T * 1.5 && Math.min(c.w, c.h) > T * 1.2 && atCorner(c, 0.3) && c.n > c.m * T * 0.5) { c.why = 1; out.push(c); } });
+    all.forEach(function (c) { if (!c.why && !c.pale && c.col < 34 && c.r < 0.7 && c.m > T * 1.5 && Math.min(c.w, c.h) > T * 1.6 && atCorner(c, 0.3) && c.n > c.m * T * 0.5) { c.why = 1; out.push(c); } });
     out.all = all; out.thr = thr;
     out.boxes = out.filter(function (c) { return c.r > 0.2 && c.m > 2 && c.n > 5; }).sort(function (a, b) { return b.n * b.r - a.n * a.r; }).slice(0, 80).map(function (c) { return [(c.x0 + c.x1) / 2 / W, (c.y0 + c.y1) / 2 / H, c.m / MN]; });
     return out;
@@ -954,15 +957,18 @@
     }
     function draw() {
       gEl.innerHTML = pages.map(cell).join('') + '<button class="dc-pg dc-add" data-a="add"><div class="dc-a4">＋</div></button>';
-      foot(); fill();
+      foot();
+      pages.forEach(function (p, i) { var m = p.thumb || p.mini; if (m) gEl.querySelector('.dc-pg[data-i="' + i + '"] .dc-a4').appendChild(copy(m)); }); // chưa làm đẹp xong thì hiện ảnh gốc
+      fill();
     }
+    function copy(m) { var o = cv(m.width, m.height); o.getContext('2d').drawImage(m, 0, 0); return o; }
     function fill() {
       // vẽ dần từng ô (tính góc + làm đẹp mất vài trăm ms mỗi trang)
       var q = Promise.resolve();
       pages.forEach(function (p, i) {
         q = q.then(function () { return root && root.contains(gEl) ? make(p) : null; }).then(function () { return later(function () {
           var c = gEl.querySelector('.dc-pg[data-i="' + i + '"] .dc-a4'); if (!c || !root || !root.contains(c) || !p.thumb) return;
-          var t = p.thumb, im = cv(t.width, t.height); im.getContext('2d').drawImage(t, 0, 0); c.innerHTML = ''; c.appendChild(im);
+          c.innerHTML = ''; c.appendChild(copy(p.thumb));
         }); }).catch(function () { if (p.bad && root && root.contains(gEl)) grid(); });
       });
     }
