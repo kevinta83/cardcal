@@ -194,7 +194,6 @@
 #calRoot #yrBtn.on svg{stroke:#fff}
 #calRoot.yr .cal,#calRoot.yr .st{display:none}
 #calRoot #yearGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;margin:8px -4px 0;height:calc(100vh - 330px);height:calc(100dvh - 330px);min-height:400px}
-body.cal-yr #verLine{display:none}
 body.cal-yr{overflow:hidden}
 #calRoot .ym{min-height:0;overflow:hidden;padding:7px 5px 6px}
 #calRoot .ym b{padding-bottom:3px;font-size:13px}

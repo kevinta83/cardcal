@@ -290,7 +290,6 @@ body .tr-sh.mid{height:min(540px,calc(100dvh - 24px));max-height:none;margin:0 a
 @keyframes trm{from{opacity:0;transform:scale(.92)}}
 
 /* màn Chi phí, tinh chỉnh */
-body[data-view=trips] #verLine{display:none}
 .ex-dh{align-items:center;margin:20px 6px 8px;color:var(--ink)}
 .ex-dh b{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}.ex-dh b i{width:8px;height:8px;border-radius:50%}
 .ex-dh.on b{color:var(--brand)}.ex-dh span{font-size:14px;font-weight:600;color:var(--ink2);font-variant-numeric:tabular-nums}

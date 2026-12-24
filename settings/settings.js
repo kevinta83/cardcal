@@ -72,7 +72,7 @@
       b.onclick = function () { go(screen === 'export' || screen === 'import' ? 'google' : 'main'); }; t.parentNode.insertBefore(b, t);
     } else if (!back && b) b.remove();
   }
-  function leave() { document.body.classList.remove('sx-on'); var b = document.getElementById('sxBack'); if (b) b.remove(); screen = 'main'; }
+  function leave() { document.body.classList.remove('sx-on', 'sx-sub'); var b = document.getElementById('sxBack'); if (b) b.remove(); screen = 'main'; }
 
   function go(s) { screen = s; render(host); window.scrollTo(0, 0); }
 
@@ -540,7 +540,7 @@
   document.addEventListener('sh:portraits', ptCount);
   function render(view) {
     if (!view) return;
-    host = view; document.body.classList.add('sx-on');
+    host = view; document.body.classList.add('sx-on'); document.body.classList.toggle('sx-sub', screen !== 'main');
     var titles = { google: L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), main: L('Cài đặt', 'Settings', '設定'), cal: L('Hiển thị lịch', 'Calendar layers', 'カレンダー表示'), export: L('Xuất gói dữ liệu', 'Export', 'データ書き出し'), import: L('Nhập gói dữ liệu', 'Import', 'データ読み込み') };
     header(titles[screen], screen !== 'main');
     preloadGoogle();
