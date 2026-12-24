@@ -1,0 +1,238 @@
+/* SalesHub — màn Chat và file: danh sách hội thoại, khung trò chuyện, mã QR, ghép máy.
+ * Khung trò chuyện (SH.chat.thread) dùng chung cho điện thoại, bản máy tính và cửa sổ Popup. */
+(function () {
+  'use strict';
+  var SH = window.SalesHub, L = SH.link, esc = SH.esc;
+  function T(vi, en, ja) { return SH.t('', vi, en, ja); }
+  var P = {
+    phone: '<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>', pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
+    send: '<path d="M21 3 10.500 13.500M21 3l-6.500 18-4-7.500L3 9.500z"/>', clip: '<path d="m20 11-8.200 8.200a5 5 0 0 1-7-7L13 4a3.300 3.300 0 0 1 4.700 4.700l-8.200 8.200a1.700 1.700 0 0 1-2.400-2.400L14.500 7"/>',
+    doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/>', img: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.800"/><path d="m21 16-4.500-4.500L7 20"/>',
+    card: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.5-1.500 1.700-2 3-2s2.500.5 3 2M14 10h4M14 13h3"/>', plane: '<path d="M21 3 10.500 13.500M21 3l-6.500 18-4-7.500L3 9.500z"/>',
+    qr: '<rect x="3.500" y="3.500" width="7" height="7" rx="1"/><rect x="13.500" y="3.500" width="7" height="7" rx="1"/><rect x="3.500" y="13.500" width="7" height="7" rx="1"/><path d="M14 14h2.500v2.500H14zM18 18h2.500v2.500H18zM20.500 14h-1M14 20.500h1"/>',
+    scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/>', more: '<circle cx="5" cy="12" r="1.200"/><circle cx="12" cy="12" r="1.200"/><circle cx="19" cy="12" r="1.200"/>',
+    save: '<path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19h14"/>', bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'
+  };
+  function ic(n) { return '<svg viewBox="0 0 24 24" class="lk-i">' + P[n] + '</svg>'; }
+  function mb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', SH.lang() === 'en' ? '.' : SH.lang() === 'vi' ? ',' : '.') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function p2(n) { return (n < 10 ? '0' : '') + n; }
+  function hm(t) { var d = new Date(t); return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function day(t) {
+    var d = new Date(t), n = new Date(), k = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+    return k === 0 ? T('Hôm nay', 'Today', '今日') : k === 1 ? T('Hôm qua', 'Yesterday', '昨日') : SH.dm ? SH.dm(d) : d.getDate() + '/' + (d.getMonth() + 1);
+  }
+  function kind(f) { return /\.cardcal$/i.test(f.name) ? 'card' : /^SalesHub-.*\.json$/i.test(f.name) ? 'plane' : /^image\//.test(f.type) ? 'img' : 'doc'; }
+  function fname(f) { return kind(f) === 'plane' ? f.name.replace(/^SalesHub-/, '').replace(/\.json$/i, '').replace(/-/g, ' ') : f.name; }
+
+  /* ---------- danh sách hội thoại ---------- */
+  function convs() {
+    var st = L.state(), o = L.own(), out = [];
+    if (o.length) out.push({ id: 'me', name: o.length === 1 ? o[0].name : T('Thiết bị của tôi', 'My devices', '自分の端末'), icon: o.length === 1 ? o[0].k : 'phone', on: o.some(function (d) { return st.on && st.on[d.did]; }), sub: '' });
+    L.peers().forEach(function (p) { out.push({ id: p.pub, name: p.name, on: !!(st.how && st.how[p.pub]), wait: p.st !== 'ok' }); });
+    out.forEach(function (c) { var m = L.msgs(c.id).pop(); c.last = m; c.n = L.unread(c.id); });
+    return out;
+  }
+  function status(c) {
+    return c.wait ? T('Chờ đồng ý', 'Waiting for approval', '承認待ち') : c.on ? T('Đang kết nối', 'Connected', '接続中') : T('Đang tắt app', 'App closed', 'アプリ終了中');
+  }
+  function avatar(c) { return '<span class="lk-av' + (c.on ? ' on' : '') + (c.id === 'me' ? ' dev' : '') + '">' + (c.id === 'me' ? ic(c.icon === 'pc' ? 'pc' : 'phone') : esc((c.name || '?').trim().split(/\s+/).pop().charAt(0).toUpperCase())) + '</span>'; }
+  function listHTML(sel) {
+    return convs().map(function (c) {
+      var m = c.last, t = m ? (m.f ? fname(m.f) : m.x) : status(c);
+      return '<button class="lk-row' + (c.id === sel ? ' sel' : '') + '" data-conv="' + esc(c.id) + '">' + avatar(c) + '<span class="lk-tx"><b>' + esc(c.name) + '</b><small' + (c.on && !m ? ' class="ok"' : '') + '>' + esc(t) + '</small></span>' +
+        '<span class="lk-rt">' + (m ? '<small>' + (day(m.t) === T('Hôm nay', 'Today', '今日') ? hm(m.t) : day(m.t)) + '</small>' : '') + (c.n ? '<i class="lk-bdg">' + c.n + '</i>' : '') + '</span></button>';
+    }).join('');
+  }
+
+  /* ---------- khung trò chuyện ---------- */
+  var urls = {};
+  function url(id) { return urls[id] ? Promise.resolve(urls[id]) : L.file(id).then(function (b) { if (b) urls[id] = URL.createObjectURL(b); return urls[id]; }); }
+  function thread(el, conv, opts) {
+    opts = opts || {}; var has = {}, dead = false, n0 = -1;
+    el.classList.add('lk-th');
+    el.innerHTML = '<div class="lk-ms" role="log"></div><form class="lk-in"><button type="button" class="lk-c" data-a="clip" aria-label="' + T('Gửi file', 'Send a file', 'ファイルを送る') + '">' + ic('clip') + '</button><textarea rows="1" placeholder="' + T('Nhắn tin', 'Message', 'メッセージ') + '" aria-label="' + T('Nhắn tin', 'Message', 'メッセージ') + '"></textarea><button class="lk-c red" aria-label="' + T('Gửi', 'Send', '送信') + '">' + ic('send') + '</button></form>';
+    var ms = el.querySelector('.lk-ms'), ta = el.querySelector('textarea');
+    function foot(m) {
+      if (!L.mine(m)) return hm(m.t); var pr = (L.state().prog || {})['msg:' + (m.f || {}).id];
+      return hm(m.t) + ', ' + (pr ? T('đang gửi ', 'sending ', '送信中 ') + Math.round(pr.p * 100) + '%' : m.ok ? T('đã nhận', 'received', '受信済み') : T('chờ máy kia mở app', 'waiting for the other device', '相手の起動待ち'));
+    }
+    function body(m) {
+      if (!m.f) return '<div class="lk-b">' + esc(m.x).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') + '</div>';
+      var k = kind(m.f), pr = (L.state().prog || {})['msg:' + m.f.id], ready = has[m.f.id];
+      if (k === 'img' && ready) return '<button class="lk-b pic" data-f="' + m.id + '"><img alt="' + esc(m.f.name) + '" data-src="' + m.f.id + '"></button>';
+      return '<button class="lk-b file" data-f="' + m.id + '"><span class="lk-fi">' + ic(k) + '</span><span class="lk-tx"><b>' + esc(fname(m.f)) + '</b><small>' + (pr ? Math.round(pr.p * 100) + '%' : mb(m.f.size) + (ready || L.mine(m) ? '' : ', ' + T('chờ tải', 'waiting', '受信待ち'))) + '</small>' + (pr ? '<i class="lk-pr"><i style="width:' + Math.round(pr.p * 100) + '%"></i></i>' : '') + '</span></button>';
+    }
+    function draw() {
+      if (dead) return; var a = L.msgs(conv), d = '', low = ms.scrollHeight - ms.scrollTop - ms.clientHeight < 80;
+      Promise.all(a.filter(function (m) { return m.f && !has[m.f.id]; }).map(function (m) { return L.file(m.f.id).then(function (b) { if (b) has[m.f.id] = 1; }); })).then(function () {
+        if (dead) return;
+        ms.innerHTML = a.map(function (m) { var x = day(m.t), h = x !== d ? '<div class="lk-day">' + x + '</div>' : ''; d = x; return h + '<div class="lk-m' + (L.mine(m) ? ' me' : '') + '" data-m="' + m.id + '">' + body(m) + '<small>' + foot(m) + '</small></div>'; }).join('') || (opts.empty || '');
+        ms.querySelectorAll('img[data-src]').forEach(function (i) { url(i.dataset.src).then(function (u) { i.onload = function () { if (low) ms.scrollTop = ms.scrollHeight; }; i.src = u; }); });
+        if (low || a.length !== n0 && a.length && L.mine(a[a.length - 1]) || n0 < 0) ms.scrollTop = ms.scrollHeight; n0 = a.length;
+        if (!document.hidden) L.read(conv);
+      });
+    }
+    function grow() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; }
+    function go() { var x = ta.value.trim(); if (!x) return; ta.value = ''; grow(); L.act('send', conv, { x: x }).catch(fail); }
+    el.querySelector('form').onsubmit = function (e) { e.preventDefault(); go(); ta.focus(); };
+    ta.oninput = grow; ta.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); go(); } };
+    ta.onpaste = function (e) { var f = [].slice.call(e.clipboardData.files); if (f.length) { e.preventDefault(); files(conv, f); } };
+    el.querySelector('[data-a=clip]').onclick = function () { attach(conv); };
+    ms.onclick = function (e) { var b = e.target.closest('[data-f]'); if (b) fileSheet(conv, b.dataset.f); };
+    var hold; ms.addEventListener('contextmenu', function (e) { var m = e.target.closest('.lk-m'); if (m) { e.preventDefault(); msgSheet(m.dataset.m); } });
+    ms.addEventListener('touchstart', function (e) { var m = e.target.closest('.lk-m'); clearTimeout(hold); if (m) hold = setTimeout(function () { msgSheet(m.dataset.m); }, 550); }, { passive: true });
+    ['touchend', 'touchmove'].forEach(function (n) { ms.addEventListener(n, function () { clearTimeout(hold); }, { passive: true }); });
+    el.addEventListener('dragover', function (e) { e.preventDefault(); el.classList.add('drop'); }); el.addEventListener('dragleave', function () { el.classList.remove('drop'); });
+    el.addEventListener('drop', function (e) { e.preventDefault(); el.classList.remove('drop'); files(conv, [].slice.call(e.dataTransfer.files)); });
+    var evs = ['sh:chat', 'sh:link']; evs.forEach(function (n) { document.addEventListener(n, draw); }); document.addEventListener('visibilitychange', draw); draw();
+    return { close: function () { dead = true; evs.forEach(function (n) { document.removeEventListener(n, draw); }); document.removeEventListener('visibilitychange', draw); }, focus: function () { ta.focus(); } };
+  }
+  function fail(e) { SH.toast(e && e.message || T('Không gửi được', 'Couldn’t send', '送信できません')); }
+  function files(conv, a) { return a.reduce(function (p, f) { return p.then(function () { return L.act('send', conv, { file: f }); }); }, Promise.resolve()).catch(fail); }
+  function choose(accept, multi, cb) { var i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = multi; i.style.display = 'none'; document.body.appendChild(i); i.onchange = function () { var a = [].slice.call(i.files); i.remove(); if (a.length) cb(a); }; i.click(); }
+  function menu(title, rows) { // rows: [id, icon, chữ, việc]
+    var s = SH.sheet((title ? '<h2>' + esc(title) + '</h2>' : '') + '<div class="lk-menu">' + rows.map(function (r, i) { return '<button data-i="' + i + '"' + (r[0] === 'del' ? ' class="del"' : '') + '>' + ic(r[1]) + '<span>' + r[2] + '</span></button>'; }).join('') + '</div>');
+    s.querySelector('.lk-menu').onclick = function (e) { var b = e.target.closest('button'); if (b) { s.close(); rows[+b.dataset.i][3](); } }; return s;
+  }
+  function attach(conv) {
+    menu(T('Gửi', 'Send', '送信'), [
+      ['img', 'img', T('Ảnh, video', 'Photos, videos', '写真・動画'), function () { choose('image/*,video/*', true, function (a) { files(conv, a); }); }],
+      ['file', 'clip', T('File', 'File', 'ファイル'), function () { choose('', true, function (a) { files(conv, a); }); }],
+      ['pdf', 'doc', T('Tài liệu PDF', 'PDF document', 'PDF書類'), function () { SH.docs.list().then(function (l) { if (!l.length) return SH.toast(T('Chưa có tài liệu PDF', 'No PDF documents yet', 'PDF書類がありません')); menu(T('Tài liệu PDF', 'PDF documents', 'PDF書類'), l.map(function (d) { return ['d', 'doc', esc(d.name), function () { SH.docs.get(d.id).then(function (r) { files(conv, [new File([r.bytes], /\.pdf$/i.test(r.name) ? r.name : r.name + '.pdf', { type: 'application/pdf' })]); }); }]; })); }); }],
+      ['card', 'card', T('Danh bạ', 'Contacts', '連絡先'), function () { SH.contacts.pick({ title: T('Gửi liên hệ', 'Send contacts', '連絡先を送る') }).then(function (ids) { if (!ids || !ids.length) return; SH.contacts.pack(ids.map(SH.contactStore.byId).filter(Boolean)).then(function (f) { files(conv, [f]); }); }); }],
+      ['trip', 'plane', T('Lịch trình công tác', 'Trip itinerary', '出張行程'), function () { var l = SH.trips.list().sort(function (a, b) { return a.start < b.start ? 1 : -1; }).slice(0, 30); if (!l.length) return SH.toast(T('Chưa có chuyến công tác', 'No trips yet', '出張がありません')); menu(T('Lịch trình công tác', 'Trip itinerary', '出張行程'), l.map(function (t) { return ['t', 'plane', esc(t.name), function () { files(conv, [SH.trips.pack(t.id)]); }]; })); }]
+    ]);
+  }
+  function msgById(id) { return L.msgs().filter(function (m) { return m.id === id; })[0]; }
+  function msgSheet(id) {
+    var m = msgById(id); if (!m) return; var r = [];
+    if (m.x) r.push(['copy', 'doc', T('Sao chép', 'Copy', 'コピー'), function () { navigator.clipboard.writeText(m.x).then(function () { SH.toast(T('Đã sao chép', 'Copied', 'コピーしました')); }, function () { }); }]);
+    r.push(['del', 'bin', T('Xóa', 'Delete', '削除'), function () { L.act('removeMsg', id); }]); menu('', r);
+  }
+  function save(b, name) {
+    var f = new File([b], name, { type: b.type || 'application/octet-stream' });
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function () { });
+    var a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+  }
+  function fileSheet(conv, id) {
+    var m = msgById(id); if (!m || !m.f) return;
+    L.file(m.f.id).then(function (b) {
+      if (!b) return SH.toast(T('File chưa tải xong. Mở app ở máy kia để nhận.', 'Not downloaded yet. Open the app on the other device.', 'まだ受信していません。相手の端末でアプリを開いてください'));
+      var k = kind(m.f), pdf = m.f.type === 'application/pdf' || /\.pdf$/i.test(m.f.name), r = [];
+      if (k === 'card') r.push(['c', 'card', T('Thêm vào Danh bạ', 'Add to Contacts', '連絡先に追加'), function () { SH.contacts.importFile(new File([b], m.f.name)); }]);
+      if (k === 'plane') r.push(['t', 'plane', T('Thêm vào Công tác', 'Add to Trips', '出張に追加'), function () { close(); SH.show('trips'); SH.trips.importFile(new File([b], m.f.name)); }]);
+      if (pdf) r.push(['p', 'doc', T('Lưu vào Tài liệu PDF', 'Save to PDF documents', 'PDF書類に保存'), function () { b.arrayBuffer().then(function (a) { return SH.docs.save({ name: m.f.name, bytes: new Uint8Array(a) }); }).then(function () { SH.toast(T('Đã lưu vào Tài liệu PDF', 'Saved to PDF documents', 'PDF書類に保存しました')); }, function (e) { if (!e || !e.cancel) SH.toast(T('Không lưu được', 'Couldn’t save', '保存できません')); }); }]);
+      if (k === 'img' && SH.scan && SH.scan.fromFile) r.push(['s', 'card', T('Đọc danh thiếp', 'Read business card', '名刺を読み取る'), function () { SH.scan.fromFile(new File([b], m.f.name, { type: b.type })); }]);
+      r.push(['s', 'save', matchMedia('(pointer:coarse)').matches ? T('Lưu hoặc chia sẻ', 'Save or share', '保存・共有') : T('Tải về máy', 'Download', 'ダウンロード'), function () { save(b, m.f.name); }]);
+      r.push(['del', 'bin', T('Xóa', 'Delete', '削除'), function () { L.act('removeMsg', id); }]);
+      var s = menu(fname(m.f), r);
+      if (k === 'img') url(m.f.id).then(function (u) { var i = new Image(); i.className = 'lk-big'; i.alt = m.f.name; i.src = u; s.insertBefore(i, s.querySelector('.lk-menu')); });
+    });
+  }
+
+  /* ---------- mã QR ---------- */
+  function qrCanvas(txt) {
+    return SH.loadQr().then(function (qrcode) {
+      var q = qrcode(0, 'M'); q.addData(txt); q.make(); var n = q.getModuleCount(), S = 8, M = 3, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = (n + 2 * M) * S; c.className = 'lk-qr';
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#111C38'; for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect((k + M) * S, (r + M) * S, S, S); return c;
+    });
+  }
+  function myQr() {
+    var s = SH.sheet('<h2>' + T('Mã của tôi', 'My code', 'マイコード') + '</h2><input class="sh-in lk-nm" maxlength="60" aria-label="' + T('Tên hiển thị', 'Display name', '表示名') + '" value="' + esc(L.state().name || L.name()) + '"><div class="lk-qrb"></div>');
+    function draw() { L.act('mine').then(qrCanvas).then(function (c) { s.querySelector('.lk-qrb').replaceChildren(c); }, fail); } draw();
+    s.querySelector('.lk-nm').onchange = function (e) { if (e.target.value.trim()) L.act('rename', e.target.value).then(draw); };
+  }
+  function noRelay() { if (L.state().relay) return false; SH.toast(T('Chưa có trạm kết nối', 'The connection relay isn’t set up yet', '中継サーバーが未設定です')); return true; }
+  function pair() { // hiện mã dùng một lần để máy khác của mình quét
+    if (noRelay()) return;
+    var s = SH.sheet('<h2>' + T('Ghép thiết bị', 'Pair a device', '端末をペアリング') + '</h2><div class="lk-qrb"></div><p class="lk-p">' + T('Trên máy kia mở SalesHub, vào Chat rồi chọn Quét mã.', 'On the other device open SalesHub, go to Chat and tap Scan.', 'もう一方の端末でSalesHubのチャットを開き、「読み取る」を選んでください。') + '</p>', { onClose: function () { document.removeEventListener('sh:paired', done); } });
+    function done() { s.close(); SH.toast(T('Đã ghép thiết bị', 'Device paired', 'ペアリングしました')); }
+    document.addEventListener('sh:paired', done);
+    L.act('invite').then(qrCanvas).then(function (c) { s.querySelector('.lk-qrb').replaceChildren(c); }, fail);
+  }
+  function accept(txt) {
+    if (noRelay()) return Promise.resolve();
+    return L.act('accept', txt).then(function (k) {
+      if (k === 'device') { SH.toast(T('Đang ghép…', 'Pairing…', 'ペアリング中…')); document.addEventListener('sh:paired', function f() { document.removeEventListener('sh:paired', f); SH.toast(T('Đã ghép thiết bị', 'Device paired', 'ペアリングしました')); }); }
+      else SH.toast(T('Đã gửi lời mời kết nối', 'Request sent', '接続をリクエストしました'));
+      if (ov) list();
+    }).catch(fail);
+  }
+  function jsqr() { return window.jsQR ? Promise.resolve(window.jsQR) : new Promise(function (res, rej) { var s = document.createElement('script'); s.src = new URL('lib/qr-2/jsQR.js', document.baseURI).href; s.onload = function () { res(window.jsQR); }; s.onerror = function () { rej(new Error(T('Không tải được bộ đọc mã QR', 'Couldn’t load the QR reader', 'QRリーダーを読み込めません'))); }; document.head.appendChild(s); }); }
+  function readFrom(src, w, h, jq) { var k = Math.min(1, 900 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, c.width, c.height); var d = g.getImageData(0, 0, c.width, c.height), r = jq(d.data, c.width, c.height); return r && r.data; }
+  function scan() {
+    var o = document.createElement('div'), stream, live = true; o.className = 'sc-ov lk-scan';
+    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button><b>' + T('Quét mã', 'Scan code', 'コードを読み取る') + '</b><span></span></div><div class="sc-bd"><video playsinline muted></video><i class="lk-fr"></i></div><div class="sc-ft"><button class="sc-ghost">' + T('Chọn ảnh có mã QR', 'Choose a photo of the code', 'QRコードの写真を選ぶ') + '</button></div>';
+    function end() { live = false; if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); o.remove(); }
+    document.body.appendChild(o); o.querySelector('.sc-x').onclick = end; var v = o.querySelector('video');
+    jsqr().then(function (jq) {
+      function hit(x) { if (!live || !/link=[po]\./.test(x || '')) return false; end(); accept(x); return true; }
+      o.querySelector('.sc-ghost').onclick = function () { choose('image/*', false, function (a) { createImageBitmap(a[0]).then(function (b) { if (!hit(readFrom(b, b.width, b.height, jq))) SH.toast(T('Không thấy mã SalesHub trong ảnh', 'No SalesHub code found in this photo', '写真にSalesHubのコードがありません')); }); }); };
+      if (!navigator.mediaDevices) return;
+      return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }).then(function (s) {
+        stream = s; if (!live) return end(); v.srcObject = s; v.play();
+        (function tick() { if (!live) return; if (v.videoWidth) { try { if (hit(readFrom(v, v.videoWidth, v.videoHeight, jq))) return; } catch (e) { } } setTimeout(tick, 180); })();
+      }, function () { SH.toast(T('Chưa mở được camera. Hãy chọn ảnh có mã QR.', 'Camera unavailable. Choose a photo of the code.', 'カメラを開けません。QRコードの写真を選んでください'), 4000); });
+    }).catch(fail);
+  }
+
+  /* ---------- màn trên điện thoại ---------- */
+  var ov = null, th = null, at = '';
+  function close() { if (th) th.close(); th = null; at = ''; if (ov) { ov.remove(); ov = null; document.removeEventListener('sh:chat', list); document.removeEventListener('sh:link', list); } }
+  function shell() {
+    if (ov) return; ov = document.createElement('div'); ov.className = 'sc-ov lk-ov'; document.body.appendChild(ov);
+    document.addEventListener('sh:chat', list); document.addEventListener('sh:link', list);
+  }
+  function head(t, sub, right) { return '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button><span class="lk-ht"><b>' + esc(t) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + (right || '<span></span>') + '</div>'; }
+  function list() {
+    if (!ov) return;
+    if (at) { var c = convs().filter(function (x) { return x.id === at; })[0], h = ov.querySelector('.lk-ht small'); if (c && h) h.textContent = status(c); return; }
+    ov.innerHTML = head(T('Chat và file', 'Chat and files', 'チャットとファイル')) + '<div class="sc-bd"><div class="lk-list">' + (listHTML() || '<div class="lk-none">' + ic('qr') + '<b>' + T('Chưa có ai để nhắn', 'No one to message yet', 'まだ相手がいません') + '</b><span>' + T('Quét mã trên máy tính hoặc mã của đồng nghiệp để bắt đầu.', 'Scan the code on your computer or a colleague’s code to start.', 'パソコンや同僚のコードを読み取って始めましょう。') + '</span></div>') + '</div></div>' +
+      '<div class="sc-ft"><div class="lk-ft"><button class="sc-ghost" data-a="my">' + ic('qr') + T('Mã của tôi', 'My code', 'マイコード') + '</button><button class="btnp btn3d" data-a="scan">' + ic('scan') + T('Quét mã', 'Scan code', '読み取る') + '</button></div></div>';
+    ov.querySelector('.sc-x').onclick = close; ov.querySelector('[data-a=my]').onclick = myQr; ov.querySelector('[data-a=scan]').onclick = scan;
+    ov.querySelector('.lk-list').onclick = function (e) { var b = e.target.closest('[data-conv]'); if (b) talk(b.dataset.conv); };
+  }
+  function talk(id) {
+    var c = convs().filter(function (x) { return x.id === id; })[0]; if (!c) return; at = id;
+    ov.innerHTML = head(c.name, status(c), '<button class="sc-x" data-a="more" aria-label="' + T('Tùy chọn', 'Options', 'オプション') + '">' + ic('more') + '</button>') + '<div class="lk-body"></div>';
+    th = thread(ov.querySelector('.lk-body'), id);
+    ov.querySelector('.sc-x').onclick = function () { th.close(); th = null; at = ''; list(); };
+    ov.querySelector('[data-a=more]').onclick = function () { convMenu(id); };
+  }
+  function convMenu(id) { if (id === 'me') return devices(); menu(convs().filter(function (x) { return x.id === id; })[0].name, [['del', 'bin', T('Gỡ kết nối', 'Disconnect', '接続を解除'), function () { L.act('removePeer', id).then(function () { if (at === id) { if (th) th.close(); th = null; at = ''; } list(); }); }]]); }
+  function open(id) { shell(); at = ''; list(); if (id && convs().some(function (c) { return c.id === id; })) talk(id); }
+  function devices() {
+    var s = SH.sheet('<h2>' + T('Thiết bị của tôi', 'My devices', '自分の端末') + '</h2><div class="lk-dv"></div><div class="lk-ft"><button class="sc-ghost" data-a="show">' + ic('qr') + T('Hiện mã', 'Show code', 'コードを表示') + '</button><button class="btnp btn3d" data-a="scan">' + ic('scan') + T('Quét mã', 'Scan code', '読み取る') + '</button></div>', { onClose: function () { document.removeEventListener('sh:link', draw); document.removeEventListener('sh:chat', draw); } });
+    function draw() {
+      var st = L.state(), a = L.devices(); if (!a.length) a = [{ did: L.did, name: T('Máy này', 'This device', 'この端末'), k: 'phone' }]; if (s.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+      s.querySelector('.lk-dv').innerHTML = a.map(function (d) { var me = d.did === L.did, on = st.on && st.on[d.did]; return '<div class="lk-row" data-d="' + esc(d.did) + '"><span class="lk-av dev' + (me || on ? ' on' : '') + '">' + ic(d.k === 'pc' ? 'pc' : 'phone') + '</span><span class="lk-tx"><input value="' + esc(d.name) + '" maxlength="40" aria-label="' + T('Tên thiết bị', 'Device name', '端末名') + '"' + (L.own().length ? '' : ' disabled') + '><small' + (on ? ' class="ok"' : '') + '>' + (me ? T('Máy này', 'This device', 'この端末') : on ? T('Đang kết nối', 'Connected', '接続中') : T('Đang tắt app', 'App closed', 'アプリ終了中')) + '</small></span>' + (me ? '<span></span>' : '<button class="lk-x" aria-label="' + T('Gỡ', 'Remove', '解除') + '">' + ic('bin') + '</button>') + '</div>'; }).join('') +
+        (st.at ? '<p class="lk-p">' + T('Đồng bộ lần cuối ', 'Last synced ', '最終同期 ') + hm(st.at) + (day(st.at) === day(Date.now()) ? '' : ', ' + day(st.at)) + '</p>' : '');
+    }
+    s.querySelector('.lk-dv').addEventListener('change', function (e) { L.act('renameDev', e.target.closest('[data-d]').dataset.d, e.target.value); });
+    s.querySelector('.lk-dv').addEventListener('click', function (e) { var b = e.target.closest('.lk-x'); if (b) { var id = b.closest('[data-d]').dataset.d; menu('', [['del', 'bin', T('Gỡ thiết bị này', 'Remove this device', 'この端末を解除'), function () { L.act('removeDev', id); }]]); } });
+    s.querySelector('[data-a=show]').onclick = function () { s.close(); pair(); }; s.querySelector('[data-a=scan]').onclick = function () { s.close(); scan(); };
+    document.addEventListener('sh:link', draw); document.addEventListener('sh:chat', draw); draw();
+  }
+
+  /* ---------- huy hiệu chưa đọc và báo tin mới ---------- */
+  function badge() {
+    var n = L.unread(); document.querySelectorAll('[data-unread]').forEach(function (e) { e.innerHTML = n ? '<i class="lk-bdg">' + n + '</i>' : ''; });
+    document.querySelectorAll('[data-devs]').forEach(function (e) { e.textContent = L.own().length ? L.own().length + 1 : ''; });
+    ['chat', 'more'].forEach(function (v) {
+      var b = document.querySelector('#tabs .tab[data-view=' + v + ']'); if (!b) return; var x = b.querySelector('.lk-bdg'), chat = document.querySelector('#tabs .tab[data-view=chat]');
+      var show = n && (v === 'chat' || chat && chat.hidden); if (!show) { if (x) x.remove(); return; } if (!x) { x = document.createElement('i'); x.className = 'lk-bdg'; b.appendChild(x); } x.textContent = n;
+    });
+  }
+  ['sh:chat', 'sh:unread', 'sh:link', 'sh:lang', 'sh:settings'].forEach(function (n) { document.addEventListener(n, badge); });
+  document.addEventListener('sh:msg', function (e) {
+    var m = e.detail; if (at === m.p && !document.hidden || L.mine(m) || document.body.classList.contains('dk')) return;
+    var c = convs().filter(function (x) { return x.id === m.p; })[0]; if (c) SH.toast(c.name + ': ' + (m.f ? fname(m.f) : m.x.slice(0, 80)));
+  });
+  L.ready.then(function () { badge(); if (window.SH_LINK && /link=[po]\./.test(window.SH_LINK)) {
+    // iPhone mở mã bằng Safari thì dữ liệu nằm ngoài app đã cài: chỉ dẫn vào app để quét
+    if (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone) SH.sheet('<h2>' + T('Mở SalesHub từ màn hình chính', 'Open SalesHub from your Home Screen', 'ホーム画面からSalesHubを開いてください') + '</h2><p class="lk-p">' + T('Vào Chat, chọn Quét mã rồi quét lại mã này.', 'Go to Chat, tap Scan code and scan this code again.', 'チャットの「読み取る」でこのコードをもう一度読み取ってください。') + '</p>');
+    else setTimeout(function () { accept(window.SH_LINK); }, 800);
+  } });
+
+  SH.chat = { open: open, close: close, devices: devices, thread: thread, convs: convs, status: status, listHTML: listHTML, avatar: avatar, convMenu: convMenu, files: files, attach: attach, fileSheet: fileSheet, save: save, kind: kind, fname: fname, mb: mb, day: day, hm: hm, ic: ic, myQr: myQr, pair: pair, scan: scan, accept: accept, badge: badge };
+})();

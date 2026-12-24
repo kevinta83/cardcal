@@ -550,7 +550,8 @@
   }
   function refresh() { if (SH.currentView && SH.currentView() === 'contacts') SH.show('contacts', { keepScroll: true }); }
 
-  SH.contacts = { render: render, open: detail, toggleSel: toggleSel, importFile: function (f) { importPkg(f); } };
+  SH.loadQr = loadQr;
+  SH.contacts = { render: render, open: detail, pack: packFile, toggleSel: toggleSel, importFile: function (f) { importPkg(f); } };
   SH.search = SH.search || {};
   SH.search.contacts = function (q) {
     var all = SH.contactStore.all(), al = aliases(all), out = [], seen = {};
@@ -652,18 +653,23 @@
     };
   }
   function blobB64(b) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.onerror = rej; r.readAsDataURL(b); }); }
-  function packSel(list) {
-    if (!list.length || !window.CardCalPkg) return;
+  function packFile(list) {
     var files = {}, keys = [];
     list.forEach(function (c) { (c.images || []).forEach(function (k) { keys.push(k); }); });
-    Promise.all(keys.map(function (k) {
+    return Promise.all(keys.map(function (k) {
       return SH.cardFiles.get(k).then(function (b) { if (b) return blobB64(b).then(function (s) { files[k] = s; }); });
     })).then(function () {
       var contacts = list.map(function (c) { return clean(c); });
       return CardCalPkg.pack({ contacts: contacts }, files, null);
     }).then(function (text) {
       var name = list.length === 1 ? dispName(list[0]).normalize('NFC').replace(/[^\w\u00C0-\u024F\u1E00-\u1EFF\u3040-\u9fff]+/g, '_') + '.cardcal' : 'SalesHub-' + list.length + '-lien-he.cardcal';
-      var f = new File([text], name, { type: 'application/json' });
+      return new File([text], name, { type: 'application/json' });
+    });
+  }
+  function packSel(list) {
+    if (!list.length || !window.CardCalPkg) return;
+    packFile(list).then(function (f) {
+      var name = f.name;
       if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') dlBlob(f, name); });
       dlBlob(f, name);
     }).catch(function (e) { SH.toast(e.message || String(e), 4000); });

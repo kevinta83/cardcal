@@ -833,10 +833,8 @@
     }
     draw();
   }
-  function recvTrip() {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.style.display = 'none';
-    inp.onchange = function () {
-      var f = inp.files[0]; inp.remove(); if (!f) return;
+  function importTrip(f) {
+      if (!f) return;
       if (f.size > 2e6) { toast(T('File quá lớn', 'File is too large', 'ファイルが大きすぎます')); return; }
       var r = new FileReader();
       r.onload = function () {
@@ -859,7 +857,10 @@
         save(); R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render(); toast(T('Đã nhận ' + n + ' mục lịch trình', 'Imported ' + nItems(n), n + '件の行程を取り込みました'));
       };
       r.readAsText(f);
-    };
+  }
+  function recvTrip() {
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.style.display = 'none';
+    inp.onchange = function () { var f = inp.files[0]; inp.remove(); importTrip(f); };
     document.body.appendChild(inp); inp.click();
   }
   // Bánh răng: một cửa sổ sửa icon, hai mục Lịch trình / Chi phí
@@ -1041,6 +1042,8 @@
       allItems: function () { return S.items; },
       data: function () { return S; }, // phần đồng bộ đọc và ghi trực tiếp, xong gọi touch()
       reload: function () { load(); if (active && !sheetEl) render(); },
+      importFile: importTrip,
+      pack: function (id) { var t = trip(id); return new File([JSON.stringify(buildPkg(t, {}))], ('SalesHub-' + t.name).replace(/[^\w\u00C0-\u1EF9 -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + '.json', { type: 'application/json' }); },
       touch: function () { save(); if (active && !sheetEl) render(); },
       open: function (id) { goTrip(id); },
       editItem: function (id) { var i = S.items.filter(function (x) { return x.id === id; })[0]; if (i) { goTrip(i.tripId); itemSheet(trip(i.tripId), i); } },

@@ -29,9 +29,9 @@
 
   /* ---------- ngôn ngữ (VI / EN / JA) ---------- */
   var DICT = {
-    vi: { contacts: 'Danh bạ', calendar: 'Lịch', trips: 'Công tác', more: 'Thêm', settings: 'Cài đặt', pdf: 'PDF', scan: 'Quét thẻ', search: 'Tìm kiếm' },
-    en: { contacts: 'Contacts', calendar: 'Calendar', trips: 'Trips', more: 'More', settings: 'Settings', pdf: 'PDF', scan: 'Scan card', search: 'Search' },
-    ja: { contacts: '連絡先', calendar: 'カレンダー', trips: '出張', more: 'その他', settings: '設定', pdf: 'PDF', scan: '名刺スキャン', search: '検索' }
+    vi: { contacts: 'Danh bạ', calendar: 'Lịch', trips: 'Công tác', more: 'Thêm', settings: 'Cài đặt', pdf: 'PDF', chat: 'Chat', scan: 'Quét thẻ', search: 'Tìm kiếm' },
+    en: { contacts: 'Contacts', calendar: 'Calendar', trips: 'Trips', more: 'More', settings: 'Settings', pdf: 'PDF', chat: 'Chat', scan: 'Scan card', search: 'Search' },
+    ja: { contacts: '連絡先', calendar: 'カレンダー', trips: '出張', more: 'その他', settings: '設定', pdf: 'PDF', chat: 'Chat', scan: '名刺スキャン', search: '検索' }
   };
   SH.lang = function () { return localStorage.getItem(K.lang) || 'vi'; };
   SH.setLang = function (l) { localStorage.setItem(K.lang, l); document.documentElement.lang = l; document.dispatchEvent(new CustomEvent('sh:lang')); };

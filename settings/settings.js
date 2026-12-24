@@ -37,6 +37,8 @@
     menu: '<rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 17.5h.01M12 17.5h.01M17 17.5h.01M5 4h14M5 8h14"/>',
     gear2: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     plane2: '<g transform="translate(2.2 -1.4) scale(.9)"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></g><path d="M3 22h7"/>',
+    chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.500h5"/>',
+    link: '<rect x="3" y="5" width="12" height="9" rx="1.500"/><path d="M7 18h4M9 14v4"/><rect x="16" y="9" width="5" height="10" rx="1.500"/>',
     moon: '<path d="M19 14.5A8 8 0 1 1 9.5 5a6.5 6.5 0 0 0 9.5 9.5z"/>'
   };
   var screen = 'main', host = null, pkgFile = null, lockEl = null, hiddenAt = 0;
@@ -120,7 +122,7 @@
   }
   // Mục đã tắt khỏi thanh dưới vẫn mở được từ đây (PDF có dòng riêng ở phần Tài liệu)
   function offTabs() {
-    return sh().menuTabs().filter(function (m) { return !m.on && m.id !== 'pdf'; }).map(function (m) {
+    return sh().menuTabs().filter(function (m) { return !m.on && m.id !== 'pdf' && m.id !== 'chat'; }).map(function (m) {
       var d = MENU[m.id]; return row(d[0], d[1], L(d[2], d[3], d[4]), undefined, 'data-a="tab:' + m.id + '"');
     }).join('');
   }
@@ -147,6 +149,7 @@
   function mainHTML() {
     return '<div class="sx-sec">' + L('Giao diện', 'Appearance', '表示') + '</div><div class="sx-g">' +
       row('sx-red', 'menu', L('Quản lý menu', 'Edit menu', 'メニューを編集'), undefined, 'data-a="menu"') + offTabs() + '</div>' +
+      '<div class="sx-sec">' + L('Kết nối', 'Connections', '接続') + '</div><div class="sx-g">' + row('sx-green', 'chat', L('Chat và file', 'Chat and files', 'チャットとファイル'), '<span data-unread></span>' + CHEV, 'data-a="chat"') + row('sx-blue', 'link', L('Thiết bị của tôi', 'My devices', '自分の端末'), '<span data-devs></span>' + CHEV, 'data-a="link"') + '</div>' +
       '<div class="sx-sec">' + L('Tài liệu', 'Documents', '書類') + '</div><div class="sx-g">' +
       row('sx-red', 'doc', L('Tài liệu PDF', 'PDF documents', 'PDF書類'), '<span id="sxDocN"></span>' + CHEV, 'data-a="docs"') +
       row('sx-blue', 'portrait', L('Ảnh chân dung', 'ID photos', '証明写真'), '<span id="sxPtN"></span>' + CHEV, 'data-a="portraits"') + '</div>' +
@@ -444,7 +447,7 @@
 
 
   /* ---------- quản lý menu đáy: Camera + Cài đặt cố định, 4 mục bật/tắt + kéo ≡ đổi thứ tự ---------- */
-  var MENU = { contacts: ['sx-blue', 'card', 'Danh bạ', 'Contacts', '連絡先'], calendar: ['sx-orange', 'cal', 'Lịch', 'Calendar', 'カレンダー'], trips: ['sx-green', 'plane2', 'Công tác', 'Trips', '出張'], pdf: ['sx-red', 'doc', 'Tài liệu PDF', 'PDF documents', 'PDF書類'] };
+  var MENU = { contacts: ['sx-blue', 'card', 'Danh bạ', 'Contacts', '連絡先'], calendar: ['sx-orange', 'cal', 'Lịch', 'Calendar', 'カレンダー'], trips: ['sx-green', 'plane2', 'Công tác', 'Trips', '出張'], pdf: ['sx-red', 'doc', 'Tài liệu PDF', 'PDF documents', 'PDF書類'], chat: ['sx-green', 'chat', 'Chat và file', 'Chat and files', 'チャットとファイル'] };
   function menuHTML() {
     var fix = function (c, i, t) { return '<div class="sx-row sx-fix"><span class="sx-ib ' + c + '">' + svg(i) + '</span><span>' + t + '</span><span class="sx-lk">' + svg('lock') + '</span></div>'; };
     return '<div class="sx-sec">' + L('Cố định', 'Fixed', '固定') + '</div><div class="sx-g">' + fix('sx-red', 'cam', L('Camera', 'Camera', 'カメラ')) + fix('sx-grey', 'gear2', L('Cài đặt', 'Settings', '設定')) + '</div>' +
@@ -654,6 +657,8 @@
       if (a === 'drive-auto') { var x = sh().drive.status(); if (x.auto && x.dirty && !x.live) return sh().drive.resume().catch(function (er) { toast(er.message); }); sh().drive.setAuto(!x.auto); return render(host); }
       if (a === 'drive-pw') return drivePw();
       if (a === 'drive-get') return sh().drive.offer(false);
+      if (a === 'chat') { if (sh().chat) sh().chat.open(); return; }
+      if (a === 'link') { if (sh().chat) sh().chat.devices(); return; }
       if (a === 'docs') { if (sh().docs) sh().docs.openList(); return; }
       if (a === 'portraits') { if (sh().portraits) sh().portraits.open(); return; }
       if (a === 'syncnow') { if (sh().sync && sh().sync.resume) sh().sync.resume().catch(function (er) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログインできません：') + er.message); }); return; }

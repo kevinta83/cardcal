@@ -68,7 +68,7 @@
 
 
   /* ---------- thanh menu đáy: Camera giữa, Cài đặt cuối, 4 mục tùy chọn (tối đa 3 bật) ---------- */
-  var MENU_OPT = ['contacts', 'calendar', 'trips', 'pdf'], MENU_DEF = { contacts: true, calendar: true, trips: true, pdf: false };
+  var MENU_OPT = ['contacts', 'calendar', 'trips', 'pdf', 'chat'], MENU_DEF = { contacts: true, calendar: true, trips: true, pdf: false, chat: false };
   SH.MENU_MAX = 3;
   SH.menuTabs = function () {
     var saved = []; try { saved = (JSON.parse(localStorage.getItem('salesHub.settings')) || {}).menuTabs || []; } catch (e) { }
@@ -109,11 +109,12 @@
   };
   function markModes() { var m = SH.camModes(); Object.keys(m).forEach(function (k) { document.body.classList.toggle('nm-' + k, !m[k]); }); }
   markModes();
-  SH.firstTab = function () { var m = SH.menuTabs().filter(function (x) { return x.on && x.id !== 'pdf'; })[0]; return m ? m.id : 'more'; };
-  // Nút PDF mở danh sách tài liệu, không phải một tab: chặn trước mọi bộ nghe khác trên thanh menu
+  SH.firstTab = function () { var m = SH.menuTabs().filter(function (x) { return x.on && x.id !== 'pdf' && x.id !== 'chat'; })[0]; return m ? m.id : 'more'; };
+  // Nút PDF và Chat mở màn riêng, không phải một tab: chặn trước mọi bộ nghe khác trên thanh menu
   window.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('#tabs .tab[data-view="pdf"]'); if (!b) return;
+    var b = e.target.closest && e.target.closest('#tabs .tab[data-view="pdf"],#tabs .tab[data-view="chat"]'); if (!b) return;
     e.stopPropagation(); e.preventDefault();
+    if (b.dataset.view === 'chat') { if (SH.chat) SH.chat.open(); return; }
     if (SH.docs && SH.docs.openList) SH.docs.openList();
   }, true);
   layoutTabs();
