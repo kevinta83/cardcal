@@ -281,14 +281,15 @@
   /* ---------- itinerary ---------- */
   function nextItem(its, now) { for (var i = 0; i < its.length; i++) if (!isDone(its[i], now)) return its[i]; return null; }
   // Bề rộng thật của khung nội dung (dọc hay ngang đều đúng)
-  function boxW() { var cs = getComputedStyle(view); return Math.max(280, view.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 28); }
+  function boxW(min) { var cs = getComputedStyle(view); return Math.max(min || 280, view.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 28); }
   // Số ngày hiện cùng lúc khi phóng to
   function nearN(n) { return Math.min(n, boxW() > 520 ? 3 : 2); }
   function tlHTML(t, its, live) {
-    var ds = days(t), n = ds.length, near = R.near, now = new Date(), W = boxW();
-    var cw = near ? W / nearN(n) : Math.max(88, W / n), tot = cw * n, top0 = 28, LH = 35, TH = 31;
+    var ds = days(t), n = ds.length, near = R.near, now = new Date(), W = boxW(200);
+    var per = W > 520 ? Math.floor(W / 88) : 4; // màn dọc: vừa đủ 4 ngày
+    var cw = near ? W / nearN(n) : W / Math.min(n, per), tot = cw * n, top0 = 28, LH = 35, TH = 31;
     // Cột đủ rộng thì tag nằm gọn trong ngày của nó, nên cuộn theo ngày không bao giờ cắt tag
-    var fit = cw >= 80, wMin = near ? 78 : 56, wMax = near ? Math.min(cw - 8, 132) : fit ? Math.min(cw - 14, 100) : 78;
+    var fit = cw >= 60, wMin = near ? 78 : 54, wMax = near ? Math.min(cw - 8, 132) : fit ? Math.max(wMin, Math.min(cw - 10, 100)) : 78;
     // Tên dài thì tag dài hơn một chút, phần còn ẩn đọc bằng chữ chạy ngang
     function tagW(it) { return Math.round(wMin + (wMax - wMin) * Math.min(1, Math.max(0, (it.title.length - 8) / 28))); }
     var rt = live && S.rt, nx = live ? nextItem(its, now) : null, up = [], dn = [], list = [];
@@ -318,7 +319,7 @@
     if (rt && di >= 0 && di < n) { var nx2 = di * cw + 6 + frac(pad(now.getHours()) + ':' + pad(now.getMinutes())) * (cw - 12); nowX = '<div class="now' + (nx2 > tot - 50 ? ' r' : '') + '" style="left:' + nx2 + 'px;top:' + top0 + 'px;height:' + (H - top0) + 'px"><b>Bây giờ</b></div>'; }
     var mini = '';
     if (near ? n > nearN(n) : tot > W + 1) mini = '<div class="tl-mini" id="trMini">' + ds.map(function (d) { return '<i>' + dm(d) + '</i>'; }).join('') + '<div class="win"></div></div>';
-    return '<div class="tl' + (rt ? ' glow' : '') + (near ? ' near' : '') + '" id="trTl" data-cw="' + cw + '" data-tot="' + tot + '" data-w="' + W + '"><div class="tl-sc"><div class="tl-in" style="width:' + tot + 'px;height:' + H + 'px">' +
+    return '<div class="tl' + (rt ? ' glow' : '') + (near ? ' near' : tot > W + 1 ? ' snap' : '') + '" id="trTl" data-cw="' + cw + '" data-tot="' + tot + '" data-w="' + W + '"><div class="tl-sc"><div class="tl-in" style="width:' + tot + 'px;height:' + H + 'px">' +
       cols + lbl + '<div class="axis" style="top:' + (ax - 1.5) + 'px"></div>' + stems + bars + nowX + tags + '</div></div>' + mini + '</div>';
   }
   // Tag dài hơn ô: chạm để chữ chạy ngang đến hết rồi trở về
@@ -388,8 +389,12 @@
       (e.att && e.att.length ? '<div class="xv-att">' + attHTML(e) + '</div>' : '');
   }
   function expView(t, ex) {
-    var s = sheet('<button class="xv-x" aria-label="Đóng">✕</button>' + infoHTML(ex), true);
-    s.classList.add('xv'); fillAtt(s, ex);
+    var n = (ex.att || []).length, c = catOf(ex.cat), di = days(t).indexOf(ex.date);
+    var s = sheet('<div class="xv-hero"><div class="bar"><i>' + c.e + '</i><span></span><button class="xv-ed" data-a="ex" aria-label="Sửa">' + PEN + '</button><button class="xv-x" aria-label="Đóng">✕</button></div>' +
+      '<h3>' + esc(ex.note || c.n) + '</h3><strong>' + fmt(ex.amount, ex.cur) + '</strong>' +
+      '<div class="tags">' + (ex.note ? '<em>' + esc(c.n) + '</em>' : '') + '<em>' + dmw(ex.date) + '</em><em class="' + ex.payer + '"><u></u>' + (ex.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</em></div></div>' +
+      (n ? '<div class="xv-pics n' + Math.min(n, 3) + '">' + attHTML(ex) + '</div>' : ''), true);
+    s.classList.add('xv'); s.style.setProperty('--c', DAYC[Math.max(0, di) % DAYC.length]); fillAtt(s, ex);
     $('.xv-x', s).onclick = closeSheet;
     $('.xv-ed', s).onclick = function () { expSheet(t, null, ex); };
   }
@@ -451,7 +456,7 @@
       var upd = function () {
         var f = Math.round(sc.scrollLeft / cw); if (!R.near) pos.tl = sc.scrollLeft;
         if (R.near && f !== (R.first || 0)) { R.first = f; $('#trList').innerHTML = schList(t, allOf(t.id), liveNow(t) && S.rt, new Date()); }
-        if (mini) { var w = $('.win', mini); w.style.left = (sc.scrollLeft / tot * 100) + '%'; w.style.width = Math.min(100, W / tot * 100) + '%'; } };
+        if (mini) { var w = $('.win', mini); w.style.left = (sc.scrollLeft / tot * 100) + '%'; w.style.width = Math.min(100, sc.clientWidth / tot * 100) + '%'; } };
       sc.addEventListener('scroll', upd); upd();
       tl.querySelectorAll('.tag').forEach(function (g) { if ($('i', g).offsetWidth > $('b', g).clientWidth - 2) g.classList.add('of'); });
       var last = 0;

@@ -159,4 +159,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body .tr-sh.mid>.tr-pad{grid-column:2;grid-row:2/span 5;margin-top:4px;align-self:start}
   body .tr-sh.mid>.tr-save{grid-column:2;grid-row:7/span 3;align-self:end}
   body .tr-sh.mid>.tr-pad button{height:42px}
+  /* cửa sổ xem chi phí: con số bên trái, ảnh chứng từ bên phải */
+  body .tr-sh.mid.xv{column-gap:10px;padding:10px}
+  body .tr-sh.mid.xv>.xv-pics{grid-column:2;grid-row:1;margin-top:0;align-self:stretch}
+  body .tr-sh.mid.xv>.xv-pics .xv-f{height:min(300px,calc(100dvh - 46px))}
+  body .tr-sh.mid.xv>.xv-hero:last-child{grid-column:1/-1}
 }
