@@ -1066,7 +1066,8 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     c.phones = [P.jp, P.vn, P.oc ? '+' + P.oc + ' ' + P.on : (P.on || '')].concat(rest);
     return P;
   }
-  function fixLang(c) {
+  // Chữ tiếng Việt (có dấu) nằm ở ô EN thì chuyển sang ô VI khi ô VI còn trống
+  function fixVi(c) {
     ['name', 'title', 'company'].forEach(function (k) { var o = c[k]; if (o && o.en && VI.test(o.en) && !o.vi) { o.vi = o.en; o.en = ''; } });
     (c.addresses || []).forEach(function (a) { if (a && a.en && !a.vi && latLang(a.en) === 'vi') { a.vi = a.en; a.en = ''; } });
   }
@@ -1110,7 +1111,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   }
   function applyPhones(c) {
     if (Array.isArray(c.phones)) c.phones = c.phones.reduce(function (a, p) { var s = str(p); return a.concat(s ? splitNums(s) : [p]); }, []);
-    fixLang(c);
+    fixLang(c); fixVi(c);
     (c.addresses || []).forEach(function (a) { if (a && a.tel) a.tel = fmtTel(a.tel, countryOf([a]) || countryOf(c.addresses)); });
     if (!Array.isArray(c.phones)) return c;
     var code = countryOf(c.addresses);
@@ -1984,6 +1985,6 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   SH.scan = {
     open: open, draftInfo: draftInfo, resume: resumeDraft, dropDraft: dropDraft,
     edit: function (id) { var c = SH.contactStore.byId(id); if (c) { close(); queue = null; form(splitCert(JSON.parse(JSON.stringify(c))), null, true); } },
-    _test: { pretty: pretty, normalize: normalize, looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, companyMatch: companyMatch, prefillCompany: prefillCompany, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { pretty: pretty, looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();

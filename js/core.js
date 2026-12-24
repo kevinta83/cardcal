@@ -66,7 +66,7 @@
               .then(function (u) {
                 var a = { email: u.email || (acct && acct.email) || '', name: u.name || '', picture: u.picture || '' };
                 jset(K.acct + '.v2', a); if (a.email) localStorage.setItem(K.acct, a.email);
-                res(r.access_token);
+                res(r.access_token); SH.gcal.flush();
               });
           },
           error_callback: function (e) { rej(new Error((e && e.type) || 'popup')); }
@@ -160,7 +160,7 @@
   SH.gemini = function (prompt, file, opts) {
     opts = opts || {};
     var key = SH.geminiKey();
-    if (!key) return Promise.reject(new Error('Chưa có khóa Gemini. Vào tab Thêm để dán khóa.'));
+    if (!key) return Promise.reject(new Error('Chưa có khóa Gemini. Vào Cài đặt để dán khóa.'));
     var files = !file ? [] : Array.isArray(file) ? file : [file];
     return Promise.all([pickModel(key), Promise.all(files.map(fileB64))]).then(function (a) {
       var parts = [{ text: prompt }];
@@ -219,18 +219,21 @@
   };
 
   /* Google Calendar: thêm hoặc cập nhật một lịch hẹn */
+  var GDEL = 'saleshub.gcalDel', flushing = false;
+  setTimeout(function () { SH.gcal.flush(); }, 4000);
   SH.gcal = {
     upsertEvent: function (it, trip) {
       return SH.token().then(function (tok) {
         var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh';
         var ev = { summary: it.title || 'Lịch hẹn', location: it.loc || '', description: trip ? 'Công tác: ' + trip.name + ' (SalesHub)' : 'SalesHub' };
         if (it.start) {
-          ev.start = { dateTime: it.date + 'T' + it.start + ':00', timeZone: tz };
-          ev.end = { dateTime: it.date + 'T' + (it.end && it.end > it.start ? it.end : it.start) + ':00', timeZone: tz };
+          // date: null / dateTime: null: đổi giữa có giờ và cả ngày thì Google bắt xóa trường cũ, nếu không báo lỗi 400
+          ev.start = { dateTime: it.date + 'T' + it.start + ':00', timeZone: tz, date: null };
+          ev.end = { dateTime: it.date + 'T' + (it.end && it.end > it.start ? it.end : it.start) + ':00', timeZone: tz, date: null };
         } else {
           var d = new Date(it.date + 'T00:00:00'); d.setDate(d.getDate() + 1);
           var nx = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-          ev.start = { date: it.date }; ev.end = { date: nx };
+          ev.start = { date: it.date, dateTime: null }; ev.end = { date: nx, dateTime: null };
         }
         if (typeof it.alarm === 'number') {
           // Sự kiện cả ngày tính từ 0:00: báo trước tròn ngày thì dời về 9:00 sáng ngày đó
@@ -238,10 +241,12 @@
           if (!it.start && min > 0 && min % 1440 === 0) min -= 540;
           ev.reminders = { useDefault: false, overrides: min < 0 ? [] : [{ method: 'popup', minutes: Math.min(min, 40320) }] };
         } else if (it.remind) ev.reminders = { useDefault: false, overrides: [{ method: 'popup', minutes: 0 }] };
+        if (it.gcalId) ev.status = 'confirmed'; // đã bị xóa bên Google thì hiện lại
+        else [ev.start, ev.end].forEach(function (x) { Object.keys(x).forEach(function (k) { if (x[k] === null) delete x[k]; }); });
         var url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events' + (it.gcalId ? '/' + encodeURIComponent(it.gcalId) : '');
         return fetch(url, { method: it.gcalId ? 'PATCH' : 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(ev) })
           .then(function (r) {
-            if (r.status === 404 && it.gcalId) { it.gcalId = null; return SH.gcal.upsertEvent(it, trip); }
+            if ((r.status === 404 || r.status === 410) && it.gcalId) { it.gcalId = null; return SH.gcal.upsertEvent(it, trip); }
             if (r.status === 401) { localStorage.removeItem(K.tok); throw new Error('Phiên Google hết hạn, thử lại'); }
             if (!r.ok) throw new Error('Google Calendar báo lỗi ' + r.status);
             return r.json().then(function (j) { return j.id; });
@@ -252,6 +257,20 @@
       return SH.token().then(function (tok) {
         return fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events/' + encodeURIComponent(id), { method: 'DELETE', headers: { Authorization: 'Bearer ' + tok } });
       }).then(function (r) { if (!r.ok && r.status !== 404 && r.status !== 410) throw new Error('mã ' + r.status); });
+    },
+    // Mục bị xóa trong app: xóa luôn bản đã đẩy lên Google. Không tự mở cửa sổ đăng nhập:
+    // hết phiên thì ghi lại, lần sau có phiên Google sẽ xóa tiếp.
+    drop: function (ids) {
+      var q = jget(GDEL, []);
+      ids.forEach(function (id) { if (id && q.indexOf(id) < 0) q.push(id); });
+      jset(GDEL, q); return SH.gcal.flush();
+    },
+    flush: function () {
+      if (flushing || !tokenValid() || !jget(GDEL, []).length) return Promise.resolve();
+      flushing = true;
+      return jget(GDEL, []).reduce(function (p, id) {
+        return p.then(function () { return SH.gcal.remove(id); }).then(function () { jset(GDEL, jget(GDEL, []).filter(function (x) { return x !== id; })); });
+      }, Promise.resolve()).catch(function () { }).then(function () { flushing = false; });
     }
   };
 

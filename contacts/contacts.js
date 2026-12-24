@@ -117,7 +117,6 @@
     var mob = ph.filter(isMobile);
     return [co.toLocaleUpperCase('vi'), mob[0] || ph[0]];
   }
-  function short2(c) { return [(c.phones || []).filter(Boolean)[0], (c.emails || []).filter(Boolean)[0]].filter(Boolean).join(' · '); }
   // Rút gọn: ưu tiên Hà Nội > HCM > nước ngoài (quy định Kevin 23/12)
   function addrRank(a) {
     var t = (pick(a) + ' ' + (a.label || '')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
@@ -129,8 +128,8 @@
     var l = (c.addresses || []).filter(function (x) { return pick(x); });
     return l.map(function (a, i) { return { a: a, i: i, r: addrRank(a) }; }).sort(function (x, y) { return x.r - y.r || x.i - y.i; })[0];
   }
-  function addr1(c) { var a = prefAddr(c); return a ? pick(a.a) : ''; }
   // Thanh chữ cái A-Z bên phải: gần như trong suốt, chạm vào thì trượt ra và hiện rõ cùng bong bóng chữ
+  var idxFit = null;
   function alphaIndex(view) {
     var heads = {}, hs = view.querySelectorAll('.ct-h > span:first-child');
     Array.prototype.forEach.call(hs, function (sp) {
@@ -152,7 +151,10 @@
       el.style.top = Math.max(60, top) + 'px';
       el.style.bottom = Math.max(8, window.innerHeight - tbTop + 8) + 'px';
     }
-    fit(); window.addEventListener('resize', fit); document.addEventListener('sh:rotate', fit);
+    fit();
+    // Danh bạ vẽ lại nhiều lần: gỡ bộ nghe của lần vẽ trước
+    if (idxFit) { window.removeEventListener('resize', idxFit); document.removeEventListener('sh:rotate', idxFit); }
+    idxFit = fit; window.addEventListener('resize', fit); document.addEventListener('sh:rotate', fit);
     function go(y) {
       var r = pill.getBoundingClientRect(), i = Math.max(0, Math.min(letters.length - 1, Math.floor((y - r.top) / r.height * letters.length)));
       var l = letters[i], tgt = null, j;
@@ -314,20 +316,21 @@
     else p = nm.en || first(c.company) || T('(Chưa có tên)', '(No name)', '(名前なし)');
     return { p: p, s: sub, rest: LG.map(function (l) { return nm[l]; }).filter(function (v) { return v && v !== p && v !== sub; }) };
   }
-  function vcard(c) {
+  // short: bản gọn cho mã QR, bỏ ghi chú phụ để mã thưa và dễ quét
+  function vcard(c, short) {
     var vn = vnames(c), n = vn.p, jp = c.name && c.name.ja === n, sp = jp ? n.split(/[\s\u3000]+/) : [];
     var L = ['BEGIN:VCARD', 'VERSION:3.0', (sp.length === 2 ? 'N:' + vEsc(sp[0]) + ';' + vEsc(sp[1]) + ';;;' : 'N:;' + vEsc(n) + ';;;'), 'FN:' + vEsc(n)];
     if (vn.s) { L.push('NICKNAME:' + vEsc(vn.s)); L.push('X-PHONETIC-FIRST-NAME:' + vEsc(vn.s)); }  // phụ đề dưới tên
     if (first(c.company)) L.push('ORG:' + vEsc(first(c.company)));
     if (first(c.title)) L.push('TITLE:' + vEsc(first(c.title).replace(/\s*\n\s*/g, ' ')));
-    (c.phones || []).forEach(function (p, i) { L.push('TEL;TYPE=' + (i ? 'WORK' : 'CELL') + ':' + vEsc(p)); });
-    (c.emails || []).forEach(function (e) { L.push('EMAIL;TYPE=WORK:' + vEsc(e)); });
+    (c.phones || []).forEach(function (p, i) { if (p) L.push('TEL;TYPE=' + (isMobile(p) || (!i && c.phones.length === 1) ? 'CELL' : 'WORK') + ':' + vEsc(p)); });
+    (c.emails || []).filter(Boolean).forEach(function (e) { L.push('EMAIL;TYPE=WORK:' + vEsc(e)); });
     (c.addresses || []).forEach(function (a) { var v = first(a); if (v) L.push('ADR;TYPE=WORK:;;' + vEsc(v) + ';;;;'); if (a.tel) L.push('TEL;TYPE=WORK,VOICE:' + vEsc(a.tel)); });
     if (c.website) L.push('URL:' + vEsc(c.website));
     var extra = vn.rest.concat(others(c.company)).concat(others(c.title)).concat(LG.map(function (l) { return c.cert && c.cert[l]; }).filter(Boolean));
     (c.addresses || []).forEach(function (a) { extra = extra.concat(others(a)); });
     if (c.tax) extra.push('MST ' + c.tax);
-    if (extra.length) L.push('NOTE:' + vEsc(extra.join('\n')));   // ghi chú riêng KHÔNG đưa vào
+    if (extra.length && !short) L.push('NOTE:' + vEsc(extra.join('\n')));   // ghi chú riêng KHÔNG đưa vào
     L.push('END:VCARD');
     return L.join('\r\n');
   }
@@ -532,16 +535,17 @@
   function loadQr() {
     if (window.qrcode) return Promise.resolve(window.qrcode);
     if (!qrLib) qrLib = new Promise(function (res, rej) {
-      var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js'; s.async = true;
-      s.onload = function () { res(window.qrcode); };
+      var s = document.createElement('script'); s.src = new URL('lib/qr-1/qrcode.js', document.baseURI).href; s.async = true;
+      s.onload = function () { window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8']; res(window.qrcode); };
       s.onerror = function () { qrLib = null; rej(new Error(T('Không tải được mã QR, kiểm tra mạng', 'Could not load QR code, check network', 'QRを読み込めません'))); };
       document.head.appendChild(s);
     });
     return qrLib;
   }
   function qrSheet(list) {
-    var payload = JSON.stringify({ app: 'saleshub', v: 1, contacts: list.map(clean) });
-    if (payload.length > 2300) return SH.toast(T('Quá nhiều liên hệ cho một mã QR. Hãy dùng Gói dữ liệu.', 'Too many contacts for one QR. Use the data package.', '1つのQRには多すぎます。データパックを使ってください。'), 4500);
+    // Danh thiếp chuẩn vCard: Camera của iPhone/Android đọc được ngay và hiện nút thêm liên hệ
+    var payload = vcard(list[0], true);
+    if (new TextEncoder().encode(payload).length > 2300) return SH.toast(T('Liên hệ này quá dài cho mã QR. Hãy dùng File Data.', 'This contact is too long for a QR code. Use the data file.', '情報が多くQRコードにできません。データファイルを使ってください。'), 4500);
     var ov = document.createElement('div'); ov.className = 'ct-qrov';
     ov.innerHTML = '<div class="ct-qrsheet"><div class="ct-grab"></div><h3>' + T('Mã QR ' + list.length + ' liên hệ', 'QR for ' + list.length + ' contact(s)', 'QR ' + list.length + ' 件') + '</h3><div class="ct-qrbox"></div>' +
       '<p class="ct-qrnote">' + T('Người nhận quét bằng camera iPhone để nhập liên hệ.', 'The receiver scans it with the iPhone camera.', '受け取る人がiPhoneのカメラで読み取ります。') + '</p>' +
@@ -550,7 +554,7 @@
     document.body.appendChild(ov);
     var png = null;
     loadQr().then(function (qrcode) {
-      var q = qrcode(0, 'M'); q.addData(payload); q.make();
+      var q = qrcode(0, 'L'); q.addData(payload); q.make();
       var n = q.getModuleCount(), S = 8, M = 4, size = (n + 2 * M) * S;
       var cv = document.createElement('canvas'); cv.width = size; cv.height = size;
       var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, size, size); g.fillStyle = '#111';
@@ -623,7 +627,7 @@
       var have = {}; SH.contactStore.all().forEach(function (c) { have[c.id] = 1; });
       var list = ((r.data && r.data.contacts) || []).filter(function (c) { return c && c.id; });
       var fresh = list.filter(function (c) { return !have[c.id]; });
-      var map = {}; Object.keys(r.files || {}).forEach(function (k) { if (k.indexOf('img/') === 0) map[k] = b64Blob(r.files[k]); });
+      var map = {}; Object.keys(r.files || {}).forEach(function (k) { if (k.indexOf('img/') === 0) { var f = r.files[k]; map[k] = b64Blob(typeof f === 'string' ? f : f.d); } }); // gói sao lưu đầy đủ ghi ảnh dạng {t, d}
       return (Object.keys(map).length ? SH.cardFiles.put(map) : Promise.resolve()).then(function () {
         var all = SH.contactStore.all();
         fresh.forEach(function (c) { all.push(c); });

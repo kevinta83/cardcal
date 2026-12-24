@@ -261,10 +261,10 @@
     var f = form(s.querySelector('.mt-form'), e);
     s.querySelector('[data-ok]').onclick = function () { if (f.save()) { s.close(); if (after) after(e); } };
     var d = s.querySelector('[data-del]');
-    if (d) d.onclick = function () { if (!confirm('Xóa sự kiện này?')) return; remove(e); s.close(); if (after) after(null); };
+    if (d) d.onclick = function () { if (!askDel(e)) return; remove(e); s.close(); if (after) after(null); };
   }
   function remove(e) {
-    followClear(e);
+    dropGoogle(e);
     cal().events = cal().events.filter(function (x) { return x.id !== e.id; }); changed();
   }
 
@@ -286,7 +286,7 @@
       else if (x.closest('[data-del]')) {
         // Mục của chuyến xoá ở cửa sổ sửa của Công tác; sự kiện Lịch xoá ngay tại đây
         if (it) { closeAll(); SH.trips.editItem(e.id); return; }
-        if (!confirm('Xóa sự kiện này?')) return;
+        if (!askDel(e)) return;
         remove(e); s.close();
       }
       else if (x.closest('[data-trip]')) { closeAll(); SH.trips.open(e.tripId); }
@@ -318,11 +318,12 @@
   }
 
   /* Nhắc follow-up đã bỏ (23/12/2026): chỉ còn dọn nhắc cũ trên Google Calendar khi xoá mục */
-  function followClear(e) {
-    if (!e.fuGcalId) return;
-    var id = e.fuGcalId; e.fuGcalId = '';
-    SH.gcal.remove(id).catch(function (er) { SH.toast('Chưa xóa được nhắc trên Google Calendar: ' + er.message); });
+  // Xóa mục trong app thì xóa luôn bản trên Google Calendar (và nhắc follow-up cũ nếu có)
+  function askDel(e) { return confirm(T('Xóa sự kiện này?', 'Delete this event?', 'この予定を削除しますか？') + (e.gcalId ? '\n' + T('Bản trên Google Calendar cũng bị xóa.', 'It is also deleted from Google Calendar.', 'Googleカレンダーからも削除されます。') : '')); }
+  function dropGoogle(e) {
+    var ids = [e.gcalId, e.fuGcalId].filter(Boolean); if (!ids.length) return;
+    SH.gcal.drop(ids);
   }
 
-  SH.meet = { alarmRow: alarmRow, find: find, forContact: forContact, ofTrip: ofTrip, loose: loose, nearest: nearest, attach: attach, people: people, names: names, icon: icon, badges: badges, rowHTML: rowHTML, dateBox: dateBox, extra: extra, form: form, edit: edit, remove: remove, open: open, linkSheet: linkSheet, followClear: followClear, today: function () { return ymd(new Date()); } };
+  SH.meet = { alarmRow: alarmRow, find: find, forContact: forContact, ofTrip: ofTrip, loose: loose, nearest: nearest, attach: attach, people: people, names: names, icon: icon, badges: badges, rowHTML: rowHTML, dateBox: dateBox, extra: extra, form: form, edit: edit, remove: remove, open: open, linkSheet: linkSheet, dropGoogle: dropGoogle, askDel: askDel, today: function () { return ymd(new Date()); } };
 })();

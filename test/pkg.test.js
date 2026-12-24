@@ -40,22 +40,26 @@ let n = 0; const t = (name, f) => f().then(() => { n++; console.log('ok -', name
     await assert.rejects(P.unpack(txt), /hãy nhập mật khẩu/);
   });
   await t('file không phải gói', async () => {
-    await assert.rejects(P.unpack('{"hello":1}'), /không phải gói CardCal/);
-    await assert.rejects(P.unpack('not json'), /không phải gói CardCal/);
+    await assert.rejects(P.unpack('{"hello":1}'), /không phải gói SalesHub/);
+    await assert.rejects(P.unpack('not json'), /không phải gói SalesHub/);
   });
   await t('file bị sửa (đếm không khớp) bị từ chối', async () => {
     const env = JSON.parse(await P.pack(sample(), files, null));
     env.data.contacts.push({ id: 'c2' });
     await assert.rejects(P.unpack(JSON.stringify(env)), /không khớp/);
   });
-  await t('trùng id bị từ chối', async () => {
+  await t('trùng id: chỉ giữ dòng đầu, không chặn cả gói', async () => {
     const env = JSON.parse(await P.pack(sample(), files, null));
     env.data.cards.push({ id: 'k1' }); env.counts.cards = 2;
-    await assert.rejects(P.unpack(JSON.stringify(env)), /Trùng id/);
+    const r = await P.unpack(JSON.stringify(env));
+    assert.strictEqual(r.data.cards.length, 1);
   });
-  await t('thiếu ảnh được tham chiếu bị từ chối', async () => {
+  await t('thiếu ảnh được tham chiếu: bỏ ảnh đó, vẫn khôi phục phần còn lại', async () => {
     const env = JSON.parse(await P.pack(sample(), { 'img/c1f.jpg': 'A' }, null));
-    await assert.rejects(P.unpack(JSON.stringify(env)), /Thiếu ảnh/);
+    const r = await P.unpack(JSON.stringify(env));
+    assert.ok(r.missing > 0);
+    assert.strictEqual(r.data.contacts.length, sample().contacts.length);
+    assert.ok(!JSON.stringify(r.data).includes('img/c1b.jpg'));
   });
   await t('gói phiên bản mới hơn bị từ chối', async () => {
     const env = JSON.parse(await P.pack(sample(), files, null)); env.version = 99;

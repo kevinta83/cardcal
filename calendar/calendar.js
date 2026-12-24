@@ -1,4 +1,4 @@
-// SalesHub — tab Lịch (dữ liệu lưu trên máy; sao lưu qua gói dữ liệu ở tab Thêm)
+// SalesHub — tab Lịch (dữ liệu lưu trên máy; sao lưu qua gói dữ liệu ở Cài đặt)
 (function () {
   'use strict';
   var MARKUP = "<div id=\"calRoot\"><div class=\"main\">\n    <div class=\"fbar\">\n      <div class=\"mwrap\"><button class=\"mar l\" id=\"prev\" aria-label=\"prev\">‹</button><button class=\"mpill\" id=\"monthLabel\"></button><button class=\"mar r\" id=\"next\" aria-label=\"next\">›</button></div>\n      <button class=\"tdy\" id=\"today\"><svg viewBox=\"0 0 24 24\"><path d=\"M3 12a9 9 0 1 0 3-6.7\"/><path d=\"M3 4v5h5\"/></svg></button>\n      <button class=\"tdy\" id=\"yrBtn\"><svg viewBox=\"0 0 24 24\"><path d=\"M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z\"/></svg></button>\n      <div class=\"lgd\" id=\"lgd\"></div>\n    </div>\n    <div id=\"gcTop\"></div><div id=\"bdTop\"></div><div class=\"cal\">\n      <div class=\"dow\"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>\n      <div id=\"grid\"></div>\n    </div><div id=\"yearGrid\" hidden></div>\n    <section class=\"st\">\n      <div class=\"sth\"><b>Thiếu chấm công</b><em id=\"missingTotal\"></em></div>\n      <div id=\"missingRows\"></div>\n      <div class=\"note\">Chỉ tính ngày làm việc, đã trừ T7, CN và ngày nghỉ công ty.</div>\n    </section>\n    <section class=\"st\" style=\"margin-top:10px\">\n      <div class=\"sth\"><b>Khác</b></div>\n      <div id=\"otherRows\"></div>\n      <div class=\"note\">Không tính vào Thiếu chấm công.</div>\n    </section>\n  </div><div class=\"ov\" id=\"ov\" hidden></div>\n<div class=\"dlg\" id=\"dlg\" hidden>\n  <div class=\"grab\"></div>\n  <h2 id=\"dlgTitle\"></h2>\n  <div class=\"seg\" id=\"calTabs\">\n    <span data-tab=\"event\">Sự kiện</span><span data-tab=\"trip\">Công tác</span><span data-tab=\"leave\" class=\"on\">Ngày nghỉ</span>\n  </div>\n  <div id=\"formLeave\">\n    <div class=\"fl\"><label>Loại</label>\n      <div class=\"seg sm\" id=\"leaveType\"><span data-v=\"paid\" class=\"on\">Có phép</span><span data-v=\"unpaid\">Không phép</span></div></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"lvStart\"><input type=\"date\" class=\"inp\" id=\"lvEnd\"></div></div>\n    <div class=\"fl\"><label>Thời gian</label>\n      <div class=\"seg sm\" id=\"leavePart\"><span data-v=\"full\" class=\"on\">Cả ngày</span><span data-v=\"am\">Sáng</span><span data-v=\"pm\">Chiều</span></div></div>\n    <textarea class=\"inp nt\" id=\"leaveNote\" placeholder=\"Ghi chú (lý do, người duyệt...)\"></textarea>\n  </div>\n  <div id=\"formEvent\" hidden></div>\n  <div id=\"formTrip\" hidden>\n    <p class=\"hint-txt\">Tạo chuyến công tác nhập tay. Mục Lịch trình và Chi phí sẽ nằm ở tab Công tác.</p>\n    <div class=\"fl\"><label>Tên</label><input class=\"inp\" id=\"trName\" placeholder=\"Khảo sát nhà máy A HN-HCM\"></div>\n    <div class=\"fl\"><label>Từ – Đến</label><div class=\"row2\"><input type=\"date\" class=\"inp\" id=\"trStart\"><input type=\"date\" class=\"inp\" id=\"trEnd\"></div></div>\n  </div>\n  <button class=\"save\" id=\"save\">✓ LƯU</button>\n</div>\n\n</div>";
@@ -29,7 +29,6 @@
     COMPANY = out;
   }
   loadCompany();
-  // Ngày lễ Nhật Bản (CẦN đối chiếu nguồn chính thức trước khi phát hành)
   // Ngày lễ Nhật Bản 2026–2027 (theo luật 国民の祝日; xuân/thu phân theo công bố của 国立天文台)
   var JP = {
     '2026-01-01':'元日','2026-01-12':'成人の日','2026-02-11':'建国記念の日','2026-02-23':'天皇誕生日','2026-03-20':'春分の日',
@@ -132,7 +131,7 @@
     y: new Date().getFullYear(), m: new Date().getMonth(), sel: null, tab: 'leave', leaveType: 'paid', leavePart: 'full',
     layers: DEFAULT_LAYERS, order: ['co', 'lv', 'tr', 'ev', 'jp', 'lu', 'bd'], data: load(DATA, { leaves: [], events: [], trips: [] })
   };
-  // Bật/tắt và thứ tự lớp lịch chỉnh ở tab Thêm → Hiển thị lịch (salesHub.settings.calLayers)
+  // Bật/tắt và thứ tự lớp lịch lưu ở (salesHub.settings.calLayers)
   var LBK = 'saleshub.cal.layers.v2';
   function readLayers() {
     var arr = null;
@@ -293,7 +292,7 @@
         state.order.forEach(function (id) {
           if (!lay[id]) return;
           if (id === 'co' && COMPANY[s]) tiers.push(COLOR.co);
-          if (id === 'lv' && lv.length) tiers.push(lvBg(lv[0]));
+          if (id === 'lv' && lv.length) tiers.push(lv.length > 1 ? COLOR.lv : lvBg(lv[0]));
           if (id === 'jp' && JP[s]) tiers.push(COLOR.jp);
         });
         if (sp && lay.co) tiers.push(sp.c);
@@ -356,19 +355,21 @@
     for (var d = 1; d <= days; d++) {
       var dt = new Date(state.y, state.m, d), s = ymd(dt);
       if (isWE(dt) || COMPANY[s]) continue;
+      var off = 0;
       leaveOn(s).forEach(function (l) {
-        var v = l.part === 'full' ? 1 : 0.5;
+        var v = l.part === 'full' ? 1 : 0.5; off += v;
         if (l.type === 'paid') { paid += v; paidRows.push([s, l.part, v]); } else { unpaid += v; unpaidRows.push([s, l.part, v]); }
       });
       var t = inTrip(s);
-      if (t) { tripDays += 1; tripRows[t.id] = tripRows[t.id] || { t: t, n: 0 }; tripRows[t.id].n += 1; }
+      var tv = Math.max(0, 1 - off); // ngày vừa nghỉ vừa trong chuyến chỉ tính một lần
+      if (t && tv) { tripDays += tv; tripRows[t.id] = tripRows[t.id] || { t: t, n: 0 }; tripRows[t.id].n += tv; }
     }
     var total = paid + unpaid + tripDays;
     document.getElementById('missingTotal').innerHTML = fmt(total) + '<small style="font-size:13px;opacity:.9"> ' + T('ngày', 'days', '日') + '</small>';
     var rows = '';
     rows += row('🌿', '#2E9E5B', T('Nghỉ có phép', 'Paid leave', '有給休暇'), fmt(paid), paidRows.map(sub));
     rows += row('☕', '#F08A3C', T('Nghỉ không phép', 'Unpaid leave', '無給休暇'), fmt(unpaid), unpaidRows.map(sub));
-    rows += row('✈', '#1E88E5', T('Công tác', 'Trips', '出張'), fmt(tripDays), Object.keys(tripRows).map(function (k) { var r = tripRows[k]; return '<div class="sr sub"><span></span><span>' + fmtD(r.t.start).slice(0, 5) + ' – ' + fmtD(r.t.end).slice(0, 5) + ' · ' + esc(r.t.name) + '</span><em>' + r.n + '</em></div>'; }));
+    rows += row('✈', '#1E88E5', T('Công tác', 'Trips', '出張'), fmt(tripDays), Object.keys(tripRows).map(function (k) { var r = tripRows[k]; return '<div class="sr sub"><span></span><span>' + fmtD(r.t.start).slice(0, 5) + ' – ' + fmtD(r.t.end).slice(0, 5) + ' · ' + esc(r.t.name) + '</span><em>' + fmt(r.n) + '</em></div>'; }));
     document.getElementById('missingRows').innerHTML = rows;
     var oth = '';
     var co = [], ev = [];
@@ -439,7 +440,7 @@
     el.querySelectorAll('[data-del]').forEach(function (b) {
       b.onclick = function () {
         var k = b.dataset.del.split(':');
-        if (!confirm(k[0] === 'lv' ? T('Xóa ngày nghỉ này?', 'Delete this leave?', 'この休暇を削除しますか？') : T('Xóa sự kiện này?', 'Delete this event?', 'この予定を削除しますか？'))) return;
+        if (!(k[0] === 'lv' ? confirm(T('Xóa ngày nghỉ này?', 'Delete this leave?', 'この休暇を削除しますか？')) : SalesHub.meet.askDel(SalesHub.meet.find(k[1])))) return;
         if (k[0] === 'lv') state.data.leaves = state.data.leaves.filter(function (x) { return x.id !== k[1]; });
         else SalesHub.meet.remove(SalesHub.meet.find(k[1]));
         save(); openInfo(s);
@@ -485,9 +486,11 @@
       for (var d = dayOf(a); ymd(d) <= b && n < 60; d.setDate(d.getDate() + 1)) {
         var k = ymd(d);
         if (a !== b && (isWE(d) || COMPANY[k])) continue;
-        state.data.leaves = state.data.leaves.filter(function (x) { return x.date !== k; });
+        // Sáng và chiều là hai nửa riêng: chỉ thay nửa bị trùng, nửa kia giữ nguyên
+        state.data.leaves = state.data.leaves.filter(function (x) { return x.date !== k || (state.leavePart !== 'full' && x.part !== 'full' && x.part !== state.leavePart); });
         state.data.leaves.push({ id: uid(), date: k, type: state.leaveType, part: state.leavePart, note: note }); n++;
       }
+      if (!n) return SalesHub.toast(T('Khoảng này toàn ngày nghỉ, không có ngày làm việc nào', 'No working days in this range', 'この期間に平日はありません'));
       document.getElementById('leaveNote').value = '';
     } else if (state.tab === 'event') {
       if (!evForm.save()) return;
@@ -601,7 +604,7 @@
 
   // ---- Google Calendar: hiển thị lịch Google trong app (chỉ đọc; bỏ qua sự kiện app đã đẩy lên để không trùng) ----
   var GC_KEY = 'saleshub.cal.gcalShow', GC_TOK = 'saleshub.tok';
-  var gc = { cache: {}, loading: {}, err: '' };
+  var gc = { cache: {}, at: {}, loading: {}, err: '' }, GC_TTL = 5 * 60000;
   function gcOn() { return localStorage.getItem(GC_KEY) === '1'; }
   function gcToken() { try { var t = JSON.parse(localStorage.getItem(GC_TOK)); return t && t.exp > Date.now() + 60000 ? t.v : null; } catch (e) { return null; } }
   function knownGcalIds() {
@@ -619,13 +622,13 @@
     if (!tok) {
       el.innerHTML = '<button class="gcb" id="gcLogin">' + T('Lịch Google: chạm để đăng nhập lại', 'Google Calendar: tap to sign in again', 'Googleカレンダー：タップして再ログイン') + '</button>';
       document.getElementById('gcLogin').onclick = function () {
-        SalesHub.token().then(function () { gc.err = ''; render(); }).catch(function (e) { gc.err = e.message || 'error'; ensureGc(); });
+        SalesHub.token().then(function () { gc.err = ''; gc.cache = {}; gc.at = {}; render(); }).catch(function (e) { gc.err = e.message || 'error'; ensureGc(); });
       };
       if (gc.err) el.innerHTML += '<div class="gcb err">' + esc(gc.err) + '</div>';
       return;
     }
     el.innerHTML = gc.err ? '<div class="gcb err">' + esc(gc.err) + '</div>' : '';
-    if (gc.cache[key] || gc.loading[key]) return;
+    if (gc.loading[key] || (gc.cache[key] && Date.now() - gc.at[key] < GC_TTL)) return; // quá 5 phút thì hỏi lại Google
     gc.loading[key] = 1;
     var r = gcRange(), known = knownGcalIds();
     var url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=' + encodeURIComponent(r[0].toISOString()) + '&timeMax=' + encodeURIComponent(r[1].toISOString()) + '&fields=items(id,summary,description,location,start,end,status)';
@@ -647,8 +650,8 @@
           if (!ed || ed === sd) break;
         }
       });
-      gc.cache[key] = by; gc.err = ''; delete gc.loading[key]; render();
-    }).catch(function (e) { delete gc.loading[key]; gc.err = e.message || 'error'; gc.cache[key] = {}; ensureGc(); });
+      gc.cache[key] = by; gc.at[key] = Date.now(); gc.err = ''; delete gc.loading[key]; render();
+    }).catch(function (e) { delete gc.loading[key]; gc.err = e.message || 'error'; gc.cache[key] = gc.cache[key] || {}; gc.at[key] = Date.now(); ensureGc(); });
   }
   function setGc(on) {
     localStorage.setItem(GC_KEY, on ? '1' : '0'); gc.cache = {}; gc.err = '';

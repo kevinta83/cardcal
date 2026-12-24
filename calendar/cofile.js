@@ -141,7 +141,7 @@
     'Không lấy thứ Bảy, Chủ nhật thông thường, không lấy ngày thành lập công ty. Số nhỏ cạnh ngày là âm lịch, bỏ qua. Không tự thêm ngày không có trên lịch. ' +
     'Trả về JSON {"year":2028,"holidays":[{"name":"tên tiếng Việt","start":"YYYY-MM-DD","end":"YYYY-MM-DD"}]}. Chỉ trả JSON.';
   function askAI(blobs) {
-    if (!SH.geminiKey()) return Promise.reject(new Error(T('Máy không đọc được file này và chưa có khóa Gemini. Vào tab Thêm để dán khóa.', 'This file could not be read on the phone and there is no Gemini key yet.', '端末で読み取れず、Geminiキーも未設定です')));
+    if (!SH.geminiKey()) return Promise.reject(new Error(T('Máy không đọc được file này và chưa có khóa Gemini. Vào Cài đặt để dán khóa.', 'This file could not be read on the phone and there is no Gemini key yet.', '端末で読み取れず、Geminiキーも未設定です')));
     return SH.gemini(PROMPT, blobs).then(function (r) {
       if (Array.isArray(r)) r = r[0] || {};
       var y = +r.year, list = [];

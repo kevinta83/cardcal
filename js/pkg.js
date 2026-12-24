@@ -55,8 +55,8 @@
   // Trả về {data, files, counts, createdAt}. Ném lỗi có thông điệp rõ nếu file sai / hỏng / sai mật khẩu.
   async function unpack(text, password) {
     var env;
-    try { env = JSON.parse(text); } catch (e) { fail('File không phải gói CardCal hợp lệ'); }
-    if (!env || env.format !== FORMAT) fail('File không phải gói CardCal');
+    try { env = JSON.parse(text); } catch (e) { fail('File không phải gói SalesHub hợp lệ'); }
+    if (!env || env.format !== FORMAT) fail('File không phải gói SalesHub');
     if (typeof env.version !== 'number' || env.version > VERSION) fail('Gói tạo bởi phiên bản mới hơn, hãy cập nhật app');
     var obj = env;
     if (env.encrypted) {
@@ -74,23 +74,29 @@
     LISTS.forEach(function (k) {
       if (!Array.isArray(data[k])) data[k] = [];
       if (counts[k] !== undefined && counts[k] !== data[k].length) fail('Số lượng "' + k + '" không khớp, file có thể bị hỏng');
+      // Dòng trùng id (hoặc thiếu id) chỉ bỏ riêng dòng đó, không chặn cả gói
       var seen = {};
-      data[k].forEach(function (r) {
-        if (!r || r.id === undefined) fail('Dòng "' + k + '" thiếu id');
-        if (seen[r.id]) fail('Trùng id trong "' + k + '"');
-        seen[r.id] = true;
+      data[k] = data[k].filter(function (r) {
+        if (!r || r.id === undefined || seen[r.id]) return false;
+        return (seen[r.id] = true);
       });
     });
     data.settings = stripSecrets(data.settings || {});
-    // Mọi ảnh được nhắc tới phải có trong gói
+    // Ảnh được nhắc tới mà không có trong gói (đã mất từ trước khi sao lưu): bỏ riêng ảnh đó, vẫn khôi phục phần còn lại
+    var missing = 0;
     LISTS.forEach(function (k) {
       data[k].forEach(function (r) {
-        (r.images || []).concat(r.attachments || []).forEach(function (p) {
-          if (typeof p === 'string' && p.indexOf('img/') === 0 && !(p in files)) fail('Thiếu ảnh ' + p + ' trong gói');
+        ['images', 'attachments'].forEach(function (f) {
+          if (!Array.isArray(r[f])) return;
+          r[f] = r[f].filter(function (p) {
+            var ok = typeof p !== 'string' || p.indexOf('img/') !== 0 || p in files;
+            if (!ok) missing++;
+            return ok;
+          });
         });
       });
     });
-    return { data: data, files: files, counts: counts, createdAt: obj.createdAt || null };
+    return { data: data, files: files, counts: counts, missing: missing, createdAt: obj.createdAt || null };
   }
 
   // Tên file gói khi xuất, ví dụ SalesHub_2026-12-21.cardcal

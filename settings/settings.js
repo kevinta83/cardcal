@@ -118,10 +118,16 @@
     var key = localStorage.getItem(store) || '';
     return (key ? '<span class="sx-dot"></span>' + esc(key.slice(0, 4)) + '••••' + esc(key.slice(-3)) : L('Chưa có', 'Not set', '未設定')) + CHEV;
   }
+  // Mục đã tắt khỏi thanh dưới vẫn mở được từ đây (PDF có dòng riêng ở phần Tài liệu)
+  function offTabs() {
+    return sh().menuTabs().filter(function (m) { return !m.on && m.id !== 'pdf'; }).map(function (m) {
+      var d = MENU[m.id]; return row(d[0], d[1], L(d[2], d[3], d[4]), undefined, 'data-a="tab:' + m.id + '"');
+    }).join('');
+  }
   function mainHTML() {
     var sec = jget(SEC_KEY), on = layers().filter(function (l) { return l.on; }).length;
     return '<div class="sx-sec">' + L('Giao diện', 'Appearance', '表示') + '</div><div class="sx-g">' +
-      row('sx-red', 'menu', L('Quản lý menu', 'Menu', 'メニュー管理'), undefined, 'data-a="menu"') + '</div>' +
+      row('sx-red', 'menu', L('Quản lý menu', 'Menu', 'メニュー管理'), undefined, 'data-a="menu"') + offTabs() + '</div>' +
       '<div class="sx-sec">' + L('Tài liệu', 'Documents', '書類') + '</div><div class="sx-g">' +
       row('sx-red', 'doc', L('Tài liệu PDF', 'PDF documents', 'PDF書類'), '<span id="sxDocN"></span>' + CHEV, 'data-a="docs"') +
       row('sx-blue', 'portrait', L('Ảnh chân dung', 'Portrait photos', '証明写真'), '<span id="sxPtN"></span>' + CHEV, 'data-a="portraits"') + '</div>' +
@@ -163,8 +169,8 @@
   function googleHTML() {
     var head = '<div class="sx-sec">Google</div><div class="sx-g">' + accountHTML() + '</div>';
     var file = '<div class="sx-sec">' + L('File dữ liệu', 'Data file', 'データファイル') + '</div><div class="sx-g">' +
-      row('sx-red', 'up', L('Gửi gói dữ liệu', 'Send data package', 'データを送る'), undefined, 'data-a="export"') +
-      row('sx-blue', 'down', L('Nhập từ file', 'Import from file', 'ファイルから読み込み'), undefined, 'data-a="import"') + '</div>';
+      row('sx-red', 'up', L('Xuất gói dữ liệu', 'Export data package', 'データを書き出し'), undefined, 'data-a="export"') +
+      row('sx-blue', 'down', L('Nhập gói dữ liệu', 'Import data package', 'データを読み込み'), undefined, 'data-a="import"') + '</div>';
     if (!sh().drive || !signedIn()) return head + file;
     var x = sh().drive.status();
     return head + '<div class="sx-sec">Google Drive</div><div class="sx-g">' +
@@ -538,8 +544,16 @@
     function open(pass) {
       msg.textContent = L('Đang đọc gói…', 'Reading…', '読み込み中…');
       CardCalPkg.unpack(text, pass).then(function (r) {
-        pkg = r; msg.textContent = ''; pwBox.hidden = true;
+        pkg = r; pwBox.hidden = true;
+        msg.textContent = r.missing ? L(r.missing + ' ảnh không có trong gói, phần còn lại vẫn khôi phục được', r.missing + ' photo(s) are missing from the package; everything else can be restored', r.missing + '枚の画像がありません。残りは復元できます') : '';
         root.querySelector('#sxWhen').textContent = r.createdAt ? new Date(r.createdAt).toLocaleString('vi-VN') + ' · ' + sizeText(text.length) : sizeText(text.length);
+        // File chia sẻ vài liên hệ (không phải bản sao lưu): chỉ THÊM vào danh bạ, tuyệt đối không thay dữ liệu đang có
+        if (!Object.keys(r.data.settings || {}).length && sh().contacts) {
+          var n = r.data.contacts.length;
+          prev.innerHTML = '<button class="sx-btn btn3d" id="sxAdd">' + L('Thêm ' + n + ' liên hệ vào Danh bạ', 'Add ' + n + ' contact(s)', n + '件を連絡先に追加') + '</button>';
+          prev.querySelector('#sxAdd').onclick = function () { sh().contacts.importFile(file.files[0]); leave(); sh().show('contacts'); };
+          return;
+        }
         prev.innerHTML = '<div id="sxList">' + items(countsOf(r.data, r.files), '<span class="sx-ok"></span>') + '</div><div id="sxProg" hidden><div class="sx-pline"><span>' + L('Đang khôi phục', 'Restoring', '復元中') + '</span><span id="sxPct">0%</span></div><div class="sx-prog"><i></i></div></div><button class="sx-btn btn3d" id="sxRestore">' + L('Khôi phục tất cả', 'Restore everything', 'すべて復元') + '</button>';
         prev.querySelector('#sxRestore').onclick = restore;
       }, function (e) { pkg = null; msg.textContent = e.message; });
@@ -602,6 +616,7 @@
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
       if (a === 'google-page') return go('google');
+      if (a.indexOf('tab:') === 0) { leave(); return sh().show(a.slice(4)); }
       if (a === 'drive-auto') { var x = sh().drive.status(); if (x.auto && x.dirty && !x.live) return sh().drive.resume().catch(function (er) { toast(er.message); }); sh().drive.setAuto(!x.auto); return render(host); }
       if (a === 'drive-pw') return drivePw();
       if (a === 'drive-get') return sh().drive.offer(false);
@@ -613,7 +628,7 @@
     });
   }
 
-  // Rời tab Thêm thì trả lại đầu trang như cũ
+  // Rời Cài đặt thì trả lại đầu trang như cũ
   var tabs = document.getElementById('tabs');
   if (tabs) tabs.addEventListener('click', function (e) { if (e.target.closest('button')) leave(); }, true);
   window.renderSettings = render;
