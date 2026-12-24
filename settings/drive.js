@@ -175,7 +175,7 @@
   }
   function mount() {
     var css = document.createElement('style');
-    css.textContent = '#syncDot{position:fixed;right:16px;width:52px;height:52px;margin:0;padding:0;border:0;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%23C4161C%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%2018a4.5%204.5%200%200%201-.6-9%206%206%200%200%201%2011.5%201.5A3.8%203.8%200%200%201%2017.5%2018%27%2F%3E%3Cpath%20d%3D%27M12%2020v-8M9%2014.5l3-3%203%203%27%2F%3E%3C%2Fsvg%3E") center/28px no-repeat;box-shadow:0 4px 14px rgba(0,0,0,.28),0 0 0 1px rgba(196,22,28,.18);z-index:20;cursor:pointer}#syncDot[hidden]{display:none}';
+    css.textContent = '#syncDot{position:fixed;right:16px;width:52px;height:52px;margin:0;padding:0;border:0;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%2316A34A%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%2018a4.5%204.5%200%200%201-.6-9%206%206%200%200%201%2011.5%201.5A3.8%203.8%200%200%201%2017.5%2018%27%2F%3E%3Cpath%20d%3D%27M12%2020v-8M9%2014.5l3-3%203%203%27%2F%3E%3C%2Fsvg%3E") center/28px no-repeat;box-shadow:0 4px 14px rgba(0,0,0,.28),0 0 0 1px rgba(196,22,28,.18);z-index:20;cursor:pointer}#syncDot[hidden]{display:none}';
     document.head.appendChild(css);
     var b = document.createElement('button'); b.id = 'syncDot'; b.hidden = true;
     document.body.appendChild(b);
