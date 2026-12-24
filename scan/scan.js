@@ -22,7 +22,7 @@
       document.body.style.overflow = 'hidden'; }
     relay = null;
     root.className = 'sc-ov' + (cls ? ' ' + cls : '');
-    root.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + (back ? '‹' : '✕') + '</button><b>' + esc(title) + '</b><span></span></div><div class="sc-bd">' + body + '</div>' + (foot ? '<div class="sc-ft">' + foot + '</div>' : '');
+    root.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + (back ? '‹' : '✕') + '</button><b>' + esc(title) + '</b><span></span></div><div class="sc-bd">' + body + '</div>' + (foot ? '<div class="sc-ft">' + foot + '</div>' : '');
     root.querySelector('.sc-x').onclick = back || close;
     return root;
   }
@@ -62,7 +62,7 @@
       fs.forEach(function (f, idx) {
         var u = URL.createObjectURL(f), img = new Image();
         img.onload = function () { out[idx] = scaled(img, img.naturalWidth, img.naturalHeight); URL.revokeObjectURL(u); fin(); };
-        img.onerror = function () { URL.revokeObjectURL(u); SH.toast(T('Không mở được ảnh này', 'Cannot open this image', '画像を開けません')); fin(); };
+        img.onerror = function () { URL.revokeObjectURL(u); SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません')); fin(); };
         img.src = u;
       });
       function fin() { if (++n === fs.length) done(out.filter(Boolean)); }
@@ -79,9 +79,9 @@
     page(SH.t('scan'),
       '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div><div class="sc-chips"></div>' +
       '<p class="sc-tip">' + T('Chụp liên tiếp: mặt trước, mặt sau, thẻ khác… App tự chia thành từng thẻ.', 'Shoot one after another: front, back, other cards… The app sorts them into cards.', '表・裏・別の名刺を続けて撮影できます。自動で名刺ごとに分けます。') + '</p></div>',
-      (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('PDF tài liệu', 'PDF documents', 'PDF書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button>' : '') + '</div>' : '') +
+      (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('PDF tài liệu', 'Documents', '書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'ID photo', '証明写真') + '</button>' : '') + '</div>' : '') +
       '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Thư viện', 'Library', '写真') + '</button>' +
-      '<button class="sc-shut" data-a="shut" aria-label="Chụp"><i></i></button>' +
+      '<button class="sc-shut" data-a="shut" aria-label="' + T('Chụp', 'Take photo', '撮影') + '"><i></i></button>' +
       '<button class="sc-ghost sc-done" data-a="done" disabled><span class="sc-stack"></span>' + T('Xong', 'Done', '完了') + ' <b>0</b></button></div>',
       function () { if (shots.length) review(); else close(); }, 'dark');
     var v = root.querySelector('video'), ov = root.querySelector('.sc-ovl'), wrap = root.querySelector('.sc-cam');
@@ -149,8 +149,8 @@
   // Lý do máy không mở được camera: quyền bị tắt, máy không có camera, hay camera đang bị app khác giữ (thử lại được)
   function fallbackStart(denied) {
     var perm = denied === true || /NotAllowed|Security|PermissionDenied/.test(String(denied || '')), noCam = /NotFound|Overconstrained/.test(String(denied || '')), retry = !!denied && !perm && !noCam;
-    page(SH.t('scan'), (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('PDF tài liệu', 'PDF documents', 'PDF書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button>' : '') + '</div>' : '') + '<div class="sc-start"><div class="sc-big">📇</div><p>' +
-      (perm ? T('Chưa mở được camera trong app. Anh/chị có thể cho phép Camera trong Cài đặt iPhone, hoặc dùng các nút dưới.', 'Could not open the camera inside the app. Allow Camera in iPhone Settings, or use the buttons below.', 'アプリ内カメラを開けません。設定でカメラを許可するか、下のボタンを使ってください。')
+    page(SH.t('scan'), (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('PDF tài liệu', 'Documents', '書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'ID photo', '証明写真') + '</button>' : '') + '</div>' : '') + '<div class="sc-start"><div class="sc-big">📇</div><p>' +
+      (perm ? T('Chưa mở được camera trong app. Anh/chị có thể cho phép Camera trong Cài đặt iPhone, hoặc dùng các nút dưới.', 'Couldn’t open the camera inside the app. Allow Camera in iPhone Settings, or use the buttons below.', 'アプリ内カメラを開けません。設定でカメラを許可するか、下のボタンを使ってください。')
         : noCam ? T('Máy này không tìm thấy camera. Anh/chị dùng các nút dưới.', 'No camera found on this device. Use the buttons below.', 'この端末でカメラが見つかりません。下のボタンを使ってください。')
         : denied ? T('Camera đang bị app khác giữ. Đóng hẳn app rồi mở lại, hoặc bấm Mở lại camera.', 'The camera is held by another app. Close this app fully and reopen it, or tap Reopen camera.', 'カメラが他のアプリで使われています。アプリを完全に閉じて開き直すか、「カメラを再開」を押してください。')
         : T('Đặt thẻ trên nền tối, chụp đủ 4 góc.', 'Put the card on a dark surface and capture all 4 corners.', '暗い面に名刺を置いて四隅を撮影してください。')) + '</p></div>',
@@ -711,7 +711,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   function preview(n) {
     var sh = shots[n], f = flatOf(sh);
     if (!f) return corners(n);
-    var ov = el('<div class="sc-lightbox"><button class="sc-prev-x" aria-label="Đóng">✕</button><canvas></canvas><button class="sc-prev-c"><svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V6a2 2 0 0 1 2-2h3"/><path d="M15 4h3a2 2 0 0 1 2 2v3"/><path d="M20 15v3a2 2 0 0 1-2 2h-3"/><path d="M9 20H6a2 2 0 0 1-2-2v-3"/></svg>' + T('Chỉnh 4 góc', 'Edit corners', '四隅を調整') + '</button></div>');
+    var ov = el('<div class="sc-lightbox"><button class="sc-prev-x" aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button><canvas></canvas><button class="sc-prev-c"><svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V6a2 2 0 0 1 2-2h3"/><path d="M15 4h3a2 2 0 0 1 2 2v3"/><path d="M20 15v3a2 2 0 0 1-2 2h-3"/><path d="M9 20H6a2 2 0 0 1-2-2v-3"/></svg>' + T('Chỉnh 4 góc', 'Edit corners', '四隅を調整') + '</button></div>');
     document.body.appendChild(ov);
     var c = ov.querySelector('canvas'), e = pretty(shrink(f, 1000), sh);
     c.width = e.width; c.height = e.height; c.getContext('2d').drawImage(e, 0, 0);
@@ -778,7 +778,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   var sliderFor = null;
   var ENH_STEP = function (k) { return k === 0 ? { c: 0, b: 0, s: 0 } : { c: 12 * Math.pow(2, k), b: 8 * Math.pow(1.2, k), s: 0 }; };
   function sliderHtml(sh) {
-    var rows = [['c', 'Tương phản'], ['b', 'Độ sáng'], ['s', 'Màu']];
+    var rows = [['c', T('Tương phản', 'Contrast', 'コントラスト')], ['b', T('Độ sáng', 'Brightness', '明るさ')], ['s', T('Màu', 'Color', '彩度')]];
     return '<div class="sc-sl">' + rows.map(function (x) {
       return '<label><span>' + x[1] + '</span><input type="range" min="-40" max="60" step="1" data-sl="' + x[0] + '" value="' + Math.round(sh.adj[x[0]] || 0) + '"></label>';
     }).join('') + '</div>';
@@ -788,9 +788,9 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     var cell = function (sh, n) {
       return '<div class="sc-cell" data-n="' + n + '"><div class="sc-img"><canvas></canvas><span class="sc-no">#' + (n + 1) + '</span>' +
         '<span class="sc-auto' + (sh.auto ? '' : ' man') + '">' + (sh.auto ? 'Auto' : 'Manual') + '</span>' + (sliderFor === n ? sliderHtml(sh) : '') + '</div>' +
-        '<div class="sc-tools">' + '<button class="sc-t sc-rot" data-rot="' + n + '" aria-label="Xoay"><svg viewBox="0 0 24 24"><defs><linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A85"/><stop offset="1" stop-color="#D8281E"/></linearGradient></defs><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="#7A7A7A" stroke-width="3.6" stroke-linecap="round" transform="translate(.4 .6)" opacity=".5"/><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="url(#gA)" stroke-width="3.2" stroke-linecap="round"/><polyline points="20.6 3.5 20.6 7.6 16.5 7.6" fill="none" stroke="#C81E16" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
-        '<button class="sc-t' + (sh.enh ? ' on' : '') + '" data-enh="' + n + '" aria-label="Làm đẹp ảnh"><svg viewBox="0 0 24 24"><defs><linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE4FF"/><stop offset="1" stop-color="#6EC1FF"/></linearGradient><linearGradient id="gG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE27A"/><stop offset="1" stop-color="#FF9F0A"/></linearGradient></defs><rect x="2.5" y="5" width="17" height="14" rx="2.4" fill="url(#gS)" stroke="#2B7DE9" stroke-width="1.4"/><circle cx="8" cy="10" r="1.7" fill="#fff"/><path d="M3.5 17.5l4.6-4.6 3.4 3.4 2.6-2.6 5 5" fill="none" stroke="#2B7DE9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.2 0.5L20.6 4.6L24.4 6L20.6 7.4L19.2 11.5L17.8 7.4L14 6L17.8 4.6Z" fill="url(#gG)" stroke="#E08600" stroke-width=".6" stroke-linejoin="round"/></svg></button>' +
-        '<button class="sc-t" data-del="' + n + '" aria-label="Hủy"><svg viewBox="0 0 24 24"><defs><linearGradient id="gR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6B57"/><stop offset="1" stop-color="#DA251D"/></linearGradient></defs><circle cx="12.5" cy="12.8" r="9" fill="#8E120C"/><circle cx="12" cy="12" r="9" fill="url(#gR)"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></button></div></div>';
+        '<div class="sc-tools">' + '<button class="sc-t sc-rot" data-rot="' + n + '" aria-label="' + T('Xoay', 'Rotate', '回転') + '"><svg viewBox="0 0 24 24"><defs><linearGradient id="gA" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A85"/><stop offset="1" stop-color="#D8281E"/></linearGradient></defs><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="#7A7A7A" stroke-width="3.6" stroke-linecap="round" transform="translate(.4 .6)" opacity=".5"/><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="url(#gA)" stroke-width="3.2" stroke-linecap="round"/><polyline points="20.6 3.5 20.6 7.6 16.5 7.6" fill="none" stroke="#C81E16" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>' +
+        '<button class="sc-t' + (sh.enh ? ' on' : '') + '" data-enh="' + n + '" aria-label="' + T('Làm đẹp ảnh', 'Enhance photo', '画像を補正') + '"><svg viewBox="0 0 24 24"><defs><linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE4FF"/><stop offset="1" stop-color="#6EC1FF"/></linearGradient><linearGradient id="gG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE27A"/><stop offset="1" stop-color="#FF9F0A"/></linearGradient></defs><rect x="2.5" y="5" width="17" height="14" rx="2.4" fill="url(#gS)" stroke="#2B7DE9" stroke-width="1.4"/><circle cx="8" cy="10" r="1.7" fill="#fff"/><path d="M3.5 17.5l4.6-4.6 3.4 3.4 2.6-2.6 5 5" fill="none" stroke="#2B7DE9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.2 0.5L20.6 4.6L24.4 6L20.6 7.4L19.2 11.5L17.8 7.4L14 6L17.8 4.6Z" fill="url(#gG)" stroke="#E08600" stroke-width=".6" stroke-linejoin="round"/></svg></button>' +
+        '<button class="sc-t" data-del="' + n + '" aria-label="' + T('Xoá ảnh', 'Delete photo', '写真を削除') + '"><svg viewBox="0 0 24 24"><defs><linearGradient id="gR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6B57"/><stop offset="1" stop-color="#DA251D"/></linearGradient></defs><circle cx="12.5" cy="12.8" r="9" fill="#8E120C"/><circle cx="12" cy="12" r="9" fill="url(#gR)"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></button></div></div>';
     };
     page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
       '<div class="sc-gs">' + shotGroups().map(function (g, gi) {
@@ -1317,7 +1317,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   function chips() {
     var box = root && root.querySelector('.sc-chips'); if (!box) return;
     box.innerHTML = shotGroups().map(function (g, gi) {
-      var label = T('Thẻ ' + (gi + 1) + ' · ' + g.length + ' ảnh', 'Card ' + (gi + 1) + ' · ' + g.length + ' photo(s)', '名刺 ' + (gi + 1) + ' · ' + g.length + '枚');
+      var label = T('Thẻ ' + (gi + 1) + ' · ' + g.length + ' ảnh', 'Card ' + (gi + 1) + ' · ' + g.length + (g.length === 1 ? ' photo' : ' photos'), '名刺 ' + (gi + 1) + ' · ' + g.length + '枚');
       if (g.every(function (i) { return hasText(shots[i]); })) return '<span class="chip ok">' + label + ' ✓</span>';
       if (g.some(function (i) { return shots[i].ocrBusy; })) return '<span class="chip rd"><i class="sc-sp"></i>' + label + ' · ' + T('đang đọc', 'reading', '読み取り中') + '</span>';
       return '<span class="chip wt">' + label + ' · ' + T('chờ đọc', 'waiting', '待機') + '</span>';
@@ -1373,14 +1373,14 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
         startQueue(cards.sort(function (a, b) { return fin.indexOf(a.finals[0]) - fin.indexOf(b.finals[0]); }));
       }
       if (!pl.gem.length) return go(pl.groups.map(local));
-      if (msg) msg.textContent = T('Gemini đang đọc ' + pl.gem.length + ' ảnh…', 'Gemini is reading ' + pl.gem.length + ' photo(s)…', 'Geminiが ' + pl.gem.length + ' 枚を読み取り中…');
+      if (msg) msg.textContent = T('Gemini đang đọc ' + pl.gem.length + ' ảnh…', 'Gemini is reading ' + pl.gem.length + (pl.gem.length === 1 ? ' photo…' : ' photos…'), 'Geminiが ' + pl.gem.length + ' 枚を読み取り中…');
       var o = gemRead(pl);
-      o.onRetry = function (n) { if (job === busy && msg) msg.textContent = T('Gemini đang bận, đang thử lại lần ' + n + '…', 'Gemini is busy, retrying (' + n + ')…', 'Geminiが混雑中。再試行 ' + n + '…'); };
+      o.onRetry = function (n) { if (job === busy && msg) msg.textContent = T('Gemini đang bận, đang thử lại lần ' + n + '…', 'Gemini is busy, retrying (' + n + ')…', 'Geminiが混み合っています。再試行中（' + n + '）…'); };
       o.p.then(function (r) { return groupCards(r, pl.gem.map(function (i) { return fin[i]; })); }).then(function (cards) {
         if (job === busy && root) go(pl.groups.filter(function (g) { return !isGem(g); }).map(local).concat(cards));
       }, function () {
         if (job !== busy || !root) return;
-        SH.toast(T('Gemini chưa đọc được, dùng kết quả trên máy', 'Gemini failed, using on-phone text', 'Gemini失敗。端末の結果を使います'), 4000);
+        SH.toast(T('Gemini chưa đọc được, dùng kết quả trên máy', 'Gemini couldn’t read it, using on-phone text', 'Geminiで読み取れないため、端末の結果を使います'), 4000);
         go(pl.groups.map(local));
       });
     });
@@ -1391,7 +1391,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     if (window.Tesseract) return Promise.resolve(window.Tesseract);
     if (!tessP) tessP = new Promise(function (res, rej) {
       var s = document.createElement('script'); s.src = TESS; s.async = true;
-      s.onload = function () { res(window.Tesseract); }; s.onerror = function () { tessP = null; rej(new Error(T('Không tải được bộ đọc chữ, kiểm tra mạng', 'Could not load the text reader, check the network', '文字認識を読み込めません'))); };
+      s.onload = function () { res(window.Tesseract); }; s.onerror = function () { tessP = null; rej(new Error(T('Không tải được bộ đọc chữ, kiểm tra mạng', 'Couldn’t load the text reader. Check your connection.', '文字認識を読み込めません。通信環境を確認してください'))); };
       document.head.appendChild(s);
     });
     return tessP;
@@ -1640,7 +1640,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
             return createImageBitmap(b).then(function (bm) { var cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0); return cv; });
           })).then(function (f) { return { c: c, finals: f }; });
         })).then(function (list) { queue = { list: list, i: st.i }; showQueue(); });
-      }).catch(function () { SH.toast(T('Không mở lại được các thẻ đang duyệt dở', 'Could not reopen the pending cards', '未確認の名刺を開けません'), 4000); });
+      }).catch(function () { SH.toast(T('Không mở lại được các thẻ đang duyệt dở', 'Couldn’t reopen the pending cards', '未確認の名刺を開けません'), 4000); });
   }
   window.addEventListener('pagehide', function () { if (queue) keepState(); });
 
@@ -1695,14 +1695,14 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     }).join('');
     if (pr || full) body += '<div class="sc-g"><h4>' + T('Điện thoại', 'Phone', '電話') + '</h4>' + pr + (full ? '<button class="sc-add" data-add="phones">＋ ' + T('Thêm số', 'Add number', '番号を追加') + '</button>' : '') + '</div>';
     var em = c.emails.map(function (p, i) { return { p: str(p), i: i }; }).filter(function (x) { return full || x.p; }).map(function (x) { return '<div class="sc-r">' + inp('emails.' + x.i, c.emails[x.i] || '', '—', 'email') + '</div>'; }).join('');
-    if (em || full) body += '<div class="sc-g"><h4>Email</h4>' + em + (full ? '<button class="sc-add" data-add="emails">＋ ' + T('Thêm email', 'Add email', 'メールを追加') + '</button>' : '') + '</div>';
-    if (full || c.tax) body += '<div class="sc-g"><h4>' + T('Mã số thuế', 'Tax code', '税番号') + '</h4>' + inp('tax', c.tax || '', '—') + '</div>';
-    if (full || c.website) body += '<div class="sc-g"><h4>Website</h4>' + inp('website', c.website || '', '—') + '</div>';
-    if (full || c.note) body += '<div class="sc-g"><h4>📝 ' + T('Ghi chú riêng', 'Private note', 'メモ') + '</h4><textarea class="sc-in" data-p="note" rows="3">' + esc(c.note || '') + '</textarea></div>';
+    if (em || full) body += '<div class="sc-g"><h4>' + T('Email', 'Email', 'メール') + '</h4>' + em + (full ? '<button class="sc-add" data-add="emails">＋ ' + T('Thêm email', 'Add email', 'メールを追加') + '</button>' : '') + '</div>';
+    if (full || c.tax) body += '<div class="sc-g"><h4>' + T('Mã số thuế', 'Tax code', '税コード') + '</h4>' + inp('tax', c.tax || '', '—') + '</div>';
+    if (full || c.website) body += '<div class="sc-g"><h4>' + T('Website', 'Website', 'ウェブサイト') + '</h4>' + inp('website', c.website || '', '—') + '</div>';
+    if (full || c.note) body += '<div class="sc-g"><h4>📝 ' + T('Ghi chú riêng', 'Private note', '自分用メモ') + '</h4><textarea class="sc-in" data-p="note" rows="3">' + esc(c.note || '') + '</textarea></div>';
     if (!existing) body += linkHTML(c);
-    body += '<div class="sc-more"><button class="sc-ghost" data-a="expand">' + (full ? '－ ' + T('Thu gọn', 'Collapse', '折りたたむ') : '＋ ' + T('Mở rộng thủ công', 'Add manually', '手動で追加')) + '</button></div>';
+    body += '<div class="sc-more"><button class="sc-ghost" data-a="expand">' + (full ? '－ ' + T('Thu gọn', 'Collapse', '折りたたむ') : '＋ ' + T('Mở rộng thủ công', 'More fields', '項目を追加')) + '</button></div>';
     var multi = !existing && queue && queue.list.length > 1;
-    var title = existing ? T('Sửa liên hệ', 'Edit contact', '編集') : multi ? T('Thẻ ' + (queue.i + 1) + '/' + queue.list.length, 'Card ' + (queue.i + 1) + '/' + queue.list.length, '名刺 ' + (queue.i + 1) + '/' + queue.list.length) : T('Thẻ mới', 'New card', '新しい名刺');
+    var title = existing ? T('Sửa liên hệ', 'Edit contact', '連絡先を編集') : multi ? T('Thẻ ' + (queue.i + 1) + '/' + queue.list.length, 'Card ' + (queue.i + 1) + '/' + queue.list.length, '名刺 ' + (queue.i + 1) + '/' + queue.list.length) : T('Thẻ mới', 'New card', '新しい名刺');
     page(title, body, (multi ? '<button class="sc-ghost" data-a="skipc">' + T('Bỏ qua thẻ này', 'Skip this card', 'この名刺をスキップ') + '</button>' : '') + '<button class="btnp" data-a="save">✓ ' + T('Lưu', 'Save', '保存') + (multi && queue.i < queue.list.length - 1 ? T(' và sang thẻ tiếp', ' and next', 'して次へ') : '') + '</button>',
       existing ? close : queue && (saved || queue.i || !shots.length) ? leave : (shots.length ? review : close));
     var bd = root.querySelector('.sc-bd');
@@ -1942,10 +1942,10 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if (nextInQueue()) return;
       done(c.id);
     }).catch(function () {
-      SH.toast(T('Không lưu được, máy có thể đã đầy bộ nhớ', 'Save failed, storage may be full', '保存できません'), 5000);
+      SH.toast(T('Không lưu được, máy có thể đã đầy bộ nhớ', 'Save failed. Storage may be full.', '保存できません。容量不足の可能性があります'), 5000);
     }).then(function () { saving = false; });
   }
-  function toastSkip() { SH.toast(T('Đã bỏ qua thẻ trùng, danh bạ không đổi', 'Duplicate skipped, contacts unchanged', '重複をスキップしました')); }
+  function toastSkip() { SH.toast(T('Đã bỏ qua thẻ trùng, danh bạ không đổi', 'Duplicate skipped, contacts unchanged', '重複のためスキップしました（連絡先は変更なし）')); }
   function confirmSave(c, finals, existing) {
     var x = clean(JSON.parse(JSON.stringify(c)));
     if (!any(x.company).length) return SH.toast(T('Cần nhập tên công ty trước khi lưu', 'Enter the company name before saving', '保存前に会社名を入力してください'));
@@ -1962,10 +1962,10 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     if (!dup) return write(x, finals, link);
     var f = function (o) { return o.en || o.vi || o.ja || ''; };
     var who = esc(SH.contactName(dup)), where = esc(f(dup.company));
-    var s = SH.sheet('<div class="sc-dhd"><h2>⚠️ ' + T('Có thể trùng thông tin đã có', 'Possible duplicate of an existing card', '既存の名刺と重複の可能性') + '</h2><button class="sc-dx" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button></div>'
+    var s = SH.sheet('<div class="sc-dhd"><h2>⚠️ ' + T('Có thể trùng thông tin đã có', 'Possible duplicate of an existing card', '既存の名刺と重複している可能性があります') + '</h2><button class="sc-dx" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button></div>'
       + '<div class="sc-dwho"><div class="sc-dline"><b>' + who + '</b></div>' + (where ? '<div class="sc-dline"><span>' + where + '</span></div>' : '') + '</div>'
       + '<div class="sc-dact"><button class="sc-dskip" data-a="skip">' + T('Bỏ qua, không thêm thẻ này', 'Skip, do not add this card', 'この名刺を追加しない') + '</button>'
-      + '<div class="sc-dpair"><button class="sc-ghost" data-a="up">' + T('Cập nhật card cũ', 'Update old card', '既存を更新') + '</button><button class="sc-ghost" data-a="new">' + T('Lưu thành card mới', 'Save as new card', '新規保存') + '</button></div></div>');
+      + '<div class="sc-dpair"><button class="sc-ghost" data-a="up">' + T('Cập nhật card cũ', 'Update existing card', '既存の名刺を更新') + '</button><button class="sc-ghost" data-a="new">' + T('Lưu thành card mới', 'Save as new card', '新しい名刺として保存') + '</button></div></div>');
     s.querySelector('[data-a=up]').onclick = function () { s.close(); write(merge(dup, x), finals, link); };
     s.querySelector('[data-a=new]').onclick = function () { s.close(); write(x, finals, link); };
     s.querySelector('[data-a=skip]').onclick = function () { s.close(); toastSkip(); if (!nextInQueue()) done(); };

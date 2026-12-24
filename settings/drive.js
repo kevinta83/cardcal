@@ -118,7 +118,7 @@
     o.addEventListener('click', function (e) { if (e.target === o || e.target.closest('[data-close]')) o.remove(); });
     document.body.appendChild(o); return o;
   }
-  function when(iso) { var d = new Date(iso); function z(n) { return (n < 10 ? '0' : '') + n; } return d.getDate() + '/' + (d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+  function when(iso) { var d = new Date(iso); function z(n) { return (n < 10 ? '0' : '') + n; } return SalesHub.dm(d) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
   function toast(m) { if (SH.toast) SH.toast(m); }
   // quiet = true: chỉ hiện khi máy này chưa từng liên kết và Drive có bản lưu
   function offer(quiet) {
@@ -130,7 +130,7 @@
         if (quiet) set({ blocked: true });
         var o = sheet('<h3>' + L('Tìm thấy bản lưu trên Drive', 'Backup found on Drive', 'ドライブにバックアップがあります') + '</h3><p class="sx-note">' + when(file.modifiedTime) + ' · ' + (file.size / 1048576).toFixed(1) + ' MB<br>' +
           L('Khôi phục sẽ thay toàn bộ dữ liệu trên máy này.', 'Restoring replaces all data on this device.', '復元するとこの端末のデータは置き換わります。') + '</p>' +
-          '<input class="sx-inp" type="password" autocomplete="off" placeholder="' + L('Mật khẩu của gói', 'Package password', 'パスワード') + '" hidden>' +
+          '<input class="sx-inp" type="password" autocomplete="off" placeholder="' + L('Mật khẩu của gói', 'File password', 'ファイルのパスワード') + '" hidden>' +
           '<button class="sx-btn btn3d" data-x="ok">' + L('Khôi phục ngay', 'Restore now', '今すぐ復元') + '</button><button class="sx-btn btn3d ghost" data-close>' + L('Để sau', 'Later', 'あとで') + '</button><div class="sx-msg"></div>');
         var ok = o.querySelector('[data-x=ok]'), pw = o.querySelector('input'), msg = o.querySelector('.sx-msg'), text = null;
         ok.onclick = function () {
@@ -148,7 +148,7 @@
           }).catch(function (e) { ok.disabled = false; msg.textContent = e.message; });
         };
       });
-    }).catch(function (e) { if (!quiet) toast(L('Chưa làm được: ', 'Failed: ', '失敗: ') + e.message); });
+    }).catch(function (e) { if (!quiet) toast(L('Chưa làm được: ', 'Failed: ', '失敗しました：') + e.message); });
   }
 
   /* ---------- chấm nhắc cạnh tiêu đề Lịch / Công tác (nền đầu trang màu đỏ nên chấm màu trắng) ---------- */
@@ -158,7 +158,7 @@
     var wait = !!s.dirty && (!token() || busy), done = !s.dirty && !s.blocked && !!s.at && !changed;
     dot.hidden = !((v === 'calendar' || v === 'trips') && account() && auto() && (wait || done));
     dot.className = wait ? '' : 'ok';
-    dot.setAttribute('aria-label', wait ? L('Chưa sao lưu, chạm để lưu', 'Not backed up, tap to save', '未保存、タップして保存') : L('Đã sao lưu', 'Backed up', '保存済み'));
+    dot.setAttribute('aria-label', wait ? L('Chưa sao lưu, chạm để lưu', 'Not backed up, tap to back up', '未バックアップ、タップしてバックアップ') : L('Đã sao lưu', 'Backed up', 'バックアップ済み'));
   }
   function mount() {
     var t = document.getElementById('title'); if (!t) return;
@@ -177,8 +177,8 @@
     }
     b.addEventListener('click', function () {
       // chấm xanh lá: chỉ báo giờ lưu, không mở Google
-      if (b.className === 'ok') { toast(L('Đã sao lưu lúc ', 'Backed up at ', '保存 ') + when(st().at)); return; }
-      resume().then(place, function (e) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログイン失敗: ') + e.message); }); });
+      if (b.className === 'ok') { toast(L('Đã sao lưu lúc ', 'Backed up at ', 'バックアップ完了 ') + when(st().at)); return; }
+      resume().then(place, function (e) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログインできません：') + e.message); }); });
     new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
     new MutationObserver(place).observe(t, { childList: true, characterData: true, subtree: true });
     document.addEventListener('sh:drive', function () { setTimeout(place, 0); });

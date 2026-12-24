@@ -26,8 +26,8 @@
   };
   function I(n) { return '<svg viewBox="0 0 24 24">' + P[n] + '</svg>'; }
   function tools() {
-    return [['crop', T('Cắt góc', 'Corners', '四隅')], ['rot', T('Xoay', 'Rotate', '回転')], ['col', T('Màu sắc', 'Colour', '色')], ['corner', T('Góc đen', 'Dark corner', '黒い角')], ['er', T('Tẩy', 'Eraser', '消しゴム')],
-      ['pen', T('Viết tay', 'Draw', '手書き')], ['hl', 'Highlight'], ['txt', T('Chữ', 'Text', '文字')], ['sg', T('Chữ ký', 'Signature', '署名')], ['box', T('Che', 'Cover', '隠す')], ['cmp', T('Ảnh gốc', 'Original', '元画像')]];
+    return [['crop', T('Cắt góc', 'Corners', '四隅')], ['rot', T('Xoay', 'Rotate', '回転')], ['col', T('Màu sắc', 'Color', '色')], ['corner', T('Góc đen', 'Dark corner', '角の影')], ['er', T('Tẩy', 'Eraser', '消しゴム')],
+      ['pen', T('Viết tay', 'Draw', '手書き')], ['hl', T('Highlight', 'Highlight', 'マーカー')], ['txt', T('Chữ', 'Text', '文字')], ['sg', T('Chữ ký', 'Signature', '署名')], ['box', T('Che', 'Cover', '目隠し')], ['cmp', T('Ảnh gốc', 'Original', '元画像')]];
   }
   function nameOf(k) { var r = ''; tools().forEach(function (t) { if (t[0] === k) r = t[1]; }); return r; }
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
@@ -140,7 +140,7 @@
     var root = X.page(' ', '<div class="dv-st"></div><div class="dv-strip"></div>', '<div class="dv-dock' + (open ? ' open' : '') + '"><div class="dv-tools">' +
       tools().map(function (t) { return '<button data-t="' + t[0] + '"' + (t[0] === last ? ' class="on"' : '') + '><i>' + I(t[0]) + '</i><span>' + t[1] + '</span></button>'; }).join('') +
       '</div><button class="dv-more" aria-label="' + T('Tất cả công cụ', 'All tools', 'すべてのツール') + '">' + I('up') + '</button></div>',
-      function () { X.grid(); }, 'dc-v dc-vw', '<button class="dv-done" data-a="done">Done</button>');
+      function () { X.grid(); }, 'dc-v dc-vw', '<button class="dv-done" data-a="done">' + T('Done', 'Done', '完了') + '</button>');
     var st = root.querySelector('.dv-st');
     root.querySelector('[data-a=done]').onclick = function () { X.grid(); };
     var title = root.querySelector('.sc-hd b'), strip = root.querySelector('.dv-strip'), dock = root.querySelector('.dv-dock');
@@ -213,7 +213,7 @@
   function stage(p, k, panel, o) {
     o = o || {}; var ed = p.ed.slice(), hist = [], bg = null, t = { p: p }, inZ = carry && carry.p === p ? carry.v : null; carry = null;
     var root = X.page(nameOf(k), '<div class="dv-st"><div class="dv-sl"><div class="dv-pg"><canvas></canvas><div class="dv-top"></div></div></div></div>',
-      '<div class="dv-panel">' + panel + '<div class="dc-two">' + (o.only ? '' : '<button class="dc-soft" data-a="no">' + T('Huỷ', 'Cancel', '取消') + '</button>') + '<button class="btnp btn3d" data-a="ok">' + T('Xong', 'Done', '完了') + '</button></div></div>',
+      '<div class="dv-panel">' + panel + '<div class="dc-two">' + (o.only ? '' : '<button class="dc-soft" data-a="no">' + T('Huỷ', 'Cancel', 'キャンセル') + '</button>') + '<button class="btnp btn3d" data-a="ok">' + T('Xong', 'Done', '完了') + '</button></div></div>',
       function () { cancel(); }, 'dc-v dc-tl', o.right !== undefined ? o.right : '<button class="dc-rb" data-a="undo" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '" disabled>' + I('undo') + '</button>');
     var st = root.querySelector('.dv-st'), box = root.querySelector('.dv-pg'), c = box.querySelector('canvas'), top = box.querySelector('.dv-top'), ub = root.querySelector('[data-a=undo]'), raf = 0, lv = null;
     t.root = root; t.box = box; t.top = top; t.st = st; t.q = function (s) { return root.querySelector(s); };
@@ -347,7 +347,7 @@
       function mk(s) { return { t: 'txt', s: s, x: 0.5, y: 0.45, r: 0, size: 0.03, c: m.c }; }
       inp.oninput = function () { if (t.cur()) { t.put({ s: inp.value }); t.frame(); } else if (inp.value) { var v = inp.value; t.add(mk(v)); } };
       inp.onkeydown = function (e) { if (e.key === 'Enter') inp.blur(); };
-      t.q('[data-a=day]').onclick = function () { t.add(mk(z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear())); };
+      t.q('[data-a=day]').onclick = function () { t.add(mk(SH.dm(d, true))); };
       bind(t, m, function (k) { if (k === 'c' && t.cur()) { t.mark(); t.put({ c: m.c }); } });
     },
     sg: function (p) {
@@ -380,7 +380,7 @@
     // Màu sắc: kéo sang phải để dấu đỏ, chữ ký xanh, các màu trong trang tươi hơn; chữ đen giữ nguyên
     col: function (p) {
       var was = p.vivid || 0, all = X.pages().filter(function (q) { return q.sel; }), every = false, tm = 0, shown = was;
-      var t = stage(p, 'col', slider('v', T('Màu sắc', 'Colour', '色'), Math.round(was * 100), '#DA251D') +
+      var t = stage(p, 'col', slider('v', T('Màu sắc', 'Color', '色'), Math.round(was * 100), '#DA251D') +
         (all.length > 1 ? '<label class="dv-sw">' + T('Áp dụng cho ' + all.length + ' trang', 'Apply to ' + all.length + ' pages', all.length + 'ページに適用') + '<input type="checkbox"><i></i></label>' : ''),
         { right: '', ready: function (t) { shown = p.vivid || 0; t.box.querySelector('canvas').style.filter = ''; },
           cancel: function () { clearTimeout(tm); if ((p.vivid || 0) !== was) { p.vivid = was; X.dirty(p); } },
@@ -395,7 +395,7 @@
       var c = t.q('.dv-sw input'); if (c) c.onchange = function () { every = c.checked; };
     },
     cmp: function (p) {
-      var t = stage(p, 'cmp', '', { only: true, right: '', ready: function () { X.busy(true); X.rawOf(p).then(function (c) { X.busy(false); if (!t.alive()) return; c.className = 'dv-org'; t.top.innerHTML = '<div class="dv-cut"><i></i></div><b class="l">' + T('Gốc', 'Original', '元') + '</b><b class="r">' + T('Đã sửa', 'Edited', '編集後') + '</b>'; t.top.insertBefore(c, t.top.firstChild); set(0.5); }, function () { X.busy(false); }); },
+      var t = stage(p, 'cmp', '', { only: true, right: '', ready: function () { X.busy(true); X.rawOf(p).then(function (c) { X.busy(false); if (!t.alive()) return; c.className = 'dv-org'; t.top.innerHTML = '<div class="dv-cut"><i></i></div><b class="l">' + T('Gốc', 'Original', '編集前') + '</b><b class="r">' + T('Đã sửa', 'Edited', '編集後') + '</b>'; t.top.insertBefore(c, t.top.firstChild); set(0.5); }, function () { X.busy(false); }); },
         down: function (t, a) { set(a[0]); }, move: function (t, a) { set(a[0]); } });
       function set(v) { v = clamp(v, 0, 1); var c = t.q('.dv-org'), l = t.q('.dv-cut'); if (!c) return; c.style.clipPath = 'inset(0 ' + (1 - v) * 100 + '% 0 0)'; c.style.webkitClipPath = c.style.clipPath; l.style.left = v * 100 + '%'; }
     }

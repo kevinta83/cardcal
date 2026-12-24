@@ -201,7 +201,7 @@
       view.querySelector('#emptyScan').onclick = function () { SH.scan.open(); };
       return;
     }
-    view.innerHTML = '<div class="ct-seg"><button data-m="az">' + T('Tên khách hàng', 'Customer name', '顧客名') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
+    view.innerHTML = '<div class="ct-seg"><button data-m="az">' + T('Tên khách hàng', 'By name', '名前順') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button></div>';
     view.querySelectorAll('.ct-seg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.m === mode);
       b.onclick = function () { mode = b.dataset.m; render(view); };
@@ -290,19 +290,19 @@
 
   function copy(v) {
     (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { SH.toast(T('Đã sao chép', 'Copied', 'コピーしました')); })
-      .catch(function () { SH.toast(T('Không sao chép được', 'Copy failed', 'コピーできません')); });
+      .catch(function () { SH.toast(T('Không sao chép được', 'Couldn’t copy', 'コピーできませんでした')); });
   }
   function field(label, value, extra) {
     if (!value) return '';
     return '<div class="ct-f"><div><small>' + esc(label) + '</small><div>' + esc(value) + '</div></div><span class="ct-acts">' + (extra || '') +
-      '<button class="ct-ic" data-copy="' + esc(value) + '" aria-label="Copy">' + IC.copy + '</button></span></div>';
+      '<button class="ct-ic" data-copy="' + esc(value) + '" aria-label="' + T('Chép', 'Copy', 'コピー') + '">' + IC.copy + '</button></span></div>';
   }
   // Trường nhiều ngôn ngữ: mỗi dòng có nút sao chép; địa chỉ có thêm đinh ghim mở Google Maps
   function multi(label, o, isAddr) {
     var v = LG.filter(function (l) { return o && o[l]; }).map(function (l) {
       return '<div class="ct-ml"><span><i class="ct-lg">' + l.toUpperCase() + '</i>' + esc(o[l]) + '</span><span class="ct-acts">' +
         (isAddr ? '<a class="ct-ic" href="' + esc(mapUrl(o[l])) + '" target="_blank" rel="noopener" aria-label="Google Maps">' + IC.pin + '</a>' : '') +
-        '<button class="ct-ic" data-copy="' + esc(o[l]) + '" aria-label="Copy">' + IC.copy + '</button></span></div>';
+        '<button class="ct-ic" data-copy="' + esc(o[l]) + '" aria-label="' + T('Chép', 'Copy', 'コピー') + '">' + IC.copy + '</button></span></div>';
     }).join('');
     return v ? '<div class="ct-f ct-fm"><div><small>' + esc(label) + '</small>' + v + '</div></div>' : '';
   }
@@ -368,7 +368,7 @@
     var qb = function (href, ic, lab, ext) { return '<a class="ct-qb" href="' + esc(href) + '"' + (ext ? ' target="_blank" rel="noopener"' : '') + ' aria-label="' + lab + '">' + ic + '</a>'; };
     var h = '<div class="ct-top"><button type="button" class="ct-x" data-close aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + X_SVG + '</button></div>' +
       '<div class="ct-card" data-a="zoom"></div>' +
-      '<div class="ct-metal"><div class="ct-qs">' + (em ? qb('mailto:' + em, IC.mail, T('Soạn email', 'Write email', 'メール作成')) : '<span class="ct-qb off">' + IC.mail + '</span>') +
+      '<div class="ct-metal"><div class="ct-qs">' + (em ? qb('mailto:' + em, IC.mail, T('Soạn email', 'Email', 'メール作成')) : '<span class="ct-qb off">' + IC.mail + '</span>') +
       (ph ? qb('tel:' + ph.replace(/[^\d+]/g, ''), IC.call, T('Gọi', 'Call', '電話')) : '<span class="ct-qb off">' + IC.call + '</span>') +
       (ad ? qb(mapUrl(pick(ad)), IC.pin, 'Google Maps', true) : '<span class="ct-qb off">' + IC.pin + '</span>') + '</div>' +
       '<b class="ct-mn">' + esc(listName(c)) + '</b>' +
@@ -379,13 +379,13 @@
       '<div class="ct-more" hidden>' +
       multi(T('Tên', 'Name', '氏名'), c.name) + multi(T('Chức danh', 'Title', '役職'), c.title) + multi(T('Chứng chỉ', 'Qualification', '資格'), c.cert || {}) + multi(T('Công ty', 'Company', '会社'), c.company) +
       (c.phones || []).map(function (p) { return field(T('Điện thoại', 'Phone', '電話'), p, '<a class="ct-ic" href="tel:' + esc(p.replace(/[^\d+]/g, '')) + '">📞</a>'); }).join('') +
-      (c.emails || []).map(function (e) { return field('Email', e, '<a class="ct-ic" href="mailto:' + esc(e) + '">✉️</a>'); }).join('') +
+      (c.emails || []).map(function (e) { return field(T('Email', 'Email', 'メール'), e, '<a class="ct-ic" href="mailto:' + esc(e) + '">✉️</a>'); }).join('') +
       (c.addresses || []).map(function (a) {
         return multi(a.label || T('Địa chỉ', 'Address', '住所'), a, true) +
           (a.tel ? field((a.label ? a.label + ' · ' : '') + T('Điện thoại', 'Phone', '電話'), a.tel, '<a class="ct-ic" href="tel:' + esc(a.tel.replace(/[^\d+]/g, '')) + '">📞</a>') : '');
       }).join('') +
-      field(T('Mã số thuế', 'Tax code', '税番号'), c.tax) + field('Website', c.website) + '</div>' +
-      '<div class="ct-note"><b>📝 ' + T('Ghi chú chung', 'General note', 'メモ') + '</b><textarea id="ctNote" rows="3" aria-label="' + T('Ghi chú chung', 'General note', 'メモ') + '">' + esc(c.note || '') + '</textarea></div>' +
+      field(T('Mã số thuế', 'Tax code', '税コード'), c.tax) + field(T('Website', 'Website', 'ウェブサイト'), c.website) + '</div>' +
+      '<div class="ct-note"><b>📝 ' + T('Ghi chú chung', 'Private note', '自分用メモ') + '</b><textarea id="ctNote" rows="3" aria-label="' + T('Ghi chú chung', 'Private note', '自分用メモ') + '">' + esc(c.note || '') + '</textarea></div>' +
       '<div class="ct-meet"></div>' +
       '<button class="ct-ghost ct-wide" data-a="addev">＋ ' + T('Gắn vào sự kiện đã có', 'Link to an existing event', '既存の予定に紐付ける') + '</button>' +
       '<div class="ct-dock">' + [['edit', PEN_SVG, T('Sửa', 'Edit', '編集'), ''], ['vcf', PHONE_SVG, T('Lưu iPhone', 'To iPhone', 'iPhoneへ'), ''], ['share', UP_SVG, T('Chia sẻ', 'Share', '共有'), ''], ['del', BIN_SVG, T('Xóa', 'Delete', '削除'), ' del']].map(function (b) {
@@ -436,9 +436,9 @@
     Promise.all(keys.map(function (k) { return SH.cardFiles.get(k); })).then(function (blobs) {
       var files = [];
       blobs.forEach(function (b, i) { if (b) files.push(new File([b], base + '-' + (i + 1) + '.jpg', { type: b.type || 'image/jpeg' })); });
-      if (!files.length) return SH.toast(T('Không đọc được ảnh danh thiếp', 'Cannot read card photos', '名刺画像を読み込めません'), 3000);
+      if (!files.length) return SH.toast(T('Không đọc được ảnh danh thiếp', 'Can’t read card photos', '名刺画像を読み込めません'), 3000);
       if (navigator.canShare && navigator.canShare({ files: files })) return navigator.share({ files: files }).catch(function (e) { if (e.name !== 'AbortError') SH.toast(e.message || String(e), 4000); });
-      if (navigator.standalone) return SH.toast(T('iPhone này chưa mở được bảng chia sẻ ảnh', 'This iPhone cannot open the share sheet for photos', 'この iPhone では共有シートを開けません'), 4000);
+      if (navigator.standalone) return SH.toast(T('iPhone này chưa mở được bảng chia sẻ ảnh', 'This iPhone cannot open the share sheet for photos', 'このiPhoneでは共有シートを開けません'), 4000);
       files.forEach(function (f) { dlBlob(f, f.name); });
     });
   }
@@ -448,15 +448,15 @@
     var opt = function (k, ic, t, sub) { return '<button type="button" class="ct-opt" data-s="' + k + '"><i>' + ic + '</i><span><b>' + t + '</b><small>' + sub + '</small></span></button>'; };
     var s = SH.sheet('<h2 class="ct-sht">' + T('Chia sẻ liên hệ', 'Share contact', '連絡先を共有') + '</h2>' +
       (list.length === 1 ? opt('qr', '▦', T('Mã QR', 'QR code', 'QRコード'), T('Nhanh, không kèm ảnh thẻ', 'Quick, no card photo', '名刺画像なし')) : '') +
-      (list.some(function (c) { return c.images && c.images.length; }) ? opt('img', '▣', T('Ảnh danh thiếp (JPG)', 'Card photos (JPG)', '名刺画像 (JPG)'), T('Gửi ảnh thẻ qua bảng chia sẻ', 'Send card photos via share sheet', '名刺画像を共有')) : '') +
-      opt('pkg', '⇪', T('File Data (.cardcal)', 'Data file (.cardcal)', 'データファイル (.cardcal)'), T('Đủ thông tin và ảnh thẻ', 'All details and card photos', '全情報と名刺画像')));
+      (list.some(function (c) { return c.images && c.images.length; }) ? opt('img', '▣', T('Ảnh danh thiếp (JPG)', 'Card photos (JPG)', '名刺画像（JPG）'), T('Gửi ảnh thẻ qua bảng chia sẻ', 'Send card photos via share sheet', '名刺画像を共有')) : '') +
+      opt('pkg', '⇪', T('File Data (.cardcal)', 'Data file (.cardcal)', 'データファイル（.cardcal）'), T('Đủ thông tin và ảnh thẻ', 'All details and card photos', '全情報と名刺画像')));
     s.addEventListener('click', function (e) {
       var b = e.target.closest('[data-s]'); if (!b) return;
       s.close(); if (b.dataset.s === 'qr') qrSheet(list); else if (b.dataset.s === 'img') shareImages(list); else packSel(list);
     });
   }
   function confirmMany(list, ok) {
-    var s = SH.sheet('<h2>' + T('Xóa ' + list.length + ' liên hệ?', 'Delete ' + list.length + ' contacts?', list.length + ' 件を削除しますか？') + '</h2><p class="ct-cd">' + esc(list.map(listName).join(', ')) + '</p>' +
+    var s = SH.sheet('<h2>' + T('Xóa ' + list.length + ' liên hệ?', 'Delete ' + list.length + ' contacts?', list.length + '件を削除しますか？') + '</h2><p class="ct-cd">' + esc(list.map(listName).join(', ')) + '</p>' +
       '<div class="ct-two"><button type="button" class="ct-ghost" data-close>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ct-ghost ct-danger" data-yes>' + T('Xóa', 'Delete', '削除') + '</button></div>');
     s.querySelector('[data-yes]').onclick = function () { s.close(); ok(); };
   }
@@ -514,7 +514,7 @@
   function syncHdr() {
     var b = document.getElementById('hSel'), c = document.getElementById('hSelCnt'); if (!b) return;
     b.classList.toggle('on', !!selSet); b.setAttribute('aria-pressed', selSet ? 'true' : 'false');
-    if (c) { c.hidden = !selSet; if (selSet) c.textContent = T('Đã chọn ' + selSet.size, selSet.size + ' selected', selSet.size + ' 件選択'); }
+    if (c) { c.hidden = !selSet; if (selSet) c.textContent = T('Đã chọn ' + selSet.size, selSet.size + ' selected', selSet.size + '件選択'); }
   }
   function toggleSel() { selSet = selSet ? null : new Set(); render(curView || document.getElementById('view')); }
   function selBar(view) {
@@ -537,7 +537,7 @@
     if (!qrLib) qrLib = new Promise(function (res, rej) {
       var s = document.createElement('script'); s.src = new URL('lib/qr-1/qrcode.js', document.baseURI).href; s.async = true;
       s.onload = function () { window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs['UTF-8']; res(window.qrcode); };
-      s.onerror = function () { qrLib = null; rej(new Error(T('Không tải được mã QR, kiểm tra mạng', 'Could not load QR code, check network', 'QRを読み込めません'))); };
+      s.onerror = function () { qrLib = null; rej(new Error(T('Không tải được mã QR, kiểm tra mạng', 'Couldn’t load the QR code. Check your connection.', 'QRコードを読み込めません。通信環境を確認してください'))); };
       document.head.appendChild(s);
     });
     return qrLib;
@@ -547,7 +547,7 @@
     var payload = vcard(list[0], true);
     if (new TextEncoder().encode(payload).length > 2300) return SH.toast(T('Liên hệ này quá dài cho mã QR. Hãy dùng File Data.', 'This contact is too long for a QR code. Use the data file.', '情報が多くQRコードにできません。データファイルを使ってください。'), 4500);
     var ov = document.createElement('div'); ov.className = 'ct-qrov';
-    ov.innerHTML = '<div class="ct-qrsheet"><div class="ct-grab"></div><h3>' + T('Mã QR ' + list.length + ' liên hệ', 'QR for ' + list.length + ' contact(s)', 'QR ' + list.length + ' 件') + '</h3><div class="ct-qrbox"></div>' +
+    ov.innerHTML = '<div class="ct-qrsheet"><div class="ct-grab"></div><h3>' + T('Mã QR ' + list.length + ' liên hệ', 'QR for ' + list.length + (list.length === 1 ? ' contact' : ' contacts'), 'QR ' + list.length + ' 件') + '</h3><div class="ct-qrbox"></div>' +
       '<p class="ct-qrnote">' + T('Người nhận quét bằng camera iPhone để nhập liên hệ.', 'The receiver scans it with the iPhone camera.', '受け取る人がiPhoneのカメラで読み取ります。') + '</p>' +
       '<button class="ct-b pri" data-q="album">' + T('Lưu ảnh QR vào Album', 'Save QR to Photos', 'QRを写真に保存') + '</button>' +
       '<button class="ct-b sec" data-q="close">' + T('Đóng', 'Close', '閉じる') + '</button></div>';
@@ -602,7 +602,7 @@
               return '<button class="ct-prow' + (on ? ' on' : '') + '" data-id="' + esc(c.id) + '"><span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span><span class="ct-tx"><b>' + esc(dispName(c)) + '</b><small>' + esc([first(c.company), first(c.title)].filter(Boolean).join(' · ')) + '</small></span></button>';
             }).join('') + '</div>' +
             '<button class="ct-b pri" data-p="ok">' + T('Xong (' + pre.size + ')', 'Done (' + pre.size + ')', '完了 (' + pre.size + ')') + '</button>' +
-            '<button class="ct-b sec" data-p="cancel">' + T('Hủy', 'Cancel', '取消') + '</button></div>';
+            '<button class="ct-b sec" data-p="cancel">' + T('Hủy', 'Cancel', 'キャンセル') + '</button></div>';
           ov.querySelectorAll('[data-id]').forEach(function (b) { b.onclick = function () { var id = b.dataset.id; if (pre.has(id)) pre.delete(id); else pre.add(id); draw(); }; });
           ov.querySelector('[data-p=ok]').onclick = function () { ov.remove(); resolve(Array.from(pre)); };
           ov.querySelector('[data-p=cancel]').onclick = function () { ov.remove(); resolve(null); };
@@ -615,11 +615,11 @@
   /* ---------- Nhận gói .cardcal: thêm liên hệ (bỏ qua liên hệ đã có cùng mã) ---------- */
   function b64Blob(s) { var bin = atob(s), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new Blob([u], { type: 'image/jpeg' }); }
   function importPkg(file) {
-    if (!window.CardCalPkg) return SH.toast(T('App chưa tải đủ, hãy tải lại trang', 'App not fully loaded, reload the page', '再読み込みしてください'));
+    if (!window.CardCalPkg) return SH.toast(T('App chưa tải đủ, hãy tải lại trang', 'App not fully loaded. Reload the page.', 'アプリの読み込みが完了していません。再読み込みしてください'));
     file.text().then(function (text) {
       return CardCalPkg.unpack(text, null).catch(function (e) {
         if (!/mật khẩu/i.test(e.message || '')) throw e;
-        var pw = window.prompt(T('Gói có mật khẩu. Nhập mật khẩu:', 'This package is password protected:', 'パスワード:'));
+        var pw = window.prompt(T('Gói có mật khẩu. Nhập mật khẩu:', 'This file is password-protected. Password:', 'パスワード付きのファイルです。パスワード：'));
         if (!pw) throw e;
         return CardCalPkg.unpack(text, pw);
       });
@@ -632,7 +632,7 @@
         var all = SH.contactStore.all();
         fresh.forEach(function (c) { all.push(c); });
         SH.jset('saleshub.contacts', all);
-        SH.toast(T('Đã nhận ' + fresh.length + ' liên hệ' + (list.length - fresh.length ? ', bỏ qua ' + (list.length - fresh.length) + ' đã có' : ''), 'Received ' + fresh.length + ' contact(s)', fresh.length + ' 件受け取り'), 4000);
+        SH.toast(T('Đã nhận ' + fresh.length + ' liên hệ' + (list.length - fresh.length ? ', bỏ qua ' + (list.length - fresh.length) + ' đã có' : ''), 'Received ' + fresh.length + (fresh.length === 1 ? ' contact' : ' contacts') + (list.length - fresh.length ? ', skipped ' + (list.length - fresh.length) + ' already saved' : ''), fresh.length + '件を受け取りました' + (list.length - fresh.length ? '（登録済み' + (list.length - fresh.length) + '件はスキップ）' : '')), 4000);
         refresh();
       });
     }).catch(function (e) { SH.toast(e.message || String(e), 5000); });

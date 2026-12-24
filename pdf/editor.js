@@ -47,7 +47,7 @@
     if (loaded[src]) return loaded[src];
     return (loaded[src] = new Promise(function (res, rej) {
       var s = document.createElement('script'); s.src = asset(src);
-      s.onload = res; s.onerror = function () { delete loaded[src]; rej(new Error(T('Không tải được thư viện PDF, kiểm tra mạng', 'Could not load the PDF library', 'PDFライブラリを読み込めません'))); };
+      s.onload = res; s.onerror = function () { delete loaded[src]; rej(new Error(T('Không tải được thư viện PDF, kiểm tra mạng', 'Couldn’t load the PDF tools. Check your connection.', 'PDF機能を読み込めません。通信環境を確認してください'))); };
       document.head.appendChild(s);
     }));
   }
@@ -129,7 +129,7 @@
     if (!o || !o.bytes) return Promise.reject(new Error('no pdf'));
     close(true);
     var bytes = o.bytes instanceof Uint8Array ? o.bytes : new Uint8Array(o.bytes);
-    S = { id: o.id || null, name: (o.name || 'Tai lieu').replace(/\.pdf$/i, ''), srcs: {}, pages: [], sel: [], tab: 'pages', cols: Math.max(1, Math.min(4, +(localStorage.getItem('sh.pe.cols') || 3))), drag: false, hist: [], signs: [], cur: null, dirty: false };
+    S = { id: o.id || null, name: (o.name || T('Tai lieu', 'Document', '書類')).replace(/\.pdf$/i, ''), srcs: {}, pages: [], sel: [], tab: 'pages', cols: Math.max(1, Math.min(4, +(localStorage.getItem('sh.pe.cols') || 3))), drag: false, hist: [], signs: [], cur: null, dirty: false };
     pageCache = {}; textCache = {};
     var root = S.root = el('<div class="pe" role="dialog">' +
       '<div class="pe-hd"><button class="pe-rb" data-a="close" aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + IC.back + '</button>' +
@@ -149,7 +149,7 @@
       for (var i = 0; i < doc.numPages; i++) S.pages.push({ k: 'a', i: i, rot: 0, ov: [], ed: {} });
       return signs.list().catch(function () { return []; });
     }).then(function (l) { S.signs = l; draw(); }).catch(function (e) {
-      root.querySelector('.pe-body').innerHTML = '<div class="pe-busy">' + esc(T('Không mở được file PDF này', 'Could not open this PDF', 'このPDFを開けません')) + '</div>';
+      root.querySelector('.pe-body').innerHTML = '<div class="pe-busy">' + esc(T('Không mở được file PDF này', 'Couldn’t open this PDF', 'このPDFを開けません')) + '</div>';
       console.error(e);
     });
   }
@@ -161,7 +161,7 @@
     Object.keys(S.srcs).forEach(function (k) { try { S.srcs[k].doc.destroy(); } catch (e) { } });
     S = null;
   }
-  function confirmLeave() { return window.confirm(T('Bỏ các thay đổi chưa lưu?', 'Discard unsaved changes?', '保存していない変更を破棄しますか?')); }
+  function confirmLeave() { return window.confirm(T('Bỏ các thay đổi chưa lưu?', 'Discard unsaved changes?', '保存していない変更を破棄しますか？')); }
   function onRotate() { if (S) draw(); }
 
   function onClick(e) {
@@ -218,7 +218,7 @@
     var n = S.sel.length;
     var act = el('<div class="pe-act"><div class="pe-hl"><span>' + (n ? n + ' ' + T('trang đã chọn', 'selected', 'ページ選択中') : S.pages.length + ' ' + T('trang', 'pages', 'ページ')) + '</span><label class="pe-gs">' + IC.g1 + '<span class="pe-gt"><i></i><i></i><i></i><i></i><input type="range" min="1" max="4" step="1" value="' + S.cols + '" aria-label="' + T('Số trang mỗi hàng', 'Pages per row', '1行のページ数') + '"></span>' + IC.g4 + '</label></div><div class="pe-acts">' +
       '<button class="pe-ac" data-p="rot"' + (n ? '' : ' disabled') + '>' + IC.rot + T('Xoay', 'Rotate', '回転') + '</button>' +
-      '<button class="pe-ac" data-p="ins">' + IC.ins + (n ? T('Chèn sau', 'Insert after', '後に挿入') : T('Chèn trang', 'Insert', '挿入')) + '</button>' +
+      '<button class="pe-ac" data-p="ins">' + IC.ins + (n ? T('Chèn sau', 'Insert after', 'この後に挿入') : T('Chèn trang', 'Insert', '挿入')) + '</button>' +
       '<button class="pe-ac dg" data-p="del"' + (n ? '' : ' disabled') + '>' + IC.trash + T('Xoá', 'Delete', '削除') + '</button></div></div>');
     body.appendChild(act);
     act.addEventListener('click', function (e) {
@@ -330,7 +330,7 @@
     var hasDocs = !!(SH.docs && SH.docs.list), hasCam = !!(SH.docscan && SH.docscan.capture);
     if (!hasDocs) st.src = 'device';
     var sh = SH.sheet('<h2>' + T('Chèn trang', 'Insert pages', 'ページを挿入') + '</h2>' +
-      '<div class="pe-seg pe-src">' + (hasDocs ? '<button data-s="docs">' + IC.file + T('Tài liệu PDF', 'PDF files', 'PDF書類') + '</button>' : '') +
+      '<div class="pe-seg pe-src">' + (hasDocs ? '<button data-s="docs">' + IC.file + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</button>' : '') +
       '<button data-s="device">' + IC.img + T('Từ máy', 'From device', '端末から') + '</button>' +
       (hasCam ? '<button data-s="cam">' + IC.cam + T('Chụp', 'Scan', '撮影') + '</button>' : '') + '</div>' +
       '<div class="pe-srcb"></div><input type="file" accept="application/pdf,.pdf,image/*" hidden class="pe-fi">', { full: false });
@@ -368,7 +368,7 @@
     function loadSrc(bytes, name, id) {
       bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
       return pdfjsOpen(bytes).then(function (doc) { sh.close(); splitView({ bytes: bytes, doc: doc, name: name || T('Trang mới', 'New pages', '新しいページ'), id: id || null }); })
-        .catch(function (e) { console.error(e); toast(T('Không đọc được file này', 'Could not read this file', 'このファイルを読めません')); });
+        .catch(function (e) { console.error(e); toast(T('Không đọc được file này', 'Couldn’t read this file', 'このファイルを読めません')); });
     }
     fi.addEventListener('change', function () {
       var f = fi.files && fi.files[0]; fi.value = ''; if (!f) return;
@@ -591,14 +591,14 @@
   }
   function libBar() {
     var edit = S.libEdit;
-    var b = el('<div class="pe-lib"><div class="pe-lt">' + T('Thư viện chữ ký', 'Signature library', '署名ライブラリ') + '<button>' + (edit ? T('Xong', 'Done', '完了') : T('Sửa', 'Edit', '編集')) + '</button></div><div class="pe-strip"></div></div>');
+    var b = el('<div class="pe-lib"><div class="pe-lt">' + T('Thư viện chữ ký', 'Saved signatures', '登録済みの署名') + '<button>' + (edit ? T('Xong', 'Done', '完了') : T('Sửa', 'Edit', '編集')) + '</button></div><div class="pe-strip"></div></div>');
     var strip = b.querySelector('.pe-strip');
     S.signs.forEach(function (sg) {
       var t = el('<div class="pe-sg" role="button"><img alt="">' + (edit ? '<button class="pe-x">×</button>' : '') + '</div>');
       t.querySelector('img').src = sg.data; strip.appendChild(t);
       t.addEventListener('click', function (e) {
         if (e.target.closest('.pe-x')) {
-          if (!window.confirm(T('Xoá chữ ký này khỏi thư viện?', 'Remove this signature?', 'この署名を削除しますか?'))) return;
+          if (!window.confirm(T('Xoá chữ ký này khỏi thư viện?', 'Remove this signature?', 'この署名を削除しますか？'))) return;
           signs.remove(sg.id).then(function () { S.signs = S.signs.filter(function (x) { return x.id !== sg.id; }); toolbar(); refreshLayers(); });
           return;
         }
@@ -704,7 +704,7 @@
     function bottom() {
       var bt = o.querySelector('.pe-nbot');
       bt.innerHTML = (st.mode === 'draw' ? '<button class="pe-btn ghost" style="flex:0 0 110px" data-x="clear">' + T('Xoá', 'Clear', '消去') + '</button>' : '') +
-        '<button class="pe-btn btn3d" style="flex:1" data-x="save">' + IC.check + T('Lưu vào thư viện', 'Save to library', 'ライブラリに保存') + '</button>';
+        '<button class="pe-btn btn3d" style="flex:1" data-x="save">' + IC.check + T('Lưu vào thư viện', 'Save for next time', '次回用に登録') + '</button>';
     }
     function mode() {
       o.querySelectorAll('.pe-ms button').forEach(function (b) { b.classList.toggle('on', b.dataset.m === st.mode); });
@@ -760,7 +760,7 @@
       }
       mb.innerHTML = '<div class="pe-photo"><canvas></canvas><div class="pe-crop"><i class="a"></i><i class="b"></i></div></div>' +
         '<div class="pe-arrow">' + IC.down + '</div><div class="pe-res"><canvas></canvas></div>' +
-        '<div class="pe-lb">' + T('Màu nét', 'Ink colour', 'インクの色') + '</div><div class="pe-seg pe-tint">' +
+        '<div class="pe-lb">' + T('Màu nét', 'Ink color', 'インクの色') + '</div><div class="pe-seg pe-tint">' +
         '<button data-k="keep">' + T('Giữ gốc', 'Original', '元の色') + '</button>' +
         '<button data-k="#1A1A1A"><span class="pe-sw" style="background:#1A1A1A"></span>' + T('Đen', 'Black', '黒') + '</button>' +
         '<button data-k="#1B3A8A"><span class="pe-sw" style="background:#1B3A8A"></span>' + T('Xanh', 'Blue', '青') + '</button>' +
@@ -862,7 +862,7 @@
             var m = document.createElement('canvas'); m.width = Math.round(c.width * 1.16); m.height = Math.round(c.height * 1.16); m.getContext('2d').drawImage(c, Math.round(c.width * 0.08), Math.round(c.height * 0.08)); c = m; st.crop = { x: 0.04, y: 0.05, w: 0.92, h: 0.9 };
           }
           st.img = c; mode();
-        }).catch(function () { toast(T('Không mở được ảnh', 'Could not open the image', '画像を開けません')); });
+        }).catch(function () { toast(T('Không mở được ảnh', 'Couldn’t open the image', '画像を開けません')); });
       });
     }
     fileIn(o.querySelector('.pe-cfi')); fileIn(o.querySelector('.pe-pfi'));
@@ -879,7 +879,7 @@
         if (c.width > 1400) { var k = 1400 / c.width, c2 = document.createElement('canvas'); c2.width = 1400; c2.height = Math.round(c.height * k); c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height); c = c2; }
         signs.add({ data: c.toDataURL('image/png'), w: c.width, h: c.height, kind: st.mode === 'draw' ? 'draw' : 'photo' }).then(function (it) {
           o.remove(); if (cb) return cb(it); S.signs.unshift(it); toolbar(); place(it);
-        }).catch(function () { toast(T('Không lưu được chữ ký', 'Could not save', '保存できません')); });
+        }).catch(function () { toast(T('Không lưu được chữ ký', 'Couldn’t save', '保存できません')); });
       }
     });
     mode();
@@ -914,7 +914,7 @@
           return L.PDFDocument.create().then(function (n) { return n.copyPages(d, keep).then(function (ps) { ps.forEach(function (p) { n.addPage(p); }); n.setProducer('SalesHub'); return n.save(); }); })
             .then(function (b) { return SH.docs.replace(id, { bytes: b, pages: keep.length }); });
         });
-      }).catch(function (e) { console.error(e); toast(T('Chưa bỏ được trang khỏi file nguồn', 'Could not take the pages out of the source file', '元のファイルから移動できませんでした')); });
+      }).catch(function (e) { console.error(e); toast(T('Chưa bỏ được trang khỏi file nguồn', 'Couldn’t take the pages out of the source file', '元のファイルから移動できませんでした')); });
     }, Promise.resolve());
   }
   function saveSheet() {
@@ -926,9 +926,9 @@
     if (c.ed) tags.push(T('Sửa chữ ', 'Edited text ', '文字修正 ') + c.ed);
     if (c.txt) tags.push(T('Thêm chữ ', 'Added text ', '文字追加 ') + c.txt);
     var mvs = moved();
-    Object.keys(mvs).forEach(function (id) { tags.push(T('Lấy khỏi ', 'Taken out of ', '元から移動: ') + mvs[id].name + ': ' + mvs[id].list.length + ' ' + T('trang', 'pages', 'ページ')); });
+    Object.keys(mvs).forEach(function (id) { tags.push(T('Lấy khỏi ', 'Moved from ', '移動元: ') + mvs[id].name + ': ' + mvs[id].list.length + ' ' + T('trang', 'pages', 'ページ')); });
     var canOver = !!(S.id && SH.docs && SH.docs.replace);
-    var mode = 'new', suggested = /_da ky$/i.test(S.name) ? S.name : S.name + (c.sig ? '_da ky' : '_da sua');
+    var mode = 'new', suggested = /(_da ky|_signed|_署名済み)$/i.test(S.name) ? S.name : S.name + (c.sig ? T('_da ky', '_signed', '_署名済み') : T('_da sua', '_edited', '_編集済み'));
     var sh = SH.sheet('<h2>' + T('Lưu tài liệu', 'Save document', '書類を保存') + '</h2>' +
       '<div class="pe-sum"><div class="pe-pdfi"><b>PDF</b></div><div><b style="font-size:14px">' + S.pages.length + ' ' + T('trang', 'pages', 'ページ') + '</b><div class="pe-chg">' + tags.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div></div></div>' +
       (canOver ? '<div class="pe-opt" data-m="over"><div class="pe-rd"></div><div><b>' + T('Lưu đè', 'Overwrite', '上書き保存') + '</b><small></small></div></div>' : '') +
@@ -958,7 +958,7 @@
             if (share) return shareFile(file);
           });
         }).catch(function (e) {
-          console.error(e); toast(T('Không lưu được: ', 'Could not save: ', '保存できません: ') + (e && e.message || ''));
+          console.error(e); toast(T('Không lưu được: ', 'Couldn’t save: ', '保存できません: ') + (e && e.message || ''));
           sh.querySelectorAll('button').forEach(function (x) { x.disabled = false; });
         });
       });
@@ -966,7 +966,7 @@
   }
   function shareFile(file) {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      return navigator.share({ files: [file] }).catch(function (e) { if (e && e.name !== 'AbortError') toast(T('Không mở được bảng chia sẻ', 'Could not open sharing', '共有できません')); });
+      return navigator.share({ files: [file] }).catch(function (e) { if (e && e.name !== 'AbortError') toast(T('Không mở được bảng chia sẻ', 'Couldn’t open sharing', '共有できません')); });
     }
     toast(T('Máy này không hỗ trợ chia sẻ file', 'File sharing is not supported here', 'この端末はファイル共有に未対応です'));
   }

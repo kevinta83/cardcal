@@ -23,13 +23,16 @@
 
   function stamp(ms) {
     var d = new Date(ms), z = function (n) { return (n < 10 ? '0' : '') + n; };
-    return z(d.getDate()) + '/' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
+    var h = typeof window !== 'undefined' && window.SalesHub, ja = h && h.lang && h.lang() === 'ja';
+    return (ja ? (d.getMonth() + 1) + '/' + d.getDate() : z(d.getDate()) + '/' + z(d.getMonth() + 1)) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
   }
+  // Chữ theo ngôn ngữ app (node test không có SalesHub: tiếng Việt)
+  function X(vi, en, ja) { var h = typeof window !== 'undefined' && window.SalesHub; return h && h.t ? h.t('', vi, en, ja) : vi; }
   function setLine(html) {
     if (typeof document === 'undefined') return;
     var el = document.getElementById('verLine'); if (!el) return;
     el.innerHTML = html;
-    var b = el.querySelector('button'); if (b) b.onclick = function () { b.textContent = 'Đang kiểm tra…'; check({ manual: true }); };
+    var b = el.querySelector('button'); if (b) b.onclick = function () { b.textContent = X('Đang kiểm tra…', 'Checking…', '確認中…'); check({ manual: true }); };
   }
 
   async function fetchRemote(fetchFn) {
@@ -86,7 +89,8 @@
     if (!local) return null;
     if (typeof location !== 'undefined' && location.protocol === 'file:') return null;
     var la = opts.loadedAt !== undefined ? opts.loadedAt : loadedAt;
-    var base = 'Phiên bản mới nhất ' + local + (la ? ' · Phát hành ngày ' + stamp(la) : '');
+    var base = X('Phiên bản mới nhất ', 'Version ', 'バージョン ') + local + (la ? X(' · Phát hành ngày ', ' · Released ', ' · 公開 ') + stamp(la) : '');
+    var chk = ' <button type="button">' + X('Kiểm tra', 'Check', '確認') + '</button>';
     try {
       var r = await fetchRemote(opts.fetch || fetch.bind(globalThis));
       // Đang chạy bản có số lớn hơn máy chủ thì không bao giờ báo. Cùng số thì so giờ phát hành (lệch > 2 giây).
@@ -96,19 +100,19 @@
         var tr = opts.loadedAt !== undefined ? {} : readTry();
         if (tr.r === r.builtAt && tr.n >= 2) {
           // Đã thử tải lại 2 lần mà máy chủ vẫn trả bản cũ (GitHub Pages đang phát hành): không làm phiền nữa
-          setLine(base + ' · bản mới đang được phát hành, mở lại app sau ít phút <button type="button">Kiểm tra</button>');
+          setLine(base + X(' · bản mới đang được phát hành, mở lại app sau ít phút', ' · a new version is being published, reopen the app in a few minutes', ' · 新しいバージョンを公開中です。数分後にアプリを開き直してください') + chk);
           return null;
         }
-        setLine(base + ' · <b style="color:#DA251D">có bản mới</b> <button type="button">Kiểm tra</button>');
-        (opts.onNew || showBanner)('Có bản cập nhật mới (' + stamp(r.builtAt || Date.now()) + ')', function () { applyUpdate(r.builtAt); });
+        setLine(base + ' · <b style="color:#DA251D">' + X('có bản mới', 'update available', '新しいバージョンあり') + '</b>' + chk);
+        (opts.onNew || showBanner)(X('Có bản cập nhật mới (', 'New update available (', '新しいアップデートがあります（') + stamp(r.builtAt || Date.now()) + X(')', ')', '）'), function () { applyUpdate(r.builtAt); });
         return r.version;
       }
       try { sessionStorage.removeItem(SS); } catch (e) { }
       var ob = typeof document !== 'undefined' && document.getElementById('updateBanner'); if (ob) ob.remove();
-      setLine(base + ' <button type="button">Kiểm tra</button>');
-      if (opts.manual && typeof window !== 'undefined' && window.SalesHub && window.SalesHub.toast) window.SalesHub.toast('Đang dùng bản mới nhất');
+      setLine(base + chk);
+      if (opts.manual && typeof window !== 'undefined' && window.SalesHub && window.SalesHub.toast) window.SalesHub.toast(X('Đang dùng bản mới nhất', 'You’re on the latest version', '最新バージョンです'));
       return null;
-    } catch (e) { setLine(base + ' <button type="button">Kiểm tra</button>'); return null; }
+    } catch (e) { setLine(base + chk); return null; }
   }
 
   function start() {
