@@ -22,7 +22,10 @@
   var IC = {
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
     undo: '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3"/></svg>',
-    gridsz: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
+    g1: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/></svg>',
+    g4: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="8" rx="1.500"/><rect x="13.500" y="3" width="7.500" height="8" rx="1.500"/><rect x="3" y="13.500" width="7.500" height="8" rx="1.500"/><rect x="13.500" y="13.500" width="7.500" height="8" rx="1.500"/></svg>',
+    copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>',
+    mv: '<svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg>',
     pages: '<svg viewBox="0 0 24 24"><rect x="7" y="3" width="12" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/></svg>',
     pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>',
     text: '<svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>',
@@ -192,9 +195,14 @@
   /* ---------- tab Trang ---------- */
   // số cột của lưới trang: người dùng chọn 1 đến 4; đang giữ kéo trang thì tạm sang 5 để thấy cả tài liệu. Điện thoại nằm ngang gấp đôi số cột.
   function colsNow() { var c = S.drag ? 5 : S.cols; return window.matchMedia('(orientation:landscape) and (max-height:520px)').matches ? c * 2 : c; }
-  function gridBtns() {
-    var glyph = function (n) { var w = 24 / n, h = n === 1 ? 20 : n === 2 ? 14 : 10, x = ''; for (var i = 0; i < n; i++) x += '<rect x="' + (i * w + 1.5) + '" y="' + (12 - h / 2) + '" width="' + (w - 3) + '" height="' + h + '" rx="1.2"/>'; return '<svg viewBox="0 0 24 24">' + x + '</svg>'; };
-    return [1, 2, 3, 4].map(function (n) { return '<button data-c="' + n + '"' + (n === S.cols ? ' class="on"' : '') + '>' + glyph(n) + '<span>' + T('Lưới ', 'Grid ', 'グリッド ') + n + '</span></button>'; }).join('');
+  // vẽ (lại) ảnh nhỏ theo số cột đang chọn; vẽ sang canvas mới rồi mới thay, để kéo thanh trượt không bị trắng trang
+  function layGrid(g) {
+    var nc = colsNow(), tk = g._tk = (g._tk || 0) + 1; g.style.gridTemplateColumns = 'repeat(' + nc + ',1fr)';
+    var w = (g.clientWidth - 32 - 14 * (nc - 1)) / nc, h = w * 1.414;
+    g.querySelectorAll('.pe-tp[data-n]').forEach(function (c) {
+      var nw = document.createElement('canvas');
+      renderPage(S.pages[+c.dataset.n], w, nw, h).then(function () { var old = c.querySelector('canvas'); if (g._tk === tk && old) old.replaceWith(nw); }).catch(function () { });
+    });
   }
   function thumbHTML(n, sel) {
     return '<div class="pe-tp' + (sel ? ' sel' : '') + '" data-n="' + n + '"><div class="pe-a"><canvas></canvas><div class="pe-cb">' + (sel ? '✓' : '') + '</div></div><div class="pe-no">' + (n + 1) + '</div></div>';
@@ -204,30 +212,38 @@
     S.pages.forEach(function (p, n) { g.insertAdjacentHTML('beforeend', thumbHTML(n, S.sel.indexOf(n) >= 0)); });
     g.insertAdjacentHTML('beforeend', '<div class="pe-tp pe-add" data-a2="insert"><div class="pe-a">' + IC.ins + T('Chèn trang', 'Insert pages', 'ページ挿入') + '</div></div>');
     body.appendChild(g);
-    var nc = colsNow(); g.style.gridTemplateColumns = 'repeat(' + nc + ',1fr)';
-    var w = (g.clientWidth - 32 - 14 * (nc - 1)) / nc, h = w * 1.414;
-    g.querySelectorAll('.pe-tp[data-n]').forEach(function (c) {
-      renderPage(S.pages[+c.dataset.n], w, c.querySelector('canvas'), h).catch(function () { });
-    });
+    layGrid(g);
     var n = S.sel.length;
-    var act = el('<div class="pe-act"><div class="pe-hl"><span>' + (n ? n + ' ' + T('trang đã chọn', 'selected', 'ページ選択中') : S.pages.length + ' ' + T('trang', 'pages', 'ページ')) + '</span><button class="pe-gs" data-p="gsz" aria-label="' + T('Đổi cỡ hiển thị trang', 'Page size', '表示サイズ') + '">' + IC.gridsz + '</button></div><div class="pe-acts">' +
+    var act = el('<div class="pe-act"><div class="pe-hl"><span>' + (n ? n + ' ' + T('trang đã chọn', 'selected', 'ページ選択中') : S.pages.length + ' ' + T('trang', 'pages', 'ページ')) + '</span><label class="pe-gs">' + IC.g1 + '<span class="pe-gt"><i></i><i></i><i></i><i></i><input type="range" min="1" max="4" step="1" value="' + S.cols + '" aria-label="' + T('Số trang mỗi hàng', 'Pages per row', '1行のページ数') + '"></span>' + IC.g4 + '</label></div><div class="pe-acts">' +
       '<button class="pe-ac" data-p="rot"' + (n ? '' : ' disabled') + '>' + IC.rot + T('Xoay', 'Rotate', '回転') + '</button>' +
       '<button class="pe-ac" data-p="ins">' + IC.ins + (n ? T('Chèn sau', 'Insert after', '後に挿入') : T('Chèn trang', 'Insert', '挿入')) + '</button>' +
       '<button class="pe-ac dg" data-p="del"' + (n ? '' : ' disabled') + '>' + IC.trash + T('Xoá', 'Delete', '削除') + '</button></div></div>');
     body.appendChild(act);
     act.addEventListener('click', function (e) {
-      var oc = e.target.closest('[data-c]');
-      if (oc) { S.cols = +oc.dataset.c; try { localStorage.setItem('sh.pe.cols', S.cols); } catch (x) { } return draw(); }
       var b = e.target.closest('[data-p]'); if (!b || b.disabled) return;
-      if (b.dataset.p === 'gsz') { var old = act.querySelector('.pe-gpop'); if (old) return old.remove(); act.insertAdjacentHTML('beforeend', '<div class="pe-gpop">' + gridBtns() + '</div>'); return; }
       if (b.dataset.p === 'rot') { push(); S.sel.forEach(function (i) { var p = S.pages[i]; p.rot = (p.rot + 90) % 360; rotOv(p); }); draw(); }
       else if (b.dataset.p === 'del') {
         if (S.sel.length >= S.pages.length) { toast(T('Phải giữ lại ít nhất 1 trang', 'Keep at least one page', '1ページ以上残してください')); return; }
         push(); S.pages = S.pages.filter(function (p, i) { return S.sel.indexOf(i) < 0; }); S.sel = []; draw();
       } else insertSheet();
     });
+    var rg = act.querySelector('.pe-gs input');
+    function fillR() { rg.parentNode.style.setProperty('--v', (rg.value - 1) / 3); }
+    fillR();
+    // đổi số trang mỗi hàng; trang ở độ cao y (đầu màn hình, hoặc giữa hai ngón tay) vẫn nằm ở đó sau khi đổi lưới
+    function setCols(n, x, y) {
+      n = Math.max(1, Math.min(4, n)); if (n === S.cols) return;
+      var gt = g.getBoundingClientRect().top, cs = [].slice.call(g.querySelectorAll('.pe-tp[data-n]')), hit = null, bd = 1e9;
+      if (y == null) hit = cs.filter(function (c) { return c.getBoundingClientRect().bottom > gt + 30; })[0];
+      else cs.forEach(function (c) { var q = c.getBoundingClientRect(), d = Math.hypot(q.left + q.width / 2 - x, q.top + q.height / 2 - y); if (d < bd) { bd = d; hit = c; } });
+      S.cols = n; try { localStorage.setItem('sh.pe.cols', n); } catch (e) { }
+      rg.value = n; fillR(); layGrid(g);
+      if (hit) { var h = hit.getBoundingClientRect(); g.scrollTop += y == null ? h.top - gt - 16 : h.top + h.height / 2 - y; }
+      if (navigator.vibrate) navigator.vibrate(6);
+    }
+    rg.addEventListener('input', function () { setCols(+rg.value); });
     g.querySelector('.pe-add').addEventListener('click', function () { insertSheet(); });
-    dragGrid(g);
+    dragGrid(g, setCols);
   }
   // Khi xoay trang, các chữ ký/chữ đã đặt xoay theo trang (toạ độ chuẩn hoá theo trang đang hiển thị).
   function rotOv(p) {
@@ -236,8 +252,16 @@
       else { var tx0 = o.x; o.x = 1 - o.y; o.y = tx0; o.r = ((o.r || 0) + 90) % 360; }
     });
   }
-  function dragGrid(g) {
-    var timer = 0, drag = null, start = null;
+  function dragGrid(g, setCols) {
+    var timer = 0, drag = null, start = null, pin = null;
+    // hai ngón tay: xoè ra để trang to hơn (ít cột), chụm lại để thấy nhiều trang hơn
+    function span(e) { var a = e.touches[0], b = e.touches[1]; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1, x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; }
+    g.addEventListener('touchstart', function (e) { if (e.touches.length !== 2 || drag) return; clearTimeout(timer); start = null; pin = span(e); e.preventDefault(); }, { passive: false });
+    g.addEventListener('touchmove', function (e) {
+      if (!pin || e.touches.length < 2) return; e.preventDefault(); start = null;
+      var q = span(e), k = q.d / pin.d; if (k > 1.28) { setCols(S.cols - 1, q.x, q.y); pin.d = q.d; } else if (k < 0.78) { setCols(S.cols + 1, q.x, q.y); pin.d = q.d; }
+    }, { passive: false });
+    ['touchend', 'touchcancel'].forEach(function (n) { g.addEventListener(n, function (e) { if (e.touches.length < 2) pin = null; }); });
     function cells() { return Array.prototype.slice.call(g.querySelectorAll('.pe-tp[data-n]')); }
     function clearIns() { cells().forEach(function (c) { c.classList.remove('ins', 'ins-r'); }); }
     function target(x, y) {
@@ -250,7 +274,6 @@
       start = { x: e.clientX, y: e.clientY, c: c, id: e.pointerId, moved: false };
       timer = setTimeout(function () {
         if (!start) return;
-        var po = S.root.querySelector('.pe-gpop'); if (po) po.remove();
         // giữ để kéo: lưới chuyển sang 5 cột để thấy tổng thể tài liệu, giữ ô đang cầm ở dưới ngón tay
         S.drag = true; g.classList.add('pe-g5'); g.style.gridTemplateColumns = 'repeat(' + colsNow() + ',1fr)';
         var r0 = c.getBoundingClientRect(); g.scrollTop += (r0.top + r0.height / 2) - start.y;
@@ -301,29 +324,18 @@
 
   /* ---------- chèn trang từ file khác ---------- */
   function insertSheet() {
-    var after = S.sel.length ? S.sel[S.sel.length - 1] + 1 : S.pages.length;
-    var st = { src: 'docs', doc: null, bytes: null, pick: [], pos: S.sel.length ? 'after' : 'end', name: '' };
+    var st = { src: 'docs' };
     var hasDocs = !!(SH.docs && SH.docs.list), hasCam = !!(SH.docscan && SH.docscan.capture);
     if (!hasDocs) st.src = 'device';
     var sh = SH.sheet('<h2>' + T('Chèn trang', 'Insert pages', 'ページを挿入') + '</h2>' +
       '<div class="pe-seg pe-src">' + (hasDocs ? '<button data-s="docs">' + IC.file + T('Tài liệu PDF', 'PDF files', 'PDF書類') + '</button>' : '') +
       '<button data-s="device">' + IC.img + T('Từ máy', 'From device', '端末から') + '</button>' +
       (hasCam ? '<button data-s="cam">' + IC.cam + T('Chụp', 'Scan', '撮影') + '</button>' : '') + '</div>' +
-      '<div class="pe-srcb"></div><input type="file" accept="application/pdf,.pdf,image/*" hidden class="pe-fi">' +
-      '<div class="pe-lb pe-cnt"></div><div class="pe-mini"></div>' +
-      '<div class="pe-lb">' + T('Chèn vào', 'Insert at', '挿入位置') + '</div>' +
-      '<div class="pe-seg pe-pos"><button data-pos="start">' + T('Đầu file', 'Start', '先頭') + '</button>' +
-      (S.sel.length ? '<button data-pos="after">' + T('Sau trang ', 'After page ', 'ページの後 ') + after + '</button>' : '') +
-      '<button data-pos="end">' + T('Cuối file', 'End', '末尾') + '</button></div>' +
-      '<button class="pe-btn btn3d pe-go" disabled>' + IC.ins + '<span></span></button>', { full: false });
+      '<div class="pe-srcb"></div><input type="file" accept="application/pdf,.pdf,image/*" hidden class="pe-fi">', { full: false });
     sh.classList.add('pe-sheet');
     var fi = sh.querySelector('.pe-fi');
     function seg() {
       sh.querySelectorAll('.pe-src button').forEach(function (b) { b.classList.toggle('on', b.dataset.s === st.src); });
-      sh.querySelectorAll('.pe-pos button').forEach(function (b) { b.classList.toggle('on', b.dataset.pos === st.pos); });
-      var go = sh.querySelector('.pe-go'); go.disabled = !st.pick.length;
-      go.querySelector('span').textContent = T('Chèn ', 'Insert ', '挿入 ') + (st.pick.length || '') + ' ' + T('trang', 'pages', 'ページ');
-      sh.querySelector('.pe-cnt').textContent = st.doc ? st.doc.numPages + ' ' + T('trang · đã chọn ', 'pages · selected ', 'ページ · 選択 ') + st.pick.length : '';
     }
     function srcBody() {
       var b = sh.querySelector('.pe-srcb'); b.innerHTML = '';
@@ -334,11 +346,10 @@
           l = l.filter(function (d) { return d.id !== S.id; });
           if (!l.length) box.innerHTML = '<div class="pe-lb" style="text-align:center">' + T('Chưa có file nào', 'No files yet', 'ファイルがありません') + '</div>';
           l.forEach(function (d) {
-            var r = el('<button class="pe-file' + (st.name === d.id ? ' on' : '') + '"><div class="pe-pdfi"><b>PDF</b></div><div><span></span><small>' + (d.pages || '') + ' ' + T('trang', 'pages', 'ページ') + '</small></div></button>');
+            var r = el('<button class="pe-file' + '' + '"><div class="pe-pdfi"><b>PDF</b></div><div><span></span><small>' + (d.pages || '') + ' ' + T('trang', 'pages', 'ページ') + '</small></div></button>');
             r.querySelector('span').textContent = d.name; box.appendChild(r);
             r.addEventListener('click', function () {
-              box.querySelectorAll('.pe-file').forEach(function (x) { x.classList.remove('on'); }); r.classList.add('on');
-              st.name = d.id; SH.docs.get(d.id).then(function (full) { loadSrc(full.bytes); });
+              r.classList.add('on'); SH.docs.get(d.id).then(function (full) { loadSrc(full.bytes, d.name, d.id); });
             });
           });
         });
@@ -348,53 +359,102 @@
       } else if (st.src === 'cam') {
         b.innerHTML = '<button class="pe-btn ghost pe-cam">' + IC.cam + T('Mở máy ảnh', 'Open camera', 'カメラを開く') + '</button>';
         b.querySelector('.pe-cam').addEventListener('click', function () {
-          SH.docscan.capture().then(function (cvs) { if (cvs && cvs.length) return imagesToPdf(cvs).then(loadSrc); });
+          SH.docscan.capture().then(function (cvs) { if (cvs && cvs.length) return imagesToPdf(cvs).then(function (b) { loadSrc(b); }); });
         });
       }
     }
-    function loadSrc(bytes) {
-      st.bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-      return pdfjsOpen(st.bytes).then(function (doc) {
-        if (st.doc) try { st.doc.destroy(); } catch (e) { }
-        st.doc = doc; st.pick = []; for (var i = 0; i < doc.numPages; i++) st.pick.push(i);
-        var m = sh.querySelector('.pe-mini'); m.innerHTML = '';
-        for (var j = 0; j < doc.numPages; j++) m.insertAdjacentHTML('beforeend', thumbHTML(j, true));
-        m.querySelectorAll('.pe-tp').forEach(function (c) {
-          var j2 = +c.dataset.n;
-          doc.getPage(j2 + 1).then(function (pg) {
-            var v = pg.getViewport({ scale: 1 }), sc = Math.min(70 / v.width, 99 / v.height) * 2, vp = pg.getViewport({ scale: sc }), cv = c.querySelector('canvas');
-            cv.width = vp.width; cv.height = vp.height; cv.style.width = vp.width / 2 + 'px'; cv.style.height = vp.height / 2 + 'px';
-            pg.render({ canvasContext: cv.getContext('2d'), viewport: vp });
-          });
-          c.addEventListener('click', function () {
-            var k = st.pick.indexOf(j2); if (k >= 0) st.pick.splice(k, 1); else st.pick.push(j2);
-            st.pick.sort(function (a, b) { return a - b; });
-            c.classList.toggle('sel', k < 0); c.querySelector('.pe-cb').textContent = k < 0 ? '✓' : ''; seg();
-          });
-        });
-        seg();
-      }).catch(function () { toast(T('Không đọc được file này', 'Could not read this file', 'このファイルを読めません')); });
+    function loadSrc(bytes, name, id) {
+      bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+      return pdfjsOpen(bytes).then(function (doc) { sh.close(); splitView({ bytes: bytes, doc: doc, name: name || T('Trang mới', 'New pages', '新しいページ'), id: id || null }); })
+        .catch(function (e) { console.error(e); toast(T('Không đọc được file này', 'Could not read this file', 'このファイルを読めません')); });
     }
     fi.addEventListener('change', function () {
       var f = fi.files && fi.files[0]; fi.value = ''; if (!f) return;
       if (/^image\//.test(f.type)) {
-        loadImg(f).then(function (im) { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); return imagesToPdf([c]); }).then(loadSrc);
-      } else f.arrayBuffer().then(loadSrc);
+        loadImg(f).then(function (im) { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); return imagesToPdf([c]); }).then(function (b) { loadSrc(b); });
+      } else f.arrayBuffer().then(function (b) { loadSrc(b, f.name.replace(/\.pdf$/i, '')); });
     });
     sh.querySelector('.pe-src').addEventListener('click', function (e) { var b = e.target.closest('[data-s]'); if (!b) return; st.src = b.dataset.s; seg(); srcBody(); if (st.src === 'device') fi.click(); });
-    sh.querySelector('.pe-pos').addEventListener('click', function (e) { var b = e.target.closest('[data-pos]'); if (!b) return; st.pos = b.dataset.pos; seg(); });
-    sh.querySelector('.pe-go').addEventListener('click', function () {
-      if (!st.pick.length) return;
-      var k = 's' + uid(); S.srcs[k] = { bytes: st.bytes, doc: st.doc }; st.doc = null;
-      var at = st.pos === 'start' ? 0 : st.pos === 'after' ? after : S.pages.length;
-      push();
-      var add = st.pick.map(function (i) { return { k: k, i: i, rot: 0, ov: [], ed: {} }; });
-      S.pages.splice.apply(S.pages, [at, 0].concat(add));
-      S.sel = add.map(function (x, j) { return at + j; });
-      sh.close(); draw();
-      toast(T('Đã chèn ', 'Inserted ', '挿入しました ') + add.length + ' ' + T('trang', 'pages', 'ページ'));
-    });
     seg(); srcBody();
+  }
+  /* Chèn trang trên màn chia đôi: nửa trên là file đang sửa, nửa dưới là file lấy trang.
+   * Giữ một trang ở dưới rồi kéo lên trên; tích nhiều trang thì kéo một lần đi cả nhóm. Copy: file dưới giữ nguyên. Move: trang rời khỏi file dưới (p.mv = file nguồn). */
+  function splitView(src) {
+    var key = 's' + uid(), depth = S.hist.length, dirty = S.dirty, pick = [], mode = 'copy';
+    S.srcs[key] = { bytes: src.bytes, doc: src.doc };
+    var v = el('<div class="pe-split"><div class="pe-hd"><button class="pe-rb" data-q="no" aria-label="' + T('Huỷ', 'Cancel', 'キャンセル') + '">' + IC.back + '</button><div class="pe-t">' + T('Chèn trang', 'Insert pages', 'ページを挿入') + '</div>' +
+      '<button class="pe-rb" data-q="undo" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + IC.undo + '</button><button class="pe-save" data-q="ok">' + T('Xong', 'Done', '完了') + '</button></div><div class="pe-two">' +
+      '<section class="pe-half up"><div class="pe-hh">' + IC.file + '<b></b><i></i></div><div class="pe-hg"></div></section>' +
+      '<div class="pe-mid"><div class="pe-seg"><button data-m="copy">' + IC.copy + 'Copy</button><button data-m="move">' + IC.mv + 'Move</button></div></div>' +
+      '<section class="pe-half dn"><div class="pe-hh">' + IC.file + '<b></b><i></i></div><div class="pe-hg"></div></section></div></div>');
+    var up = v.querySelector('.up .pe-hg'), dn = v.querySelector('.dn .pe-hg');
+    v.querySelector('.up b').textContent = S.name; v.querySelector('.dn b').textContent = src.name;
+    S.root.appendChild(v);
+    function gone(i) { return S.pages.some(function (p) { return p.k === key && p.i === i && p.mv; }); }
+    function used(i) { return S.pages.some(function (p) { return p.k === key && p.i === i; }); }
+    function paint(box, list) {
+      var old = {}; box.querySelectorAll('.pe-tp').forEach(function (c) { old[c.dataset.id] = c; });
+      var top = box.scrollTop, w = Math.floor((box.clientWidth - 24 - 30) / 4); box.innerHTML = '';
+      list.forEach(function (it) {
+        var c = old[it.id];
+        if (!c) { c = el(thumbHTML(0, false)); c.dataset.id = it.id; renderPage(it.p, w, c.querySelector('canvas'), w * 1.414).catch(function () { }); }
+        c.dataset.n = it.n; c.className = 'pe-tp' + (it.cls || ''); c.querySelector('.pe-no').textContent = it.n + 1; c.querySelector('.pe-cb').textContent = it.sel ? '✓' : ''; box.appendChild(c);
+      });
+      box.scrollTop = top;
+    }
+    function refresh() {
+      var cnt = {};
+      paint(up, S.pages.map(function (p, n) { var b = p.k + '.' + p.i + '.' + p.rot; cnt[b] = (cnt[b] || 0) + 1; return { id: b + '.' + cnt[b], p: p, n: n, cls: p.k === key ? ' new' : '' }; }));
+      var l = []; for (var i = 0; i < src.doc.numPages; i++) if (!gone(i)) l.push({ id: 'd' + i, p: { k: key, i: i, rot: 0, ov: [], ed: {} }, n: i, sel: pick.indexOf(i) >= 0, cls: (pick.indexOf(i) >= 0 ? ' sel' : '') + (used(i) ? ' used' : '') });
+      paint(dn, l);
+      v.querySelector('.up i').textContent = S.pages.length + ' ' + T('trang', 'pages', 'ページ');
+      v.querySelector('.dn i').textContent = l.length + ' ' + T('trang', 'pages', 'ページ') + (pick.length ? ' · ' + T('chọn ', 'picked ', '選択 ') + pick.length : '');
+      v.querySelectorAll('[data-m]').forEach(function (b) { b.classList.toggle('on', b.dataset.m === mode); if (b.dataset.m === 'move') b.disabled = !src.id; }); // file ngoài app: không xoá trang ở file gốc được
+      v.querySelector('[data-q=undo]').disabled = S.hist.length <= depth;
+    }
+    function leave() { v.remove(); S.sel = []; draw(); }
+    v.addEventListener('click', function (e) {
+      var m = e.target.closest('[data-m]'), b = e.target.closest('[data-q]');
+      if (m) { mode = m.dataset.m; return refresh(); } if (!b) return;
+      if (b.dataset.q === 'ok') return leave();
+      if (b.dataset.q === 'undo') { if (S.hist.length > depth) S.pages = JSON.parse(S.hist.pop()); return refresh(); }
+      if (S.hist.length > depth) { S.pages = JSON.parse(S.hist[depth]); S.hist.length = depth; } S.dirty = dirty; leave();
+    });
+    /* kéo từ dưới lên */
+    var st = null, slot = el('<div class="pe-tp pe-slot"><div class="pe-a"></div></div>');
+    function hover() {
+      var r = up.getBoundingClientRect(), x = st.x, y = st.y;
+      if (x < r.left || x > r.right || y < r.top - 30 || y > r.bottom) { slot.remove(); v.classList.remove('over'); return; }
+      v.classList.add('over');
+      if (y < r.top + 36) up.scrollTop -= 7; else if (y > r.bottom - 36) up.scrollTop += 7;
+      var best = null, bd = 1e9; [].forEach.call(up.children, function (c) { var q = c.getBoundingClientRect(), d = Math.hypot(q.left + q.width / 2 - x, q.top + q.height / 2 - y); if (d < bd) { bd = d; best = c; } });
+      if (!best) return up.appendChild(slot); if (best === slot) return;
+      var q = best.getBoundingClientRect(); up.insertBefore(slot, x > q.left + q.width / 2 ? best.nextSibling : best);
+    }
+    function lift() {
+      if (!st) return; var i = +st.c.dataset.n; st.list = pick.indexOf(i) >= 0 ? pick.slice() : [i]; st.on = true;
+      var cv = st.c.querySelector('canvas'), r = cv.getBoundingClientRect(), g = st.g = el('<div class="pe-carry"><canvas></canvas>' + (st.list.length > 1 ? '<b>' + st.list.length + '</b>' : '') + '</div>'), k = g.firstChild;
+      k.width = cv.width; k.height = cv.height; k.getContext('2d').drawImage(cv, 0, 0); k.style.width = r.width + 'px'; k.style.height = r.height + 'px'; if (st.list.length > 1) g.classList.add('many');
+      v.appendChild(g); st.list.forEach(function (n) { var c = dn.querySelector('[data-n="' + n + '"]'); if (c) c.classList.add('drag'); });
+      st.t2 = setInterval(hover, 30); pos(); if (navigator.vibrate) navigator.vibrate(10);
+    }
+    function pos() { st.g.style.left = st.x + 'px'; st.g.style.top = st.y + 'px'; }
+    dn.addEventListener('pointerdown', function (e) { var c = e.target.closest('.pe-tp'); if (!c || st) return; st = { c: c, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, id: e.pointerId }; st.t = setTimeout(lift, 160); });
+    function mv(e) { if (!st || e.pointerId !== st.id) return; st.x = e.clientX; st.y = e.clientY; if (st.on) pos(); else if (Math.hypot(st.x - st.x0, st.y - st.y0) > 9) { clearTimeout(st.t); st = null; } }
+    function end(e, cancel) {
+      if (!st || e.pointerId !== st.id) return; var q = st; clearTimeout(q.t); clearInterval(q.t2);
+      if (!q.on) { st = null; if (cancel) return; var i = +q.c.dataset.n, k = pick.indexOf(i); if (k >= 0) pick.splice(k, 1); else pick.push(i); pick.sort(function (a, b) { return a - b; }); return refresh(); }
+      if (!cancel) hover(); var at = slot.parentNode ? [].indexOf.call(up.children, slot) : -1; st = null; q.g.remove(); slot.remove(); v.classList.remove('over');
+      if (!cancel && at >= 0) {
+        push(); S.pages.splice.apply(S.pages, [at, 0].concat(q.list.map(function (n) { var p = { k: key, i: n, rot: 0, ov: [], ed: {} }; if (mode === 'move') p.mv = src.id; return p; })));
+        pick = pick.filter(function (n) { return q.list.indexOf(n) < 0; });
+      }
+      refresh();
+    }
+    v.addEventListener('pointermove', mv); v.addEventListener('pointerup', function (e) { end(e); }); v.addEventListener('pointercancel', function (e) { end(e, true); });
+    dn.addEventListener('touchmove', function (e) { if (st && st.on) e.preventDefault(); }, { passive: false });
+    v.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    refresh();
   }
   function loadImg(f) {
     return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = typeof f === 'string' ? f : URL.createObjectURL(f); });
