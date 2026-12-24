@@ -1,0 +1,448 @@
+/* SalesHub — ảnh chân dung (ảnh thẻ, ảnh hộ chiếu).
+ * Chụp (camera trước/sau) hoặc chọn 1 ảnh từ Album → tách người khỏi tường → làm đẹp → đổi nền → cắt đúng cỡ.
+ * Mọi thứ chạy ngay trên điện thoại, ảnh không gửi đi đâu.
+ *  - MODNet (Apache-2.0): mặt nạ người. Chạy bằng onnxruntime-web có sẵn ở lib/vision-1/.
+ *  - MediaPipe Face Landmarker (Apache-2.0): 478 điểm trên mặt → đỉnh đầu, cằm, mắt, vùng da để cắt đúng chuẩn.
+ *  - portrait/pixels.js: làm lại viền tóc theo màu tường, làm đẹp (chạy nền trong Worker).
+ * Tệp mô hình ở lib/portrait-1/ (~24 MB, tải lần đầu rồi sw.js lưu lại). */
+(function () {
+  'use strict';
+  var SH = window.SalesHub = window.SalesHub || {};
+  var T = function (vi, en, ja) { return SH.t('', vi, en, ja); };
+  var DIR = new URL('lib/portrait-1/', document.baseURI).href, ORT = new URL('lib/vision-1/', document.baseURI).href;
+  var WORK = 1600;                                            // cạnh dài ảnh làm việc
+
+  /* ---------- cỡ ảnh (mm). head = đỉnh đầu → cằm; top = mép trên → đỉnh đầu; eye = mắt cách mép dưới ----------
+   * Hộ chiếu VN: TT 69/2026/TT-BCA (mẫu TK01): 4×6, nền trắng, nhìn thẳng, lộ 2 tai, không kính, ≥300 dpi. Không quy định cỡ đầu.
+   * Hộ chiếu Nhật (外務省): 45×35, đầu 34±2 mm, trên 4±2, dưới cằm 7±2, nền trắng (xanh nhạt vẫn nhận).
+   * Visa Nhật (Lãnh sự quán Nhật tại Đà Nẵng): 4,5×3,5. Visa Mỹ: 2×2 inch, đầu 25–35 mm, mắt cách đáy 28–35 mm, nền trắng.
+   * Ảnh hồ sơ 2×3, 3×4, 4×6: không có chuẩn chung, dùng cỡ đầu ~60% chiều cao như tiệm ảnh. */
+  var SPECS = [
+    { id: '3x4', l: '3×4', w: 30, h: 40, head: [21, 26], t: 23.5, top: 4 },
+    { id: '4x6', l: '4×6', w: 40, h: 60, head: [31, 38], t: 34, top: 6 },
+    { id: '2x3', l: '2×3', w: 20, h: 30, head: [16, 19], t: 17.5, top: 3 },
+    { id: 'vnpp', l: T('Hộ chiếu VN', 'VN passport', 'ベトナム旅券'), sub: '4×6', w: 40, h: 60, head: [31, 38], t: 34, top: 6, bg: 'white' },
+    { id: 'jppp', l: T('Hộ chiếu Nhật', 'JP passport', '日本旅券'), sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white' },
+    { id: 'jpvisa', l: T('Visa Nhật', 'Japan visa', '日本ビザ'), sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white' },
+    { id: 'usvisa', l: T('Visa Mỹ', 'US visa', '米国ビザ'), sub: '5×5', w: 51, h: 51, head: [25, 35], t: 31, eye: 31, bg: 'white' },
+    { id: 'icao', l: 'Schengen', sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white' }
+  ];
+  var COLORS = [
+    { id: 'white', l: T('Trắng', 'White', '白'), c: [255, 255, 255] },
+    { id: 'blue', l: T('Xanh da trời', 'Sky blue', '青'), c: [62, 139, 232] },
+    { id: 'lblue', l: T('Xanh nhạt', 'Light blue', '水色'), c: [196, 222, 246] },
+    { id: 'grey', l: T('Xám', 'Grey', 'グレー'), c: [218, 221, 226] },
+    { id: 'cream', l: T('Kem', 'Cream', 'クリーム'), c: [242, 234, 220] }
+  ];
+  var DPI = 300;
+
+  /* ---------- nạp mô hình ---------- */
+  var ortP = null, faceP = null, segP = null;
+  function script(src) { return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = function () { s.remove(); rej(new Error('load ' + src)); }; document.head.appendChild(s); }); }
+  function loadOrt() {
+    if (!ortP) ortP = (window.ort ? Promise.resolve() : script(ORT + 'ort.wasm.min.js')).then(function () { var o = window.ort; o.env.wasm.numThreads = 1; o.env.wasm.wasmPaths = ORT; return o; }).catch(function (e) { ortP = null; throw e; });
+    return ortP;
+  }
+  function loadSeg() {
+    if (!segP) segP = loadOrt().then(function (o) {
+      return fetch(DIR + 'modnet_q.onnx').then(function (r) { if (!r.ok) throw new Error('modnet ' + r.status); return r.arrayBuffer(); })
+        .then(function (b) { return o.InferenceSession.create(new Uint8Array(b)); });
+    }).catch(function (e) { segP = null; throw e; });
+    return segP;
+  }
+  function loadFace() {
+    if (!faceP) faceP = import(DIR + 'vision_bundle.mjs').then(function (m) {
+      return m.FaceLandmarker.createFromOptions({ wasmLoaderPath: DIR + 'vision_wasm_internal.js', wasmBinaryPath: DIR + 'vision_wasm_internal.wasm' },
+        { baseOptions: { modelAssetPath: DIR + 'face_landmarker.task', delegate: 'CPU' }, runningMode: 'IMAGE', numFaces: 1 });
+    }).catch(function (e) { faceP = null; throw e; });
+    return faceP;
+  }
+  function preload() { loadSeg().catch(function () { }); loadFace().catch(function () { }); }
+
+  /* ---------- Worker ---------- */
+  var wk = null, wkN = 0, wkWait = {};
+  function worker(msg, tr) {
+    if (!wk) {
+      try { wk = new Worker(window.__ASSET ? window.__ASSET('portrait/pixels.js') : 'portrait/pixels.js'); } catch (e) { wk = false; }
+      if (wk) wk.onmessage = function (e) { var f = wkWait[e.data.id]; if (!f) return; delete wkWait[e.data.id]; if (e.data.err) f[1](new Error(e.data.err)); else f[0](e.data.r); };
+    }
+    if (!wk) return new Promise(function (res) { res(SH.portraitPx.run(msg)); });   // máy không có Worker: chạy trong trang
+    msg.id = ++wkN;
+    return new Promise(function (res, rej) { wkWait[msg.id] = [res, rej]; wk.postMessage(msg, tr || []); });
+  }
+
+  /* ---------- xử lý một ảnh ---------- */
+  function cv(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+  function fit(src, max) {
+    var w = src.naturalWidth || src.videoWidth || src.width, h = src.naturalHeight || src.videoHeight || src.height, k = Math.min(1, max / Math.max(w, h)), s = src, cw = w, ch = h;
+    while (cw * k < cw * 0.5) { var hc = cv(cw / 2, ch / 2); hc.getContext('2d').drawImage(s, 0, 0, hc.width, hc.height); s = hc; cw = hc.width; ch = hc.height; k = Math.min(1, max / Math.max(cw, ch)); }
+    var o = cv(cw * k, ch * k), g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(s, 0, 0, o.width, o.height); return o;
+  }
+  function matte(sess, c) {
+    var w = c.width, h = c.height, r = 512 / Math.max(w, h), W = Math.max(32, Math.round(w * r / 32) * 32), H = Math.max(32, Math.round(h * r / 32) * 32);
+    var s = cv(W, H), g = s.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, W, H);
+    var d = g.getImageData(0, 0, W, H).data, n = W * H, x = new Float32Array(3 * n);
+    for (var i = 0; i < n; i++) for (var k = 0; k < 3; k++) x[k * n + i] = d[i * 4 + k] / 127.5 - 1;
+    var feed = {}; feed[sess.inputNames[0]] = new window.ort.Tensor('float32', x, [1, 3, H, W]);
+    return sess.run(feed).then(function (out) {
+      var a = out[sess.outputNames[0]].data, m = cv(W, H), mg = m.getContext('2d'), id = mg.createImageData(W, H);
+      for (var i = 0; i < n; i++) { var v = Math.max(0, Math.min(255, a[i] * 255)); id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
+      mg.putImageData(id, 0, 0);
+      var big = cv(w, h), bg = big.getContext('2d'); bg.imageSmoothingQuality = 'high'; bg.drawImage(m, 0, 0, w, h);   // phóng to mượt
+      var bd = bg.getImageData(0, 0, w, h).data, o = new Float32Array(w * h);
+      for (i = 0; i < w * h; i++) o[i] = bd[i * 4] / 255;
+      return o;
+    });
+  }
+  // các vùng trên mặt (chỉ số điểm MediaPipe)
+  var OVAL = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
+  var EYES = [[33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246], [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398]];
+  var BROWS = [[70, 63, 105, 66, 107, 55, 65, 52, 53, 46], [300, 293, 334, 296, 336, 285, 295, 282, 283, 276]];
+  var LIPS = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+  function poly(g, pts) { g.beginPath(); pts.forEach(function (p, i) { if (i) g.lineTo(p[0], p[1]); else g.moveTo(p[0], p[1]); }); g.closePath(); g.fill(); }
+  function hull(P) {
+    P = P.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+    var cr = function (o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }, lo = [], up = [], i;
+    for (i = 0; i < P.length; i++) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], P[i]) <= 0) lo.pop(); lo.push(P[i]); }
+    for (i = P.length - 1; i >= 0; i--) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], P[i]) <= 0) up.pop(); up.push(P[i]); }
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+  function masks(lm, w, h) {
+    var c = cv(w, h), g = c.getContext('2d'), pick = function (ix) { return ix.map(function (i) { return lm[i]; }); };
+    g.fillStyle = '#fff'; poly(g, pick(OVAL)); g.fillStyle = '#000';
+    EYES.concat(BROWS).forEach(function (e) { poly(g, hull(pick(e))); }); poly(g, hull(pick(LIPS)));
+    var sd = g.getImageData(0, 0, w, h).data, skin = new Uint8Array(w * h), eyes = new Uint8Array(w * h), i;
+    for (i = 0; i < w * h; i++) skin[i] = sd[i * 4];
+    g.clearRect(0, 0, w, h); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineWidth = Math.max(2, dist(lm[33], lm[133]) * 0.25);
+    EYES.forEach(function (e) { var hp = hull(pick(e)); poly(g, hp); g.stroke(); });
+    var ed = g.getImageData(0, 0, w, h).data; for (i = 0; i < w * h; i++) eyes[i] = ed[i * 4 + 3];
+    return { skin: skin, eyes: eyes };
+  }
+  function dist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+
+  /* Ảnh vào → st (trạng thái chỉnh sửa). onStep(i) báo tiến độ cho vòng chờ. */
+  function process(src) {
+    var c = fit(src, WORK), w = c.width, h = c.height, st = { src: c, w: w, h: h, job: Date.now() };
+    return Promise.all([loadSeg(), loadFace()]).then(function (m) {
+      var r = m[1].detect(c), L = r && r.faceLandmarks && r.faceLandmarks[0];
+      if (!L) { var e = new Error('noface'); e.noface = true; throw e; }
+      st.lm = L.map(function (p) { return [p.x * w, p.y * h]; });
+      return matte(m[0], c);
+    }).then(function (a0) {
+      var rgba = c.getContext('2d').getImageData(0, 0, w, h).data.buffer;
+      return worker({ op: 'cut', job: st.job, w: w, h: h, rgba: rgba, a0: a0.buffer }, [rgba, a0.buffer]);
+    }).then(function (r) {
+      st.alpha = new Uint8Array(r.alpha); st.wall = r.wall;
+      var mk = masks(st.lm, w, h); st.skin = mk.skin; st.eyes = mk.eyes;
+      st.fs = dist(st.lm[234], st.lm[454]);
+      face(st); return st;
+    });
+  }
+  // đỉnh đầu (theo tóc), cằm, tâm, góc nghiêng
+  function face(st) {
+    var lm = st.lm, w = st.w, a = st.alpha, eL = lm[33], eR = lm[263];
+    st.roll = Math.atan2(eR[1] - eL[1], eR[0] - eL[0]);
+    var x0 = Math.max(0, Math.round(Math.min(lm[234][0], lm[454][0]))), x1 = Math.min(w - 1, Math.round(Math.max(lm[234][0], lm[454][0]))), need = Math.max(3, (x1 - x0) * 0.06);
+    var crown = -1;
+    for (var y = 0; y < lm[10][1] && crown < 0; y++) { var n = 0; for (var x = x0; x <= x1; x++) if (a[y * w + x] > 128) n++; if (n >= need) crown = y; }
+    st.cutTop = crown <= 1;                                    // tóc chạm mép trên ảnh: đỉnh đầu ước lượng
+    if (crown <= 1) crown = lm[10][1] - (lm[152][1] - lm[10][1]) * 0.28;
+    st.crown = [(lm[10][0]), crown]; st.chin = lm[152]; st.mid = [(lm[234][0] + lm[454][0]) / 2, (lm[234][1] + lm[454][1]) / 2];
+    st.eyeC = [(eL[0] + eR[0]) / 2, (eL[1] + eR[1]) / 2];
+  }
+  // khung cắt tự động theo cỡ ảnh. Khung: tâm (cx, cy) trong ảnh, cao hp px, quay ang
+  function rot(p, o, an) { var c = Math.cos(an), s = Math.sin(an), x = p[0] - o[0], y = p[1] - o[1]; return [o[0] + x * c - y * s, o[1] + x * s + y * c]; }
+  function headPx(st, ang) {                                   // chiều cao đầu theo phương thẳng đứng của khung
+    var o = st.mid, cr = rot(st.crown, o, -ang), ch = rot(st.chin, o, -ang), e = rot(st.eyeC, o, -ang);
+    return { top: cr[1], bot: ch[1], eye: e[1], x: (rot(st.lm[234], o, -ang)[0] + rot(st.lm[454], o, -ang)[0]) / 2 };
+  }
+  function autoFrame(st, sp, ang) {
+    var H = headPx(st, ang), hp = (H.bot - H.top) * sp.h / sp.t, k = hp / sp.h, cyU;
+    if (sp.eye) cyU = H.eye - (sp.h / 2 - sp.eye) * k; else cyU = H.top - sp.top * k + hp / 2;
+    var c = rot([H.x, cyU], st.mid, ang);
+    return { cx: c[0], cy: c[1], hp: hp, ang: ang };
+  }
+  function headMm(st, sp, f) { var H = headPx(st, f.ang); return (H.bot - H.top) / f.hp * sp.h; }
+
+  /* ---------- vẽ ---------- */
+  function fgCanvas(st, rgba) {
+    var c = cv(st.w, st.h), g = c.getContext('2d'), id = g.createImageData(st.w, st.h); id.data.set(new Uint8ClampedArray(rgba)); g.putImageData(id, 0, 0); return c;
+  }
+  // ảnh theo khung lên canvas đích (ow×oh), nền màu col
+  function render(st, f, sp, ctx, ow, oh, col, orig) {
+    ctx.save(); ctx.fillStyle = 'rgb(' + col.join(',') + ')'; ctx.fillRect(0, 0, ow, oh);
+    var k = oh / f.hp; ctx.translate(ow / 2, oh / 2); ctx.scale(k, k); ctx.rotate(-f.ang); ctx.translate(-f.cx, -f.cy);
+    ctx.imageSmoothingQuality = 'high'; ctx.drawImage(orig ? st.src : st.fg, 0, 0);
+    ctx.restore();
+  }
+  function frameOk(st, f, sp) {                                // khung còn nằm trong ảnh ở phía dưới (vai không bị hụt)
+    var wf = f.hp * sp.w / sp.h, pts = [[-wf / 2, f.hp / 2], [wf / 2, f.hp / 2]].map(function (p) { return rot([f.cx + p[0], f.cy + p[1]], [f.cx, f.cy], f.ang); });
+    return pts.every(function (p) { return p[1] <= st.h + 2; });
+  }
+
+  /* ---------- màn hình ---------- */
+  var IC = {
+    wand: '<path d="m4 20 10-10M14 4v3M18 6l-2 2M20 10h-3M15 10l-1-1"/><path d="M6 4l.6 1.4L8 6l-1.4.6L6 8l-.6-1.4L4 6l1.4-.6z"/>',
+    bg: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 17c-2.8 0-4.5-1.3-4.5-3 0-1 .6-1.6 1.4-2a3 3 0 1 1 6.2 0c.8.4 1.4 1 1.4 2 0 1.7-1.7 3-4.5 3z"/>',
+    size: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2"/>',
+    tilt: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+    orig: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/><path d="m6 14 3-3 3 3"/>',
+    back: '<path d="m15 18-6-6 6-6"/>', flip: '<path d="M20 7h-3l-2-3H9L7 7H4a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/><path d="M15 12.5a3 3 0 0 0-5.2-2M9 13.5a3 3 0 0 0 5.2 2"/><path d="M9.5 9v1.7h1.7M14.5 17v-1.7h-1.7"/>',
+    img: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5L6 21"/>',
+    share: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>', ok: '<path d="M20 6 9 17l-5-5"/>'
+  };
+  var svg = function (k) { return '<svg viewBox="0 0 24 24">' + IC[k] + '</svg>'; };
+  var ov = null, stream = null, facing = 'user';
+  function el(h) { var d = document.createElement('div'); d.innerHTML = h; return d.firstElementChild; }
+  function stopCam() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
+  function close() { stopCam(); if (ov) { ov.remove(); ov = null; } document.body.style.overflow = ''; document.removeEventListener('sh:rotate', relay); }
+  var relay = function () { if (ov && ov._lay) ov._lay(); };
+  function shell(cls) {
+    if (!ov) { ov = el('<div class="sc-ov dc-ov pt-ov"></div>'); document.body.appendChild(ov); document.body.style.overflow = 'hidden'; document.addEventListener('sh:rotate', relay); }
+    ov.className = 'sc-ov dc-ov pt-ov ' + (cls || ''); ov._lay = null; return ov;
+  }
+  function modes() {
+    return '<div class="dc-modes pt-modes"><button data-m="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-m="doc">' + T('Tài liệu', 'Documents', '書類') + '</button><button class="on" data-m="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button></div>';
+  }
+  function wireModes(root) {
+    root.querySelectorAll('.pt-modes [data-m]').forEach(function (b) {
+      b.onclick = function () { var m = b.getAttribute('data-m'); if (m === 'pt') return; close(); if (m === 'doc') SH.docscan.open(); else if (SH.scan) SH.scan.open(); };
+    });
+  }
+
+  /* 1. Camera: khung bóng người, đổi camera trước/sau, chọn ảnh từ Album */
+  function open() {
+    preload();
+    var o = shell('dark');
+    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">✕</button><b>' + T('Ảnh chân dung', 'Portrait photo', '証明写真') + '</b><span></span></div>' +
+      '<div class="sc-bd"><div class="sc-cam pt-cam"><video playsinline muted autoplay></video>' +
+      '<svg class="pt-guide" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid meet"><ellipse cx="150" cy="138" rx="66" ry="86"/><path d="M118 214c2 18 2 30-6 38-14 12-60 18-84 34-18 12-24 40-26 114M182 214c-2 18-2 30 6 38 14 12 60 18 84 34 18 12 24 40 26 114"/></svg>' +
+      '<div class="sc-flash"></div></div></div>' +
+      '<div class="sc-ft">' + (SH.docscan ? modes() : '') +
+      '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">' + svg('img') + T('Album', 'Album', 'アルバム') + '</button>' +
+      '<button class="sc-shut" data-a="shut" aria-label="Chụp"><i></i></button>' +
+      '<button class="sc-ghost" data-a="flip">' + svg('flip') + T('Đổi', 'Flip', '切替') + '</button></div></div>';
+    o.querySelector('.sc-x').onclick = close; wireModes(o);
+    var v = o.querySelector('video');
+    function cam() {
+      stopCam(); v.classList.toggle('mir', facing === 'user');
+      if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return;
+      navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } } }).then(function (s) {
+        if (!ov || !ov.contains(v)) return s.getTracks().forEach(function (t) { t.stop(); });
+        stream = s; v.srcObject = s; var p = v.play(); if (p && p.catch) p.catch(function () { });
+      }).catch(function () { });
+    }
+    cam();
+    o.querySelector('[data-a=flip]').onclick = function () { facing = facing === 'user' ? 'environment' : 'user'; cam(); };
+    o.querySelector('[data-a=lib]').onclick = function () { album(); };
+    o.querySelector('[data-a=shut]').onclick = function () {
+      if (!v.videoWidth) return;
+      var c = cv(v.videoWidth, v.videoHeight); c.getContext('2d').drawImage(v, 0, 0);   // ảnh thật không lật gương
+      var fl = o.querySelector('.sc-flash'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
+      stopCam(); edit(c);
+    };
+  }
+  function album() {
+    var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.style.display = 'none'; document.body.appendChild(i);
+    i.onchange = function () {
+      var f = i.files && i.files[0]; i.remove(); if (!f) return;
+      var u = URL.createObjectURL(f), img = new Image();
+      img.onload = function () { URL.revokeObjectURL(u); stopCam(); edit(img); };
+      img.onerror = function () { URL.revokeObjectURL(u); SH.toast(T('Không mở được ảnh này', 'Cannot open this image', '画像を開けません')); };
+      img.src = u;
+    };
+    i.click();
+  }
+
+  /* 2. Màn chỉnh: ảnh lớn trong khung cỡ ảnh, thanh công cụ dưới */
+  var PREF = 'saleshub.portrait';
+  function pref() { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } }
+  function savePref(p) { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch (e) { } }
+  function edit(src) {
+    var o = shell('pt-ed'), p = pref();
+    var S = { spec: SPECS.filter(function (s) { return s.id === p.spec; })[0] || SPECS[0], col: p.col || [255, 255, 255], colId: p.colId || 'white', hue: p.hue == null ? 210 : p.hue, tone: p.tone == null ? 55 : p.tone, beau: p.beau == null ? 60 : p.beau, tilt: 0, tool: '', orig: false };
+    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'Portrait photo', '証明写真') + '</b><span></span></div>' +
+      '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="pt-mm"></div><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
+      '<div class="pt-bot"><div class="pt-panel"></div>' +
+      '<div class="dv-dock pt-dock"><div class="dv-tools">' +
+      [['wand', T('Đũa thần', 'Magic', '自動補正')], ['bg', T('Nền', 'Background', '背景')], ['size', T('Cỡ ảnh', 'Size', 'サイズ')], ['tilt', T('Xoay', 'Rotate', '回転')], ['orig', T('Ảnh gốc', 'Original', '元画像')]]
+        .map(function (t) { return '<button data-t="' + t[0] + '"><i>' + svg(t[0]) + '</i>' + t[1] + '</button>'; }).join('') +
+      '</div></div><button class="btn3d pt-save" data-a="save" disabled>' + T('Lưu ảnh', 'Save photo', '保存') + '</button></div>';
+    o.querySelector('.sc-x').onclick = function () { open(); };
+    var cvs = o.querySelector('.pt-cv'), stage = o.querySelector('.pt-stage'), busy = o.querySelector('.dc-busy'), mm = o.querySelector('.pt-mm'), panel = o.querySelector('.pt-panel');
+    var st = null, F = null, beauSeq = 0;
+    function lay() {
+      if (!st) return;
+      var dpr = window.devicePixelRatio || 1, W = stage.clientWidth, H = stage.clientHeight, sp = S.spec;
+      var fh = Math.min(H - 24, (W - 40) * sp.h / sp.w), fw = fh * sp.w / sp.h;
+      cvs.width = Math.round(W * dpr); cvs.height = Math.round(H * dpr); cvs.style.width = W + 'px'; cvs.style.height = H + 'px';
+      S.box = { x: (W - fw) / 2, y: (H - fh) / 2, w: fw, h: fh };
+      draw();
+    }
+    o._lay = lay;
+    function col() { return S.colId === 'custom' ? hsl(S.hue, S.tone) : S.colId === 'wall' ? wallCol() : S.col; }
+    function wallCol() { var c = st.wall, m = Math.max(c[0], c[1], c[2]), k = Math.min(1.25, 245 / Math.max(m, 1)); return c.map(function (v) { return Math.min(255, Math.round(v * k)); }); }
+    function draw() {
+      var g = cvs.getContext('2d'), dpr = window.devicePixelRatio || 1, b = S.box, W = cvs.width / dpr, H = cvs.height / dpr, sp = S.spec;
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+      // ngoài khung: ảnh mờ tối để còn thấy vị trí
+      var big = { cx: F.cx, cy: F.cy, hp: F.hp * H / b.h, ang: F.ang };
+      g.save(); g.translate(b.x + b.w / 2 - W / 2, b.y + b.h / 2 - H / 2); render(st, big, sp, g, W, H, col(), S.orig); g.restore();
+      g.fillStyle = 'rgba(28,20,24,.62)'; g.fillRect(0, 0, W, H);
+      g.save(); g.beginPath(); g.rect(b.x, b.y, b.w, b.h); g.clip(); g.translate(b.x, b.y); render(st, F, sp, g, b.w, b.h, col(), S.orig); g.restore();
+      g.lineWidth = 2; g.strokeStyle = '#fff'; g.strokeRect(b.x - 1, b.y - 1, b.w + 2, b.h + 2);
+      // vạch chuẩn: đỉnh đầu, cằm (vùng cho phép), trục giữa
+      var k = b.h / sp.h, hm = headMm(st, sp, F), ok = hm >= sp.head[0] - 0.05 && hm <= sp.head[1] + 0.05, fine = ok && frameOk(st, F, sp);
+      var topMm = sp.eye ? null : sp.top, y1 = b.y + (topMm != null ? topMm : sp.h - sp.eye - sp.t * 0.47) * k;
+      g.setLineDash([6, 5]); g.lineWidth = 1.4; g.strokeStyle = fine ? 'rgba(46,204,113,.95)' : 'rgba(255,201,60,.95)';
+      [y1, y1 + sp.t * k].forEach(function (y) { g.beginPath(); g.moveTo(b.x + b.w * 0.18, y); g.lineTo(b.x + b.w * 0.82, y); g.stroke(); });
+      g.beginPath(); g.moveTo(b.x + b.w / 2, b.y + 4); g.lineTo(b.x + b.w / 2, b.y + b.h - 4); g.globalAlpha = 0.45; g.stroke(); g.globalAlpha = 1; g.setLineDash([]);
+      g.lineWidth = 3; g.strokeStyle = fine ? '#2ECC71' : '#FFC93C';
+      [[b.x, b.y, 1, 1], [b.x + b.w, b.y, -1, 1], [b.x, b.y + b.h, 1, -1], [b.x + b.w, b.y + b.h, -1, -1]].forEach(function (c) { g.beginPath(); g.moveTo(c[0] + c[2] * 22, c[1]); g.lineTo(c[0], c[1]); g.lineTo(c[0], c[1] + c[3] * 22); g.stroke(); });
+      mm.className = 'pt-mm ' + (fine ? 'ok' : 'warn');
+      mm.innerHTML = (fine ? svg('ok') : '') + (sp.sub || sp.l) + ' · ' + T('đầu', 'head', '顔') + ' ' + hm.toFixed(1).replace('.', ',') + ' mm';
+    }
+    // thẳng đầu theo hai mắt; nếu xoay làm khung hụt ra ngoài ảnh ở phía dưới thì xoay ít lại
+    function refit() {
+      var t = S.tilt * Math.PI / 180, r = Math.max(-0.14, Math.min(0.14, st.roll));
+      F = autoFrame(st, S.spec, r + t);
+      if (!frameOk(st, F, S.spec) && r) { var f2 = autoFrame(st, S.spec, r * 0.4 + t); if (frameOk(st, f2, S.spec)) F = f2; else { f2 = autoFrame(st, S.spec, t); if (frameOk(st, f2, S.spec)) F = f2; } }
+      S.base = F.ang - t;
+    }
+    if (window.ResizeObserver) new ResizeObserver(function () { if (st && st.fg) lay(); }).observe(stage);
+    // kéo để dời ảnh, chụm hai ngón để phóng to/thu nhỏ
+    var pts = {};
+    stage.addEventListener('pointerdown', function (e) { if (!st) return; stage.setPointerCapture(e.pointerId); pts[e.pointerId] = [e.clientX, e.clientY]; });
+    stage.addEventListener('pointermove', function (e) {
+      if (!st || !pts[e.pointerId]) return;
+      var ids = Object.keys(pts), k = S.box.h / F.hp, prev = pts[e.pointerId];
+      if (ids.length === 1) {
+        var dx = (e.clientX - prev[0]) / k, dy = (e.clientY - prev[1]) / k, c = Math.cos(F.ang), s = Math.sin(F.ang);
+        F.cx -= dx * c - dy * s; F.cy -= dx * s + dy * c;
+      } else if (ids.length === 2) {
+        var oth = pts[ids[0] == e.pointerId ? ids[1] : ids[0]], d0 = dist(prev, oth), d1 = dist([e.clientX, e.clientY], oth);
+        if (d0 > 10) F.hp = Math.max(st.fs * 1.2, Math.min(st.h * 3, F.hp * d0 / d1));
+      }
+      pts[e.pointerId] = [e.clientX, e.clientY]; draw();
+    });
+    ['pointerup', 'pointercancel'].forEach(function (k) { stage.addEventListener(k, function (e) { delete pts[e.pointerId]; }); });
+
+    o.querySelectorAll('.dv-tools [data-t]').forEach(function (b) {
+      b.onclick = function () {
+        if (!st) return;
+        var t = b.getAttribute('data-t');
+        if (t === 'orig') { S.orig = !S.orig; b.classList.toggle('on', S.orig); return draw(); }
+        S.tool = S.tool === t ? '' : t; tools();
+      };
+    });
+    function tools() {
+      o.querySelectorAll('.dv-tools [data-t]').forEach(function (b) { var t = b.getAttribute('data-t'); b.classList.toggle('on', t === 'orig' ? S.orig : t === S.tool); });
+      var t = S.tool, h = '';
+      if (t === 'wand') h = slider('beau', 0, 100, S.beau, 'pt-sl-red');
+      if (t === 'bg') h = '<div class="pt-sw">' + COLORS.map(function (c) { return sw(c.id, c.c, c.l); }).join('') + sw('wall', wallCol(), T('Màu tường', 'Wall', '壁の色')) + sw('custom', null, T('Tùy chọn', 'Custom', 'カスタム')) + '</div>' +
+        (S.colId === 'custom' ? slider('hue', 0, 360, S.hue, 'pt-sl-hue') + slider('tone', 0, 100, S.tone, 'pt-sl-tone') : '');
+      if (t === 'size') h = '<div class="pt-sizes">' + SPECS.map(function (s) {
+        return '<button data-s="' + s.id + '"' + (s === S.spec ? ' class="on"' : '') + '><i style="aspect-ratio:' + s.w + '/' + s.h + '"></i><b>' + s.l + '</b>' + (s.sub ? '<small>' + s.sub + '</small>' : '<small>cm</small>') + '</button>';
+      }).join('') + '</div>';
+      if (t === 'tilt') h = slider('tilt', -10, 10, S.tilt, 'pt-sl-red', 0.5);
+      panel.innerHTML = h; panel.classList.toggle('on', !!h);
+      panel.querySelectorAll('[data-c]').forEach(function (b) {
+        b.onclick = function () { var id = b.getAttribute('data-c'); S.colId = id; var c = COLORS.filter(function (x) { return x.id === id; })[0]; if (c) S.col = c.c; keep(); tools(); draw(); };
+      });
+      panel.querySelectorAll('[data-s]').forEach(function (b) {
+        b.onclick = function () {
+          S.spec = SPECS.filter(function (x) { return x.id === b.getAttribute('data-s'); })[0];
+          if (S.spec.bg && S.colId !== 'white') { S.colId = 'white'; S.col = [255, 255, 255]; }
+          keep(); refit(); tools(); lay();
+        };
+      });
+      panel.querySelectorAll('input[type=range]').forEach(function (r) {
+        var k = r.getAttribute('data-k'), paint = function () { if (k === 'tone') r.style.setProperty('--tc', 'linear-gradient(90deg,' + rgb(hsl(S.hue, 0)) + ',' + rgb(hsl(S.hue, 50)) + ',' + rgb(hsl(S.hue, 100)) + ')'); };
+        paint();
+        r.oninput = function () {
+          S[k] = +r.value;
+          if (k === 'hue') { var tn = panel.querySelector('[data-k=tone]'); if (tn) tn.style.setProperty('--tc', 'linear-gradient(90deg,' + rgb(hsl(S.hue, 0)) + ',' + rgb(hsl(S.hue, 50)) + ',' + rgb(hsl(S.hue, 100)) + ')'); var cu = panel.querySelector('[data-c=custom] i'); if (cu) cu.style.background = rgb(hsl(S.hue, S.tone)); }
+          if (k === 'tone') { var cu2 = panel.querySelector('[data-c=custom] i'); if (cu2) cu2.style.background = rgb(hsl(S.hue, S.tone)); }
+          if (k === 'tilt') F.ang = S.base + S.tilt * Math.PI / 180;
+          if (k === 'beau') return;
+          draw();
+        };
+        r.onchange = function () { keep(); if (k === 'beau') beauty(); };
+      });
+    }
+    function sw(id, c, l) {
+      var on = S.colId === id, bgc = id === 'custom' ? (on ? rgb(hsl(S.hue, S.tone)) : 'conic-gradient(#f44,#fd4,#4d6,#4cf,#46f,#c4f,#f44)') : rgb(c);
+      return '<button data-c="' + id + '"' + (on ? ' class="on"' : '') + '><i style="background:' + bgc + '"></i>' + l + '</button>';
+    }
+    function slider(k, min, max, v, cls, step) { return '<div class="pt-slr"><input type="range" class="' + cls + '" data-k="' + k + '" min="' + min + '" max="' + max + '" step="' + (step || 1) + '" value="' + v + '"></div>'; }
+    function keep() { var q = pref(); q.spec = S.spec.id; q.colId = S.colId; q.col = S.col; q.hue = S.hue; q.tone = S.tone; q.beau = S.beau; savePref(q); }
+    function beauty() {
+      var my = ++beauSeq; busy.hidden = false;
+      return worker({ op: 'beauty', job: st.job, s: S.beau / 100, fs: st.fs, skin: st.skin.slice().buffer, eyes: st.eyes.slice().buffer }).then(function (r) {
+        if (my !== beauSeq || !ov) return;
+        st.fg = fgCanvas(st, r.rgba); busy.hidden = true; if (S.box) draw(); else lay();
+      });
+    }
+    busy.hidden = false;
+    process(src).then(function (s) {
+      if (!ov || !o.contains(cvs)) return;
+      st = s; refit(); return beauty().then(function () { lay(); o.querySelector('[data-a=save]').disabled = false; });
+    }).catch(function (e) {
+      busy.hidden = true;
+      SH.toast(e && e.noface ? T('Không thấy khuôn mặt trong ảnh', 'No face found in this photo', '顔が見つかりません') : T('Chưa tải được bộ xử lý ảnh, kiểm tra mạng rồi thử lại', 'Could not load the photo tools, check the network and try again', '処理モデルを読み込めません。通信を確認してください'), 3500);
+      if (e && !e.noface && window.console) console.warn(e);
+    });
+    o.querySelector('[data-a=save]').onclick = function () { if (st) saveSheet(st, F, S.spec, col()); };
+  }
+  function rgb(c) { return 'rgb(' + c.join(',') + ')'; }
+  function hsl(h, t) {                                         // t 0..100: nhạt → đậm
+    var l = 0.96 - t / 100 * 0.62, s = 0.72, a = s * Math.min(l, 1 - l), f = function (n) { var k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return [f(0), f(8), f(4)];
+  }
+
+  /* 3. Lưu: 1 ảnh đúng cỡ 300 dpi, hoặc giấy in 10×15 xếp nhiều ảnh */
+  function photo(st, f, sp, col) {
+    var ow = Math.round(sp.w / 25.4 * DPI), oh = Math.round(sp.h / 25.4 * DPI), c = cv(ow, oh);
+    render(st, f, sp, c.getContext('2d'), ow, oh, col); return c;
+  }
+  function sheet(one, sp) {                                    // giấy 10×15 cm, khe 2 mm, vạch cắt mảnh
+    var PW = Math.round(100 / 25.4 * DPI), PH = Math.round(150 / 25.4 * DPI), gap = Math.round(2 / 25.4 * DPI), m = Math.round(3 / 25.4 * DPI);
+    var nx = Math.max(1, Math.floor((PW - 2 * m + gap) / (one.width + gap))), ny = Math.max(1, Math.floor((PH - 2 * m + gap) / (one.height + gap)));
+    var c = cv(PW, PH), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH);
+    var x0 = (PW - nx * one.width - (nx - 1) * gap) / 2, y0 = (PH - ny * one.height - (ny - 1) * gap) / 2;
+    g.strokeStyle = '#C9C2C4'; g.lineWidth = 1;
+    for (var j = 0; j < ny; j++) for (var i = 0; i < nx; i++) { var x = Math.round(x0 + i * (one.width + gap)), y = Math.round(y0 + j * (one.height + gap)); g.drawImage(one, x, y); g.strokeRect(x - 0.5, y - 0.5, one.width + 1, one.height + 1); }
+    return { c: c, n: nx * ny };
+  }
+  function jpeg(c) {                                           // JPEG ghi sẵn 300 dpi (để in đúng cỡ)
+    return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.95); }).then(function (b) {
+      return b.arrayBuffer().then(function (ab) {
+        var u = new Uint8Array(ab);
+        if (u[2] === 0xFF && u[3] === 0xE0 && u[6] === 0x4A && u[7] === 0x46) { u[13] = 1; u[14] = DPI >> 8; u[15] = DPI & 255; u[16] = DPI >> 8; u[17] = DPI & 255; }
+        return new Blob([u], { type: 'image/jpeg' });
+      });
+    });
+  }
+  function saveSheet(st, f, sp, col) {
+    var one = photo(st, f, sp, col), sh = sheet(one, sp);
+    var name = 'anh-the-' + sp.id + '-' + new Date().toISOString().slice(0, 10);
+    var m = SH.sheet(
+      '<div class="pt-opts"><button data-k="one" class="on"><span class="pt-th1"></span><b>' + T('1 ảnh', '1 photo', '1枚') + '</b><small>' + (sp.sub || sp.l) + ' cm · ' + one.width + '×' + one.height + ' px</small></button>' +
+      '<button data-k="sheet"><span class="pt-th2"></span><b>' + T('Giấy in 10×15', '10×15 print', 'L判 10×15') + '</b><small>' + sh.n + ' ' + T('ảnh', 'photos', '枚') + '</small></button></div>' +
+      '<button class="btn3d pt-go" data-a="go">' + svg('share') + T('Chia sẻ / Lưu vào Ảnh', 'Share / Save to Photos', '共有・写真に保存') + '</button>'); m.classList.add('pt-sv');
+    var t1 = cv(one.width, one.height); t1.getContext('2d').drawImage(one, 0, 0); m.querySelector('.pt-th1').appendChild(t1);
+    var t2 = cv(sh.c.width / 4, sh.c.height / 4); t2.getContext('2d').drawImage(sh.c, 0, 0, t2.width, t2.height); m.querySelector('.pt-th2').appendChild(t2);
+    var pick = 'one';
+    m.querySelectorAll('[data-k]').forEach(function (b) { b.onclick = function () { pick = b.getAttribute('data-k'); m.querySelectorAll('[data-k]').forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
+    var ready = { one: jpeg(one), sheet: jpeg(sh.c) };
+    m.querySelector('[data-a=go]').onclick = function () {
+      ready[pick].then(function (b) {
+        var file = new File([b], name + (pick === 'sheet' ? '-10x15' : '') + '.jpg', { type: 'image/jpeg' });
+        if (!(navigator.canShare && navigator.canShare({ files: [file] }))) return SH.toast(T('Máy này chưa hỗ trợ chia sẻ file từ app', 'This device cannot share files from the app', 'この端末はファイル共有に対応していません'));
+        navigator.share({ files: [file] }).then(function () { m.close(); }, function () { });
+      });
+    };
+  }
+
+  SH.portrait = { open: open, edit: edit, preload: preload, process: process, autoFrame: autoFrame, headMm: headMm, SPECS: SPECS, _photo: photo, _sheet: sheet };
+})();

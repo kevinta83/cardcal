@@ -203,7 +203,7 @@
     page(T('Quét tài liệu', 'Scan documents', '書類スキャン'),
       '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div>' +
       '<button class="dc-auto' + (autoOn ? ' on' : '') + '" data-a="auto"><i></i>' + T('Tự chụp', 'Auto', '自動撮影') + '</button></div>',
-      (cap ? '' : '<div class="dc-modes"><button data-a="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button class="on">' + T('Tài liệu', 'Documents', '書類') + '</button></div>') +
+      (cap ? '' : '<div class="dc-modes"><button data-a="card">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button class="on">' + T('Tài liệu', 'Documents', '書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button>' : '') + '</div>') +
       '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Album', 'Album', 'アルバム') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="Chụp"><i></i></button>' +
       '<button class="sc-ghost sc-done" data-a="done"><span class="sc-stack"></span>' + T('Xong', 'Done', '完了') + ' <b>0</b></button></div>',
@@ -218,6 +218,8 @@
     count();
     var card = root.querySelector('[data-a=card]');
     if (card) card.onclick = function () { close(); if (SH.scan) SH.scan.open(); };
+    var toPt = root.querySelector('[data-a=pt]');
+    if (toPt) toPt.onclick = function () { close(); SH.portrait.open(); };
     root.querySelector('[data-a=auto]').onclick = function (e) {
       autoOn = !autoOn; e.currentTarget.classList.toggle('on', autoOn);
       var o = SH.jget(OPT_KEY) || {}; o.auto = autoOn; SH.jset(OPT_KEY, o);

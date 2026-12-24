@@ -79,7 +79,7 @@
     page(SH.t('scan'),
       '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div><div class="sc-chips"></div>' +
       '<p class="sc-tip">' + T('Chụp liên tiếp: mặt trước, mặt sau, thẻ khác… App tự chia thành từng thẻ.', 'Shoot one after another: front, back, other cards… The app sorts them into cards.', '表・裏・別の名刺を続けて撮影できます。自動で名刺ごとに分けます。') + '</p></div>',
-      (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('Tài liệu', 'Documents', '書類') + '</button></div>' : '') +
+      (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('Tài liệu', 'Documents', '書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'Portrait', '証明写真') + '</button>' : '') + '</div>' : '') +
       '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Thư viện', 'Library', '写真') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="Chụp"><i></i></button>' +
       '<button class="sc-ghost sc-done" data-a="done" disabled><span class="sc-stack"></span>' + T('Xong', 'Done', '完了') + ' <b>0</b></button></div>',
@@ -99,6 +99,8 @@
     root.querySelector('[data-a=lib]').onclick = function () { stopCam(); clearInterval(timer); fromLibrary(); };
     var toDoc = root.querySelector('[data-a=doc]');
     if (toDoc) toDoc.onclick = function () { if (shots.length) return SH.toast(T('Duyệt xong các thẻ đã chụp trước', 'Finish the cards you shot first', '撮影済みの名刺を先に確認してください')); clearInterval(timer); close(); SH.docscan.open(); };
+    var toPt = root.querySelector('[data-a=pt]');
+    if (toPt) toPt.onclick = function () { if (shots.length) return SH.toast(T('Duyệt xong các thẻ đã chụp trước', 'Finish the cards you shot first', '撮影済みの名刺を先に確認してください')); clearInterval(timer); close(); SH.portrait.open(); };
     done.onclick = function () { clearInterval(timer); review(); };
     function attach(s) { v.srcObject = s; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { }); timer = setInterval(live, 300); }
     if (stream && stream.active) attach(stream); // đã mở camera trong đợt này: hiện ngay, không xin lại
