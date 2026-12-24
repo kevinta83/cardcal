@@ -290,6 +290,15 @@
       if (inf[i]) { g.setLineDash([4, 3]); g.strokeStyle = '#FFB020'; g.stroke(); g.setLineDash([]); } else { g.fillStyle = '#2ECC71'; g.fill(); }
     }
   }
+  function take(fs) {
+    busy(true);
+    Promise.all(fs.map(metaOf)).then(function (ms) {
+      busy(false);
+      var had = pages.length;
+      sorted(ms).forEach(function (m) { addFile(m.f, m); });
+      if (cap && cap.direct) finishDirect(); else if (fs.length > 1) order(had); else grid();
+    });
+  }
   function pickLib(denied, onCancel, onPick) {
     var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.style.display = 'none'; document.body.appendChild(i);
     if (denied) SH.toast(T('Chưa mở được camera trong app, chọn ảnh có sẵn', 'Camera unavailable, choose photos', 'カメラが使えません。写真を選んでください'));
@@ -302,13 +311,7 @@
     i.onchange = function () {
       var fs = Array.prototype.slice.call(i.files || []); if (!fs.length) return none();
       i.remove(); if (onPick) onPick();
-      busy(true);
-      Promise.all(fs.map(metaOf)).then(function (ms) {
-        busy(false);
-        var had = pages.length;
-        sorted(ms).forEach(function (m) { addFile(m.f, m); });
-        if (cap && cap.direct) finishDirect(); else if (fs.length > 1) order(had); else grid();
-      });
+      take(fs);
     };
     i.click();
   }
@@ -1093,6 +1096,7 @@
 
   SH.docscan = {
     open: open, fromAlbum: fromAlbum,
+    fromFiles: function (fs) { fs = [].slice.call(fs).filter(function (f) { return /^image\//.test(f.type); }); if (!fs.length) return; close(); pages = []; if (SH.vision) SH.vision.preload(); take(fs); },
     // Dùng cho phần Sửa PDF (Chèn trang → Chụp): mở camera chế độ Tài liệu, trả về các trang đã căng phẳng (canvas)
     capture: function () {
       return new Promise(function (res) { close(); pages = []; cap = { external: true, resolve: res }; if (SH.vision) SH.vision.preload(); camera(); });

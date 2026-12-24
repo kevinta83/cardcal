@@ -1135,5 +1135,8 @@
   window.SalesHub = window.SalesHub || {};
   window.SalesHub.search = window.SalesHub.search || {};
   window.SalesHub.search.calendar = search;
-  window.SalesHub.calendar = window.SalesHubCalendar = { mount: mount, state: state, save: save, render: render, openDlg: openDlg, goTo: goTo };
+  window.SalesHub.calendar = window.SalesHubCalendar = { mount: mount, state: state, save: save, render: render, openDlg: openDlg, goTo: goTo,
+    // Dùng cho bản máy tính: cùng dữ liệu và quy tắc, chỉ khác cách vẽ
+    kit: { refresh: function () { loadCompany(); readLayers(); }, company: function (s) { return COMPANY[s] ? coName(s) : ''; }, jp: function (s) { return JP[s] || ''; }, special: special, birthdays: bdOn, allBirthdays: birthdays, nextBirthday: bdNext, leave: leaveOn, leaveBg: lvBg,
+      lunar: lunarOf, rokuyo: function (dt) { return RK[jpInfo(dt).rk]; }, sekki: function (dt) { var j = jpInfo(dt); return j.sek >= 0 ? SEK_JA[j.sek] : j.set ? '節分' : j.hig ? '彼岸' : ''; }, sunFirst: sunFirst, colOf: colOf, chips: CHIPS, label: chipLabel, toggle: toggleChip, trips: allTrips, items: tripItems, google: function (s) { return gcOn() ? gcEvents(s) : []; }, gear: openGear, info: openInfo, stats: renderStats, work: openWork, COLOR: COLOR } };
 })();

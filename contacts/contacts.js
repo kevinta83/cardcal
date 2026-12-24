@@ -551,7 +551,7 @@
   function refresh() { if (SH.currentView && SH.currentView() === 'contacts') SH.show('contacts', { keepScroll: true }); }
 
   SH.loadQr = loadQr;
-  SH.contacts = { render: render, open: detail, pack: packFile, toggleSel: toggleSel, importFile: function (f) { importPkg(f); } };
+  SH.contacts = { render: render, open: detail, pack: packFile, kit: { role: role, addr: prefAddr, pick: pick, map: mapUrl, name: listName, added: addedAt, qr: qrSheet, share: shareSheet, vcf: manyToPhone, search: function (q) { return SH.contactStore.all().filter(function (c) { return SH.match(q, [JSON.stringify([c.name, c.kana, c.company, c.phones, c.emails, c.dept, c.title])]); }); } }, toggleSel: toggleSel, importFile: function (f) { importPkg(f); } };
   SH.search = SH.search || {};
   SH.search.contacts = function (q) {
     var all = SH.contactStore.all(), al = aliases(all), out = [], seen = {};

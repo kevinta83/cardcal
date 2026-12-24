@@ -1043,6 +1043,9 @@
       data: function () { return S; }, // phần đồng bộ đọc và ghi trực tiếp, xong gọi touch()
       reload: function () { load(); if (active && !sheetEl) render(); },
       importFile: importTrip,
+      // Dùng cho bản máy tính: các cửa sổ nhập liệu có sẵn, mở thẳng không qua màn chuyến đi
+      kit: { trip: function (id) { return tripSheet(id && trip(id)); }, item: function (id, it, day) { itemSheet(trip(id), it || null, null, null, day); }, exp: function (id, ex, day) { expSheet(trip(id), day || (ex && ex.date) || trip(id).start, ex); }, create: newTrip, manual: function () { tripSheet(); }, share: function (id) { shareSheet(trip(id)); }, remove: function (id) { delTrip(trip(id)); }, icons: iconSheet, receive: recvTrip, excel: function (id) { exportExcel(trip(id)); }, receipts: function (id) { exportReceipts(trip(id)); },
+        all: allOf, exps: expsOf, legs: function (id) { return legs(allOf(id)); }, city: cityNm, kind: kindOf, cat: catOf, kindName: nmK, catName: nmC, colors: KC, fmt: fmt, day: dl, file: fget },
       pack: function (id) { var t = trip(id); return new File([JSON.stringify(buildPkg(t, {}))], ('SalesHub-' + t.name).replace(/[^\w\u00C0-\u1EF9 -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + '.json', { type: 'application/json' }); },
       touch: function () { save(); if (active && !sheetEl) render(); },
       open: function (id) { goTrip(id); },
