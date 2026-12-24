@@ -231,7 +231,7 @@
   body .dc-grid{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
   body .dc-ov .sc-hd,body .dc-list .sc-hd{padding:calc(env(safe-area-inset-top,0px) + 5px) calc(14px + var(--ir)) 6px calc(14px + var(--il))}
   body .dc-ov .sc-x,body .dc-list .sc-x,body .sc-hd .dc-rb{height:38px}
-  body .dc-gd2 .sc-hd{padding-bottom:26px}
+  body .dc-gd2 .sc-hd{padding-bottom:34px}body .dc-gd2 .sc-bd{margin-top:-30px}
   body .dc-gd2 .sc-ft{background:none}
   body .dc-v::before{height:62%;border-radius:0 0 40px 0}
   body .dc-v>.sc-bd,body .dc-v>.sc-hd{position:relative}
