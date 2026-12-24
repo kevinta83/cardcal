@@ -328,19 +328,19 @@ body.pe-open .dc-ov{z-index:45}
   body .dc-mk .dc-pl button{padding:5px 8px;font-size:14px;gap:8px}body .dc-mk .dc-pl svg{width:36px;height:46px}
 }
 
-/* nút chuyển chế độ (Danh thiếp / Tài liệu / Chân dung) trên màn chụp: ba ô to có biểu tượng, nằm trong khung dưới, không đè lên khung ngắm */
+/* chế độ chụp: thanh bo tròn có ô đỏ trượt như cũ, to hơn để dễ bấm; trên màn ngang thành cột dọc */
 .dc-ov.dark .sc-ft{margin-top:0;border-radius:26px 26px 0 0}
-.sc-ov .dc-modes,.dc-ov.dark .dc-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;align-self:stretch;background:none;padding:0;border-radius:0}
-.sc-ov .dc-modes button,.dc-ov.dark .dc-modes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:66px;padding:6px 4px;border:0;border-radius:18px;background:#F4F1F2;color:#4A3F45;font:650 15px/1.15 Inter,system-ui,sans-serif;box-shadow:inset 0 0 0 1px #E6DEE0;white-space:nowrap}
-.sc-ov .dc-modes button::before,.dc-ov.dark .dc-modes button::before{width:24px;height:24px}
-.sc-ov .dc-modes button.on,.dc-ov.dark .dc-modes button.on{background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;box-shadow:0 3px 0 #A8150F;border-bottom:0}
+.sc-ov .dc-modes,.dc-ov.dark .dc-modes{display:flex;align-items:center;align-self:stretch;width:100%;gap:0;padding:5px;border-radius:999px;background:#F4F1F2;box-shadow:inset 0 0 0 1px #E6DEE0}
+.sc-ov .dc-modes button,.dc-ov.dark .dc-modes button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:54px;padding:0 10px;border:0;border-radius:999px;background:none;color:#4A3F45;font:700 17px/1.1 Inter,system-ui,sans-serif;white-space:nowrap;box-shadow:none;border-bottom:0}
+.sc-ov .dc-modes button::before,.dc-ov.dark .dc-modes button::before{width:22px;height:22px}
+.sc-ov .dc-modes button,.dc-ov.dark .dc-modes button{flex-direction:column;gap:3px;height:62px;padding:2px 4px;font-size:15px}
+.sc-ov .dc-modes button::before,.dc-ov.dark .dc-modes button::before{width:20px;height:20px}
+.sc-ov .dc-modes button.on,.dc-ov.dark .dc-modes button.on{background:linear-gradient(180deg,#FF6B57,#DA251D);color:#fff;box-shadow:0 3px 0 #A8150F}
 .sc-ov .dc-modes button.on::before,.dc-ov.dark .dc-modes button.on::before{background:#fff}
+.dc-modes button:nth-child(2){--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%203h8l5%205v13H6z%27%2F%3E%3Cpath%20d%3D%27M14%203v5h5M9%2013h7M9%2017h5%27%2F%3E%3C%2Fsvg%3E")}
+.dc-modes button:nth-child(3){--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%273%27%20y%3D%273%27%20width%3D%2718%27%20height%3D%2718%27%20rx%3D%274%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2710%27%20r%3D%272.6%27%2F%3E%3Cpath%20d%3D%27M7.5%2017.5c.9-2%202.6-3%204.5-3s3.6%201%204.5%203%27%2F%3E%3C%2Fsvg%3E")}
 @media (orientation:landscape) and (max-height:520px){
-  body .sc-ov .dc-modes,body .dc-ov.dark .dc-modes{display:grid;grid-template-columns:1fr;gap:6px;align-self:stretch;width:auto}
-  body .sc-ov .dc-modes button,body .dc-ov.dark .dc-modes button{height:56px;padding:4px 4px;font-size:13px;border-radius:15px;gap:3px}
-  body .sc-ov .dc-modes button::before,body .dc-ov.dark .dc-modes button::before{width:20px;height:20px}
+  body .sc-ov .dc-modes,body .dc-ov.dark .dc-modes{flex-direction:column;justify-content:center;gap:4px;padding:5px;border-radius:24px;align-self:stretch;width:auto}
+  body .sc-ov .dc-modes button,body .dc-ov.dark .dc-modes button{flex:none;width:100%;height:50px;flex-direction:column;gap:3px;padding:2px 2px;font-size:13px;border-radius:20px}
+  body .sc-ov .dc-modes button::before,body .dc-ov.dark .dc-modes button::before{width:22px;height:22px}
 }
-
-/* chế độ thứ 2 là PDF tài liệu; chế độ thứ 3 là chân dung, có khung chữ nhật bọc ngoài */
-.sc-ov .dc-modes button:nth-child(2),.dc-ov.dark .dc-modes button:nth-child(2){--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%203h8l5%205v13H6z%27%2F%3E%3Cpath%20d%3D%27M14%203v5h5M9%2013h7M9%2017h5%27%2F%3E%3C%2Fsvg%3E")}
-.sc-ov .dc-modes button:nth-child(3),.dc-ov.dark .dc-modes button:nth-child(3){--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%273%27%20y%3D%273%27%20width%3D%2718%27%20height%3D%2718%27%20rx%3D%274%27%2F%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2710%27%20r%3D%272.6%27%2F%3E%3Cpath%20d%3D%27M7.5%2017.5c.9-2%202.6-3%204.5-3s3.6%201%204.5%203%27%2F%3E%3C%2Fsvg%3E")}
