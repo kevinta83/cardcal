@@ -54,7 +54,7 @@
   function xdays(t) { return days(t).concat(expsOf(t.id).map(function (e) { return e.date; })).filter(function (d, i, l) { return d && l.indexOf(d) === i; }).sort(); }
   function tmin(s) { if (!s) return null; var a = s.split(':'); return +a[0] * 60 + +a[1]; }
   function frac(s) { var m = tmin(s); if (m == null) m = 540; return Math.max(0, Math.min(1, (m / 60 - 6) / 16)); }
-  function toast(m, ms) { var t = document.createElement('div'); t.className = 'tr-toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms || 2600); }
+  function toast(m, ms) { window.SalesHub.toast(m, ms); }
   // Một kiểu viết tiền cho cả app: 600K, 1,2 triệu, 300 USD, 30.000 JPY. dec = số lẻ của phần triệu (mặc định đủ đến nghìn đồng)
   function fmt(a, c, dec) {
     a = +a || 0; var lc = L() === 'vi' ? 'vi-VN' : 'en-US', f = function (v, d) { return v.toLocaleString(lc, { maximumFractionDigits: d }); };

@@ -23,7 +23,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body .glass{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-radius:12px}
   body .v{font-size:18px}
   body .list{padding:12px 14px}
-  body .sh-toast,body .tr-toast,body .sx-toast{bottom:calc(18px + var(--ib))}
+  body .sh-toast,body .tr-toast{bottom:calc(18px + var(--ib))}
 
   /* ---- bảng trượt: rộng hơn, cao gần hết màn ---- */
   body .sh-sheet,body .tr-sh,body .sx-sheet,body .ct-qrsheet,body #calRoot .dlg:not(.pop){max-width:min(640px,calc(100vw - 2 * max(var(--il),var(--ir))));max-height:calc(100dvh - 10px);border-radius:22px 22px 0 0;padding-bottom:calc(14px + var(--ib))}

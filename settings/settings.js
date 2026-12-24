@@ -57,7 +57,7 @@
     return out;
   }
   function saveLayers(list) { upd(SET_KEY, function (o) { o.calLayers = list; }); }
-  function toast(m) { var t = document.createElement('div'); t.className = 'sx-toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function () { t.remove(); }, 2600); }
+  function toast(m) { window.SalesHub.toast(m); }
   function sheet(html) {
     var o = document.createElement('div'); o.className = 'sx-ov'; o.innerHTML = '<div class="sx-sheet">' + html + '</div>';
     o.addEventListener('click', function (e) { if (e.target === o || e.target.closest('[data-close]')) o.remove(); });
