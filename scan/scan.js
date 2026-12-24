@@ -976,7 +976,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     if (keep && sh.bz && sh.bz.src === c && sh.bz.lv === lv) return enhance(sh.bz.out, sh.adj);
     var out = c;
     try {
-      if (x && paleCard(c)) out = x.beautify(c, 'auto', 0, { sharp: lv === 2 ? 1 : 0.5 });
+      if (x && paleCard(c)) out = x.beautify(c, 'auto', 0, { sharp: lv === 2 ? 1 : 0.5, card: true });
       else if (lv === 2) out = enhance(c, ENH_STEP(1));
     } catch (e) { out = c; }
     if (keep) sh.bz = { src: c, lv: lv, out: out };

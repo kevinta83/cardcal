@@ -295,7 +295,7 @@
   }
   /* Màu giấy tại từng vùng: chia trang thành ô nhỏ, mỗi ô lấy màu phần sáng (bỏ chữ). Ô toàn chữ đậm, ảnh hay con dấu
    * không phải màu giấy nên bị loại, rồi được điền từ các ô giấy xung quanh. Kết quả chỉ còn ánh sáng và bóng đổ. */
-  function paper(d, W, H) {
+  function paper(d, W, H, card) {
     var S = Math.max(6, Math.round(Math.max(W, H) / 110)), w = Math.ceil(W / S), h = Math.ceil(H / S), n = w * h, B = [new Float32Array(n), new Float32Array(n), new Float32Array(n)], Y = new Float32Array(n), x, y, i, c;
     var st = Math.max(1, S >> 3), hist = new Uint16Array(256);
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
@@ -317,6 +317,7 @@
     for (i = 0; i < n; i++) { var tint = Math.abs(B[0][i] / (Y[i] + 1) - mr) + Math.abs(B[2][i] / (Y[i] + 1) - mb); K[i] = Y[i] > M1[i] * 0.86 && Y[i] > M2[i] * 0.5 && tint < 0.2 ? 1 : 0.0005; }
     // điền ô bị loại + làm mịn: trung bình có trọng số, từ rộng tới hẹp
     function blur(a, r) { var t = new Float32Array(n), o = new Float32Array(n), j, s; for (var p = 0; p < 2; p++) { for (y = 0; y < h; y++) for (x = 0; x < w; x++) { s = 0; for (j = -r; j <= r; j++) s += a[y * w + Math.max(0, Math.min(w - 1, x + j))]; t[y * w + x] = s / (2 * r + 1); } o = new Float32Array(n); for (y = 0; y < h; y++) for (x = 0; x < w; x++) { s = 0; for (j = -r; j <= r; j++) s += t[Math.max(0, Math.min(h - 1, y + j)) * w + x]; o[y * w + x] = s / (2 * r + 1); } a = o; } return o; }
+    if (card) return { b: B.map(function (a) { return plane2(a, Y, w, h); }), w: w, h: h, S: S };
     var k3 = blur(K, 6), k1 = blur(K, 1), out = [];
     for (c = 0; c < 3; c++) {
       var v = new Float32Array(n); for (i = 0; i < n; i++) v[i] = B[c][i] * K[i];
@@ -328,10 +329,27 @@
   }
   /* Làm đẹp: chia cho màu giấy tại chỗ (hết bóng, hết ám vàng) → nền về trắng đều, chữ mờ của mặt sau biến mất
    * → chữ đậm và nét hơn → mực màu, con dấu tươi hơn (chỉ tăng màu ở chỗ có màu thật, giấy và chữ đen vẫn trung tính). */
+  /* Danh thiếp: mảng màu nhạt là thiết kế của thẻ, không phải bóng. Nên chỉ bù một mặt sáng cong đều (bậc hai) khớp với nền thẻ;
+   * ô nào tối hơn mặt đó (chữ, mảng màu) bị loại dần rồi khớp lại. Nhờ vậy ô nền xám, xanh nhạt vẫn còn. */
+  function plane2(a, Y, w, h) {
+    var n = w * h, on = new Uint8Array(n), f = new Float32Array(n), it, i, j, k, v, s = Array.prototype.slice.call(Y).sort(function (p, q) { return p - q; })[n >> 1];
+    function bas(i) { var x = (i % w) / w * 2 - 1, y = (i / w | 0) / h * 2 - 1; return [1, x, y, x * x, x * y, y * y]; }
+    function fit(src) {
+      var M = [], c = []; for (j = 0; j < 6; j++) M.push([0, 0, 0, 0, 0, 0, 0]);
+      for (i = 0; i < n; i++) if (on[i]) { v = bas(i); for (j = 0; j < 6; j++) { for (k = 0; k < 6; k++) M[j][k] += v[j] * v[k]; M[j][6] += v[j] * src[i]; } }
+      for (j = 0; j < 6; j++) M[j][j] += j > 2 ? n * 0.002 : 1e-3;
+      for (j = 0; j < 6; j++) { var b = j; for (k = j + 1; k < 6; k++) if (Math.abs(M[k][j]) > Math.abs(M[b][j])) b = k; var t = M[j]; M[j] = M[b]; M[b] = t; for (k = 0; k < 6; k++) if (k !== j) { var q = M[k][j] / M[j][j]; for (i = j; i < 7; i++) M[k][i] -= q * M[j][i]; } }
+      for (j = 0; j < 6; j++) c.push(M[j][6] / M[j][j]);
+      for (i = 0; i < n; i++) { v = bas(i); f[i] = 0; for (j = 0; j < 6; j++) f[i] += c[j] * v[j]; }
+    }
+    for (i = 0; i < n; i++) on[i] = Y[i] > s * 0.7 ? 1 : 0;
+    for (it = 0; it < 10; it++) { fit(Y); var lim = 0.9 + it * 0.007; for (i = 0; i < n; i++) on[i] = Y[i] > f[i] * lim ? 1 : 0; }
+    fit(a); return f.map(function (z) { return Math.max(8, z); });
+  }
   function beautify(c, mode, clean, o2) { // clean: 0 tắt, 1 nhẹ (mặc định), 2 vừa, 3 mạnh
     if (mode === 'color') return c;
     var W = c.width, H = c.height, n = W * H, o = cv(W, H), g = o.getContext('2d'); g.drawImage(c, 0, 0);
-    var im = g.getImageData(0, 0, W, H), d = im.data, bg = paper(d, W, H), w = bg.w, h = bg.h, S = bg.S, L = new Uint8Array(n), x, y, i, j, ch;
+    var im = g.getImageData(0, 0, W, H), d = im.data, bg = paper(d, W, H, o2 && o2.card), w = bg.w, h = bg.h, S = bg.S, L = new Uint8Array(n), x, y, i, j, ch;
     var X0 = new Int32Array(W), XF = new Float32Array(W);
     for (x = 0; x < W; x++) { var fx = Math.max(0, Math.min(w - 1, (x + 0.5) / S - 0.5)); X0[x] = Math.min(w - 2 < 0 ? 0 : w - 2, fx | 0); XF[x] = fx - X0[x]; }
     for (y = 0, i = 0, j = 0; y < H; y++) {
@@ -349,7 +367,7 @@
     for (i = 0, j = 0; i < 256; i++) { j += nd[i]; if (j >= nc * 0.6) { noise = i; break; } } noise = Math.min(14, noise + 0.5);
     for (i = 0; i < w * h; i++) { gain[i] = 1 / (bg.b[0][i] * 0.3 + bg.b[1][i] * 0.59 + bg.b[2][i] * 0.11); g0 += gain[i]; } for (i = 0; i < w * h; i++) gain[i] = Math.max(0.6, Math.min(2.4, gain[i] * w * h / g0));
     if (noise > 1) L = grain(L, W, H, noise, gain, S, w, h);
-    flatten(d, L, W, H);
+    if (!o2 || !o2.card) flatten(d, L, W, H);
     // điểm đen: mức của phần chữ đậm nhất; điểm trắng: sát dưới mức giấy, theo độ nhiễu thật của trang
     var hist = new Uint32Array(256); for (i = 0; i < n; i++) hist[L[i]]++;
     var acc = 0, lo = 0; for (i = 0; i < 256; i++) { acc += hist[i]; if (acc > n * 0.012) { lo = i; break; } } lo = Math.min(lo, 105);
