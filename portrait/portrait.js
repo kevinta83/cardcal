@@ -25,7 +25,7 @@
     { id: '2x3', l: '2×3', w: 20, h: 30, head: [16, 19], t: 17.5, top: 3 },
     { id: 'vnpp', l: T('Hộ chiếu VN', 'VN passport', 'ベトナム旅券'), sub: '4×6', w: 40, h: 60, head: [31, 38], t: 34, top: 6, bg: 'white' },
     { id: 'jppp', l: T('Hộ chiếu Nhật', 'JP passport', '日本旅券'), sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white', strict: true },
-    { id: 'jpvisa', l: T('Visa Nhật', 'Japan visa', '日本ビザ'), sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white' },
+    { id: 'jpvisa', l: T('Visa Nhật', 'Japan visa', '日本ビザ'), sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white', strict: true },
     { id: 'usvisa', l: T('Visa Mỹ', 'US visa', '米国ビザ'), sub: '5×5', w: 51, h: 51, head: [25, 35], t: 31, eye: 31, bg: 'white', strict: true },
     { id: 'icao', l: 'Schengen', sub: '3,5×4,5', w: 35, h: 45, head: [32, 36], t: 34, top: 4, bg: 'white' }
   ];
