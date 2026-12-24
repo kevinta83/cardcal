@@ -274,7 +274,6 @@ body.cal-yr{overflow:hidden}
 #calRoot .hf-t{flex:none;font-size:12px;font-weight:700;padding:4px 10px;border-radius:99px}
 #calRoot .hf-t.add{background:#DDF3E4;color:#1E7A41}
 #calRoot .hf-t.chg{background:#FFE9CC;color:#9A5B00}
-#calRoot .hf-t.del{background:#FBE0DE;color:#B3261E}
 #calRoot .hf-l{max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
 #calRoot .hf-r{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;width:100%;border:0;border-top:1px solid #F0EAEA;background:none;padding:8px 2px;text-align:left;font-family:inherit;color:#1A1212;cursor:pointer}
 #calRoot .hf-r i{width:20px;height:20px;border-radius:6px;box-shadow:inset 0 0 0 1.5px #CFC5C5;color:#fff;font-style:normal;font-size:13px;line-height:20px;text-align:center;font-weight:800}
@@ -284,7 +283,6 @@ body.cal-yr{overflow:hidden}
 #calRoot .hf-r small{font-size:12.5px;color:#8A7F7F}
 #calRoot .hf-ai{display:block;margin:10px auto 0;border:0;background:none;color:#1B5E97;font:600 14px inherit;font-family:inherit;padding:6px 10px;cursor:pointer}
 #calRoot .hf-2{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
-#calRoot .hf-2.one{grid-template-columns:1fr}
 #calRoot .hf-2 .save:disabled{opacity:.45}
 
 /* Icon sinh nhật sáng nhấp nháy (ngày trong tháng đang xem) */
