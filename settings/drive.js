@@ -1,20 +1,13 @@
 // Sao lưu gói dữ liệu lên Google Drive của người dùng (quyền drive.file: app chỉ thấy file do chính app tạo).
-// KHÔNG BAO GIỜ tự mở cửa sổ Google: hết phiên thì chỉ hiện chấm đỏ cạnh tiêu đề Lịch / Công tác.
+// KHÔNG BAO GIỜ tự mở cửa sổ Google: hết phiên thì chỉ hiện biểu tượng đám mây ở góc màn Lịch / Công tác.
 (function () {
   'use strict';
   var SH = window.SalesHub = window.SalesHub || {};
   var STATE = 'saleshub.drive', PW = 'saleshub.drivePw', TOK = 'saleshub.tok';
   var NAME = 'SalesHub-backup.cardcal', API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
   var EVERY = 3; // cứ 3 lần vào app mới quét thay đổi
+  var MANY = 10, AGAIN = 3 * 864e5; // nhắc khi có từ 10 mục thay đổi, hoặc có thay đổi mà đã 3 ngày chưa lưu
   var busy = false, err = '';
-  var changed = false; // dữ liệu vừa sửa sau lần lưu/quét gần nhất: ẩn chấm xanh lá cho tới lần quét sau
-  var DATA = ['calData', 'sh.trips.v1', 'saleshub.contacts'];
-  var setItem = Storage.prototype.setItem;
-  Storage.prototype.setItem = function (k, v) {
-    var diff = this === window.localStorage && DATA.indexOf(k) >= 0 && this.getItem(k) !== String(v);
-    setItem.call(this, k, v);
-    if (diff) { changed = true; setTimeout(paint, 0); }
-  };
 
   function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function st() { return jget(STATE, {}); }
@@ -27,6 +20,25 @@
   function auto() { return st().auto !== false; }
   // Máy này đã từng lưu lên / khôi phục từ đúng file đó thì mới được ghi đè
   function linked(file) { var s = st(); return !!file && s.fileId === file.id && s.email === email(); }
+
+  /* ---------- đếm mục đã thêm / sửa / xóa từ lần lưu trước (chỉ đọc dữ liệu chữ trong máy) ---------- */
+  function mini(str) { var h = 5381; for (var i = 0; i < str.length; i++) h = (h * 33 ^ str.charCodeAt(i)) >>> 0; return h; }
+  function snap() {
+    var cal = jget('calData', {}), tr = jget('sh.trips.v1', {}), out = {};
+    [['c', jget('saleshub.contacts', [])], ['l', cal.leaves], ['e', cal.events], ['t', tr.trips], ['i', tr.items], ['x', tr.exps]].forEach(function (g) {
+      (g[1] || []).forEach(function (o) { var v = JSON.stringify(o); out[g[0] + (o.id || o.date || mini(v))] = mini(v); });
+    });
+    return out;
+  }
+  function count() {
+    var s = st(), old = s.snap, now;
+    if (!old) { if (s.at) return 0; old = {}; } // bản lưu cũ chưa có mốc đếm: dùng cờ "dirty" của lần quét
+    now = snap();
+    var n = 0;
+    Object.keys(now).forEach(function (k) { if (old[k] !== now[k]) n++; });
+    Object.keys(old).forEach(function (k) { if (!(k in now)) n++; });
+    return n;
+  }
 
   /* ---------- gói dữ liệu ---------- */
   function fileStore() {
@@ -75,15 +87,15 @@
     var tok = token();
     if (busy || !account() || !tok) return Promise.resolve();
     busy = true; err = ''; emit();
+    var mark = snap();
     return collect().then(function (g) {
-      changed = false;
       return find(tok).then(function (file) {
         if (file && !linked(file)) { set({ blocked: true, dirty: false }); return; }
         if (!file && g.empty) { set({ blocked: false, dirty: false }); return; }
-        if (file && !force && st().hash === g.hash) { set({ blocked: false, dirty: false }); return; }
+        if (file && !force && st().hash === g.hash) { set({ blocked: false, dirty: false, snap: mark }); return; }
         return CardCalPkg.pack(g.data, g.files, localStorage.getItem(PW) || null)
           .then(function (text) { return upload(tok, file && file.id, text); })
-          .then(function (j) { set({ fileId: j.id, email: email(), hash: g.hash, at: Date.now(), dirty: false, blocked: false }); });
+          .then(function (j) { set({ fileId: j.id, email: email(), hash: g.hash, at: Date.now(), dirty: false, blocked: false, snap: mark }); });
       });
     }).catch(function (e) { err = e.status ? String(e.status) : 'net'; }).then(function () { busy = false; emit(); });
   }
@@ -93,14 +105,14 @@
     if (!account() || !auto()) return Promise.resolve();
     if (token()) return save();
     if (st().blocked) return Promise.resolve();
-    return collect().then(function (g) { changed = false; set({ dirty: !g.empty && g.hash !== st().hash }); }, function () { });
+    return collect().then(function (g) { set({ dirty: !g.empty && g.hash !== st().hash }); }, function () { });
   }
   function opened() {
     var n = (Number(st().opens) || 0) + 1; set({ opens: n });
-    if (n % EVERY === 0 || !st().at) scan();
+    if (n % EVERY === 0 || Date.now() - (st().at || 0) >= AGAIN) scan();
   }
 
-  // Chạm vào chấm đỏ / dòng Tạm dừng: đây là thao tác chủ động nên được mở Google một lần
+  // Chạm vào biểu tượng / dòng Tạm dừng: đây là thao tác chủ động nên được mở Google một lần
   function resume() {
     if (!SH.signIn) return Promise.reject(new Error('loading'));
     var go = token() ? Promise.resolve() : SH.signIn(false);
@@ -141,7 +153,7 @@
             return CardCalPkg.unpack(t, env.encrypted ? pw.value : null).then(function (pkg) {
               return fileStore().then(function () { return SH.backup.restore(pkg); }).then(function () {
                 if (env.encrypted) localStorage.setItem(PW, pw.value);
-                set({ fileId: file.id, email: email(), at: Date.parse(file.modifiedTime), hash: '', blocked: false, dirty: false });
+                set({ fileId: file.id, email: email(), at: Date.parse(file.modifiedTime), hash: '', blocked: false, dirty: false, snap: snap() });
                 sessionStorage.setItem('saleshub.restored', '1'); setTimeout(function () { location.reload(); }, 800);
               });
             });
@@ -151,48 +163,45 @@
     }).catch(function (e) { if (!quiet) toast(L('Chưa làm được: ', 'Failed: ', '失敗しました：') + e.message); });
   }
 
-  /* ---------- chấm nhắc cạnh tiêu đề Lịch / Công tác (nền đầu trang màu đỏ nên chấm màu trắng) ---------- */
+  /* ---------- biểu tượng nhắc sao lưu ở góc màn Lịch / Công tác ---------- */
   function paint() {
     var dot = document.getElementById('syncDot'); if (!dot) return;
     var v = document.body.dataset.view, s = st();
-    var wait = !!s.dirty && (!token() || busy), done = !s.dirty && !s.blocked && !!s.at && !changed;
-    dot.hidden = !((v === 'calendar' || v === 'trips') && account() && auto() && (wait || done));
-    dot.className = wait ? '' : 'ok';
-    dot.setAttribute('aria-label', wait ? L('Chưa sao lưu, chạm để lưu', 'Not backed up, tap to back up', '未バックアップ、タップしてバックアップ') : L('Đã sao lưu', 'Backed up', 'バックアップ済み'));
+    // hết phiên Google, và: từ 10 mục thay đổi, hoặc có thay đổi mà đã 3 ngày chưa lưu
+    var on = (v === 'calendar' || v === 'trips') && account() && auto() && !s.blocked && (!token() || busy);
+    if (on) { var n = count(); on = n >= MANY || ((n > 0 || !!s.dirty) && Date.now() - (s.at || 0) >= AGAIN); }
+    dot.hidden = !on;
+    dot.setAttribute('aria-label', L('Chưa sao lưu, chạm để lưu', 'Not backed up, tap to back up', '未バックアップ、タップしてバックアップ'));
   }
   function mount() {
-    var t = document.getElementById('title'); if (!t) return;
     var css = document.createElement('style');
-    // vùng chạm 44px, chấm 4,5px sát góc trên bên phải chữ tiêu đề
-    css.textContent = '#syncDot{position:absolute;width:44px;height:44px;margin:0;padding:0;border:0;background:none;z-index:3;cursor:pointer}#syncDot[hidden]{display:none}#syncDot::after{content:"";position:absolute;left:19.75px;top:19.75px;width:4.5px;height:4.5px;border-radius:50%;background:#1677FF;box-shadow:0 0 0 1px #fff}#syncDot.ok::after{background:#22C55E}';
+    css.textContent = '#syncDot{position:fixed;right:16px;width:52px;height:52px;margin:0;padding:0;border:0;border-radius:50%;background:#fff url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27%2316A34A%27%20stroke-width%3D%272.4%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%2018a4.5%204.5%200%200%201-.6-9%206%206%200%200%201%2011.5%201.5A3.8%203.8%200%200%201%2017.5%2018%27%2F%3E%3Cpath%20d%3D%27M12%2020v-8M9%2014.5l3-3%203%203%27%2F%3E%3C%2Fsvg%3E") center/28px no-repeat;box-shadow:0 4px 14px rgba(0,0,0,.28),0 0 0 1px rgba(196,22,28,.18);z-index:20;cursor:pointer}#syncDot[hidden]{display:none}';
     document.head.appendChild(css);
     var b = document.createElement('button'); b.id = 'syncDot'; b.hidden = true;
-    t.parentNode.appendChild(b);
-    t.parentNode.style.position = 'relative';
+    document.body.appendChild(b);
     function place() {
       paint(); if (b.hidden) return;
-      var r = document.createRange(); r.selectNodeContents(t);
-      var tr = r.getBoundingClientRect(), pr = t.parentNode.getBoundingClientRect();
-      b.style.left = (tr.right - pr.left + 5 - 22) + 'px'; b.style.top = (tr.top - pr.top + 6 - 22) + 'px';
+      // nằm góc dưới phải: trên thanh tab và nút tạo công tác; màn ngang thì sát đáy
+      var bar = document.getElementById('tabs'), r = bar && bar.getBoundingClientRect();
+      b.style.bottom = (r && r.width > r.height ? innerHeight - r.top + 92 : 16) + 'px';
     }
     b.addEventListener('click', function () {
-      // chấm xanh lá: chỉ báo giờ lưu, không mở Google
-      if (b.className === 'ok') { toast(L('Đã sao lưu lúc ', 'Backed up at ', 'バックアップ完了 ') + when(st().at)); return; }
       resume().then(place, function (e) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログインできません：') + e.message); }); });
     new MutationObserver(place).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
-    new MutationObserver(place).observe(t, { childList: true, characterData: true, subtree: true });
     document.addEventListener('sh:drive', function () { setTimeout(place, 0); });
     document.addEventListener('sh:rotate', place);
     window.addEventListener('resize', place);
     place();
+    repaint = place;
   }
 
+  var repaint = function () { };
   var hiddenAt = 0;
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState !== 'visible') hiddenAt = Date.now();
     else if (hiddenAt && Date.now() - hiddenAt > 60000) opened();
   });
-  setInterval(function () { if (token() && st().dirty && auto()) save(); paint(); }, 20000);
+  setInterval(function () { if (token() && st().dirty && auto()) save(); repaint(); }, 5000);
   setTimeout(function () { mount(); opened(); }, 1800);
 
   SH.drive = {
