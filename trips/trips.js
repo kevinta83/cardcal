@@ -390,9 +390,8 @@
   }
   function expView(t, ex) {
     var n = (ex.att || []).length, c = catOf(ex.cat), di = days(t).indexOf(ex.date);
-    var s = sheet('<div class="xv-hero"><div class="bar"><i>' + c.e + '</i><span></span><button class="xv-ed" data-a="ex" aria-label="Sửa">' + PEN + '</button><button class="xv-x" aria-label="Đóng">✕</button></div>' +
-      '<h3>' + esc(ex.note || c.n) + '</h3><strong>' + fmt(ex.amount, ex.cur) + '</strong>' +
-      '<div class="tags">' + (ex.note ? '<em>' + esc(c.n) + '</em>' : '') + '<em>' + dmw(ex.date) + '</em><em class="' + ex.payer + '"><u></u>' + (ex.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</em></div></div>' +
+    var s = sheet('<div class="xv-hero"><div class="bar"><i>' + c.e + '</i><h3>' + esc(ex.note || c.n) + '<small>' + (ex.note ? esc(c.n) + ' · ' : '') + dmw(ex.date) + '</small></h3><button class="xv-ed" data-a="ex" aria-label="Sửa">' + PEN + '</button><button class="xv-x" aria-label="Đóng">✕</button></div>' +
+      '<div class="amt"><strong>' + fmt(ex.amount, ex.cur) + '</strong><em class="' + ex.payer + '"><u></u>' + (ex.payer === 'co' ? 'Công ty' : 'Cá nhân') + '</em></div></div>' +
       (n ? '<div class="xv-pics n' + Math.min(n, 3) + '">' + attHTML(ex) + '</div>' : ''), true);
     s.classList.add('xv'); s.style.setProperty('--c', DAYC[Math.max(0, di) % DAYC.length]); fillAtt(s, ex);
     $('.xv-x', s).onclick = closeSheet;
