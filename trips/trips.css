@@ -402,3 +402,10 @@ body .tr-sh.mid.xv{height:auto;max-height:calc(100dvh - 24px);padding:10px}
 .xh-p{flex-wrap:wrap;gap:2px 6px}.xh-v{min-width:auto;margin-left:auto}
 .tr-stats{grid-template-columns:minmax(0,.8fr) minmax(0,.85fr) minmax(0,1.2fr) minmax(0,1.1fr)}.tr-tile .fx{font-size:11px;letter-spacing:-.2px}
 @media (max-width:380px){.ta-bot{padding-left:14px;padding-right:14px;grid-template-columns:1.6fr .9fr .9fr}.ta-bot b{font-size:13.5px;letter-spacing:-.2px}}
+/* một nút gạt Google Calendar + Báo trước cho cả chuyến */
+.tr-gs{margin-top:10px;background:#fff;border-radius:16px;box-shadow:0 4px 14px rgba(40,12,12,.06);padding:10px 12px}
+.tr-gs .r{display:flex;align-items:center;gap:10px}
+.tr-gs .r>i{flex:none;width:36px;height:36px;border-radius:11px;background:#F6F2F2;display:grid;place-items:center;font-style:normal;font-size:18px}
+.tr-gs .r>div{flex:1;min-width:0}.tr-gs b{display:block;font-size:14.5px}.tr-gs small{display:block;font-size:12px;font-weight:600;color:var(--ink3)}.tr-gs small.ok{color:#138A4B}
+.tr-gs .retry{border:0;background:none;padding:2px 0;font:700 12.5px/1.3 inherit;color:var(--brand,#DA251D);cursor:pointer}
+.tr-gs #trAl{margin-top:8px}.tr-gs #trAl .mt-in{margin:0}

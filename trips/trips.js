@@ -354,9 +354,54 @@
     i.animate([{ transform: 'none', offset: 0 }, { transform: 'none', offset: 250 / all }, { transform: 'translateX(' + -over + 'px)', offset: (250 + ms) / all }, { transform: 'translateX(' + -over + 'px)', offset: (1150 + ms) / all }, { transform: 'none', offset: 1 }], { duration: all })
       .onfinish = function () { tag.classList.remove('run'); };
   }
+  /* ---------- Google Calendar + Báo trước cho cả chuyến (một nút gạt) ---------- */
+  var gBusy = false;
+  function gAll(t) { return itemsOf(t.id).concat(window.SalesHub.meet.ofTrip(t.id)); }
+  function gDone(x) { return !!x.gcalId; }
+  function gKeep() { save(); if (window.SalesHub.calendar) window.SalesHub.calendar.save(); }
+  // Đẩy lần lượt từng mục; lỗi (mất mạng, hết phiên Google) thì dừng và báo, mục còn lại đẩy sau
+  function gPush(t, list) {
+    var g = window.SalesHub.gcal;
+    if (!g || !g.upsertEvent) { toast(T('Sẽ đồng bộ Google Calendar khi kết nối Google', 'Will sync to Google Calendar once Google is connected', 'Googleに接続するとカレンダーに同期されます')); return; }
+    gBusy = true; render();
+    list.reduce(function (p, x) {
+      return p.then(function () {
+        var own = !!x.tripId && S.items.indexOf(x) >= 0, fresh = !x.gcalId;
+        return g.upsertEvent(x, own ? t : undefined).then(function (id) { if (!id) return; x.gcalId = id; if (own) x.gcal = true; else if (fresh) x.byTrip = true; gKeep(); });
+      });
+    }, Promise.resolve()).then(function () { toast(T('Đã đồng bộ Google Calendar', 'Synced to Google Calendar', 'Googleカレンダーに同期しました')); })
+      .catch(function (er) { toast(T('Chưa đồng bộ được Google Calendar: ', 'Couldn’t sync with Google Calendar: ', 'Googleカレンダーと同期できませんでした：') + ((er && er.message) || '')); })
+      .then(function () { gBusy = false; if (!gAll(t).some(gDone)) t.gsync = false; save(); render(); });
+  }
+  function gToggle(t) {
+    if (gBusy) return;
+    if (!t.gsync) {
+      if (typeof t.alarm !== 'number') t.alarm = 30;
+      t.gsync = true; gAll(t).forEach(function (x) { x.alarm = t.alarm; }); gKeep(); gPush(t, gAll(t)); return;
+    }
+    // Tắt: gỡ khỏi Google Calendar. Sự kiện của Lịch đã tự đẩy từ trước thì giữ nguyên
+    var out = gAll(t).filter(function (x) { return x.gcalId && (S.items.indexOf(x) >= 0 || x.byTrip); });
+    if (out.length && !confirm(T('Gỡ ' + out.length + ' mục của chuyến này khỏi Google Calendar?', 'Remove ' + out.length + ' item(s) of this trip from Google Calendar?', 'この出張の' + out.length + '件をGoogleカレンダーから削除しますか？'))) return;
+    if (out.length) window.SalesHub.gcal.drop(out.map(function (x) { return x.gcalId; })); // gọi một lần để xoá hết trong một lượt
+    out.forEach(function (x) { x.gcalId = null; delete x.byTrip; });
+    itemsOf(t.id).forEach(function (x) { x.gcal = false; });
+    t.gsync = false; gKeep(); render();
+  }
+  function gAlarm(t, v) {
+    t.alarm = v; gAll(t).forEach(function (x) { x.alarm = v; }); gKeep(); gPush(t, gAll(t));
+  }
+  function gHTML(t) {
+    var all = gAll(t), n = all.filter(gDone).length, st = '';
+    if (!all.length) return '';
+    if (gBusy) st = '<small>' + T('Đang đồng bộ…', 'Syncing…', '同期中…') + '</small>';
+    else if (t.gsync) st = n === all.length ? '<small class="ok">✓ ' + T('Đã đồng bộ ' + n + ' mục', n + ' item(s) synced', n + '件を同期済み') + '</small>' :
+      '<button class="retry" data-a="gretry">' + T('Còn ' + (all.length - n) + ' mục · Đồng bộ', (all.length - n) + ' left · Sync', '残り' + (all.length - n) + '件 · 同期') + '</button>';
+    return '<div class="tr-gs"><div class="r"><i>📅</i><div><b>Google Calendar</b>' + st + '</div><button class="mt-sw' + (t.gsync ? ' on' : '') + '" data-a="gsync" role="switch" aria-checked="' + !!t.gsync + '" aria-label="Google Calendar"></button></div>' +
+      (t.gsync ? '<div id="trAl"></div>' : '') + '</div>';
+  }
   function schHTML(t) {
     var its = allOf(t.id), M = window.SalesHub.meet, live = liveNow(t), now = new Date(), rt = live && S.rt, out = '';
-    out += tlHTML(t, its, live);
+    out += tlHTML(t, its, live) + gHTML(t);
     var le = looseEv(t);
     if (le.length) out += '<div class="tr-link"><button data-a="linkev"><span>' + T('Có ' + le.length + ' sự kiện trong Lịch trùng ngày', le.length + (le.length === 1 ? ' calendar event falls' : ' calendar events fall') + ' on these dates', '同じ日の予定が' + le.length + '件あります') + '</span><b>' + T('Gắn vào', 'Add', '取り込む') + '</b></button><button class="x" data-a="skipev" aria-label="' + T('Bỏ qua', 'Dismiss', '閉じる') + '">✕</button></div>';
     if (!its.length) out += '<div class="tr-new"><button data-a="addphoto"><i>📷</i><b>' + T('Từ ảnh', 'From photo', '写真から') + '</b></button><button data-a="addit"><i>✍️</i><b>' + T('Nhập tay', 'Manual', '手入力') + '</b></button></div>';
@@ -454,6 +499,8 @@
   }
 
   function afterRender(t) {
+    var al = $('#trAl');
+    if (al && t) window.SalesHub.meet.alarmRow(al, typeof t.alarm === 'number' ? t.alarm : 30, function (v) { gAlarm(t, v); });
     var pos = !t ? {} : R.pos && R.pos.id === t.id ? R.pos : (R.pos = { id: t.id });
     var xs = $('.xb-sc');
     if (xs) {
@@ -500,6 +547,8 @@
     else if (a === 'skipev') { t.skipEv = (t.skipEv || []).concat(looseEv(t).map(function (x) { return x.id; })); save(); render(); }
     else if (a === 'it') { var its = S.items.filter(function (i) { return i.id === el.dataset.id; })[0]; if (its) itemSheet(t, its); else window.SalesHub.meet.open(el.dataset.id); }
     else if (a === 'linkev') window.SalesHub.meet.linkSheet(t);
+    else if (a === 'gsync') gToggle(t);
+    else if (a === 'gretry') { if (!gBusy) gPush(t, gAll(t).filter(function (x) { return !x.gcalId; })); }
     else if (a === 'addex') expSheet(t, el.dataset.d || R.selDay || clampDate(today(), t), null);
     else if (a === 'ex') expSheet(t, null, S.exps.filter(function (x) { return x.id === el.dataset.id; })[0]);
     else if (a === 'view') { var vx = S.exps.filter(function (x) { return x.id === el.dataset.id; })[0]; if (vx) expView(t, vx); }
@@ -572,7 +621,8 @@
   }
   function itemSheet(t, it, startTab, startFile, day) {
     var tab = startTab || 'man', pendingFile = startFile || null, ed = !!it, X = null;
-    var e = it ? JSON.parse(JSON.stringify(it)) : { id: null, tripId: t.id, kind: kinds()[0].k, title: '', date: clampDate(day || R.selDay || today(), t), start: '09:00', end: '10:00', loc: '', gcal: false };
+    var e = it ? JSON.parse(JSON.stringify(it)) : { id: null, tripId: t.id, kind: kinds()[0].k, title: '', date: clampDate(day || R.selDay || today(), t), start: '09:00', end: '10:00', loc: '', gcal: !!t.gsync };
+    if (!it && t.gsync) e.alarm = t.alarm;
     function sync(s) { var g = function (id) { var x = $(id, s); return x ? x.value : null; }; if ($('#it_t', s)) { e.title = g('#it_t'); e.date = g('#it_d'); e.start = g('#it_s'); e.end = g('#it_e'); e.loc = g('#it_l'); if (X) { X.write(e); e.gcal = X.gcal(); } } }
     function draw() {
       var s = sheet('<h2>' + (ed ? T('Sửa sự kiện', 'Edit event', '予定を編集') : T('Thêm sự kiện', 'Add event', '予定を追加')) + '</h2>' +
