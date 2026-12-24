@@ -343,15 +343,17 @@
   /* Thanh tiến độ: báo đang xử lý ảnh, xong mấy trang, còn khoảng bao lâu. Mốc giờ giữ qua các màn (Thứ tự trang → lưới trang). */
   var prog = null;
   function progress() {
-    var left = function () { return pages.some(function (p) { return !p.outB && !p.bad; }); };
+    var left = function () { return pages.some(function (p) { return p.sel && !p.outB && !p.bad; }); };
+    var old = root.querySelector('.dc-prog'); if (old && !old.classList.contains('done')) return; // đang chạy: thanh tự theo các trang mới chọn
+    if (old) old.remove();
     if (!left()) { prog = null; return; }
     var box = el('<div class="dc-prog" role="status"><div><b></b><span></span></div><i><u></u></i></div>'), host = root.querySelector('.sc-bd');
     host.insertBefore(box, host.firstChild);
     var title = box.querySelector('b'), eta = box.querySelector('span'), bar = box.querySelector('u'), timer = 0;
     function tick() {
       if (!box.isConnected) return clearInterval(timer);
-      var n = pages.length, done = 0, f = 0, now = Date.now();
-      pages.forEach(function (p) { if (p.outB || p.bad) { done++; f += 1; } else f += p.baseB ? 0.9 : p.ready ? 0.3 : 0; });
+      var sl = pages.filter(function (p) { return p.sel && !p.bad; }), n = sl.length, done = 0, f = 0, now = Date.now();
+      sl.forEach(function (p) { if (p.outB) { done++; f += 1; } else f += p.baseB ? 0.9 : p.ready ? 0.3 : 0; });
       f = n ? f / n : 1;
       if (done === n) {
         clearInterval(timer); prog = null; bar.style.width = '100%'; box.classList.add('done'); eta.textContent = '';
@@ -367,13 +369,6 @@
     }
     tick(); timer = setInterval(tick, 400);
   }
-  // xử lý sẵn ngay từ màn Thứ tự trang, hai trang một lúc
-  function prepare() {
-    var list = pages.slice(), next = 0;
-    function lane() { var p = list[next++]; if (!p || p.gone) return; make(p).catch(function () { }).then(lane); }
-    lane(); lane();
-  }
-
   /* =====================================================================
    * Thứ tự trang: số hiện ngay trên ảnh, chạm ảnh theo thứ tự muốn xếp để đánh số 1, 2, 3...
    * ===================================================================== */
@@ -404,7 +399,7 @@
       });
       nums();
     }
-    draw(); progress(); prepare();
+    draw();
     g.onclick = function (e) {
       var c = e.target.closest('.dc-pg'); if (!c) return; var p = show[+c.dataset.i], n = seq.indexOf(p);
       if (n >= 0) seq.splice(n, 1); else seq.push(p); nums();
@@ -445,17 +440,22 @@
       fill();
     }
     function copy(m) { var o = cv(m.width, m.height); o.getContext('2d').drawImage(m, 0, 0); return o; }
-    function fill() {
-      // vẽ dần từng ô, hai trang một lúc
-      var next = 0;
-      function lane() {
-        var i = next++, p = pages[i]; if (!p || !root || !root.contains(gEl)) return;
-        make(p).then(function () { var c = root && root.contains(gEl) && gEl.querySelector('.dc-pg[data-i="' + pages.indexOf(p) + '"] .dc-a4'); if (c && p.thumb) { c.innerHTML = ''; c.appendChild(copy(p.thumb)); } })
-          .catch(function () { if (p.bad && root && root.contains(gEl)) grid(); }).then(lane);
+    // chỉ làm đẹp các trang đã chọn, hai trang một lúc; trang chọn thêm sau đó được làm tiếp
+    var q = [], lanes = 0;
+    function show(p) { var c = root && root.contains(gEl) && gEl.querySelector('.dc-pg[data-i="' + pages.indexOf(p) + '"] .dc-a4'); if (c && p.thumb) { c.innerHTML = ''; c.appendChild(copy(p.thumb)); } }
+    function pump() {
+      while (lanes < 2 && q.length && root && root.contains(gEl)) {
+        (function (p) {
+          p.queued = false; lanes++;
+          make(p).then(function () { show(p); }).catch(function () { if (p.bad && root && root.contains(gEl)) grid(); }).then(function () { lanes--; pump(); });
+        })(q.shift());
       }
-      lane(); lane();
     }
-    draw(); progress();
+    function fill() {
+      pages.forEach(function (p) { if (p.sel && !p.outB && !p.bad && !p.queued) { p.queued = true; q.push(p); } });
+      progress(); pump();
+    }
+    draw();
     var ob = root.querySelector('[data-a=ord]'); if (ob) ob.onclick = function () { order(pages.length); };
     root.querySelector('[data-a=ze]').onclick = function () { var p = pages.filter(function (p) { return p.sel; })[0]; if (p) SH.docscan.view(p); };
     root.querySelector('[data-a=all]').onclick = function () { var on = nSel() !== pages.length; pages.forEach(function (p) { p.sel = on; }); draw(); };
@@ -516,7 +516,7 @@
       }
       if (cancel || pr.moved) return;
       var p = pages[+pr.el.dataset.i]; if (!p) return;
-      if (pr.cb) { p.sel = !p.sel; pr.el.classList.toggle('sel', p.sel); pr.el.querySelector('.dc-cb').textContent = p.sel ? '✓' : ''; return foot(); }
+      if (pr.cb) { p.sel = !p.sel; pr.el.classList.toggle('sel', p.sel); pr.el.querySelector('.dc-cb').textContent = p.sel ? '✓' : ''; foot(); return p.sel && fill(); }
       SH.docscan.view(p);
     }
     function pageCell(e) { var c = e.target.closest('.dc-pg'); return c && !c.classList.contains('dc-add') && !c.classList.contains('dc-ph') ? c : null; }
