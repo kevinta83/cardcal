@@ -902,29 +902,30 @@
       }
     });
   }
-  // Bảng chi phí của chuyến ra Excel: từng khoản, rồi tổng theo người trả và loại tiền (không quy đổi)
+  // Bảng chi phí của chuyến ra Excel: hai bảng riêng, công ty ở trên, cá nhân ở dưới (Kevin 24/12); tổng theo từng loại tiền, không quy đổi
   function expSheet(t) {
     var X = window.SalesHub.xlsx, list = expsOf(t.id).slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
-    var CO = T('Công ty', 'Company', '会社払い'), ME = T('Cá nhân', 'Personal', '自費'), num = function (c, tot) { return (tot ? 'tot' : '') + (c === 'USD' ? (tot ? 'u' : 'usd') : (tot ? 'v' : 'vnd')); };
+    var num = function (c, tot) { return (tot ? 'tot' : '') + (c === 'USD' ? (tot ? 'u' : 'usd') : (tot ? 'v' : 'vnd')); };
     var rows = [{ h: 28, c: [{ v: T('BẢNG CHI PHÍ CÔNG TÁC', 'TRIP EXPENSES', '出張経費一覧'), s: 'title' }] },
-      [{ v: t.name, s: 'sub' }], [{ v: dly(t.start) + ' – ' + dly(t.end) + ' (' + nDays(diff(t.start, t.end) + 1) + ')', s: 'sub' }], [],
-      { h: 30, c: [T('STT', 'No.', 'No.'), T('Ngày', 'Date', '日付'), T('Loại chi phí', 'Category', '費目'), T('Nội dung', 'Description', '内容'), T('Người trả', 'Paid by', '支払区分'), T('Số tiền', 'Amount', '金額'), T('Loại tiền', 'Currency', '通貨'), T('Số chứng từ', 'Receipts', '領収書数')].map(function (v) { return { v: v, s: 'head' }; }) }];
-    var a = rows.length + 1, b = rows.length + list.length;
-    list.forEach(function (e, i) {
-      rows.push([{ v: i + 1, s: 'center' }, { v: X.serial(e.date), s: 'date' }, { v: nmC(catOf(e.cat)), s: 'cell' }, { v: e.note || '', s: 'wrap' }, { v: e.payer === 'co' ? CO : ME, s: 'center' },
-        { v: +e.amount || 0, s: num(e.cur) }, { v: e.cur || 'VND', s: 'center' }, { v: (e.att || []).length, s: 'center' }]);
-    });
-    rows.push([]);
-    rows.push([null, null, null, null].concat([T('Tổng', 'Total', '合計'), T('Số tiền', 'Amount', '金額'), T('Loại tiền', 'Currency', '通貨')].map(function (v) { return { v: v, s: 'head' }; })));
-    ['VND', 'USD', 'JPY'].forEach(function (c) {
-      var of = list.filter(function (e) { return (e.cur || 'VND') === c; }); if (!of.length) return;
-      [['co', CO], ['me', ME], [null, T('Tất cả', 'All', '合計')]].forEach(function (p) {
-        var v = of.reduce(function (n, e) { return n + (!p[0] || (e.payer === 'co') === (p[0] === 'co') ? +e.amount || 0 : 0); }, 0), r = rows.length + 1, all = !p[0];
-        var f = 'SUMIFS($F$' + a + ':$F$' + b + ',$G$' + a + ':$G$' + b + ',G' + r + (all ? '' : ',$E$' + a + ':$E$' + b + ',E' + r) + ')';
-        rows.push([null, null, null, null, { v: p[1], s: all ? 'totl' : 'cell' }, { v: Math.round(v * 100) / 100, s: num(c, all), f: f }, { v: c, s: all ? 'totc' : 'center' }]);
+      [{ v: t.name, s: 'sub' }], [{ v: dly(t.start) + ' – ' + dly(t.end) + ' (' + nDays(diff(t.start, t.end) + 1) + ')', s: 'sub' }]], merges = ['A1:G1', 'A2:G2', 'A3:G3'];
+    [['co', T('CHI PHÍ CÔNG TY', 'COMPANY EXPENSES', '会社払い')], ['me', T('CHI PHÍ CÁ NHÂN', 'PERSONAL EXPENSES', '自費')]].forEach(function (p) {
+      var l = list.filter(function (e) { return (e.payer === 'co') === (p[0] === 'co'); }); if (!l.length) return;
+      rows.push([], { h: 24, c: [{ v: p[1], s: p[0] + 'T' }] }); merges.push('A' + rows.length + ':G' + rows.length);
+      rows.push({ h: 26, c: [T('STT', 'No.', 'No.'), T('Ngày', 'Date', '日付'), T('Loại chi phí', 'Category', '費目'), T('Nội dung', 'Description', '内容'), T('Số tiền', 'Amount', '金額'), T('Loại tiền', 'Currency', '通貨'), T('Số chứng từ', 'Receipts', '領収書数')].map(function (v) { return { v: v, s: p[0] + 'H' }; }) });
+      var a = rows.length + 1, b = rows.length + l.length;
+      l.forEach(function (e, i) {
+        rows.push([{ v: i + 1, s: 'center' }, { v: X.serial(e.date), s: 'date' }, { v: nmC(catOf(e.cat)), s: 'cell' }, { v: e.note || '', s: 'wrap' },
+          { v: +e.amount || 0, s: num(e.cur) }, { v: e.cur || 'VND', s: 'center' }, { v: (e.att || []).length, s: 'center' }]);
+      });
+      ['VND', 'USD', 'JPY'].forEach(function (c) {
+        var of = l.filter(function (e) { return (e.cur || 'VND') === c; }); if (!of.length) return;
+        var r = rows.length + 1, rg = function (k) { return '$' + k + '$' + a + ':$' + k + '$' + b; };
+        rows.push([{ v: T('Tổng', 'Total', '合計'), s: 'totl' }, { s: 'totl' }, { s: 'totl' }, { s: 'totl' }, { v: Math.round(of.reduce(function (n, e) { return n + (+e.amount || 0); }, 0) * 100) / 100, s: num(c, true), f: 'SUMIFS(' + rg('E') + ',' + rg('F') + ',F' + r + ')' },
+          { v: c, s: 'totc' }, { v: of.reduce(function (n, e) { return n + (e.att || []).length; }, 0), s: 'totc', f: 'SUMIFS(' + rg('G') + ',' + rg('F') + ',F' + r + ')' }]);
+        merges.push('A' + r + ':D' + r);
       });
     });
-    return X.build({ name: T('Chi phí', 'Expenses', '経費'), cols: [6, 13, 18, 38, 13, 17, 11, 14], rows: rows, merges: ['A1:H1', 'A2:H2', 'A3:H3'], freeze: 5 });
+    return X.build({ name: T('Chi phí', 'Expenses', '経費'), cols: [6, 13, 18, 42, 17, 11, 14], rows: rows, merges: merges });
   }
   function exportExcel(t) {
     if (!expsOf(t.id).length) { toast(T('Chuyến này chưa có chi phí nào', 'No expenses in this trip yet', 'この出張には経費がありません')); return; }

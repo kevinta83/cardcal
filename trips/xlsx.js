@@ -4,7 +4,7 @@
   'use strict';
   var SH = window.SalesHub = window.SalesHub || {};
   // Kiểu ô: thứ tự này khớp với cellXfs trong styles.xml bên dưới
-  var ST = { txt: 0, title: 1, sub: 2, head: 3, cell: 4, center: 5, date: 6, vnd: 7, usd: 8, totl: 9, totv: 10, totu: 11, wrap: 12, totc: 13 };
+  var ST = { txt: 0, title: 1, sub: 2, head: 3, cell: 4, center: 5, date: 6, vnd: 7, usd: 8, totl: 9, totv: 10, totu: 11, wrap: 12, totc: 13, coT: 14, coH: 15, meT: 16, meH: 17 };
   function esc(s) { return String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function col(i) { var s = ''; for (i++; i; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; }
   // 'YYYY-MM-DD' → số ngày của Excel
@@ -38,11 +38,11 @@
     var xf = function (num, font, fill, brd, al) { return '<xf numFmtId="' + num + '" fontId="' + font + '" fillId="' + fill + '" borderId="' + brd + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"' + (al || '') + '/></xf>'; };
     var C = ' horizontal="center"', I = ' horizontal="left" indent="1"', RI = ' horizontal="right" indent="1"', side = function (n) { return '<' + n + ' style="thin"><color rgb="FFD0C8C8"/></' + n + '>'; };
     return HEAD + '<styleSheet xmlns="' + M + '"><numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="#,##0.00"/></numFmts>' +
-      '<fonts count="4">' + f('<sz val="11"/>') + f('<b/><sz val="16"/><color rgb="FFB3161A"/>') + f('<b/><sz val="11"/><color rgb="FFFFFFFF"/>') + f('<b/><sz val="11"/>') + '</fonts>' +
-      '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDA251D"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDE9E7"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+      '<fonts count="6">' + f('<sz val="11"/>') + f('<b/><sz val="16"/><color rgb="FFB3161A"/>') + f('<b/><sz val="11"/><color rgb="FFFFFFFF"/>') + f('<b/><sz val="11"/>') + f('<b/><sz val="13"/><color rgb="FF1F4E9E"/>') + f('<b/><sz val="13"/><color rgb="FF9A5B00"/>') + '</fonts>' +
+      '<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDA251D"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF3EFEF"/><bgColor indexed="64"/></patternFill></fill>' + ['FF2F5DA8', 'FFB36B00'].map(function (c) { return '<fill><patternFill patternType="solid"><fgColor rgb="' + c + '"/><bgColor indexed="64"/></patternFill></fill>'; }).join('') + '</fills>' +
       '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>' + ['left', 'right', 'top', 'bottom'].map(side).join('') + '<diagonal/></border></borders>' +
-      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="14">' +
-      [xf(0, 0, 0, 0), xf(0, 1, 0, 0), xf(0, 0, 0, 0), xf(0, 2, 2, 1, C + ' wrapText="1"'), xf(0, 0, 0, 1, I), xf(0, 0, 0, 1, C), xf(164, 0, 0, 1, C), xf(3, 0, 0, 1, RI), xf(165, 0, 0, 1, RI), xf(0, 3, 3, 1, I), xf(3, 3, 3, 1, RI), xf(165, 3, 3, 1, RI), xf(0, 0, 0, 1, I + ' wrapText="1"'), xf(0, 3, 3, 1, C)].join('') +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="18">' +
+      [xf(0, 0, 0, 0), xf(0, 1, 0, 0), xf(0, 0, 0, 0), xf(0, 2, 2, 1, C + ' wrapText="1"'), xf(0, 0, 0, 1, I), xf(0, 0, 0, 1, C), xf(164, 0, 0, 1, C), xf(3, 0, 0, 1, RI), xf(165, 0, 0, 1, RI), xf(0, 3, 3, 1, I), xf(3, 3, 3, 1, RI), xf(165, 3, 3, 1, RI), xf(0, 0, 0, 1, I + ' wrapText="1"'), xf(0, 3, 3, 1, C), xf(0, 4, 0, 0), xf(0, 2, 4, 1, C + ' wrapText="1"'), xf(0, 5, 0, 0), xf(0, 2, 5, 1, C + ' wrapText="1"')].join('') +
       '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
   }
   function build(o) {
