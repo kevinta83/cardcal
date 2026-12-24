@@ -123,14 +123,17 @@
       if (z.s > 1) { z.s = 1; z.x = z.y = 0; } else { z.s = 2.5; z.x = -(e.clientX - geo.cx) * 1.5; z.y = -(e.clientY - geo.cy) * 1.5; bound(); }
       glide(240); settle(); return true;
     }
-    return { z: z, dbl: dbl, reset: function () { var b = get(); z.s = 1; z.x = z.y = 0; if (b) { b.style.transition = ''; css(b); } settle(); },
+    // vị trí đang xem (mức phóng + điểm giữa khung theo toạ độ trang) để màn khác mở ra đúng chỗ đó
+    function getView() { if (!get() || z.s <= 1.02) return null; measure(); return { s: z.s, cx: -z.x / z.s / geo.w + 0.5, cy: -z.y / z.s / geo.h + 0.5 }; }
+    function setView(v) { var b = get(); if (!v || !b) return; measure(); z.s = v.s; z.x = -(v.cx - 0.5) * z.s * geo.w; z.y = -(v.cy - 0.5) * z.s * geo.h; bound(); b.style.transition = ''; css(b); settle(); }
+    return { z: z, dbl: dbl, getView: getView, setView: setView, reset: function () { var b = get(); z.s = 1; z.x = z.y = 0; if (b) { b.style.transition = ''; css(b); } settle(); },
       idle: function (f) { if (ids().length) wait.push(f); else f(); } };
   }
 
   /* =====================================================================
    * Màn xem thành quả
    * ===================================================================== */
-  var last = 'crop', open = false;
+  var last = 'crop', open = false, carry = null; // carry: mức phóng mang từ màn xem sang công cụ và ngược lại
   function view(p) {
     var all = X.pages(); if (all.indexOf(p) < 0) return X.grid();
     var list = all.filter(function (q) { return q.sel || q === p; }), n = list.indexOf(p), slides = {};
@@ -191,13 +194,15 @@
         q.rot = (q.rot + 1) % 4; q.ed = q.ed.map(turn); X.dirty(q); X.busy(true);
         var fin = function () { X.busy(false); if (alive()) view(q); }; return X.make(q).then(fin, fin);
       }
-      TOOL[k](q);
+      carry = { p: q, v: z.getView() }; TOOL[k](q);
     };
     function askDel() {
       var q = list[n], s = SH.sheet('<h2>' + T('Xoá trang này?', 'Delete this page?', 'このページを削除しますか？') + '</h2><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', '残す') + '</button><button class="btnp btn3d" data-a="x">' + T('Xoá', 'Delete', '削除') + '</button></div>');
       s.querySelector('[data-a=x]').onclick = function () { s.close(); X.drop(q); var next = list[n + 1] || list[n - 1]; if (next) view(next); else X.grid(); };
     }
-    show(); var on = dock.querySelector('.on'); if (on) dock.querySelector('.dv-tools').scrollLeft = Math.max(0, on.offsetLeft - 120);
+    var cz = carry && carry.p === p ? carry.v : null; carry = null;
+    show(); if (cz) z.setView(cz);
+    var on = dock.querySelector('.on'); if (on) dock.querySelector('.dv-tools').scrollLeft = Math.max(0, on.offsetLeft - 120);
     X.relay(function () { Object.keys(slides).forEach(function (k) { fit(slides[k]); }); z.reset(); place(); });
   }
   D.view = view;
@@ -206,7 +211,7 @@
    * Khung chung của một công cụ: trang lớn ở trên, bảng điều khiển ở dưới, Huỷ / Xong, hoàn tác
    * ===================================================================== */
   function stage(p, k, panel, o) {
-    o = o || {}; var ed = p.ed.slice(), hist = [], bg = null, t = { p: p };
+    o = o || {}; var ed = p.ed.slice(), hist = [], bg = null, t = { p: p }, inZ = carry && carry.p === p ? carry.v : null; carry = null;
     var root = X.page(nameOf(k), '<div class="dv-st"><div class="dv-sl"><div class="dv-pg"><canvas></canvas><div class="dv-top"></div></div></div></div>',
       '<div class="dv-panel">' + panel + '<div class="dc-two">' + (o.only ? '' : '<button class="dc-soft" data-a="no">' + T('Huỷ', 'Cancel', '取消') + '</button>') + '<button class="btnp btn3d" data-a="ok">' + T('Xong', 'Done', '完了') + '</button></div></div>',
       function () { cancel(); }, 'dc-v dc-tl', o.right !== undefined ? o.right : '<button class="dc-rb" data-a="undo" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '" disabled>' + I('undo') + '</button>');
@@ -233,15 +238,16 @@
     t.set = function (next) { hist.push(ed); ed = next; if (ub) ub.disabled = false; t.paint(); };
     t.swap = function (next) { ed = next; t.paint(); }; // đang kéo dở: chưa ghi thêm bước hoàn tác
     t.mark = function () { hist.push(ed); if (ub) ub.disabled = false; };
-    t.load = function () { X.busy(true); return X.make(p).then(function () { return X.base(p); }).then(function (b) { X.busy(false); if (!t.alive()) return; if (bg) X.free(bg); bg = b; box.classList.add('has'); c.width = bg.width; c.height = bg.height; drawn = null; lay(); t.paint(); if (o.ready) o.ready(t); }, function () { X.busy(false); }); };
+    t.load = function () { X.busy(true); return X.make(p).then(function () { return X.base(p); }).then(function (b) { X.busy(false); if (!t.alive()) return; if (bg) X.free(bg); bg = b; box.classList.add('has'); c.width = bg.width; c.height = bg.height; drawn = null; lay(); if (inZ) { var iz = inZ; inZ = null; t.zoom.setView(iz); } t.paint(); if (o.ready) o.ready(t); }, function () { X.busy(false); }); };
     t.bg = function () { return bg; };
     t.M = function () { return Math.min(box.offsetWidth, box.offsetHeight); };
-    function cancel() { if (o.cancel) o.cancel(t); if (bg) X.free(bg); view(p); }
+    function keep() { carry = { p: p, v: t.zoom.getView() }; }
+    function cancel() { keep(); if (o.cancel) o.cancel(t); if (bg) X.free(bg); view(p); }
     if (ub) ub.onclick = function () { if (!hist.length) return; ed = hist.pop(); ub.disabled = !hist.length; t.paint(); if (o.undo) o.undo(t); };
     var no = t.q('[data-a=no]'); if (no) no.onclick = cancel;
     t.q('[data-a=ok]').onclick = function () {
       if (ed !== p.ed) { p.ed = ed.filter(function (e) { return e.t !== 'txt' || e.s.trim(); }); X.dirtyEd(p); }
-      if (o.ok) o.ok(t); if (bg) X.free(bg);
+      keep(); if (o.ok) o.ok(t); if (bg) X.free(bg);
       X.busy(true); var fin = function () { X.busy(false); view(p); }; X.make(p).then(fin, fin);
     };
     var none = function () { };
