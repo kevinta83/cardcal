@@ -1,7 +1,7 @@
 /* Service worker SalesHub: luôn lấy bản mới nhất từ máy chủ (bỏ qua cache trình duyệt và CDN
  * của GitHub Pages bằng tham số ngẫu nhiên). Chỉ dùng bản lưu khi mất mạng hoặc mạng quá chậm. */
 var CACHE = 'saleshub-v2';
-// Mô hình nhận diện thẻ (~12 MB): tải một lần rồi dùng bản lưu, không xóa khi cập nhật app
+// Mô hình nhận diện thẻ (~12 MB) và ảnh chân dung (lib/portrait-1, ~24 MB): tải một lần rồi dùng bản lưu, không xóa khi cập nhật app
 var MODELS = 'saleshub-models-1', MODEL_DIR = '/lib/vision-1/';
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
@@ -13,7 +13,7 @@ self.addEventListener('message', function (e) { if (e.data && e.data.type === 'S
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (url.pathname.indexOf(MODEL_DIR) >= 0) {
+  if (url.pathname.indexOf(MODEL_DIR) >= 0 || url.pathname.indexOf('/lib/portrait-1/') >= 0) {
     e.respondWith(caches.open(MODELS).then(function (c) {
       var k = url.origin + url.pathname;
       return c.match(k).then(function (hit) { return hit || fetch(req).then(function (r) { if (r.status === 200) c.put(k, r.clone()).catch(function () { }); return r; }); });
