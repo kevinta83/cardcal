@@ -6,7 +6,7 @@
   function nav() { return [['home', 'home', T('Tổng quan', 'Overview', 'ホーム')], ['lich', 'cal', T('Lịch', 'Calendar', 'カレンダー')], ['trip', 'trip', T('Công tác', 'Trips', '出張')], ['con', 'card', T('Danh bạ', 'Contacts', '連絡先')], ['note', 'note', T('Ghi chú', 'Notes', 'メモ')], ['doc', 'doc', T('Tài liệu PDF', 'PDF documents', 'PDF書類')], ['sign', 'sign', T('Ký và sửa PDF', 'Sign and edit PDF', 'PDFの署名・編集')], ['por', 'photo', T('Ảnh chân dung', 'ID photos', '証明写真')], ['chat', 'chat', T('Chat và file', 'Chat and files', 'チャットとファイル')], ['set', 'set', T('Cài đặt', 'Settings', '設定')]]; }
   function draw() {
     if (S.popup) return window.DKP && window.DKP.draw();
-    var s = $('#dkSet'), y = [], same = $('#dk').dataset.p === page, f = P[page]; s.hidden = true; document.body.appendChild(s); if (D.thread) { D.thread.close(); D.thread = null; }
+    var s = $('#dkSet'), y = [], same = $('#dk').dataset.p === page, f = P[page]; s.hidden = true; if (D.thread) { D.thread.close(); D.thread = null; }
     if (same) document.querySelectorAll('#dk .y,#dk .scr').forEach(function (e) { y.push(e.scrollTop); });
     K.refresh(); D.syncMonth();
     $('#dk').innerHTML = '<div class="win0 s-' + page + '"><nav class="sb"><div class="br"><img alt="" src="icons/icon-192.png">SalesHub</div>' + nav().map(function (n) { var on = n[0] === page || page === 'pick' && n[0] === 'home'; return '<a href="#' + n[0] + '" data-a="go:' + n[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' title="' + n[2] + '">' + ic(n[1]) + n[2] + (n[0] === 'chat' ? '<span data-unread style="margin-left:auto"></span>' : '') + '</a>'; }).join('') + '<button class="sc" data-a="addcard" style="margin-top:auto">' + ic('img') + T('Thêm danh thiếp', 'Add card', '名刺を追加') + '</button></nav>' + f() + '</div>';
@@ -117,7 +117,7 @@
   function load(src, key) { return src.list().then(function (a) { st[key] = a; changed(); }, function () { }); }
   document.addEventListener('sh:docs', function () { Object.keys(D.pages).forEach(function (k) { delete D.pages[k]; }); load(SH.docs, 'docs'); }); document.addEventListener('sh:portraits', function () { load(SH.portraits, 'pots'); });
   window.addEventListener('hashchange', function () { if (!S.popup) go(location.hash.slice(1)); });
-  var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (page === 'trip') draw(); else D.fillCal(); }, 150); });
+  var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { if (page === 'trip') draw(); else { D.fillCal(); D.placeSet(); } }, 150); });
   setInterval(function () { document.querySelectorAll('#dk [data-tz]').forEach(function (e) { e.textContent = D.clockAt(e.dataset.tz); }); }, 5000);
   var day0 = today(); setInterval(function () { if (today() === day0) return; if (V.d === day0) V.d = today(); day0 = today(); changed(); }, 30000);
 
@@ -139,5 +139,5 @@
   S.on('go', function (p) { if (S.popup) return; var x = String(p).split(':'); if (x[0] === 'trip' && x[1]) return A.trip(x[1]); if (x[0] === 'newnote') return A.newnote(); if (x[0]) go(x[0]); });
   S.on('update', function (v) { st.up = String(v); if (page === 'set') draw(); });
 
-  D.start = function () { SH.show('calendar'); load(SH.docs, 'docs'); load(SH.portraits, 'pots'); if (S.native) S.quiet('apply', { cfg: JSON.stringify(S.get()) }); if (S.popup) return; var h = location.hash.slice(1); page = P[h] && h !== 'pick' ? h : 'home'; draw(); if (document.fonts) document.fonts.ready.then(changed); };
+  D.start = function () { SH.show('calendar'); load(SH.docs, 'docs'); load(SH.portraits, 'pots'); if (S.native) S.quiet('apply', { cfg: JSON.stringify(S.get()) }); if (S.popup) return; var h = S.hash; page = P[h] && h !== 'pick' ? h : 'home'; draw(); if (document.fonts) document.fonts.ready.then(changed); };
 })();

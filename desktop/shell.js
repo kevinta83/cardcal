@@ -31,5 +31,5 @@
       n.onclick = function () { window.focus(); if (go) go(); };
     }
   }
-  window.DKS = { native: !!T, popup: /[?&]popup\b/.test(location.search), DEF: DEF, get: get, set: set, call: call, quiet: quiet, on: on, notify: notify };
+  window.DKS = { hash: location.hash.slice(1), native: !!T, popup: /[?&]popup\b/.test(location.search), DEF: DEF, get: get, set: set, call: call, quiet: quiet, on: on, notify: notify };
 })();

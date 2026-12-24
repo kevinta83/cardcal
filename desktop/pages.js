@@ -95,9 +95,9 @@
     var n = Math.min(31, D.gap(cur.start, cur.end) + 1), ds = [], its = TR.all(cur.id), i; for (i = 0; i < n; i++) ds.push(D.add(cur.start, i));
     if (ds.indexOf(st.tday) < 0) st.tday = ds.indexOf(today()) >= 0 ? today() : ds[0];
     // Mốc giờ 6h–22h trải theo chiều ngang mỗi ngày; hai hàng so le để nhãn không đè nhau
-    var dw = Math.max(230, Math.floor((window.innerWidth - (window.innerWidth > 1280 ? 640 : 430)) / n)), end = [-999, -999], tl = '';
+    var dw = Math.max(230, Math.floor((window.innerWidth - (window.innerWidth > 1280 ? 660 : 450)) / n)), end = [-999, -999], tl = '';
     its.filter(function (x) { return ds.indexOf(x.date) >= 0; }).forEach(function (x) {
-      var p = (x.start || '09:00').split(':'), f = Math.max(0, Math.min(1, (+p[0] + p[1] / 60 - 6) / 16)), k = end[0] <= end[1] ? 0 : 1, L = Math.max(ds.indexOf(x.date) * dw + f * (dw - 70), end[k] + 6), c = TR.colors[x.kind] || TR.colors.other; end[k] = L + 134;
+      var p = (x.start || '09:00').split(':'), f = Math.max(0, Math.min(1, (+p[0] + p[1] / 60 - 6) / 16)), k = end[0] <= end[1] ? 0 : 1, L = Math.max(Math.min(ds.indexOf(x.date) * dw + f * (dw - 70), dw * n - 138), end[k] + 6), c = TR.colors[x.kind] || TR.colors.other; end[k] = L + 134;
       tl += '<u style="left:' + (L + 18) + 'px;background:' + c + '"></u><button class="tc ' + (k ? 'dn2' : '') + '" style="left:' + L + 'px;--c:' + c + '" data-a="ev:' + x.id + '"><b>' + esc(x.title) + '</b>' + (x.start || T('Cả ngày', 'All day', '終日')) + '</button>';
     });
     var di = its.filter(function (x) { return x.date === st.tday; }), ex = TR.exps(cur.id).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }), sum = {}; ex.forEach(function (e) { sum[e.cur] = (sum[e.cur] || 0) + +e.amount; });
@@ -199,7 +199,7 @@
   function keys() { return [['popup', 'ck', 0, T('Popup đủ', 'Full popup', 'ポップアップ'), T('Mở hoặc ẩn', 'Show or hide', '表示・非表示')], ['tuck', 'r', 4, T('Popup thu gọn', 'Tucked popup', '端に収納'), T('Nép vào cạnh màn hình', 'Tuck into the screen edge', '画面の端に収納')], ['full', 'home', 1, 'Full app', T('Mở cửa sổ lớn', 'Open the main window', 'メイン画面を開く')], ['chat', 'chat', 3, T('Chat và file', 'Chat and files', 'チャットとファイル'), T('Mở cửa sổ chat', 'Open chat', 'チャットを開く')], ['note', 'note', 4, T('Ghi nhanh', 'Quick note', 'クイックメモ'), T('Mở ô ghi chú mới', 'Start a new note', '新規メモを開く')], ['find', 'search', 3, T('Tìm danh bạ', 'Find a contact', '連絡先を検索'), T('Mở ô tìm kiếm', 'Open search', '検索を開く')], ['top', 'pinb', 2, T('Luôn nổi', 'Always on top', '常に前面'), T('Bật hoặc tắt', 'Turn on or off', 'オン・オフ')]]; }
   function tg(i, g, t, s, k) { var on = S.get()[k]; return '<div class="sr2"><i style="background:' + GR[g] + '">' + ic(i) + '</i><div><b>' + t + '</b>' + s + '</div><button class="tgl' + (on ? '' : ' off') + '" role="switch" aria-checked="' + !!on + '" aria-label="' + t + '" data-a="cfg:' + k + '"></button></div>'; }
   P.set = function () {
-    var g = S.get(), tb = D.TBS(), win = S.native || S.demo;
+    var g = S.get(), tb = D.TBS(), win = S.native;
     return '<div class="main h">' + head(T('Cài đặt', 'Settings', '設定'), seg('lang', [['vi', 'Tiếng Việt'], ['en', 'English'], ['ja', '日本語']], SH.lang())) + '<div class="main set"><section class="p y" id="setL"></section><div class="p y"><h3>' + T('Popup và máy tính này', 'Popup and this computer', 'ポップアップとこのパソコン') + '</h3>' +
       (win ? tg('home', 0, T('Mở cùng Windows', 'Start with Windows', 'Windowsと同時に起動'), T('Chạy nền ở khay hệ thống', 'Runs in the system tray', '通知領域で常駐'), 'autostart') : '') + tg('bell', 2, T('Thông báo', 'Notifications', '通知'), T('Báo trước sự kiện, tin nhắn mới', 'Event reminders and new messages', '予定のリマインドと新着メッセージ'), 'notify') + tg('clock', 1, T('Đồng hồ trên Popup', 'Popup clock', 'ポップアップの時計'), T('Hiện giây và giờ Nhật Bản', 'With seconds and Japan time', '秒と日本時間を表示'), 'clock') + tg('sync', 3, T('Nhớ tab cuối cùng', 'Remember the last tab', '最後のタブを記憶'), T('Mở lại đúng tab trước khi đóng', 'Reopen where you left off', '前回のタブで開く'), 'keep') +
       (win ? tg('pinb', 2, T('Luôn nổi', 'Always on top', '常に前面'), T('Nằm trên các cửa sổ khác', 'Stays above other windows', '他のウィンドウより前面に表示'), 'top') + tg('r', 4, T('Tự thu gọn', 'Tuck automatically', '自動で収納'), T('Khi bấm ra ngoài Popup', 'When you click elsewhere', 'ポップアップの外をクリックした時'), 'autotuck') : '') +
@@ -207,8 +207,10 @@
       (win ? '<div class="ch" style="margin:20px 0 0"><h3>' + T('Phím tắt', 'Shortcuts', 'ショートカット') + '</h3><span style="flex:1"></span>' + gh('rot', T('Về mặc định', 'Reset', '初期設定に戻す'), 'keydef') + '</div>' + keys().map(function (k) { var me = st.rec === k[0]; return '<div class="sr2' + (me ? ' act' : '') + '" data-a="key:' + k[0] + '" role="button" tabindex="0"><i style="background:' + GR[k[2]] + '">' + ic(k[1]) + '</i><div><b>' + k[3] + '</b>' + k[4] + '</div><em>' + (me ? '<span class="rec">' + T('Nhấn tổ hợp phím mới', 'Press the new keys', '新しいキーを押す') + '<u></u></span>' : '<span class="kk">' + g.keys[k[0]].split('+').map(function (x) { return '<kbd>' + esc(x) + '</kbd>'; }).join('') + '</span>') + '</em></div>'; }).join('') +
       '<div class="ver"><img alt="" src="icons/icon-192.png"><div><b>' + T('SalesHub cho máy tính', 'SalesHub for desktop', 'SalesHub PC版') + '</b><span>' + esc(st.up) + '</span></div>' + gh('sync', T('Kiểm tra cập nhật', 'Check for updates', '更新を確認'), 'update') + '</div>' : '') + '</div></div></div>';
   };
+  // Phần cài đặt dùng chung nằm ngoài #dk để giữ nguyên kiểu chữ của app điện thoại, chỉ đặt chồng lên đúng ô
+  D.placeSet = function () { var b = $('#setL'), s = $('#dkSet'); if (!b) return; var r = b.getBoundingClientRect(); s.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px'; };
   P.set.after = function () {
-    var s = $('#dkSet'), o = $('#ord'), d = null; s.hidden = false; $('#setL').appendChild(s); if (SH.currentView() !== 'more') SH.show('more');
+    var s = $('#dkSet'), o = $('#ord'), d = null; s.hidden = false; D.placeSet(); if (SH.currentView() !== 'more') SH.show('more');
     o.ondragstart = function (e) { d = e.target.closest('[data-t]'); d.classList.add('dg'); };
     o.ondragover = function (e) { e.preventDefault(); var t = e.target.closest('[data-t]'); if (!d || !t || t === d) return; var r = t.getBoundingClientRect(); o.insertBefore(d, e.clientX > r.left + r.width / 2 ? t.nextSibling : t); };
     o.ondragend = function () { d.classList.remove('dg'); d = null; S.set({ tabs: [].map.call(o.children, function (x) { return x.dataset.t; }) }); };

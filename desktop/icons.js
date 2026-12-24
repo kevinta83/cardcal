@@ -33,7 +33,7 @@ window.DKI = {
  "grid": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\" rx=\"1.5\"/>",
  "list": "<path d=\"M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01\"/>",
  "qr": "<rect x=\"3\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\"/><path d=\"M14 14h3v3M21 14v.01M17 21h4v-4M14 18v3\"/>",
- "note": "<path d=\"M5 3h10l4 4v14H5z\"/><path d=\"M15 3v4h4M8.5 12h7M8.5 16h5\"/>",
+ "note": '<path d="M5 4h14v10l-5 6H5z"/><path d="M14 20v-6h5M8.5 9h7"/>',
  "pinb": "<path d=\"M9 4h6l-1 6 3 3H7l3-3z\"/><path d=\"M12 13v7\"/>",
  "win": "<rect x=\"3\" y=\"4\" width=\"18\" height=\"16\" rx=\"2\"/><path d=\"M14 4v16\"/>",
  "x": "<path d=\"M6 6l12 12M18 6 6 18\"/>",

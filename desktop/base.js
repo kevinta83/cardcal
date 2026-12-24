@@ -108,7 +108,7 @@
         var s = add(a, i), n = info(s), used = n.trip.reduce(function (k, t) { return Math.max(k, bars.indexOf(t) + 1); }, 0), room = Math.max(1, lines - used), body = new Array(used + 1).join('<div class="gap"></div>');
         var it = n.tx.map(function (x) { return '<div class="tx ' + x[0] + '" title="' + esc(x[1]) + '">' + esc(x[1]) + '</div>'; }).concat(n.ev.map(evBtn));
         body += it.length > room ? it.slice(0, room - 1).join('') + '<div class="mo">+' + (it.length - room + 1) + '</div>' : it.join('');
-        o += '<div class="day d' + i + (n.d.getMonth() === m ? '' : ' out') + (n.red ? ' d6' : '') + (s === today() ? ' today' : '') + '" data-a="day:' + s + '">' + (n.bg.length ? '<div class="bgs">' + n.bg.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</div>' : '') +
+        o += '<div class="day' + (i ? '' : ' d0') + (n.d.getMonth() === m ? '' : ' out') + (n.red ? ' d6' : '') + (s === today() ? ' today' : '') + '" data-a="day:' + s + '">' + (n.bg.length ? '<div class="bgs">' + n.bg.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</div>' : '') +
           '<div class="dn"><b>' + n.d.getDate() + '</b><small>' + (n.rk ? '<span lang="ja">' + n.rk + '</span> ' : '') + (n.lu ? '<u class="' + (n.ram ? 'ram' : '') + '">' + n.lu + '</u>' : '') + '</small>' + (n.bd ? '<em>' + ic('cake') + '</em>' : '') + '</div>' + body + '</div>';
       }
       o += bars.map(function (t, k) { var c0 = Math.max(0, gap(a, t.start)), c1 = Math.min(6, gap(a, t.end)); return tripBtn(t, 'top:' + (30 + k * 23) + 'px;left:calc(100%/7*' + c0 + ' + 5px);width:calc(100%/7*' + (c1 - c0 + 1) + ' - 10px)'); }).join('') + '</div>';
@@ -126,7 +126,7 @@
       o += '<div class="hc ' + (f.red ? 'red' : '') + (me ? ' td' : '') + '" data-new="' + s + '" style="left:' + i * w + '%;width:' + w + '%"></div>';
       // Việc trùng giờ đứng cạnh nhau
       var te = evs.filter(function (e) { return e.start; }).map(function (e) { var t = y(e.start), b = Math.max(t + 26, e.end && e.end > e.start ? y(e.end) : t + H * .8), c = 0; while (last[c] > t) c++; last[c] = b; return { e: e, t: t, h: b - t - 2, c: c }; }), nc = te.reduce(function (m, x) { return Math.max(m, x.c + 1); }, 1);
-      o += te.map(function (x) { return '<button class="wv ' + (isMeet(x.e) ? 'm' : 'i') + '" data-a="' + (x.e.goog ? 'day:' + s : 'ev:' + x.e.id) + '" style="left:calc(' + (i * w + w / nc * x.c) + '% + 3px);width:calc(' + w / nc + '% - 6px);top:' + x.t + 'px;height:' + x.h + 'px"><small>' + x.e.start + '</small>' + esc(x.e.title) + '</button>'; }).join('');
+      o += te.map(function (x) { return '<button class="wv ' + (isMeet(x.e) ? 'm' : 'i') + (x.h < 66 ? ' sm' : '') + '" data-a="' + (x.e.goog ? 'day:' + s : 'ev:' + x.e.id) + '" style="left:calc(' + (i * w + w / nc * x.c) + '% + 3px);width:calc(' + w / nc + '% - 6px);top:' + x.t + 'px;height:' + x.h + 'px"><small>' + x.e.start + '</small>' + esc(x.e.title) + '</button>'; }).join('');
       if (me) o += '<div class="now" style="top:' + y(now()) + 'px;left:' + i * w + '%;width:' + w + '%"></div>';
     }
     var c = 'grid-template-columns:repeat(' + n + ',minmax(0,1fr))';
