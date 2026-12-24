@@ -381,7 +381,7 @@
    * Giữ một trang ở dưới rồi kéo lên trên; tích nhiều trang thì kéo một lần đi cả nhóm. Copy: file dưới giữ nguyên. Move: trang rời khỏi file dưới (p.mv = file nguồn). */
   function splitView(src) {
     var key = 's' + uid(), depth = S.hist.length, dirty = S.dirty, pick = [], mode = 'copy';
-    S.srcs[key] = { bytes: src.bytes, doc: src.doc };
+    S.srcs[key] = { bytes: src.bytes, doc: src.doc, name: src.name };
     var v = el('<div class="pe-split"><div class="pe-hd"><button class="pe-rb" data-q="no" aria-label="' + T('Huỷ', 'Cancel', 'キャンセル') + '">' + IC.back + '</button><div class="pe-t">' + T('Chèn trang', 'Insert pages', 'ページを挿入') + '</div>' +
       '<button class="pe-rb" data-q="undo" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + IC.undo + '</button><button class="pe-save" data-q="ok">' + T('Xong', 'Done', '完了') + '</button></div><div class="pe-two">' +
       '<section class="pe-half up"><div class="pe-hh">' + IC.file + '<b></b><i></i></div><div class="pe-hg"></div></section>' +
@@ -390,7 +390,7 @@
     var up = v.querySelector('.up .pe-hg'), dn = v.querySelector('.dn .pe-hg');
     v.querySelector('.up b').textContent = S.name; v.querySelector('.dn b').textContent = src.name;
     S.root.appendChild(v);
-    function gone(i) { return S.pages.some(function (p) { return p.k === key && p.i === i && p.mv; }); }
+    function gone(i) { return S.pages.some(function (p) { return p.i === i && p.mv && p.mv === src.id; }); }
     function used(i) { return S.pages.some(function (p) { return p.k === key && p.i === i; }); }
     function paint(box, list) {
       var old = {}; box.querySelectorAll('.pe-tp').forEach(function (c) { old[c.dataset.id] = c; });
@@ -879,6 +879,26 @@
     c.del = orig - Object.keys(seen).length;
     return c;
   }
+  // các trang đã Move vào file này, gom theo file nguồn (trang chèn rồi lại xoá đi thì không tính, file nguồn giữ nguyên)
+  function moved() {
+    var m = {}; S.pages.forEach(function (p) { if (!p.mv) return; var o = m[p.mv] = m[p.mv] || { name: S.srcs[p.k].name, total: S.srcs[p.k].doc.numPages, list: [] }; if (o.list.indexOf(p.i) < 0) o.list.push(p.i); });
+    return m;
+  }
+  // chỉ chạy sau khi file đích đã lưu xong: bỏ các trang đã Move khỏi file nguồn; lấy hết trang thì file nguồn không còn
+  function dropMoved(m) {
+    return Object.keys(m).reduce(function (pr, id) {
+      return pr.then(function () { return SH.docs.get(id); }).then(function (r) {
+        if (!r) return; var L = window.PDFLib, o = m[id];
+        return L.PDFDocument.load(r.bytes, { ignoreEncryption: true }).then(function (d) {
+          if (d.getPageCount() !== o.total) return; // file nguồn đã khác lúc mở: không đụng vào
+          var keep = d.getPageIndices().filter(function (i) { return o.list.indexOf(i) < 0; });
+          if (!keep.length) return SH.docs.remove(id);
+          return L.PDFDocument.create().then(function (n) { return n.copyPages(d, keep).then(function (ps) { ps.forEach(function (p) { n.addPage(p); }); n.setProducer('SalesHub'); return n.save(); }); })
+            .then(function (b) { return SH.docs.replace(id, { bytes: b, pages: keep.length }); });
+        });
+      }).catch(function (e) { console.error(e); toast(T('Chưa bỏ được trang khỏi file nguồn', 'Could not take the pages out of the source file', '元のファイルから移動できませんでした')); });
+    }, Promise.resolve());
+  }
   function saveSheet() {
     var c = changes(), tags = [];
     if (c.rot) tags.push(T('Xoay ', 'Rotated ', '回転 ') + c.rot);
@@ -887,6 +907,8 @@
     if (c.sig) tags.push(T('Chữ ký ', 'Signatures ', '署名 ') + c.sig);
     if (c.ed) tags.push(T('Sửa chữ ', 'Edited text ', '文字修正 ') + c.ed);
     if (c.txt) tags.push(T('Thêm chữ ', 'Added text ', '文字追加 ') + c.txt);
+    var mvs = moved();
+    Object.keys(mvs).forEach(function (id) { tags.push(T('Lấy khỏi ', 'Taken out of ', '元から移動: ') + mvs[id].name + ': ' + mvs[id].list.length + ' ' + T('trang', 'pages', 'ページ')); });
     var canOver = !!(S.id && SH.docs && SH.docs.replace);
     var mode = 'new', suggested = /_da ky$/i.test(S.name) ? S.name : S.name + (c.sig ? '_da ky' : '_da sua');
     var sh = SH.sheet('<h2>' + T('Lưu tài liệu', 'Save document', '書類を保存') + '</h2>' +
@@ -910,7 +932,7 @@
         build().then(function (bytes) {
           var file = new File([bytes], name + '.pdf', { type: 'application/pdf' });
           var store = !SH.docs ? Promise.resolve(null) : mode === 'over' ? SH.docs.replace(S.id, { name: name, bytes: bytes, pages: S.pages.length }).then(function () { return S.id; }) : SH.docs.save({ name: name, bytes: bytes, pages: S.pages.length });
-          return store.then(function (id) {
+          return store.then(function (id) { return dropMoved(mvs).then(function () { return id; }); }).then(function (id) {
             document.dispatchEvent(new CustomEvent('sh:docs'));
             if (SH.pdfEditor.onSave) try { SH.pdfEditor.onSave({ id: id, name: name, bytes: bytes }); } catch (e) { }
             sh.close(); S.dirty = false; close(true);
