@@ -299,7 +299,7 @@
   function looseEv(t) { return window.SalesHub.meet.loose(t).filter(function (e) { return (t.skipEv || []).indexOf(e.id) < 0; }); }
   function detailHTML(t) {
     var head = '<div class="tr-hd"><button class="tr-back" data-a="back" aria-label="' + T('Về List công tác', 'Back to trips', '出張一覧に戻る') + '"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' +
-      '<button class="tr-nm" data-a="edittrip" aria-label="' + T('Sửa tên và ngày', 'Edit name and dates', '名前と日付を編集') + '"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button>' + (R.mode === 'sch' ? (t.gsync ? '' : gHTML(t)) : '') + '</div>';
+      '<button class="tr-nm" data-a="edittrip" aria-label="' + T('Sửa tên và ngày', 'Edit name and dates', '名前と日付を編集') + '"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button>' + (R.mode === 'sch' ? '' : '') + '</div>';
     return head + (R.mode === 'sch' ? schHTML(t) : expHTML(t));
   }
 
@@ -401,27 +401,26 @@
     return '<div class="tr-gs' + (t.gsync ? ' on' : '') + '"><button class="ic" data-a="gretry" aria-label="' + say + '">' + CAL + mark + '</button>' + (t.gsync ? '<div id="trAl"></div>' : '') +
       '<button class="mt-sw' + (t.gsync ? ' on' : '') + '" data-a="gsync" role="switch" aria-checked="' + !!t.gsync + '" aria-label="Google Calendar"></button></div>';
   }
-  // Đã bật đồng bộ: cụm nút thu thành nút G trên đầu trang (để dòng tên chuyến hiện đủ tên), chạm thì xổ ra
+  // Google Calendar nằm trên đầu trang: nút G tròn trắng, chạm thì nở ra cụm nút ngay tại chỗ (tên chuyến hiện đủ)
   var gOpen = false, gPop = null;
-  function gShut() { gOpen = false; if (gPop) { gPop.remove(); gPop = null; } var h = $('#hTrG'); if (h) h.setAttribute('aria-expanded', 'false'); }
+  function gDrop() { if (gPop) { var top = gPop.parentNode; if (top) top.classList.remove('tr-gx'); gPop.remove(); gPop = null; } }
+  function gShut() { var was = gOpen; gOpen = false; gDrop(); var h = $('#hTrG'); if (h && was) h.hidden = false; }
   function gHead(t) {
     var h = $('#hTrG'); if (!h) return;
-    var on = !!(t && R.mode === 'sch' && t.gsync && gAll(t).length);
-    h.hidden = !on;
-    if (!on) return gShut();
+    var on = !!(t && R.mode === 'sch' && gAll(t).length);
+    if (!on) { gOpen = false; gDrop(); h.hidden = true; return; }
     var left = gAll(t).filter(function (x) { return !gDone(x); }).length;
-    h.innerHTML = '<s></s>' + (gBusy ? '<em class="busy"></em>' : left ? '<em class="left">' + left + '</em>' : '<em class="ok">✓</em>');
-    h.onclick = function () { if (gOpen) return gShut(); gOpen = true; gShow(t); };
+    h.innerHTML = '<s></s>' + (gBusy ? '<em class="busy"></em>' : !t.gsync ? '' : left ? '<em class="left">' + left + '</em>' : '<em class="ok">✓</em>');
+    h.hidden = false;
+    h.onclick = function () { gOpen = true; gShow(t); };
     if (gOpen) gShow(t);
   }
   function gShow(t) {
-    var h = $('#hTrG'), b = h.getBoundingClientRect();
-    if (gPop) gPop.remove();
-    gPop = document.createElement('div'); gPop.className = 'tr-gpop'; gPop.innerHTML = gHTML(t);
-    gPop.style.top = (b.bottom + 8) + 'px';
-    gPop.style.right = Math.max(12, window.innerWidth - b.right - 96) + 'px';
+    var h = $('#hTrG'); gDrop(); h.hidden = true;
+    var box = document.createElement('div'); box.innerHTML = gHTML(t);
+    gPop = box.firstChild; gPop.classList.add('tr-gpop');
     gPop.addEventListener('click', function (e) { onClick(e); });
-    document.body.appendChild(gPop); h.setAttribute('aria-expanded', 'true');
+    h.parentNode.insertBefore(gPop, h); h.parentNode.classList.add('tr-gx');
     var al = gPop.querySelector('#trAl');
     if (al) window.SalesHub.meet.alarmRow(al, typeof t.alarm === 'number' ? t.alarm : 30, function (v) { gAlarm(t, v); });
   }

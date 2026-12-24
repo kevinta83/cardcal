@@ -426,4 +426,12 @@ body .tr-sh.mid.xv{height:auto;max-height:calc(100dvh - 24px);padding:10px}
 .tr-hg em{position:absolute;right:-3px;top:-3px;min-width:16px;height:16px;padding:0 3px;box-sizing:border-box;border-radius:8px;border:1.5px solid #fff;font:800 9px/13px Inter,system-ui,sans-serif;font-style:normal;color:#fff;text-align:center}
 .tr-hg em.ok{background:#22A95C}.tr-hg em.left{background:#F08C00}
 .tr-hg em.busy{border:2px solid #F3C9C6;border-top-color:var(--brand,#DA251D);background:#fff;animation:gsSpin .8s linear infinite}
-.tr-gpop{position:fixed;z-index:60}.tr-gpop .tr-gs{height:48px;padding:0 10px 0 8px;box-shadow:0 12px 32px rgba(30,8,8,.28)}
+/* cụm nở ra: cùng màu kính mờ với kính lúp và bánh răng */
+.hero .top.tr-gx{position:relative}.hero .top.tr-gx .t{visibility:hidden;min-width:0;overflow:hidden;white-space:nowrap}
+.hero .tr-gs.tr-gpop{position:relative;z-index:30;height:40px;margin:-1px 0;background:rgba(110,0,8,.28);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:none;color:#fff;padding:0 7px 0 4px}
+.hero .tr-gpop .ic,.hero .tr-gpop.on .ic{color:#fff;background:rgba(255,255,255,.16)}
+.hero .tr-gpop .mt-in.mt-al{color:#fff;background:none}.hero .tr-gpop .mt-al em{color:#fff}.hero .tr-gpop .mt-al svg{stroke:#fff}
+.hero .tr-gpop .mt-sw:not(.on){background-color:rgba(255,255,255,.34)}
+.hero .tr-gpop .mt-dd{color:#1d1414;text-align:left}
+/* mở cụm nút thì cho danh sách Báo trước tràn ra khỏi đầu trang */
+.hero:has(.tr-gx){overflow:visible;z-index:5}.hero:has(.tr-gx) .bgp{border-radius:inherit}
