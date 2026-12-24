@@ -22,6 +22,7 @@
   var IC = {
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
     undo: '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3"/></svg>',
+    gridsz: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
     pages: '<svg viewBox="0 0 24 24"><rect x="7" y="3" width="12" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/></svg>',
     pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/></svg>',
     text: '<svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>',
@@ -123,7 +124,7 @@
     if (!o || !o.bytes) return Promise.reject(new Error('no pdf'));
     close(true);
     var bytes = o.bytes instanceof Uint8Array ? o.bytes : new Uint8Array(o.bytes);
-    S = { id: o.id || null, name: (o.name || 'Tai lieu').replace(/\.pdf$/i, ''), srcs: {}, pages: [], sel: [], tab: 'pages', hist: [], signs: [], cur: null, dirty: false };
+    S = { id: o.id || null, name: (o.name || 'Tai lieu').replace(/\.pdf$/i, ''), srcs: {}, pages: [], sel: [], tab: 'pages', cols: Math.max(1, Math.min(4, +(localStorage.getItem('sh.pe.cols') || 3))), drag: false, hist: [], signs: [], cur: null, dirty: false };
     pageCache = {}; textCache = {};
     var root = S.root = el('<div class="pe" role="dialog">' +
       '<div class="pe-hd"><button class="pe-rb" data-a="close" aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + IC.back + '</button>' +
@@ -189,6 +190,12 @@
   }
 
   /* ---------- tab Trang ---------- */
+  // số cột của lưới trang: người dùng chọn 1 đến 4; đang giữ kéo trang thì tạm sang 5 để thấy cả tài liệu. Điện thoại nằm ngang gấp đôi số cột.
+  function colsNow() { var c = S.drag ? 5 : S.cols; return window.matchMedia('(orientation:landscape) and (max-height:520px)').matches ? c * 2 : c; }
+  function gridBtns() {
+    var glyph = function (n) { var w = 24 / n, h = n === 1 ? 20 : n === 2 ? 14 : 10, x = ''; for (var i = 0; i < n; i++) x += '<rect x="' + (i * w + 1.5) + '" y="' + (12 - h / 2) + '" width="' + (w - 3) + '" height="' + h + '" rx="1.2"/>'; return '<svg viewBox="0 0 24 24">' + x + '</svg>'; };
+    return [1, 2, 3, 4].map(function (n) { return '<button data-c="' + n + '"' + (n === S.cols ? ' class="on"' : '') + '>' + glyph(n) + '<span>' + T('Lưới ', 'Grid ', 'グリッド ') + n + '</span></button>'; }).join('');
+  }
   function thumbHTML(n, sel) {
     return '<div class="pe-tp' + (sel ? ' sel' : '') + '" data-n="' + n + '"><div class="pe-a"><canvas></canvas><div class="pe-cb">' + (sel ? '✓' : '') + '</div></div><div class="pe-no">' + (n + 1) + '</div></div>';
   }
@@ -197,18 +204,22 @@
     S.pages.forEach(function (p, n) { g.insertAdjacentHTML('beforeend', thumbHTML(n, S.sel.indexOf(n) >= 0)); });
     g.insertAdjacentHTML('beforeend', '<div class="pe-tp pe-add" data-a2="insert"><div class="pe-a">' + IC.ins + T('Chèn trang', 'Insert pages', 'ページ挿入') + '</div></div>');
     body.appendChild(g);
-    var w = (g.clientWidth - 32 - 28) / 3, h = w * 1.414;
+    var nc = colsNow(); g.style.gridTemplateColumns = 'repeat(' + nc + ',1fr)';
+    var w = (g.clientWidth - 32 - 14 * (nc - 1)) / nc, h = w * 1.414;
     g.querySelectorAll('.pe-tp[data-n]').forEach(function (c) {
       renderPage(S.pages[+c.dataset.n], w, c.querySelector('canvas'), h).catch(function () { });
     });
     var n = S.sel.length;
-    var act = el('<div class="pe-act"><div class="pe-hl">' + (n ? n + ' ' + T('trang đã chọn', 'selected', 'ページ選択中') : S.pages.length + ' ' + T('trang', 'pages', 'ページ')) + '</div><div class="pe-acts">' +
+    var act = el('<div class="pe-act"><div class="pe-hl"><span>' + (n ? n + ' ' + T('trang đã chọn', 'selected', 'ページ選択中') : S.pages.length + ' ' + T('trang', 'pages', 'ページ')) + '</span><button class="pe-gs" data-p="gsz" aria-label="' + T('Đổi cỡ hiển thị trang', 'Page size', '表示サイズ') + '">' + IC.gridsz + '</button></div><div class="pe-acts">' +
       '<button class="pe-ac" data-p="rot"' + (n ? '' : ' disabled') + '>' + IC.rot + T('Xoay', 'Rotate', '回転') + '</button>' +
       '<button class="pe-ac" data-p="ins">' + IC.ins + (n ? T('Chèn sau', 'Insert after', '後に挿入') : T('Chèn trang', 'Insert', '挿入')) + '</button>' +
       '<button class="pe-ac dg" data-p="del"' + (n ? '' : ' disabled') + '>' + IC.trash + T('Xoá', 'Delete', '削除') + '</button></div></div>');
     body.appendChild(act);
     act.addEventListener('click', function (e) {
+      var oc = e.target.closest('[data-c]');
+      if (oc) { S.cols = +oc.dataset.c; try { localStorage.setItem('sh.pe.cols', S.cols); } catch (x) { } return draw(); }
       var b = e.target.closest('[data-p]'); if (!b || b.disabled) return;
+      if (b.dataset.p === 'gsz') { var old = act.querySelector('.pe-gpop'); if (old) return old.remove(); act.insertAdjacentHTML('beforeend', '<div class="pe-gpop">' + gridBtns() + '</div>'); return; }
       if (b.dataset.p === 'rot') { push(); S.sel.forEach(function (i) { var p = S.pages[i]; p.rot = (p.rot + 90) % 360; rotOv(p); }); draw(); }
       else if (b.dataset.p === 'del') {
         if (S.sel.length >= S.pages.length) { toast(T('Phải giữ lại ít nhất 1 trang', 'Keep at least one page', '1ページ以上残してください')); return; }
@@ -239,6 +250,10 @@
       start = { x: e.clientX, y: e.clientY, c: c, id: e.pointerId, moved: false };
       timer = setTimeout(function () {
         if (!start) return;
+        var po = S.root.querySelector('.pe-gpop'); if (po) po.remove();
+        // giữ để kéo: lưới chuyển sang 5 cột để thấy tổng thể tài liệu, giữ ô đang cầm ở dưới ngón tay
+        S.drag = true; g.classList.add('pe-g5'); g.style.gridTemplateColumns = 'repeat(' + colsNow() + ',1fr)';
+        var r0 = c.getBoundingClientRect(); g.scrollTop += (r0.top + r0.height / 2) - start.y;
         var cv = c.querySelector('canvas'), r = cv.getBoundingClientRect();
         var gh = document.createElement('canvas'); gh.width = cv.width; gh.height = cv.height; gh.getContext('2d').drawImage(cv, 0, 0);
         gh.className = 'pe-ghost'; gh.style.width = r.width + 'px'; gh.style.height = r.height + 'px';
@@ -265,7 +280,7 @@
       clearTimeout(timer);
       if (drag) {
         drag.gh.remove(); clearIns();
-        var from = drag.from, to = drag.to; drag = null; start = null;
+        var from = drag.from, to = drag.to; drag = null; start = null; S.drag = false;
         if (!cancel && to != null && to !== from && to !== from + 1) {
           push(); var p = S.pages.splice(from, 1)[0]; if (to > from) to--; S.pages.splice(to, 0, p); S.sel = [];
         }

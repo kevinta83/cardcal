@@ -151,7 +151,7 @@
   .pe,.pe-new{max-width:none}
   .pe-hd{padding-top:6px;padding-bottom:6px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
   .pe-tabs{height:44px}
-  .pe-grid{grid-template-columns:repeat(6,1fr);padding-bottom:120px}
+  .pe-grid{padding-bottom:120px}
   .pe-act{left:auto;width:420px;right:max(12px,env(safe-area-inset-right));border-radius:20px 20px 0 0}
   .pe-lib{left:auto;width:440px;right:max(12px,env(safe-area-inset-right))}
   .pe-fmt{left:auto;width:440px;right:max(12px,env(safe-area-inset-right))}
@@ -162,3 +162,15 @@ body.pe-open .sh-ov{z-index:50}
 .pe-sheet svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
 .pe-sheet .pe-seg svg{width:16px;height:16px}
 .pe-sheet .btn3d svg{stroke:#fff}
+
+/* đổi cỡ lưới trang */
+.pe-hl{position:relative;display:flex;align-items:center;justify-content:center}
+.pe-gs{position:absolute;right:0;top:50%;transform:translateY(-50%);width:40px;height:34px;border:1px solid #E4D9D8;border-radius:10px;background:#fff;box-shadow:0 2px 0 #CFC6C5;display:grid;place-items:center;color:#5a5050;cursor:pointer;padding:0}
+.pe-gs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.pe-gpop{position:absolute;right:14px;bottom:calc(100% - 2px);display:flex;gap:6px;padding:8px;border-radius:16px;background:#2F3446;box-shadow:0 10px 24px rgba(30,20,25,.35)}
+.pe-gpop button{width:62px;height:64px;border:0;border-radius:11px;background:rgba(255,255,255,.1);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font:700 11px Inter,system-ui,sans-serif;cursor:pointer}
+.pe-gpop svg{width:26px;height:26px;fill:currentColor;stroke:none}
+.pe-gpop button.on{background:linear-gradient(180deg,#FF6B57,#DA251D);box-shadow:0 3px 0 #8E1410}
+.pe-g5{gap:10px 8px}
+.pe-g5 .pe-tp canvas{width:auto!important;height:auto!important}
+.pe-g5 .pe-cb{width:18px;height:18px;font-size:10px}
