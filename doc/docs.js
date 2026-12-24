@@ -25,7 +25,7 @@
       });
     });
   }
-  function meta(r) { return { id: r.id, name: r.name, created: r.created, pages: r.pages, size: r.size, thumbs: r.thumbs }; }
+  function meta(r) { return { id: r.id, name: r.name, created: r.created, pages: r.pages, size: r.size, thumbs: r.thumbs, counted: r.counted }; }
   function all() { return tx('readonly', function (s) { return s.getAll(); }).then(function (a) { return (a || []).sort(function (x, y) { return y.created - x.created; }); }); }
   function changed() { document.dispatchEvent(new CustomEvent('sh:docs')); }
   function trim() {
@@ -131,10 +131,10 @@
   // File chưa có ảnh nhỏ (nhập vào, sửa xong, hoặc lưu từ bản cũ): vẽ dần từng file rồi nhớ lại
   var shooting = false;
   function shots(a) {
-    var m = a.filter(function (r) { return !r.thumbs; })[0]; if (!m || shooting || !SH.pdfEditor || !SH.pdfEditor.thumbs) return;
+    var m = a.filter(function (r) { return !r.thumbs || !r.counted; })[0]; if (!m || shooting || !SH.pdfEditor || !SH.pdfEditor.thumbs) return;
     shooting = true; var got = [];
     D.get(m.id).then(function (r) { return r ? SH.pdfEditor.thumbs(r.bytes, 3) : []; }).then(function (t) { got = t; }, function () { }).then(function () { return D.get(m.id); })
-      .then(function (r) { if (!r) return; r.thumbs = got; return tx('readwrite', function (s) { s.put(r); }); }).then(function () { shooting = false; draw(); }, function () { shooting = false; });
+      .then(function (r) { if (!r) return; r.thumbs = got; r.counted = true; if (got && got.total) r.pages = got.total; /* đếm bằng pdf.js: đếm chữ /Type /Page trong file có thể thừa trang cũ đã xoá */ return tx('readwrite', function (s) { s.put(r); }); }).then(function () { shooting = false; draw(); }, function () { shooting = false; });
   }
   function tap(e) {
     var b = e.target.closest('[data-a]'), row = e.target.closest('.dc-it2'); if (!b || !row) return;
