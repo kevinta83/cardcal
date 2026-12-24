@@ -396,29 +396,30 @@
   }
   function openInfo(s) {
     var dt = dayOf(s), lg = LG(), L = lunarOf(dt), jr = jpInfo(dt), rows = [], ix = lg === 'ja' ? 2 : lg === 'en' ? 1 : 0;
-    var sp = special(s);
-    if (COMPANY[s]) rows.push(['🏢', T('Ngày nghỉ công ty: ', 'Company holiday: ', '会社休業日：') + esc(coName(s))]);
-    if (sp) rows.push(['📌', esc(sp.t)]);
-    if (JP[s]) rows.push(['🇯🇵', T('Lễ Nhật: ', 'Japan holiday: ', '祝日：') + jx(JP[s])]);
+    var sp = special(s), JPON = !!state.layers.jp, holRows = [], jpRows = [], lunRows = [], bdRows = [], lvRows = [], gcRows = [];
+    if (COMPANY[s]) holRows.push(['🏢', T('Ngày nghỉ công ty: ', 'Company holiday: ', '会社休業日：') + esc(coName(s))]);
+    if (sp) holRows.push(['📌', esc(sp.t)]);
+    if (JP[s] && JPON) jpRows.push(['🇯🇵', T('Lễ Nhật: ', 'Japan holiday: ', '祝日：') + jx(JP[s])]);
     var ri = RK_INFO[jr.rk];
-    rows.push(['六', jx('六曜　' + RK[jr.rk]) + (lg === 'ja' ? '（' + ri[1] + '）' : ' (' + ri[0] + ')') + '<br><span class="sub">' + ri[2 + ix] + '</span>']);
-    if (jr.sek >= 0) rows.push(['節', lg === 'ja' ? jx('二十四節気　' + SEK_JA[jr.sek]) : T('Tiết khí: ', 'Solar term: ', '') + jx(SEK_JA[jr.sek]) + ' (' + (lg === 'en' ? SEK_EN : SEK_VI)[jr.sek] + ')']);
-    if (jr.set) rows.push(['豆', lg === 'ja' ? jx('節分（立春の前日）') : jx('節分') + T(' (trước Lập xuân một ngày)', ' (the day before the Start of Spring)', '')]);
-    if (jr.hig || jr.sek === 0 || jr.sek === 12) {
+    if (JPON) jpRows.push(['六', jx('六曜　' + RK[jr.rk]) + (lg === 'ja' ? '（' + ri[1] + '）' : ' (' + ri[0] + ')') + '<br><span class="sub">' + ri[2 + ix] + '</span>']);
+    if (jr.sek >= 0 && JPON) jpRows.push(['節', lg === 'ja' ? jx('二十四節気　' + SEK_JA[jr.sek]) : T('Tiết khí: ', 'Solar term: ', '') + jx(SEK_JA[jr.sek]) + ' (' + (lg === 'en' ? SEK_EN : SEK_VI)[jr.sek] + ')']);
+    if (jr.set && JPON) jpRows.push(['豆', lg === 'ja' ? jx('節分（立春の前日）') : jx('節分') + T(' (trước Lập xuân một ngày)', ' (the day before the Start of Spring)', '')]);
+    if (JPON && (jr.hig || jr.sek === 0 || jr.sek === 12)) {
       var hi = jr.sek === 0 || jr.sek === 12 ? ['彼岸の中日', 'Higan (middle day)', 'Higan (ngày giữa)'] : jr.hig === 'in' ? ['彼岸の入り', 'Higan (first day)', 'Higan (ngày đầu)'] : jr.hig === 'out' ? ['彼岸明け', 'Higan (last day)', 'Higan (ngày cuối)'] : ['彼岸', 'Higan', 'Higan'];
-      rows.push(['🌸', lg === 'ja' ? jx(hi[0]) : jx('彼岸') + ' ' + hi[lg === 'en' ? 1 : 2].replace('Higan', '').trim()]);
+      jpRows.push(['🌸', lg === 'ja' ? jx(hi[0]) : jx('彼岸') + ' ' + hi[lg === 'en' ? 1 : 2].replace('Higan', '').trim()]);
     }
-    rows.push(['☾', lg === 'ja' ? jx('旧暦　' + L.m + '月' + L.d + '日') + (L.leap ? '（閏）' : '') : T('Âm lịch: ', 'Lunar date: ', '') + L.d + '/' + L.m + (L.leap ? T(' (nhuận)', ' (leap)', '') : '')]);
-    bdOn(s).forEach(function (b) { rows.push(['🎂', T('Sinh nhật: ', 'Birthday: ', '誕生日：') + esc(b.name || '')]); });
+    lunRows.push(['☾', lg === 'ja' ? jx('旧暦　' + L.m + '月' + L.d + '日') + (L.leap ? '（閏）' : '') : T('Âm lịch: ', 'Lunar date: ', '') + L.d + '/' + L.m + (L.leap ? T(' (nhuận)', ' (leap)', '') : '')]);
+    bdOn(s).forEach(function (b) { bdRows.push(['🎂', T('Sinh nhật: ', 'Birthday: ', '誕生日：') + esc(b.name || '')]); });
     leaveOn(s).forEach(function (l) {
-      rows.push(['🌿', T('Nghỉ ', 'Leave: ', '休暇：') + (l.type === 'paid' ? T('có phép', 'paid', '有給') : T('không phép', 'unpaid', '無給')) + ' · ' + (l.part === 'full' ? T('cả ngày', 'full day', '終日') : l.part === 'am' ? T('buổi sáng', 'morning', '午前') : T('buổi chiều', 'afternoon', '午後')) + (l.note ? ' · ' + esc(l.note) : ''), 'lv:' + l.id]);
+      lvRows.push(['🌿', T('Nghỉ ', 'Leave: ', '休暇：') + (l.type === 'paid' ? T('có phép', 'paid', '有給') : T('không phép', 'unpaid', '無給')) + ' · ' + (l.part === 'full' ? T('cả ngày', 'full day', '終日') : l.part === 'am' ? T('buổi sáng', 'morning', '午前') : T('buổi chiều', 'afternoon', '午後')) + (l.note ? ' · ' + esc(l.note) : ''), 'lv:' + l.id]);
     });
     var dayTrips = allTrips().filter(function (t) { return s >= t.start && s <= t.end; }), evRows = [], PIN_BLUE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="#2E9E4F" stroke="#2E9E4F" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M16 3l5 5-2.5 1-4 4 .5 3.5-1.5 1.5-3-3-5 5-1-1 5-5-3-3 1.5-1.5 3.5.5 4-4z"/></svg>';
     state.data.events.filter(function (e) { return e.date === s && !dayTrips.some(function (t) { return t.id === e.tripId; }); }).forEach(function (e) {
       evRows.push([PIN_BLUE, esc(e.title) + (e.start ? ' · ' + e.start + '–' + e.end : '') + (e.loc ? ' · ' + esc(e.loc) : '') + (e.note ? '<div class="evn">' + esc(e.note) + '</div>' : ''), 'ev:' + e.id, e.id]);
     });
-    if (gcOn() && state.layers.ev) gcEvents(s).forEach(function (e) { rows.push(['📅', esc(e.title) + (e.start ? ' · ' + e.start + (e.end ? '–' + e.end : '') : '') + (e.loc ? ' · ' + esc(e.loc) : '') + ' · <span style="color:#1E88E5">Google</span>']); });
-    rows = evRows.concat(rows); // sự kiện luôn ở đầu danh sách ngày
+    if (gcOn() && state.layers.ev) gcEvents(s).forEach(function (e) { gcRows.push(['📅', esc(e.title) + (e.start ? ' · ' + e.start + (e.end ? '–' + e.end : '') : '') + (e.loc ? ' · ' + esc(e.loc) : '') + ' · <span style="color:#1E88E5">Google</span>']); });
+    // Thứ tự: sự kiện > lịch nghỉ > sinh nhật > lịch Nhật (tắt thì ẩn) > âm lịch (luôn hiện)
+    rows = evRows.concat(gcRows, holRows, lvRows, bdRows, jpRows, lunRows);
     // Ngày có công tác: chuyến ở trên cùng, dưới là các mục của chuyến trong ngày
     var tripHtml = dayTrips.map(function (t) {
       var n = Math.round((dayOf(s) - dayOf(t.start)) / 864e5) + 1, all = Math.round((dayOf(t.end) - dayOf(t.start)) / 864e5) + 1;
