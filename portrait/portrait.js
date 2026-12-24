@@ -316,13 +316,13 @@
         if (auto && r !== null) { var m = Math.round(r / (Math.PI / 2)); q -= m; r -= m * Math.PI / 2; if (q % 4) pic = turn(pic, q); }
         busy.hidden = true; P.face = r !== null && Math.abs(r) < 0.8; P.roll = P.face ? r : 0; lay();
         if (!P.face) return SH.toast(r === null ? T('Không thấy khuôn mặt trong ảnh', 'No face found in this photo', '顔が見つかりません') : T('Xoay cho khuôn mặt đứng thẳng', 'Turn the photo so the face is upright', '顔がまっすぐになるように回転してください'), 3000);
-        P.job = process(pic, stale); P.job.catch(function () { }); next.disabled = false;
+        P.job = process(pic, function () { return !P.used && stale(); }); P.job.catch(function () { }); next.disabled = false;
       }).catch(function (e) { if (stale()) return; busy.hidden = true; if (window.console) console.warn(e); SH.toast(T('Chưa tải được bộ xử lý ảnh, kiểm tra mạng rồi thử lại', 'Could not load the photo tools, check the network and try again', '処理モデルを読み込めません。通信を確認してください'), 3500); });
     }
     o.querySelectorAll('[data-r]').forEach(function (b) { b.onclick = function () { pic = turn(pic, +b.getAttribute('data-r')); P.roll = 0; P.tilt = 0; sl.value = 0; lay(); look(false); }; });
     sl.oninput = function () { P.tilt = +sl.value; P.tilting = true; lay(); };
     sl.onchange = function () { P.tilting = false; lay(); };
-    next.onclick = function () { edit(pic, P.job, P.tilt); };
+    next.onclick = function () { P.used = true; edit(pic, P.job, P.tilt); };
     look(!back);
   }
 
@@ -330,10 +330,14 @@
   var PREF = 'saleshub.portrait';
   function pref() { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch (e) { return {}; } }
   function savePref(p) { try { localStorage.setItem(PREF, JSON.stringify(p)); } catch (e) { } }
-  function edit(src, job, tilt) {
+  // Chỉnh lại một ảnh trong thư mục: ảnh gốc + đúng các mức đã chọn; lưu ra thành ảnh mới, ảnh cũ giữ nguyên
+  function reopen(img, rec) { edit(fit(img, FULL), null, 0, rec); }
+  function edit(src, job, tilt, rec) {
+    var sid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), oid = rec ? rec.oid : sid, kept = !!rec;
     var o = shell('pt-ed'), p = pref();
     var S = { spec: SPECS.filter(function (s) { return s.id === p.spec; })[0] || SPECS[0], col: p.col || [255, 255, 255], colId: p.colId || 'white', hue: p.hue == null ? 210 : p.hue, tone: p.tone == null ? 55 : p.tone, beau: p.beau == null ? 60 : p.beau, tilt: tilt || 0, tool: '', orig: false, fix: { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }, taps: [], fk: 'smooth', off: null };
     if (S.spec.strict) { S.off = { beau: S.beau, fix: Object.assign({}, S.fix), taps: [] }; S.beau = 0; }
+    if (rec) { var rs = JSON.parse(JSON.stringify(rec.set)); ['col', 'colId', 'hue', 'tone', 'beau', 'tilt', 'fix', 'taps', 'off'].forEach(function (k) { S[k] = rs[k]; }); S.spec = SPECS.filter(function (s) { return s.id === rec.spec; })[0] || SPECS[0]; }
     o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'Portrait photo', '証明写真') + '</b><span></span></div>' +
       '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="pt-mm"></div><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
       '<div class="pt-bot"><div class="pt-panel"></div>' +
@@ -341,7 +345,7 @@
       [['wand', T('Đũa thần', 'Magic', '自動補正')], ['face', T('Chỉnh da', 'Retouch', '肌補正')], ['bg', T('Nền', 'Background', '背景')], ['size', T('Cỡ ảnh', 'Size', 'サイズ')], ['orig', T('Ảnh gốc', 'Original', '元画像')]]
         .map(function (t) { return '<button data-t="' + t[0] + '"><i>' + svg(t[0]) + '</i>' + t[1] + '</button>'; }).join('') +
       '</div></div><button class="btn3d pt-save" data-a="save" disabled>' + T('Lưu ảnh', 'Save photo', '保存') + '</button></div>';
-    o.querySelector('.sc-x').onclick = function () { prep(src, { tilt: S.tilt }); };
+    o.querySelector('.sc-x').onclick = function () { if (rec) close(); else prep(src, { tilt: S.tilt }); };
     var cvs = o.querySelector('.pt-cv'), stage = o.querySelector('.pt-stage'), busy = o.querySelector('.dc-busy'), mm = o.querySelector('.pt-mm'), panel = o.querySelector('.pt-panel');
     var st = null, F = null, beauSeq = 0;
     function lay() {
@@ -496,13 +500,20 @@
     busy.hidden = false;
     (job || process(src)).then(function (s) {
       if (!ov || !o.contains(cvs)) return;
-      st = s; refit(); return beauty().then(function () { lay(); o.querySelector('[data-a=save]').disabled = false; });
+      st = s; refit(); if (rec && rec.set.F) F = Object.assign({}, rec.set.F); return beauty().then(function () { lay(); o.querySelector('[data-a=save]').disabled = false; });
     }).catch(function (e) {
       busy.hidden = true;
       SH.toast(e && e.noface ? T('Không thấy khuôn mặt trong ảnh', 'No face found in this photo', '顔が見つかりません') : T('Chưa tải được bộ xử lý ảnh, kiểm tra mạng rồi thử lại', 'Could not load the photo tools, check the network and try again', '処理モデルを読み込めません。通信を確認してください'), 3500);
       if (e && !e.noface && window.console) console.warn(e);
     });
-    o.querySelector('[data-a=save]').onclick = function () { if (st) saveSheet(st, F, S.spec, col()); };
+    o.querySelector('[data-a=save]').onclick = function () { if (!st) return;
+      var set = JSON.parse(JSON.stringify({ col: S.col, colId: S.colId, hue: S.hue, tone: S.tone, beau: S.beau, tilt: S.tilt, fix: S.fix, taps: S.taps, off: S.off, F: F })), sp = S.spec;
+      saveSheet(st, F, sp, col(), function (c, b) {              // ảnh vừa tạo → thư mục Ảnh chân dung; cùng lần chỉnh, cùng cỡ thì thay ảnh trước
+        return Promise.all([b.arrayBuffer(), kept ? null : new Promise(function (res, rej) { fit(src, FULL).toBlob(function (x) { if (x) res(x.arrayBuffer()); else rej(new Error('jpeg')); }, 'image/jpeg', 0.93); })]).then(function (r) {
+          return SH.portraits.save({ id: sid + '-' + sp.id, oid: oid, name: rec && rec.name || '', created: Date.now(), spec: sp.id, w: c.width, h: c.height, size: b.size, thumb: fit(c, 420).toDataURL('image/jpeg', 0.82), set: set }, r[0], r[1]);
+        }).then(function () { kept = true; });
+      });
+    };
   }
   var FIX = [['smooth', T('Mịn da', 'Smooth', '美肌')], ['spot', T('Xóa mụn', 'Blemish', 'ニキビ')], ['shine', T('Bóng nhờn', 'Shine', 'テカリ')], ['even', T('Đều màu', 'Even tone', '色ムラ')], ['light', T('Sáng da', 'Brighten', '明るさ')], ['bag', T('Quầng mắt', 'Eye bags', 'クマ')], ['eye', T('Sáng mắt', 'Eyes', '目元')], ['teeth', T('Trắng răng', 'Teeth', '歯')]];
   function rgb(c) { return 'rgb(' + c.join(',') + ')'; }
@@ -533,14 +544,16 @@
       });
     });
   }
-  function saveSheet(st, f, sp, col) {
-    var m = SH.sheet('<div class="pt-one"><i class="pt-spin"></i></div><p class="pt-inf"></p><button class="btn3d pt-go" data-a="go" disabled>' + svg('share') + T('Chia sẻ / Lưu vào Ảnh', 'Share / Save to Photos', '共有・写真に保存') + '</button>'), go = m.querySelector('[data-a=go]'), file = null;
+  function saveSheet(st, f, sp, col, store) {
+    var m = SH.sheet('<div class="pt-one"><i class="pt-spin"></i></div><p class="pt-inf"></p><p class="pt-kept"></p><button class="btn3d pt-go" data-a="go" disabled>' + svg('share') + T('Chia sẻ / Lưu vào Ảnh', 'Share / Save to Photos', '共有・写真に保存') + '</button>'), go = m.querySelector('[data-a=go]'), file = null;
     m.classList.add('pt-sv');
     fullPhoto(st, { cx: f.cx, cy: f.cy, hp: f.hp, ang: f.ang }, sp, col).then(function (c) {
       return jpeg(c, c.height / (sp.h / 25.4)).then(function (b) {
         file = new File([b], 'anh-chan-dung-' + new Date().toISOString().slice(0, 10) + '.jpg', { type: 'image/jpeg' });
         var t = fit(c, 900); m.querySelector('.pt-one').innerHTML = ''; m.querySelector('.pt-one').appendChild(t);
         m.querySelector('.pt-inf').textContent = c.width + ' × ' + c.height + ' px · ' + (b.size / 1048576).toFixed(1).replace('.', SH.lang() === 'vi' ? ',' : '.') + ' MB'; go.disabled = false; m._blob = b;
+        store(c, b).then(function () { m.querySelector('.pt-kept').innerHTML = svg('ok') + T('Đã lưu trong mục Ảnh chân dung', 'Kept in Portrait photos', '「証明写真」に保存しました'); })
+          .catch(function (e) { if (window.console) console.warn(e); SH.toast(T('Máy hết chỗ nên chưa giữ ảnh trong app, hãy bấm Chia sẻ để lưu', 'Could not keep the photo in the app, use Share to save it', 'アプリに保存できませんでした。共有から保存してください'), 4000); });
       });
     }).catch(function (e) { if (window.console) console.warn(e); m.close(); SH.toast(T('Chưa tạo được ảnh, bấm Lưu ảnh lần nữa', 'Could not create the photo, tap Save again', '画像を作成できませんでした。もう一度お試しください')); });
     go.onclick = function () {
@@ -549,5 +562,5 @@
     };
   }
 
-  SH.portrait = { _full: fullPhoto, open: open, prep: prep, edit: edit, preload: preload, process: process, autoFrame: autoFrame, headMm: headMm, SPECS: SPECS };
+  SH.portrait = { _full: fullPhoto, open: open, prep: prep, edit: edit, reopen: reopen, preload: preload, process: process, autoFrame: autoFrame, headMm: headMm, SPECS: SPECS };
 })();
