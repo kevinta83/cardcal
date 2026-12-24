@@ -14,9 +14,19 @@
   SH.esc = esc; SH.jget = jget; SH.jset = jset;
 
   /* ---------- thông báo nhỏ + bảng trượt từ dưới lên ---------- */
-  SH.toast = function (m, ms) {
-    var t = document.createElement('div'); t.className = 'sh-toast'; t.textContent = m;
-    document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms || 2800);
+  // Thẻ thông báo nền xanh đêm: biểu tượng, tiêu đề, dòng phụ (phần sau dấu ":"), vạch đếm thời gian
+  var TOAST_BAD = /^(chưa|không|mất|lỗi)|chưa .*được|không (mở|đọc|lưu|sao|được)|thất bại|hết chỗ|tối đa|lần nữa|^chọn ngày|^duyệt xong|couldn|can[’']t|cannot|fail|error|not found|is gone|again|ません|できない|失敗|まで|選んでください|確認してください/i;
+  SH.toast = function (m, ms, bad) {
+    m = String(m == null ? '' : m); ms = ms || 2800;
+    if (bad == null) bad = TOAST_BAD.test(m);
+    var cut = m.match(/^(.{2,60}?)(?::\s+|：)(.+)$/), title = cut ? cut[1] : m, sub = cut ? cut[2] : '';
+    var t = document.createElement('div'); t.className = 'sh-toast' + (bad ? ' bad' : ''); t.setAttribute('role', bad ? 'alert' : 'status');
+    t.innerHTML = '<i><svg viewBox="0 0 24 24"><path d="' + (bad ? 'M12 6v8M12 18h.01' : 'M5 12.5l4.5 4.5L19 7.5') + '"/></svg></i><div><b></b><small></small></div><u></u>';
+    t.querySelector('b').textContent = title;
+    if (sub) t.querySelector('small').textContent = sub; else t.querySelector('small').remove();
+    t.querySelector('u').style.animationDuration = ms + 'ms';
+    document.querySelectorAll('.sh-toast').forEach(function (n) { n.remove(); });
+    document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms);
   };
   SH.sheet = function (html, opts) {
     var o = document.createElement('div'); o.className = 'sh-ov';

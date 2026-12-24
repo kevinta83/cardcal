@@ -559,7 +559,7 @@
       var files = [];
       blobs.forEach(function (b, i) { if (b) files.push(new File([b], base + '-' + (i + 1) + '.jpg', { type: b.type || 'image/jpeg' })); });
       if (!files.length) return SH.toast(T('Không đọc được ảnh danh thiếp', 'Can’t read card photos', '名刺画像を読み込めません'), 3000);
-      if (navigator.canShare && navigator.canShare({ files: files })) return navigator.share({ files: files }).catch(function (e) { if (e.name !== 'AbortError') SH.toast(e.message || String(e), 4000); });
+      if (navigator.canShare && navigator.canShare({ files: files })) return navigator.share({ files: files }).catch(function (e) { if (e.name !== 'AbortError') SH.toast(e.message || String(e), 4000, true); });
       if (navigator.standalone) return SH.toast(T('iPhone này chưa mở được bảng chia sẻ ảnh', 'This iPhone cannot open the share sheet for photos', 'このiPhoneでは共有シートを開けません'), 4000);
       files.forEach(function (f) { dlBlob(f, f.name); });
     });
@@ -586,7 +586,7 @@
   function manyToPhone(list) {
     if (list.length === 1) return toPhone(list[0]);
     var file = new File([list.map(vcard).join('\r\n')], 'MeishiDesk-' + list.length + '.vcf', { type: 'text/vcard' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(function (e) { if (e.name !== 'AbortError') SH.toast(e.message || String(e), 4000); });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(function (e) { if (e.name !== 'AbortError') SH.toast(e.message || String(e), 4000, true); });
     if (navigator.standalone) return SH.toast(T('iPhone này chưa mở được bảng chia sẻ cho file danh bạ', 'This iPhone cannot share the contacts file', '連絡先ファイルを共有できません'), 4000);
     dlBlob(file, file.name);
   }
@@ -697,7 +697,7 @@
       cv.style.width = '220px'; cv.style.height = '220px';
       var box = ov.querySelector('.ct-qrbox'); if (box) box.appendChild(cv);
       cv.toBlob(function (b) { png = b; }, 'image/png');
-    }).catch(function (e) { SH.toast(e.message || String(e), 4000); });
+    }).catch(function (e) { SH.toast(e.message || String(e), 4000, true); });
     ov.querySelector('[data-q=close]').onclick = function () { ov.remove(); };
     ov.querySelector('[data-q=album]').onclick = function () {
       if (!png) return SH.toast(T('Mã QR chưa sẵn sàng', 'QR is not ready yet', 'QRの準備中です'));
@@ -726,7 +726,7 @@
       var name = f.name;
       if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') dlBlob(f, name); });
       dlBlob(f, name);
-    }).catch(function (e) { SH.toast(e.message || String(e), 4000); });
+    }).catch(function (e) { SH.toast(e.message || String(e), 4000, true); });
   }
   // Chọn liên hệ cho chuyến đi (hoặc chỗ khác): trả về mảng id, hoặc null nếu hủy
   SH.contacts.pick = function (opts) {
@@ -775,6 +775,6 @@
         SH.toast(T('Đã nhận ' + fresh.length + ' liên hệ' + (list.length - fresh.length ? ', bỏ qua ' + (list.length - fresh.length) + ' đã có' : ''), 'Received ' + fresh.length + (fresh.length === 1 ? ' contact' : ' contacts') + (list.length - fresh.length ? ', skipped ' + (list.length - fresh.length) + ' already saved' : ''), fresh.length + '件を受け取りました' + (list.length - fresh.length ? '（登録済み' + (list.length - fresh.length) + '件はスキップ）' : '')), 4000);
         refresh();
       });
-    }).catch(function (e) { SH.toast(e.message || String(e), 5000); });
+    }).catch(function (e) { SH.toast(e.message || String(e), 5000, true); });
   }
 })();

@@ -50,7 +50,6 @@ input,select,textarea{font-size:16px}
 .sx-ov{position:fixed;inset:0;background:rgba(20,8,8,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
 .sx-sheet{width:100%;max-width:430px;background:#F4F2F2;border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));max-height:80vh;overflow:auto}
 .sx-sheet h3{margin:0 0 4px;font-size:18px}
-.sx-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:120px;background:#1A1212;color:#fff;border-radius:999px;padding:9px 16px;font-size:13.5px;z-index:1100;max-width:90vw;text-align:center}
 /* Khóa app */
 .sx-lock{position:fixed;inset:0;z-index:1000;background:linear-gradient(170deg,#E8473F 0%,#DA251D 40%,#8F120C 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:manipulation}
 .sx-face{color:#fff;width:72px;height:72px}.sx-face svg{width:72px;height:72px;stroke-width:1.4}
