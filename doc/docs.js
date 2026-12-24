@@ -25,7 +25,7 @@
       });
     });
   }
-  function meta(r) { return { id: r.id, name: r.name, created: r.created, pages: r.pages, size: r.size }; }
+  function meta(r) { return { id: r.id, name: r.name, created: r.created, pages: r.pages, size: r.size, thumbs: r.thumbs }; }
   function all() { return tx('readonly', function (s) { return s.getAll(); }).then(function (a) { return (a || []).sort(function (x, y) { return y.created - x.created; }); }); }
   function changed() { document.dispatchEvent(new CustomEvent('sh:docs')); }
   function trim() {
@@ -45,13 +45,13 @@
     list: function () { return all().then(function (a) { return a.map(meta); }); },
     get: function (id) { return tx('readonly', function (s) { return s.get(id); }); },
     save: function (o) {
-      var r = { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: clean(o.name), created: Date.now(), pages: o.pages || countPages(o.bytes), size: o.bytes.length, bytes: o.bytes };
+      var r = { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: clean(o.name), created: Date.now(), pages: o.pages || countPages(o.bytes), size: o.bytes.length, bytes: o.bytes, thumbs: o.thumbs || null };
       return tx('readwrite', function (s) { s.put(r); }).then(trim).then(function () { changed(); return r.id; });
     },
     replace: function (id, o) {
       return D.get(id).then(function (r) {
         if (!r) return D.save(o);
-        r.name = clean(o.name || r.name); r.bytes = o.bytes; r.size = o.bytes.length; r.pages = o.pages || countPages(o.bytes); r.created = Date.now();
+        r.name = clean(o.name || r.name); if (o.bytes !== r.bytes) r.thumbs = null; r.bytes = o.bytes; r.size = o.bytes.length; r.pages = o.pages || countPages(o.bytes); r.created = Date.now();
         return tx('readwrite', function (s) { s.put(r); }).then(function () { changed(); return id; });
       });
     },
@@ -87,7 +87,8 @@
   var IC = {
     pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
     share: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>',
-    del: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+    imp: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M12 18v-7m-3 4 3 3 3-3"/></svg>',
+    img: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.500-3.500L6 21"/></svg>'
   };
   var ov = null;
   function when(t) {
@@ -101,8 +102,8 @@
     closeList();
     ov = document.createElement('div'); ov.className = 'sc-ov dc-list';
     ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="Back">‹</button><b>' + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</b><span></span></div>' +
-      '<div class="sc-bd"><div class="dc-cnt"></div><div class="dc-rows"></div></div>' +
-      '<div class="sc-ft"><div class="dc-two"><button class="sc-ghost" data-a="imp">' + T('Nhập PDF', 'Import PDF', 'PDFを読込') + '</button><button class="sc-ghost" data-a="album">' + T('Từ Album', 'From Album', 'アルバム') + '</button><button class="btnp btn3d" data-a="new">＋ ' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div></div>';
+      '<div class="sc-bd"><div class="dc-rows"></div></div>' +
+      '<div class="sc-ft"><div class="dc-row2"><button class="dc-sq" data-a="imp" aria-label="' + T('Nhập PDF', 'Import PDF', 'PDFを読込') + '">' + IC.imp + '</button><button class="dc-sq" data-a="album" aria-label="' + T('Từ Album', 'From Album', 'アルバム') + '">' + IC.img + '</button><button class="btnp btn3d" data-a="new">' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div></div>';
     document.body.appendChild(ov);
     ov.querySelector('.sc-x').onclick = closeList;
     ov.querySelector('[data-a=imp]').onclick = importFile;
@@ -116,15 +117,27 @@
     if (!ov) return;
     D.list().then(function (a) {
       if (!ov) return;
-      ov.querySelector('.dc-cnt').textContent = a.length ? a.length + ' / ' + KEEP : '';
-      ov.querySelector('.dc-rows').innerHTML = a.length ? a.map(function (r) {
-        return '<div class="dc-row" data-id="' + esc(r.id) + '"><button class="dc-open" data-a="open"><span class="dc-pdf"><b>PDF</b></span><span class="dc-tx"><b>' + esc(r.name) + '.pdf</b><small>' + when(r.created) + ' · ' + r.pages + ' ' + T('trang', r.pages > 1 ? 'pages' : 'page', 'ページ') + ' · ' + mb(r.size) + '</small></span></button>' +
+      var one = a[0], sub = function (r) { return when(r.created) + ', ' + r.pages + ' ' + T('trang', r.pages > 1 ? 'pages' : 'page', 'ページ') + ', ' + mb(r.size); };
+      var hero = one ? '<div class="dl-hero dc-it2" data-id="' + esc(one.id) + '"><button class="dl-tx" data-a="open"><b>' + esc(one.name) + '</b><small>' + sub(one) + '</small></button>' +
+        '<button class="dl-fan" data-a="open" aria-label="PDF">' + fan(one) + '</button><div class="dl-bt"><button class="dc-rb" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-rb" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button></div></div>' : '';
+      ov.querySelector('.dc-rows').innerHTML = one ? hero + a.slice(1).map(function (r) {
+        return '<div class="dc-row dc-it2" data-id="' + esc(r.id) + '"><button class="dc-open" data-a="open"><span class="dc-pdf">' + (r.thumbs && r.thumbs[0] ? '<img alt="" src="' + esc(r.thumbs[0]) + '">' : '') + '</span><span class="dc-tx"><b>' + esc(r.name) + '</b><small>' + sub(r) + '</small></span></button>' +
           '<button class="dc-mini" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-mini" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button></div>';
       }).join('') : '<div class="empty"><b>' + T('Chưa có tài liệu', 'No documents yet', '書類はまだありません') + '</b></div>';
+      shots(a);
     });
   }
+  function fan(r) { var t = r.thumbs || [], n = Math.max(1, Math.min(3, r.pages)), h = ''; for (var i = n - 1; i >= 0; i--) { var st = ' style="transform:translateX(' + (i * 13 - 8) + 'px) rotate(' + (i * 7 - 5) + 'deg)"'; h += t[i] ? '<img alt="" src="' + esc(t[i]) + '"' + st + '>' : '<i' + st + '></i>'; } return h; }
+  // File chưa có ảnh nhỏ (nhập vào, sửa xong, hoặc lưu từ bản cũ): vẽ dần từng file rồi nhớ lại
+  var shooting = false;
+  function shots(a) {
+    var m = a.filter(function (r) { return !r.thumbs; })[0]; if (!m || shooting || !SH.pdfEditor || !SH.pdfEditor.thumbs) return;
+    shooting = true; var got = [];
+    D.get(m.id).then(function (r) { return r ? SH.pdfEditor.thumbs(r.bytes, 3) : []; }).then(function (t) { got = t; }, function () { }).then(function () { return D.get(m.id); })
+      .then(function (r) { if (!r) return; r.thumbs = got; return tx('readwrite', function (s) { s.put(r); }); }).then(function () { shooting = false; draw(); }, function () { shooting = false; });
+  }
   function tap(e) {
-    var b = e.target.closest('[data-a]'), row = e.target.closest('.dc-row'); if (!b || !row) return;
+    var b = e.target.closest('[data-a]'), row = e.target.closest('.dc-it2'); if (!b || !row) return;
     var id = row.dataset.id, a = b.dataset.a;
     D.get(id).then(function (r) {
       if (!r) return;

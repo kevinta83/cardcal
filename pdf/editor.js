@@ -617,7 +617,7 @@
   }
 
   /* ---------- chữ ký mới: Vẽ / Chụp ảnh / Ảnh có sẵn ---------- */
-  function newSign() {
+  function newSign(cb) { // cb: nơi khác (công cụ Chữ ký của phần quét tài liệu) nhận chữ ký vừa tạo
     var st = { mode: 'draw', color: COLORS[1], thick: 4, img: null, crop: null, tint: 'keep' };
     var o = el('<div class="pe-new"><div class="pe-hd"><button class="pe-rb" data-x="back">' + IC.back + '</button><div class="pe-t">' + T('Chữ ký mới', 'New signature', '新しい署名') + '</div><button class="pe-rb" data-x="undo">' + IC.undo + '</button></div>' +
       '<div class="pe-nb"><div class="pe-seg pe-ms"><button data-m="draw">' + IC.pen + T('Vẽ', 'Draw', '手書き') + '</button><button data-m="cam">' + IC.cam + T('Chụp ảnh', 'Photo', '撮影') + '</button><button data-m="pic">' + IC.img + T('Ảnh có sẵn', 'Image', '画像') + '</button></div><div class="pe-mb"></div></div>' +
@@ -785,7 +785,7 @@
         if (!c) { toast(st.mode === 'draw' ? T('Hãy ký vào khung trước', 'Sign in the box first', '枠内に署名してください') : T('Hãy chọn ảnh trước', 'Choose an image first', '先に画像を選んでください')); return; }
         if (c.width > 1400) { var k = 1400 / c.width, c2 = document.createElement('canvas'); c2.width = 1400; c2.height = Math.round(c.height * k); c2.getContext('2d').drawImage(c, 0, 0, c2.width, c2.height); c = c2; }
         signs.add({ data: c.toDataURL('image/png'), w: c.width, h: c.height, kind: st.mode === 'draw' ? 'draw' : 'photo' }).then(function (it) {
-          o.remove(); S.signs.unshift(it); toolbar(); place(it);
+          o.remove(); if (cb) return cb(it); S.signs.unshift(it); toolbar(); place(it);
         }).catch(function () { toast(T('Không lưu được chữ ký', 'Could not save', '保存できません')); });
       }
     });
@@ -925,5 +925,18 @@
     return w && w._r ? w._r.v1.width : 595;
   }
 
-  SH.pdfEditor = { open: open, close: function () { close(true); }, build: function () { return build(); }, _state: function () { return S; } };
+  // ảnh nhỏ vài trang đầu, cho danh sách Tài liệu PDF
+  function thumbs(bytes, n) {
+    return pdfjsOpen(bytes).then(function (doc) {
+      var out = [], q = Promise.resolve();
+      for (var i = 1; i <= Math.min(n, doc.numPages); i++) (function (i) {
+        q = q.then(function () { return doc.getPage(i); }).then(function (pg) {
+          var v = pg.getViewport({ scale: 1 }), k = 300 / Math.max(v.width, v.height), vp = pg.getViewport({ scale: k }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { out.push(c.toDataURL('image/jpeg', 0.8)); });
+        });
+      })(i);
+      return q.then(function () { doc.destroy(); return out; });
+    });
+  }
+  SH.pdfEditor = { open: open, newSign: newSign, thumbs: thumbs, close: function () { close(true); }, build: function () { return build(); }, _state: function () { return S; } };
 })();
