@@ -115,3 +115,5 @@ textarea.mt-in{resize:vertical;margin-top:4px}
 .sh-sheet{position:relative}
 .sh-sheet .mt-x{position:absolute;top:12px;right:14px;width:32px;height:32px;border-radius:50%;border:0;background:#F2ECEC;color:#6b5d5d;font-size:15px;line-height:32px;padding:0;cursor:pointer}
 .mt-danger{color:#DA251D!important}
+
+.mt-acts .gi{display:none}

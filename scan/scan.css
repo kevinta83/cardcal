@@ -285,3 +285,5 @@ textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;r
 .rr-old{background:#F1EEEE;color:#6d6464}.rr-new{background:#EAF6EE;margin-top:6px}
 .rr-f u{display:block;text-decoration:none;font-size:11px;font-weight:700;margin-bottom:2px}
 .rr-ok:disabled{opacity:.45}
+
+.rr-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.rr-2>*{margin:0;width:100%}

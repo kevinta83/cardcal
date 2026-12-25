@@ -106,6 +106,7 @@
     ct: svg('<circle cx="10" cy="8" r="4"/><path d="M3 20a7 7 0 0 1 12-4.9M18 14v6M15 17h6"/>'),
     mom: svg('<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>'),
     fu: svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/>'),
+    g: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4"/>'),
     paste: svg('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4a3 3 0 0 1 6 0v2H9zM12 10v7M9 14l3 3 3-3"/>')
   };
   // Cửa sổ nhập MOM: chữ gõ tới đâu giữ tới đó, đóng cửa sổ không mất
@@ -128,7 +129,7 @@
     el.innerHTML = '<div class="mt-chips"></div><div class="mt-slot"></div>' +
       '<label class="mt-lb">' + T('Ghi chú riêng', 'Private note', '自分用メモ') + '<textarea class="mt-in mt-grow mt-note" data-f="note" rows="1">' + esc(e.note || '') + '</textarea></label>' +
       '<div class="mt-acts"><button type="button" data-x="ct">' + IC.ct + '<span>' + T('Gắn liên hệ', 'Contacts', '連絡先') + '</span></button><button type="button" data-x="mom">' + IC.mom + '<span></span></button>' +
-      '<button type="button" data-x="g" role="switch"' + (opt.gcalLock ? ' disabled' : '') + '><span class="two">Google<br>Calendar</span><i class="mt-ms"></i></button></div>';
+      '<button type="button" data-x="g" role="switch"' + (opt.gcalLock ? ' disabled' : '') + '><b class="gi">' + IC.g + '</b><span class="two">Google <br>Calendar</span><i class="mt-ms"></i></button></div>';
     var chips = el.querySelector('.mt-chips');
     function act(k) { return el.querySelector('[data-x=' + k + ']'); }
     function drawActs() {

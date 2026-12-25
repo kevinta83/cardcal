@@ -96,8 +96,8 @@
   st.qk = 'event'; st.qtype = 'paid'; st.qpart = 'full';
   P.lich = function () {
     var w = work();
-    return '<div class="main lich">' + calBox(nv('set', 'gear', T('Cài đặt lịch', 'Calendar settings', 'カレンダー設定'))) + '<div class="col" style="grid-template-rows:minmax(0,1fr) auto"><section class="p y qa"><h3>' + T('Thêm vào lịch', 'Add to calendar', 'カレンダーに追加') + '</h3><div style="margin-top:11px">' + seg('newkind', [['event', T('Sự kiện', 'Event', '予定')], ['trip', T('Công tác', 'Trip', '出張')], ['leave', T('Ngày nghỉ', 'Leave', '休暇')]], st.qk, 'w') + '</div><div class="mt-form" id="qaF"></div>' + b3('', QA[st.qk].n(), 'qasave', 'style="width:100%;height:42px;margin-top:10px"') + '</section>' +
-      '<section class="p" data-a="work" role="button" tabindex="0"><h3>' + T('Cần khai chấm công', 'Days to report', '勤怠申告') + '</h3><div class="big"><b>' + w.total + '</b> ' + T('ngày trong ', 'days in ', '日（') + (SH.lang() === 'vi' ? 'tháng ' + +V.d.slice(5, 7) : D.monthOnly(V.d.slice(5, 7) - 1)) + T('', '', '）') + '</div>' + w.rows.map(function (r) { return '<div class="t"><span>' + esc(r[0]) + '</span><em>' + r[1] + '</em></div>'; }).join('') + '</section></div></div>';
+    return '<div class="main lich">' + calBox(nv('set', 'gear', T('Cài đặt lịch', 'Calendar settings', 'カレンダー設定'))) + '<div class="col" style="grid-template-rows:minmax(0,1fr) auto"><section class="p qa"><h3>' + T('Thêm vào lịch', 'Add to calendar', 'カレンダーに追加') + '</h3><div style="margin-top:11px">' + seg('newkind', [['event', T('Sự kiện', 'Event', '予定')], ['trip', T('Công tác', 'Trip', '出張')], ['leave', T('Ngày nghỉ', 'Leave', '休暇')]], st.qk, 'w') + '</div><div class="mt-form" id="qaF"></div><footer>' + b3('', QA[st.qk].n(), 'qasave') + '</footer></section>' +
+      '<section class="p wkp" data-a="work" role="button" tabindex="0"><div class="wkh"><h3>' + T('Cần khai chấm công', 'Days to report', '勤怠申告') + '</h3><div class="big"><b>' + w.total + '</b> ' + T('ngày trong ', 'days in ', '日（') + (SH.lang() === 'vi' ? 'tháng ' + +V.d.slice(5, 7) : D.monthOnly(V.d.slice(5, 7) - 1)) + T('', '', '）') + '</div></div><div class="wkg">' + w.rows.map(function (r) { return '<div class="t"><span>' + esc(r[0]) + '</span><em>' + r[1] + '</em></div>'; }).join('') + '</div></section></div></div>';
   };
   P.lich.after = function () {
     var el = $('#qaF'), d = V.d < today() ? today() : V.d, k = st.qk; if (k === 'event') { st.qa = SH.meet.form(el, { date: d }); return; }
@@ -118,8 +118,14 @@
   // Timeline sự kiện: mỗi ngày trải từ 5h tới 24h. Mọi dải màu nằm trên cùng một đường, dài đúng bằng thời gian diễn ra; thẻ tên ở trên và dưới, có đường dẫn tới dải
   function tlEvents(ds, dw, its) {
     var H0 = 5 * 60, k = dw / (19 * 60), W = dw * ds.length, l = [], h = '', STEP = 52, CH = 44;
+    // Không ghi giờ mà trong ngày có việc ghi giờ: là một thời điểm trước việc đó, không phải cả ngày
+    var one = {}; ds.forEach(function (d) {
+      var l = its.filter(function (x) { return x.date === d; }), f = l.filter(function (x) { return x.start; }).map(function (x) { return x.start; }).sort()[0], u = l.filter(function (x) { return !x.start; }); if (!f) return;
+      var gap = Math.min(20 / k, (mins(f) - H0) / (u.length + .5)); u.forEach(function (x, i) { one[x.id] = { m: mins(f) - gap * (u.length - i), f: f }; });
+    });
     its.forEach(function (x) {
       var i = ds.indexOf(x.date); if (i < 0) return;
+      if (one[x.id]) { var o1 = one[x.id], ax = Math.max(8, i * dw + Math.max(0, o1.m - H0) * k), tx = x.loc || T('Trước ' + o1.f, 'Before ' + o1.f, o1.f + 'より前'); l.push({ e: x, x: ax - 7, w: 14, beg: o1.m + i * 1440, end: o1.m + i * 1440 + 1, pt: true, ax: ax, cw: Math.max(112, Math.min(190, Math.max(x.title.length * 7.4 + x.title.replace(/[^\u3000-\u9fff]/g, '').length * 6, tx.length * 6.6) + 40)), t: tx }); return; }
       var a = x.start ? mins(x.start) : H0, b = x.end ? mins(x.end) : x.start ? a + 60 : 24 * 60; if (b < a) b += 24 * 60; // qua đêm: kéo sang ngày sau
       function at(m) { return i * dw + (m > 24 * 60 ? dw + Math.max(0, m - 24 * 60 - H0) * k : Math.max(0, m - H0) * k); }
       var x0 = Math.min(at(a), W - 12), w = Math.max(12, Math.min(W, at(b)) - x0), t = x.start ? x.start + (x.end ? T(' đến ', ' to ', '～') + x.end : '') : T('Cả ngày', 'All day', '終日');
@@ -128,7 +134,7 @@
     l.sort(function (p, q) { return p.beg - q.beg || q.end - p.end; });
     // Trùng giờ: chia đôi, chia ba bề dày của dải để vẫn nằm trên một đường
     var grp = []; function split() { var n = Math.min(3, grp.length); grp.forEach(function (o, i) { o.n = n; o.i = i % n; }); grp = []; }
-    var till = 0; l.forEach(function (o) { if (o.all) return; if (grp.length && o.beg >= till) { split(); till = 0; } grp.push(o); till = Math.max(till, o.end); }); split();
+    var till = 0; l.forEach(function (o) { if (o.all || o.pt) return; if (grp.length && o.beg >= till) { split(); till = 0; } grp.push(o); till = Math.max(till, o.end); }); split();
     // Xếp thẻ từ phải sang trái, thẻ sớm hơn ra lớp ngoài: đường dẫn không cắt qua thẻ khác
     var side = [[], []], last = 1;
     l.slice().sort(function (p, q) { return q.ax - p.ax; }).forEach(function (o) {
@@ -144,7 +150,7 @@
     for (var d = 0; d < ds.length; d++) for (var q = 6; q <= 21; q += 3) h += '<span class="hr" style="left:' + (d * dw + (q * 60 - H0) * k) + 'px">' + q + '</span>';
     if (ds.indexOf(today()) >= 0) { var z = new Date(), m = z.getHours() * 60 + z.getMinutes(); if (m > H0) h += '<i class="nowl" style="left:' + (ds.indexOf(today()) * dw + (m - H0) * k) + 'px"></i>'; }
     h += '<i class="axl" style="top:' + (Y - 2) + 'px"></i>';
-    function bar(o) { var f = o.all ? 8 : 18, ht = o.all ? f : f / o.n, y = o.all ? Y - 4 : Y - 9 + o.i * ht; return '<i class="gb' + (o.all ? ' all' : '') + '" data-a="ev:' + o.e.id + '" title="' + o.tip + '" style="left:' + o.x + 'px;top:' + y + 'px;width:' + o.w + 'px;height:' + ht + 'px;--c:' + o.c + '"></i>'; }
+    function bar(o) { if (o.pt) return '<i class="gb one" data-a="ev:' + o.e.id + '" title="' + o.tip + '" style="left:' + o.x + 'px;top:' + (Y - 7) + 'px;--c:' + o.c + '"></i>'; var f = o.all ? 8 : 18, ht = o.all ? f : f / o.n, y = o.all ? Y - 4 : Y - 9 + o.i * ht; return '<i class="gb' + (o.all ? ' all' : '') + '" data-a="ev:' + o.e.id + '" title="' + o.tip + '" style="left:' + o.x + 'px;top:' + y + 'px;width:' + o.w + 'px;height:' + ht + 'px;--c:' + o.c + '"></i>'; }
     l.forEach(function (o) { o.c = TR.colors[o.e.kind] || TR.colors.other; o.tip = esc(o.e.title + ', ' + o.t + (o.e.loc ? ', ' + o.e.loc : '')); });
     h += l.filter(function (o) { return o.all; }).map(bar).join('') + l.map(function (o) {
       var y = o.s ? Y + 20 + o.v * STEP : Y - 20 - CH - o.v * STEP, g = o.all ? 4 : 9;
@@ -293,10 +299,11 @@
   function docPage() {
     var d = st.docs.filter(function (x) { return x.id === st.doc; })[0] || st.docs[0], open = gh('down', T('Mở file PDF', 'Open a PDF', 'PDFを開く'), 'docin'); st.doc = d ? d.id : '';
     var hd = '<div class="main h">' + head(T('Tài liệu PDF', 'PDF documents', 'PDF書類'), open + b3('img', T('Tạo PDF từ ảnh', 'PDF from photos', '写真からPDF作成'), 'docimg'));
-    if (!d) return hd + '<section class="p" data-drop="doc"><button class="drop xl" data-a="docin">' + ic('up') + '<b>' + T('Thả file PDF hoặc ảnh vào đây', 'Drop a PDF or photos here', 'PDFまたは写真をドロップ') + '</b>' + T('Ảnh sẽ được ghép thành một file PDF', 'Photos are combined into one PDF', '写真は1つのPDFにまとめます') + '</button></section></div>';
+    function big(i, t, a, c) { return '<button class="' + c + '" data-a="' + a + '"><i>' + ic(i) + '</i>' + t + '</button>'; }
+    if (!d) return hd + '<section class="p de" data-drop="doc"><div class="d3">' + big('edit', T('Chỉnh sửa PDF', 'Edit a PDF', 'PDFを編集'), 'docin:edit', 'dk2') + big('sign', T('Gắn chữ ký vào PDF', 'Sign a PDF', 'PDFに署名'), 'docin:sign', 'dk1') + big('img', T('Tạo PDF từ ảnh', 'PDF from photos', '写真からPDF作成'), 'docimg', 'dk3') + '</div><button class="drop xl" style="height:auto;flex:1" data-a="docin">' + ic('up') + '<b>' + T('Thả file PDF hoặc ảnh vào đây', 'Drop a PDF or photos here', 'PDFまたは写真をドロップ') + '</b>' + T('Ảnh sẽ được ghép thành một file PDF', 'Photos are combined into one PDF', '写真は1つのPDFにまとめます') + '</button></section></div>';
     function b(i, t, a, c) { return '<button class="' + (c || '') + '" data-a="' + a + '">' + ic(i) + t + '</button>'; }
-    return hd + '<div class="main docs" data-drop="doc"><section class="p fcol">' + find('docQ', st.docQ, T('Tìm tài liệu', 'Search documents', '書類を検索')) + '<div class="scr" id="docL" style="margin-top:10px">' + docRows() + '</div></section><section class="p y"><div class="ch"><h1 class="el" style="font-size:19px">' + esc(d.name) + '</h1></div><div class="pgs" id="docP">' + none(T('Đang mở', 'Opening', '読み込み中')) + '</div></section>' +
-      '<section class="p"><div class="tls" style="margin:0">' + b('edit', T('Chỉnh sửa', 'Edit', '編集'), 'docedit') + b('sign', T('Gắn chữ ký', 'Add signature', '署名を追加'), 'docsign') + b('chat', T('Gửi qua chat', 'Send in chat', 'チャットで送る'), 'docchat') + b('down', T('Tải về máy', 'Download', 'ダウンロード'), 'docsave') + b('pinb', d.pin ? T('Bỏ ghim', 'Unpin', '固定解除') : T('Ghim', 'Pin', '固定'), 'docpin') + b('trash', T('Xóa', 'Delete', '削除'), 'docdel', 'del') + '</div></section></div></div>';
+    return hd + '<div class="main docs" data-drop="doc"><section class="p fcol">' + find('docQ', st.docQ, T('Tìm tài liệu', 'Search documents', '書類を検索')) + '<div class="scr" id="docL" style="margin-top:10px">' + docRows() + '</div></section><section class="p y"><div class="ch"><h1 class="el" style="font-size:19px">' + esc(d.name) + '</h1></div><div class="dact"><button class="ed0" data-a="docedit">' + ic('edit') + T('Chỉnh sửa', 'Edit', '編集') + '</button><button class="sg0" data-a="docsign">' + ic('sign') + T('Gắn chữ ký', 'Add signature', '署名を追加') + '</button></div><div class="pgs" id="docP">' + none(T('Đang mở', 'Opening', '読み込み中')) + '</div></section>' +
+      '<section class="p"><div class="tls" style="margin:0">' + b('chat', T('Gửi qua chat', 'Send in chat', 'チャットで送る'), 'docchat') + b('down', T('Tải về máy', 'Download', 'ダウンロード'), 'docsave') + b('pinb', d.pin ? T('Bỏ ghim', 'Unpin', '固定解除') : T('Ghim', 'Pin', '固定'), 'docpin') + b('trash', T('Xóa', 'Delete', '削除'), 'docdel', 'del') + '</div></section></div></div>';
   }
   P.doc = docPage;
   var pages = D.pages = {}; // ảnh các trang đã vẽ, theo mã tài liệu

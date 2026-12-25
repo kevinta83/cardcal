@@ -640,7 +640,7 @@
   /* ---------- Chọn nhiều liên hệ: Mã QR, gói dữ liệu, chọn cho chuyến đi ---------- */
   var selSet = null, curView = null, qrLib = null;
   var cmp2 = function (a, b) { return a.localeCompare(b, 'vi'); };
-  function clean(c) { var o = JSON.parse(JSON.stringify(c)); delete o.note; return o; }   // ghi chú riêng không đi kèm khi chia sẻ
+  function clean(c) { var o = JSON.parse(JSON.stringify(c)); delete o.note; delete o.noRead; return o; }   // ghi chú riêng không đi kèm khi chia sẻ
   function selList() { return SH.contactStore.all().filter(function (c) { return selSet && selSet.has(c.id); }); }
   function dlBlob(b, name) {
     var u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name;
