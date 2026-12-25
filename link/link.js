@@ -102,7 +102,7 @@
   }
 
   /* ---------- dữ liệu của app dưới dạng {khoá: giá trị} ---------- */
-  var msgs = {}, docMeta = {}, pend = {}, led = get(LED, null), rawSeen = '';
+  var msgs = {}, docMeta = {}, sigs = {}, sigReady = false, pend = {}, led = get(LED, null), rawSeen = '';
   function cal() { return SH.calendar ? SH.calendar.state.data : { leaves: [], events: [] }; }
   function trp() { return SH.trips && SH.trips.data ? SH.trips.data() : { trips: [], items: [], exps: [] }; }
   function lid(l) { return l.id || l.date + '_' + (l.part || ''); }
@@ -125,6 +125,7 @@
     Object.keys(msgs).forEach(function (i) { o['m:' + i] = msgs[i]; });
     Object.keys(pend).forEach(function (i) { o['d:' + i] = pend[i]; });
     Object.keys(docMeta).forEach(function (i) { o['d:' + i] = docMeta[i]; });
+    Object.keys(sigs).forEach(function (i) { o['g:' + i] = sigs[i]; });
     return o;
   }
   // Dò thay đổi: so chuỗi thô trước cho nhẹ máy, khác mới so từng mục
@@ -134,7 +135,7 @@
     if (!me || !leader || !paired()) return [];
     var raw = rawNow(); if (!force && raw === rawSeen) return []; rawSeen = raw;
     var first = !led; led = led || {};
-    var gone = { m: 1, d: 1 }; Object.keys(LISTS).forEach(function (g) { if (localStorage.getItem(LISTS[g].raw) === null) gone[g] = 1; });
+    var gone = { m: 1, d: 1 }; if (!sigReady) gone.g = 1; Object.keys(LISTS).forEach(function (g) { if (localStorage.getItem(LISTS[g].raw) === null) gone[g] = 1; });
     Object.keys(led).forEach(function (k) { if (k.slice(0, 2) === 's:' && !led[k].d && k !== 's:tripIcons' && localStorage.getItem(SINGLES[k.slice(2)]) === null) gone.s = 1; });
     var cur = current();
     // Tài liệu PDF xoá ở máy này không xoá ở máy kia, chỉ không tải lại nữa
@@ -157,12 +158,13 @@
     };
   }
   function apply(r) {
-    var touched = {}, dm = false;
+    var touched = {}, dm = false; function sigSaid() { emit('sh:signs', 'sync'); tell({ t: 'ev', n: 'sh:signs' }); }
     function grp(k) { return k.slice(0, k.indexOf(':')); }
     function edit(k, v) {
       var g = grp(k), id = k.slice(g.length + 1);
       if (g === 'm') { dm = true; if (v) { msgs[id] = v; run('m', 'readwrite', function (s) { s.put(v); }); if (!v.o && v.p !== 'me' || v.p === 'me' && v.did !== did) emit('sh:msg', v); } else { delete msgs[id]; run('m', 'readwrite', function (s) { s.delete(id); }); } return; }
       if (g === 'd') { if (!v) return; if (docMeta[id]) docs('readonly', function (s) { return s.get(id); }).then(function (d) { if (!d) return; d.name = v.name; d.pin = !!v.pin; return docs('readwrite', function (s) { s.put(d); }); }).then(function () { emit('sh:docs'); }); else { pend[id] = v; savePend(); } return; }
+      if (g === 'g') { if (v) { sigs[id] = v; SH.signatures.put(v).then(sigSaid); } else { delete sigs[id]; SH.signatures.drop(id).then(sigSaid); } return; }
       if (g === 's') { if (v === null || v === undefined || v === '' && !RAW[id]) return; if (id === 'tripIcons') { trp().icons = v; touched.t = 1; } else if (RAW[id]) { localStorage.setItem(SINGLES[id], v); if (id === 'geminiKey') localStorage.removeItem('saleshub.geminiModel'); } else if (SINGLES[id]) set(SINGLES[id], v); touched.s = 1; return; }
       var L = LISTS[g]; if (!L) return;
       var a = touched[g] || (touched[g] = L.a()), at = -1;
@@ -216,6 +218,11 @@
     return docs('readonly', function (s) { return s.getAll(); }).then(function (a) { docMeta = {}; (a || []).forEach(function (d) { docMeta[d.id] = { id: d.id, name: d.name, created: d.created, pages: d.pages, pin: !!d.pin }; delete pend[d.id]; }); docsReady = true; }).catch(function () { });
   }
   document.addEventListener('sh:docs', function () { if (me && leader) loadDocs().then(function () { push(scan(true)); }); });
+  // Chữ ký đã lưu: dùng chung giữa các máy của mình
+  function loadSigs() { return SH.signatures ? SH.signatures.list().then(function (a) { sigs = {}; a.forEach(function (x) { sigs[x.id] = x; }); sigReady = true; }).catch(function () { }) : Promise.resolve(); }
+  document.addEventListener('sh:signs', function (e) { if (e.detail !== 'sync' && me && leader) loadSigs().then(function () { push(scan(true)); }); });
+  // Popup và cửa sổ lớn chung một kho file: cửa sổ này đổi thì cửa sổ kia vẽ lại, và cửa sổ đang giữ kết nối mới biết để đồng bộ
+  ['sh:docs', 'sh:signs', 'sh:portraits', 'sh:files'].forEach(function (n) { document.addEventListener(n, function (e) { if (!e.detail) tell({ t: 'ev', n: n }); }); });
   var queue = [], busyX = {}, xid = 1, tried = {}, missT;
   function missing() { clearTimeout(missT); missT = setTimeout(missingNow, 400); }
   function missingNow() {
@@ -294,7 +301,7 @@
   function flushIce(s) { return Promise.all(s.ice.splice(0).map(function (c) { return s.pc.addIceCandidate(c).catch(function () { }); })); }
   function ready(s) {
     if (s.up) return; s.up = true; s.tries = 0; clearTimeout(s.tm); blocked = 0; Object.keys(tried).forEach(function (id) { delete tried[id][s.did]; });
-    tx(s, { t: 'hello', n: myName(), dn: dname() });
+    tx(s, { t: 'hello', n: myName(), dn: dname(), v: 2 });
     if (s.own) { push(scan(true)); sendDig(s); } else flushTo(s);
     missing(); state();
   }
@@ -309,7 +316,7 @@
       if (!(o.n > 0 && o.n < 4000)) return; var p = s.parts[o.id] = s.parts[o.id] || []; p[o.i] = o.s;
       if (p.filter(function (x) { return x !== undefined; }).length === o.n) { delete s.parts[o.id]; recv(s, p.join('')); } return;
     }
-    if (o.t === 'hello') { s.name = String(o.n || '').slice(0, 80); s.dname = String(o.dn || '').slice(0, 60); if (!s.own) nameIt(s.pub, s.name); state(); }
+    if (o.t === 'hello') { s.name = String(o.n || '').slice(0, 80); s.dname = String(o.dn || '').slice(0, 60); if (!s.own) nameIt(s.pub, s.name); else if (o.v >= 2 && !s.sigs) { s.sigs = true; sendDig(s, 1); } state(); }
     else if (o.t === 'want') return sendBlob(s, String(o.id));
     else if (o.t === 'blob') { if (busyX[o.id]) { s.inx[o.x] = { id: o.id, size: o.size, type: String(o.type || ''), got: 0, a: [] }; busyX[o.id].at = Date.now(); prog[o.id] = { p: 0, s: s.did, d: 'in' }; state(); } }
     else if (o.t === 'noblob') { delete busyX[o.id]; missing(); }
@@ -333,8 +340,10 @@
   }
   var lastSync = +localStorage.getItem('saleshub.link.at') || 0;
   function clean(d) { var o = {}; if (d && typeof d === 'object') Object.keys(d).forEach(function (k) { if (Array.isArray(d[k])) o[k] = d[k]; }); return o; }
-  function sendDig(s, re) { if (led) tx(s, { t: 'dig', d: M.digest(led), re: re ? 1 : 0 }); }
-  function sendRecs(s, ks) { var cur = current(); for (var i = 0; i < ks.length; i += 200) tx(s, { t: 'recs', l: M.pack(led, cur, ks.slice(i, i + 200)) }); }
+  // Máy còn chạy bản cũ không biết mục chữ ký (g:) và sẽ hiểu nhầm là đã xoá: chỉ gửi cho máy báo v >= 2
+  function plain(k) { return k.slice(0, 2) !== 'g:'; }
+  function sendDig(s, re) { if (!led) return; var d = M.digest(led); if (!s.sigs) Object.keys(d).forEach(function (k) { if (!plain(k)) delete d[k]; }); tx(s, { t: 'dig', d: d, re: re ? 1 : 0 }); }
+  function sendRecs(s, ks) { if (!s.sigs) ks = ks.filter(plain); var cur = current(); for (var i = 0; i < ks.length; i += 200) tx(s, { t: 'recs', l: M.pack(led, cur, ks.slice(i, i + 200)) }); }
   function push(ks) { if (ks && ks.length) each(function (s) { if (s.own) sendRecs(s, ks); }); return ks; }
 
   /* ---------- gửi file theo khối nhỏ ---------- */
@@ -495,7 +504,7 @@
       var n = ''; try { n = dec.decode(unb(m[3] || '')).slice(0, 80); } catch (e) { }
       return keyFor(m[2]).then(function () { savePeer(m[2], { name: n || '?', st: (peer(m[2]) || {}).st || 'wait' }); ownRoom(); join(m[2]); return 'peer'; }, function () { delete keys[m[2]]; throw new Error(T('Mã QR bị lỗi', 'Damaged QR code', 'QRコードが壊れています')); });
     },
-    rename: function (n) { me.name = String(n).trim().slice(0, 80); return saveMe(me).then(function () { each(function (s) { tx(s, { t: 'hello', n: myName(), dn: dname() }); }); state(); }); },
+    rename: function (n) { me.name = String(n).trim().slice(0, 80); return saveMe(me).then(function () { each(function (s) { tx(s, { t: 'hello', n: myName(), dn: dname(), v: 2 }); }); state(); }); },
     renameDev: function (d, n) { var a = get(DEV, []); a.forEach(function (x) { if (x.did === d) x.name = String(n).trim().slice(0, 60) || x.name; }); set(DEV, a); push(scan()); emit('sh:chat'); },
     removeDev: function (d) { set(DEV, get(DEV, []).filter(function (x) { return x.did !== d; })); push(scan()); setTimeout(function () { if (ses[d]) hang(ses[d]); }, 1500); emit('sh:chat'); },
     removePeer: function (p) { set(PEER, peers().filter(function (x) { return x.pub !== p; })); push(scan()); if (rooms[p] && rooms[p].close) rooms[p].close(); delete rooms[p]; each(function (s) { if (s.pub === p) hang(s); }); emit('sh:chat'); },
@@ -516,6 +525,7 @@
     else if (o.t === 'blob') { emit('sh:blob', o.id); emit('sh:chat'); }
     else if (o.t === 'msg' && !leader) emit('sh:msg', o.m);
     else if (o.t === 'paired') emit('sh:paired', null);
+    else if (o.t === 'ev') emit(o.n, 'win');
     else if (o.t === 'ask' && leader) state();
   };
   // Cửa sổ khác vừa ghi dữ liệu: nạp lại phần đang giữ trong bộ nhớ của cửa sổ này
@@ -533,7 +543,7 @@
   window.addEventListener('online', wake);
 
   var boot = run('kv', 'readonly', function (s) { return s.get('me'); }).then(function (x) { if (x) { me = x; return; } return newMe().then(saveMe); })
-    .then(function () { return run('kv', 'readonly', function (s) { return s.get('pend'); }); }).then(function (p) { pend = p || {}; return Promise.all([loadMsgs(), loadDocs()]); });
+    .then(function () { return run('kv', 'readonly', function (s) { return s.get('pend'); }); }).then(function (p) { pend = p || {}; return Promise.all([loadMsgs(), loadDocs(), loadSigs()]); });
   function lead() { leader = true; boot.then(function () { led = get(LED, null); start2(); setInterval(function () { push(scan()); }, 1500); }); }
   // Chờ các phần khác nạp xong mới dò dữ liệu, tránh tưởng nhầm là dữ liệu bị xoá
   window.addEventListener('load', function () {

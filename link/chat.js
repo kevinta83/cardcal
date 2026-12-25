@@ -157,7 +157,7 @@
     s.querySelector('.lk-nm').onchange = function (e) { if (e.target.value.trim()) L.act('rename', e.target.value).then(draw); };
   }
   function rename() {
-    var s = SH.sheet('<h2>' + T('Tên của bạn trong Chat', 'Your name in Chat', 'チャットでの表示名') + '</h2><form><input class="sh-in" maxlength="60" autocomplete="name" aria-label="' + T('Tên hiển thị', 'Display name', '表示名') + '" value="' + esc(L.state().name || L.name()) + '"><button class="btnp btn3d" style="margin-top:12px">' + T('Lưu', 'Save', '保存') + '</button></form>'), i = s.querySelector('input');
+    var s = SH.sheet('<h2>' + T('Tên của bạn trong Chat', 'Your name in Chat', 'チャットでの表示名') + '</h2><form><input class="sh-in" maxlength="60" autocomplete="name" aria-label="' + T('Tên hiển thị', 'Display name', '表示名') + '" value="' + esc(L.state().name || L.name()) + '"><button class="btnp btn3d" style="margin-top:12px;width:100%;height:50px">' + T('Lưu', 'Save', '保存') + '</button></form>'), i = s.querySelector('input');
     s.querySelector('form').onsubmit = function (e) { e.preventDefault(); var n = i.value.trim(); if (!n) return i.focus(); L.act('rename', n).then(function () { s.close(); SH.toast(T('Đã đổi tên', 'Name changed', '名前を変更しました')); document.dispatchEvent(new CustomEvent('sh:chat')); }, fail); };
     i.focus(); i.select();
   }

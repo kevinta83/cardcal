@@ -3,7 +3,7 @@
  *  Ký tên: thư viện chữ ký / con dấu nền trong suốt (vẽ, chụp tự xoá nền, ảnh có sẵn), đặt lên trang, kéo, kéo góc.
  *  Chữ   : sửa chữ có sẵn (PDF xuất từ Word/Excel) và gõ thêm chữ mới.
  *  Lưu   : lưu đè hoặc lưu thành file mới, rồi chia sẻ qua bảng chia sẻ iOS.
- * Thư viện chữ ký chỉ nằm trên máy (IndexedDB "sh-sign"), không đưa vào gói sao lưu và không gửi đi đâu.
+ * Thư viện chữ ký (IndexedDB "sh-sign") dùng chung giữa các máy của mình qua link/link.js; không vào gói sao lưu, không gửi cho người khác.
  * Thư viện ngoài (pdf.js, pdf-lib, fontkit, Roboto) nằm ở lib/pdf và chỉ tải khi mở trình sửa. */
 (function () {
   'use strict';
@@ -65,7 +65,7 @@
   }
   function pdfjsOpen(bytes) { return loadView().then(function (lib) { return lib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise; }); }
 
-  /* ---------- thư viện chữ ký (chỉ trên máy) ---------- */
+  /* ---------- thư viện chữ ký ---------- */
   var DB = 'sh-sign';
   function idb() {
     return new Promise(function (res, rej) {
@@ -83,10 +83,15 @@
       });
     });
   }
+  function told() { document.dispatchEvent(new CustomEvent('sh:signs')); }
+  // Máy khác vừa thêm hoặc xoá chữ ký: màn ký đang mở cập nhật ngay
+  document.addEventListener('sh:signs', function () { if (S) signs.list().then(function (l) { if (!S) return; S.signs = l; if (S.tab === 'sign' && S.root.querySelector('.pe-lib')) toolbar(); }); });
   var signs = {
     list: function () { return tx('readonly', function (s) { return s.getAll(); }).then(function (a) { return (a || []).sort(function (x, y) { return y.at - x.at; }); }); },
-    add: function (it) { it.id = it.id || uid(); it.at = Date.now(); return tx('readwrite', function (s) { s.put(it); }).then(function () { return it; }); },
-    remove: function (id) { try { var d = JSON.parse(localStorage.getItem('sh.sign.del') || '[]'); d.push(id); localStorage.setItem('sh.sign.del', JSON.stringify(d)); } catch (e) { } return tx('readwrite', function (s) { s.delete(id); }); }
+    add: function (it) { it.id = it.id || uid(); it.at = Date.now(); return signs.put(it).then(function () { told(); return it; }); },
+    put: function (it) { return tx('readwrite', function (s) { s.put(it); }); },
+    remove: function (id) { return signs.drop(id).then(told); },
+    drop: function (id) { return tx('readwrite', function (s) { s.delete(id); }); }
   };
   SH.signatures = signs;
 

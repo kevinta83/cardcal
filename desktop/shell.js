@@ -43,5 +43,5 @@
   }
   // Bảng chia sẻ của Windows trong app không mở được: các nút Chia sẻ đều tải file về máy
   try { Object.defineProperty(navigator, 'canShare', { value: function () { return false; }, configurable: true }); } catch (e) { }
-  window.DKS = { ready: restore(), hash: location.hash.slice(1), native: !!T, popup: /[?&]popup\b/.test(location.search), DEF: DEF, get: get, set: set, call: call, quiet: quiet, on: on, notify: notify };
+  window.DKS = { ready: restore(), hash: location.hash.slice(1), native: !!T, popup: /[?&]popup\b/.test(location.search), tuck: /[?&]tuck\b/.test(location.search), DEF: DEF, get: get, set: set, call: call, quiet: quiet, on: on, notify: notify };
 })();

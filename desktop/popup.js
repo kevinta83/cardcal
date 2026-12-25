@@ -4,7 +4,7 @@
   var S = window.DKS, D = window.DK, SH = window.SalesHub, K = SH.calendar.kit, CK = SH.contacts.kit, C = SH.chat, A = D.A, st = D.st, V = D.V, T = D.T, ic = D.ic, esc = SH.esc, $ = D.$, none = D.none, b3 = D.ui.b3, gh = D.ui.gh, nv = D.ui.nv;
   if (!S.popup) return D.start();
   document.body.classList.add('dkp');
-  var tab = S.get().keep ? S.get().tab : 'today', sel = D.today(), q = '', edit = false, conv = '', tuck = /[?&]tuck\b/.test(location.search), timer;
+  var tab = S.get().keep ? S.get().tab : 'today', sel = D.today(), q = '', edit = false, conv = '', tuck = S.tuck, timer;
   function ag(e) { return '<button class="ag ' + (D.over(e) ? 'old' : D.isMeet(e) ? 'ev' : '') + '" data-a="' + (e.goog ? 'day:' + e.date : 'ev:' + e.id) + '"><b>' + (e.start || T('Cả ngày', 'All day', '終日')) + '</b><div><strong>' + esc(e.title) + '</strong>' + esc(e.loc || SH.meet.names(e) || '') + '</div></button>'; }
   function soon(e) {
     if (e.date !== D.today() || !e.start) return D.left(e.date).toLowerCase(); var m = Math.ceil((new Date(e.date + 'T' + e.start) - Date.now()) / 60000), h = Math.floor(m / 60), r = m % 60;
