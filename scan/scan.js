@@ -1665,7 +1665,9 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   function plain(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
   function langOf(s) { return JA.test(s) ? 'ja' : VI.test(s) ? 'vi' : 'en'; }
   // Địa chỉ: máy hay đọc nhầm vài dấu trong địa chỉ tiếng Anh, nên chỉ tính là tiếng Việt khi đủ nhiều từ có dấu
-  function latLang(s) { var w = s.split(/\s+/).filter(function (x) { return /[a-zà-ỹđ]{2}/i.test(x); }); return w.filter(function (x) { return VI.test(x); }).length > w.length * 0.25 ? 'vi' : 'en'; }
+  // Từ chỉ địa chỉ tiếng Việt: máy đọc rơi dấu thì vẫn nhận ra là tiếng Việt
+  var VIAD = /\b(duong|phuong|quan|huyen|tinh|toa nha|tang|kcn|thi xa|thanh pho|khu pho|dia chi)\b/g;
+  function latLang(s) { if (VI.test(s) && (plain(s).match(VIAD) || []).length >= 2) return 'vi'; var w = s.split(/\s+/).filter(function (x) { return /[a-zà-ỹđ]{2}/i.test(x); }); return w.filter(function (x) { return VI.test(x); }).length > w.length * 0.25 ? 'vi' : 'en'; }
   function joinAddr(a, b) {
     if (!a) return b;
     if (JA.test(a) && JA.test(b)) return a + b;
@@ -1726,6 +1728,53 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   }
   function strongKey(s) { var p = plain(s); return /\b(hanoi|ha noi)\b/.test(p) ? 'hanoi' : /\b(hcm|hcmc|tphcm|ho chi minh|saigon|sai gon)\b/.test(p) ? 'hcm' : ''; }
   function isAddr(s) { return AD.test(s) || PLACE_P.test(plain(s)) || OFF.test(s); }
+  // Số chữ sai khác giữa hai chuỗi (nhãn bị gạch chân hay bị đọc sai một, hai dấu hoặc chữ cái)
+  function editDist(a, b) {
+    var p = [], i, j;
+    for (j = 0; j <= b.length; j++) p[j] = j;
+    for (i = 1; i <= a.length; i++) { var d = p[0]; p[0] = i; for (j = 1; j <= b.length; j++) { var t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, d + (a[i - 1] === b[j - 1] ? 0 : 1)); d = t; } }
+    return p[b.length];
+  }
+  function isAddrLabel(x) {
+    var p = plain(x).replace(/[^a-z]+/g, ' ').trim();
+    return /^(address|addr?|d ?c)$/.test(p) || /ch/.test(p) && p.split(' ').length === 2 && editDist(p, 'dia chi') <= 2;
+  }
+  // Dòng có cấu trúc địa chỉ (nhiều phần ngăn bằng dấu phẩy, có phường/quận/tỉnh) thì không được bỏ, kể cả khi nhãn đứng trước bị đọc sai
+  function addrLike(s) {
+    if (JA.test(s) || TI.test(s)) return false;
+    var v = addrLevels(s).filter(function (n) { return n >= 1; });
+    return /,/.test(s) && v.length >= 2 && v.some(function (n) { return n >= 3; });
+  }
+  /* Cùng một văn phòng in bằng hai thứ tiếng: nhãn dịch khác nhau nhưng tên riêng và con số giống nhau.
+     Đổi từ chỉ loại địa danh về một cách viết, bỏ chúng đi, rồi so phần còn lại. */
+  function addrKeys(t) {
+    var p = ' ' + plain(t).replace(/[^a-z0-9]+/g, ' ') + ' ';
+    p = p.replace(/ (tp hcm|tphcm|hcmc|ho chi minh|sai gon|saigon) /g, ' hcm ').replace(/ ha noi /g, ' hanoi ');
+    var skip = {}; 'lot lo street str st duong road rd ward phuong district dist quan province tinh town tx thi xa city tp thanh pho floor tang building toa nha viet nam vietnam vn kcn khu industrial park zone sip no so'.split(' ').forEach(function (w) { skip[w] = 1; });
+    var out = {};
+    p.split(' ').forEach(function (w) { if (w && !skip[w]) out[w] = 1; });
+    return Object.keys(out);
+  }
+  function pairOffices(list) {
+    var pairs = [];
+    list.forEach(function (a, i) {
+      list.forEach(function (b, j) {
+        if (!a.en || a.vi || !b.vi || b.en) return;
+        var x = addrKeys(a.en), y = addrKeys(b.vi), n = x.filter(function (w) { return y.indexOf(w) >= 0; }).length, v = n / Math.max(1, Math.min(x.length, y.length));
+        var ka = strongKey(a.label + ' ' + a.en), kb = strongKey(b.label + ' ' + b.vi);
+        if (n >= 3 && v >= 0.5 && !(ka && kb && ka !== kb)) pairs.push({ i: i, j: j, v: v, n: n });
+      });
+    });
+    var used = {}, gone = {};
+    pairs.sort(function (p, q) { return q.v - p.v || q.n - p.n; }).forEach(function (p) {
+      if (used[p.i] || used[p.j]) return;
+      used[p.i] = used[p.j] = 1;
+      var a = list[p.i], b = list[p.j], keep = Math.min(p.i, p.j), drop = Math.max(p.i, p.j);
+      var m = { label: a.label || b.label, en: a.en, vi: b.vi, ja: a.ja || b.ja, tel: a.tel || b.tel };
+      list[keep] = m; gone[drop] = 1;
+    });
+    return list.filter(function (_, i) { return !gone[i]; });
+  }
   // Gộp các văn phòng cùng một nơi (mặt Việt và mặt Anh) thành một nhóm
   function mergeOffices(list) {
     var out = [];
@@ -1779,7 +1828,10 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if ((m = s.match(/^add\s*[:：]?\s+(\d.*)$/i))) { open(latLang(m[1]) === 'en' ? 'Head office' : 'Trụ sở'); add(m[1]); return; }
       m = s.match(/^(.{2,45}?)\s*[:：]\s*(.*)$/);
       if (m && HEADL.test(plain(m[1]).trim())) { open(latLang(m[2] || '') === 'en' ? 'Head office' : 'Trụ sở'); if (m[2]) add(m[2]); return; }
-      if (m && OFF.test(m[1]) && !CO.test(m[1])) { open(m[1]); if (m[2]) add(m[2]); return; }
+      if (m && OFF.test(m[1]) && !CO.test(m[1])) { open(editDist(plain(m[1]).trim(), 'head office') <= 2 ? 'Head Office' : m[1]); if (m[2]) add(m[2]); return; }
+      // "Địa Chỉ:" gạch chân hay bị đọc thành "Dia Chi:", "Bia Chỉ:"
+      if (m && isAddrLabel(m[1]) && !ADL.test(s)) { if (!cur || !empty(cur)) open(''); if (m[2]) add(m[2]); else prevAddr = true; return; }
+      if ((m = s.match(/^([^\s:：,]{2,4} ch[^\s:：,]{1,2})\s*[.:：]?\s+(.+)$/i)) && isAddrLabel(m[1]) && /,/.test(m[2])) { if (!cur || !empty(cur)) open(''); add(m[2]); return; }
       if ((m = s.match(/^(\S{0,12}(?:本社|本店|支店|支社|営業所|事務所|工場|オフィス))\s*[:：]?\s*(〒.+|\S*[都道府県市区].*\d.*)$/))) { open(m[1]); add(m[2]); return; }
       if (OFF.test(s) && s.length < 45 && !/\d/.test(s) && !CO.test(s) && !TI.test(s)) { open(s); return; }
       if (ADL.test(s)) { if (!cur || !empty(cur)) open(''); add(s.replace(ADL, '')); return; }
@@ -1791,7 +1843,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       var lo = orphans[orphans.length - 1];
       if (lo && lo.i === i - 1 && addrLevels(s).length && addrLevels(s).every(function (v) { return v >= 5; })) { lo.s = joinAddr(lo.s, s); lo.i = i; return; }
       if (lk && ck && lk !== ck && was && !AD.test(s) && strongKey(cur.label + ' ' + cur.lat) !== lk) { orphans.push({ k: lk, s: s, i: i, from: cur }); return; }
-      if (AD.test(s) || (cur && !cur.closed && was && (empty(cur) || PLACE.test(s) || PLACE_P.test(plain(s)) || (/,$/.test(cur.lat) && s.split(' ').length >= 2)) && !TI.test(s))) {
+      if (AD.test(s) || addrLike(s) || (cur && !cur.closed && was && (empty(cur) || PLACE.test(s) || PLACE_P.test(plain(s)) || (/,$/.test(cur.lat) && s.split(' ').length >= 2)) && !TI.test(s))) {
         var full = cur && !JA.test(s) && addrLevels(cur.lat).some(function (v) { return v >= 5; }), lv = addrLevels(s)[0];
         // Địa chỉ trên đã tới tỉnh/thành mà dòng này lại bắt đầu từ số nhà, tên đường: là địa chỉ thứ hai
         if (!cur || cur.closed || (/〒/.test(s) && cur.ja) || (full && (lv === 1 || lv === 2))) open('');
@@ -1834,7 +1886,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if (x) a[latLang(x)] = x;
       return a;
     });
-    ads = mergeOffices(joinBroken(ads));
+    ads = pairOffices(mergeOffices(joinBroken(ads)));
     if (ads.length) c.addresses = ads;
     c.phones = mob.concat(land).filter(function (v, i, a) { return a.findIndex(function (w) { return w.replace(/\D/g, '') === v.replace(/\D/g, ''); }) === i; });
     if (c.tax) c.phones = c.phones.filter(function (v) { return v.replace(/\D/g, '') !== c.tax.replace(/\D/g, ''); }); // mã số thuế ở mặt kia bị đọc thành số điện thoại
