@@ -46,8 +46,12 @@
       (c ? '' : cs.length ? '<div class="lk-list">' + C.listHTML() + '</div>' : '<div class="b0">' + ic('phn') + '<b>' + T('Ghép điện thoại với máy tính này', 'Pair your phone with this computer', 'スマホをペアリング') + '</b><button class="btnp btn3d" data-a="pair">' + T('Hiện mã để ghép', 'Show pairing code', 'コードを表示') + '</button></div>') + '</div>';
     if (c) { st.conv = c.id; bub.list = false; bub.th = C.thread(w.querySelector('.bt'), c.id); if (force) bub.th.focus(); }
   };
-  // Mở khung chat thì vào thẳng người vừa nhắn; nhiều người nhắn thì hiện danh sách
-  function unreadFirst() { var a = C.convs().filter(function (c) { return SH.link.unread(c.id); }); if (a.length > 1) { st.conv = ''; bub.list = true; } else if (a.length) { st.conv = a[0].id; bub.list = false; } }
+  // Mở khung chat thì vào thẳng người vừa nhắn; nhiều người nhắn thì hiện danh sách; không ai nhắn thì vào người nói chuyện gần nhất
+  function unreadFirst() {
+    var l = C.convs(), a = l.filter(function (c) { return c.n; });
+    if (!a.length && !st.conv && !bub.list) a = l.filter(function (c) { return c.last; }).sort(function (x, y) { return y.last.t - x.last.t; }).slice(0, 1);
+    if (a.length > 1) { st.conv = ''; bub.list = true; } else if (a.length) { st.conv = a[0].id; bub.list = false; }
+  }
   // Logo nằm ở góc dưới bên phải, kéo đi chỗ khác thì nhớ chỗ mới; khung chat mở về phía còn trống
   function seat(e) { var p = S.get().bub || [22, 22], x = Math.max(8, Math.min(innerWidth - 66, p[0])), y = Math.max(8, Math.min(innerHeight - 66, p[1])); e.style.right = x + 'px'; e.style.bottom = y + 'px'; e.classList.toggle('lf', x > innerWidth - 420); e.classList.toggle('dn', y > innerHeight - 420); }
   function grab(e, b) {
