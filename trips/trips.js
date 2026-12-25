@@ -605,7 +605,7 @@
       var n = $('#tn', s).value.trim(), a = $('#ts', s).value, b = $('#te', s).value;
       if (!n) { toast(T('Nhập tên chuyến', 'Enter a trip name', '出張名を入力してください')); return; }
       if (!a || !b || b < a) { toast(T('Ngày về phải sau ngày đi', 'Return date must be after departure', '帰着日は出発日以降にしてください')); return; }
-      if (t) { t.name = n || t.name; t.start = a || t.start; t.end = b || t.end; save(); closeSheet(); render(); return; }
+      if (t) { var renamed = !!n && n !== t.name; t.name = n || t.name; t.start = a || t.start; t.end = b || t.end; save(); closeSheet(); render(); if (renamed && t.gsync) gPush(t, gAll(t).filter(function (x) { return x.gcalId; })); return; }
       var nt = { id: uid(), name: n, start: a, end: b };
       S.trips.push(nt); save(); closeSheet(); made(nt.id);
       R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render();
@@ -695,7 +695,7 @@
         return;
       }
       var al = null;
-      X = window.SalesHub.meet.extra($('#it_x', s), e, { gcal: !!e.gcal, gcalLock: !!e.gcalId, onGcal: function (on) { if (!on && al && al.get() >= 0) { al.set(-1); e.alarm = -1; } } });
+      X = window.SalesHub.meet.extra($('#it_x', s), e, { gcal: !!e.gcal || !!t.gsync, gcalLock: !!e.gcalId || !!t.gsync, onGcal: function (on) { if (!on && al && al.get() >= 0) { al.set(-1); e.alarm = -1; } } });
       // Báo trước: chọn một mức thì bật luôn Google Calendar; mục đã đẩy từ trước giữ lời nhắc mặc định của Google
       al = window.SalesHub.meet.alarmRow($('#it_al', s), typeof e.alarm === 'number' ? e.alarm : (e.gcalId ? undefined : -1), function (v) { e.alarm = v; if (v >= 0) X.setGcal(true); });
       var m = $('#it_m', s); m.onclick = function () { var q = $('#it_l', s).value.trim(); if (q) window.open('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q), '_blank'); };
@@ -704,11 +704,13 @@
         if (!e.date) { toast(T('Chọn ngày', 'Choose a date', '日付を選んでください')); return; }
         if (e.start && e.end && e.end < e.start) { toast(T('Giờ kết thúc phải sau giờ bắt đầu', 'End time must be after start time', '終了時刻は開始時刻より後にしてください')); return; }
         if (al.get() !== undefined) e.alarm = al.get();
+        if (t.gsync) { e.gcal = true; if (typeof e.alarm !== 'number' && typeof t.alarm === 'number') e.alarm = t.alarm; }
+        var wasOn = !!(it && it.gcalId);
         if (ed) { Object.assign(it, e); } else { e.id = uid(); commitTrip(t); S.items.push(e); }
         save(); closeSheet(); render();
         if (e.gcal) {
           var g = window.SalesHub && window.SalesHub.gcal;
-          if (g && g.upsertEvent) { var tgt = S.items.filter(function (x) { return x.id === e.id; })[0] || e; Promise.resolve(g.upsertEvent(tgt, t)).then(function (id) { if (id) { tgt.gcalId = id; save(); } toast(T('Đã thêm vào Google Calendar', 'Added to Google Calendar', 'Googleカレンダーに追加しました')); }).catch(function (er) { toast(T('Chưa đồng bộ được Google Calendar: ', 'Couldn’t sync with Google Calendar: ', 'Googleカレンダーと同期できませんでした：') + ((er && er.message) || '')); }); }
+          if (g && g.upsertEvent) { var tgt = S.items.filter(function (x) { return x.id === e.id; })[0] || e; Promise.resolve(g.upsertEvent(tgt, t)).then(function (id) { if (id) { tgt.gcalId = id; save(); } toast(wasOn ? T('Đã cập nhật Google Calendar', 'Google Calendar updated', 'Googleカレンダーを更新しました') : T('Đã thêm vào Google Calendar', 'Added to Google Calendar', 'Googleカレンダーに追加しました')); }).catch(function (er) { toast(T('Chưa đồng bộ được Google Calendar: ', 'Couldn’t sync with Google Calendar: ', 'Googleカレンダーと同期できませんでした：') + ((er && er.message) || '')); }); }
           else toast(T('Sẽ đồng bộ Google Calendar khi kết nối Google', 'Will sync to Google Calendar once Google is connected', 'Googleに接続するとカレンダーに同期されます'));
         }
       };
@@ -757,13 +759,14 @@
         else { var a = ds[0] < t.start ? ds[0] : t.start, z = ds[ds.length - 1] > t.end ? ds[ds.length - 1] : t.end; if (diff(a, z) < 31) { t.start = a; t.end = z; } }
       }
       commitTrip(t); delete t.autoDate;
-      pick.forEach(function (x) { S.items.push({ id: uid(), tripId: t.id, kind: x.kind || 'other', title: x.title || T('Lịch trình', 'Itinerary item', '行程'), date: clampDate(x.date || t.start, t), start: x.start || '', end: x.end || '', loc: x.loc || '', note: x.note || '', gcal: false }); });
+      pick.forEach(function (x) { S.items.push({ id: uid(), tripId: t.id, kind: x.kind || 'other', title: x.title || T('Lịch trình', 'Itinerary item', '行程'), date: clampDate(x.date || t.start, t), start: x.start || '', end: x.end || '', loc: x.loc || '', note: x.note || '', gcal: !!t.gsync, alarm: t.gsync ? t.alarm : undefined }); });
       if (t.autoName) {
         var place = (list.filter(function (x) { return x.loc; })[0] || {}).loc || '';
         t.name = (list[0] && list[0].tripName) || ((place ? place + ' · ' : '') + dm(t.start) + (t.end !== t.start ? ' – ' + dm(t.end) : ''));
         t.autoName = false;
       }
       save(); closeSheet(); render(); toast(T('Đã thêm ' + n + ' mục', 'Added ' + nItems(n), n + '件を追加しました'));
+      if (t.gsync) setTimeout(function () { gPush(t, gAll(t).filter(function (x) { return !x.gcalId; })); }, 300);
     };
   }
 
