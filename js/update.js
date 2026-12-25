@@ -95,6 +95,9 @@
 
   // Bấm "Cập nhật": xoá bộ nhớ đệm của app, gỡ service worker cũ, tải trước bản mới (có thanh tiến độ),
   // rồi mở lại trang bằng địa chỉ mới (?v=...) để chắc chắn lấy index.html mới.
+  // Bản đã áp dụng (một lần bấm cho tất cả bản mới đang chờ): máy chủ trả lại bản cũ hơn hoặc bằng thì không báo nữa
+  var APPLIED = 'saleshub.appliedStamp';
+  function applied() { try { return Number(localStorage.getItem(APPLIED)) || 0; } catch (e) { return 0; } }
   async function applyUpdate(remoteStamp) {
     var ui = progressUI(typeof document !== 'undefined' && document.getElementById('updateBanner'));
     var title = X('Đang tải bản mới', 'Downloading update', '新しいバージョンをダウンロード中');
@@ -116,6 +119,7 @@
     } catch (e) { }
     ui(100, X('Đã tải xong', 'Download complete', 'ダウンロード完了'), X('Đang mở bản mới…', 'Opening the new version…', '新しいバージョンを開いています…'));
     await new Promise(function (r) { setTimeout(r, 350); });
+    try { if (remoteStamp) localStorage.setItem(APPLIED, String(remoteStamp)); } catch (e) { }
     var u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36));
     location.replace(u.toString());
   }
@@ -153,6 +157,8 @@
       // Đang chạy bản có số lớn hơn máy chủ thì không bao giờ báo. Cùng số thì so giờ phát hành (lệch > 2 giây).
       var newer = compareVersions(r.version, local) > 0 ||
         (compareVersions(r.version, local) === 0 && la && r.builtAt && r.builtAt > la + 2000);
+      // Đã áp dụng bản này rồi thì không hỏi lại vì các bản trước đó (nhiều bản chờ chỉ cần một lần bấm)
+      if (newer && r.builtAt && r.builtAt <= applied()) newer = false;
       if (newer) {
         var tr = opts.loadedAt !== undefined ? {} : readTry();
         if (tr.r === r.builtAt && tr.n >= 2) {
