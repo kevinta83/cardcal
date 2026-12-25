@@ -251,3 +251,6 @@ textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;r
 .sc-gs .sc-grp.wide .sc-glab::after{background:#2B6CC4}
 .sc-gs .sc-grp.sc-drop{outline:3px dashed #2B7DE9;outline-offset:2px}
 .sc-gs .sc-glab{white-space:normal;overflow-wrap:anywhere}
+
+/* Duyệt thẻ: Để lại (trái) và Bỏ qua (phải) cùng hàng */
+.sc-ftp{display:flex;gap:8px}.sc-ftp .sc-ghost{flex:1;min-width:0;min-height:50px}

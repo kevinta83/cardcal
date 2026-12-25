@@ -1208,7 +1208,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     return c;
   }
   // Dòng bộ phận, phòng ban: in ngay trên/dưới chức danh, thuộc cùng một khối với chức danh
-  var DEPT = /(?:本部|事業部|部門|[\u3400-\u9fff]部|課|室|グループ|チーム|センター|支社|支店)$|\b(?:department|dept\.?|division|div\.)(?:\s|$)|^(?:phòng|ban|bộ phận|khối)\s/i;
+  var DEPT = /(?:本部|事業部|部門|[\u3400-\u9fff]部|課|室|グループ|チーム|センター|支社|支店)$|\b(?:department|dept\.?|division|div\.|section|sector)(?:\s|$)|^(?:phòng|ban|bộ phận|khối)\s/i;
   /* Xếp chức danh theo đúng các dòng in trên thẻ: đúng thứ tự từ trên xuống, mỗi dòng in là một dòng, thêm dòng bộ phận liền kề bị sót */
   function orderTitle(c, lines) {
     var L = (Array.isArray(lines) ? lines : []).map(str);
@@ -1247,19 +1247,55 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   }
   /* Tách khối chức danh trên thẻ thành phòng ban (dept) và chức vụ (title). Dòng không chắc thì để nguyên ở chức vụ. */
   var POST = /(director|manager|engineer|architect|president|\bceo\b|\bcfo\b|\bcoo\b|chief|head of\b|officer|leader|specialist|executive|consultant|supervisor|coordinator|secretary|accountant|founder|assistant|representative|staff|giám đốc|trưởng|phó |kỹ sư|chuyên viên|nhân viên|kế toán|[部次課係室所店]長|取締役|主任|主査|担当|マネージャー|代表|リーダー)/i;
+  /* Tách phòng ban khỏi chức vụ. Chức vụ chỉ tính khi là nguyên một từ: "Engineering Department" là phòng ban,
+     "Engineer" mới là chức vụ. Một dòng có cả hai ("General Manager, Sales Department", "Manager of Sales Division") thì tách đôi. */
+  var BOSS = 'director|manager|president|ceo|cfo|coo|chief(?: [a-z]+)? officer|head|leader|supervisor|founder|engineer|specialist|consultant|accountant|officer';
+  var BOSSW = new RegExp('\\b(?:' + BOSS + ')\\b', 'i');
+  var VIDEPT = /^(?:phòng|ban|bộ phận|khối)\s(?!(?:tổng )?giám đốc|lãnh đạo|điều hành)/i;
+  function isDept(x, l) {
+    x = x.trim();
+    if (!DEPT.test(x)) return false;
+    if (l === 'vi' && VIDEPT.test(x)) return true;
+    return l === 'ja' ? !POST.test(x) : !BOSSW.test(x);
+  }
+  // Một đoạn chữ Latin -> { d: [phòng ban], p: [chức vụ] }
+  function cutLine(line, l) {
+    var out = { d: [], p: [] };
+    if (isDept(line, l)) { out.d.push(line); return out; }
+    if (l === 'ja') {
+      var w = line.split(/\s*[\/／・]\s*|[\s\u3000]+/).filter(Boolean);
+      var isD = function (x) { return isDept(x, l); };
+      if (w.length > 1 && w.some(isD) && w.every(function (x) { return isD(x) || POST.test(x); })) {
+        out.d.push(w.filter(isD).join(' ')); out.p.push(w.filter(function (x) { return !isD(x); }).join(' '));
+      } else out.p.push(line);
+      return out;
+    }
+    var parts = line.split(/\s*[\/|]\s*|\s*,\s*|\s+[-–—]\s+/).filter(Boolean), di = -1;
+    for (var i = 0; i < parts.length; i++) if (isDept(parts[i], l)) { di = i; break; }
+    if (parts.length > 1 && di >= 0) {
+      // Chức vụ đứng trước; "Sales, Marketing & Planning Department" là một tên phòng ban có dấu phẩy
+      var k = 0; while (k < di && (BOSSW.test(parts[k]) || POST.test(parts[k]))) k++;
+      var rest = parts.slice(k), tail = rest.filter(function (x) { return BOSSW.test(x); });
+      if (tail.length < rest.length) {
+        out.p = parts.slice(0, k).concat(tail);
+        out.d.push(rest.filter(function (x) { return !BOSSW.test(x); }).join(', '));
+        if (out.p.length) return out;
+      }
+    }
+    var m = line.match(new RegExp('^(.*?\\b(?:' + BOSS + ')\\b)(?:\\s+of(?:\\s+the)?|\\s*,|\\s*[\\/|])?\\s+(.+)$', 'i'));
+    if (m && isDept(m[2], l) && !/^(?:department|dept\.?|division|div\.|section|sector)$/i.test(m[2])) { out.p = [m[1]]; out.d = [m[2]]; return out; }
+    out.d = []; out.p = [line];
+    return out;
+  }
   function splitDept(c) {
     c.dept = ml(c.dept); c.title = ml(c.title);
     LG.forEach(function (l) {
       if (!c.title[l] || c.dept[l]) return;
       var D = [], P = [];
       c.title[l].split('\n').forEach(function (line) {
-        var isD = function (x) { return DEPT.test(x) && !POST.test(x); };
-        var parts = line.split(l === 'ja' ? /\s*[\/／・]\s*|[\s\u3000]+/ : /\s*[\/|,]\s*/).filter(Boolean);
-        if (isD(line.trim())) D.push(line.trim());
-        else if (parts.length > 1 && parts.some(isD) && parts.every(function (x) { return isD(x) || POST.test(x); })) {
-          var a = parts.filter(isD), b = parts.filter(function (x) { return !isD(x); });
-          D.push(a.join(l === 'ja' ? ' ' : ', ')); P.push(b.join(l === 'ja' ? ' ' : ', '));
-        } else if (line.trim()) P.push(line.trim());
+        if (!line.trim()) return;
+        var r = cutLine(line.trim(), l);
+        D = D.concat(r.d); P = P.concat(r.p.filter(Boolean));
       });
       if (D.length) { c.dept[l] = D.join('\n'); c.title[l] = P.join('\n'); }
     });
@@ -1738,6 +1774,27 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     });
     return out;
   }
+  /* Mã bưu điện Nhật (〒144-0045) luôn là một phần của địa chỉ tiếng Nhật: chuẩn hóa dấu 〒 (máy hay đọc thành
+     T, 干, F hoặc mất hẳn) rồi ghép vào dòng địa chỉ chữ Nhật đứng ngay sau, hoặc ngay trước nếu in bên dưới. */
+  var ZIP = /^(〒|[干〶〠TＴFテ〤=+](?=\s?[0-9０-９]{3}\s?[-‐‑‒–—―ー－−一]))?\s?([0-9０-９]{3})\s?[-‐‑‒–—―ー－−一]\s?([0-9０-９]{4})(?![-‐－0-9０-９])/;
+  var JADDR = /[都道府県市区郡町村丁]|番地/;
+  function half(s) { return s.replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0xFEE0); }); }
+  function joinZip(lines) {
+    var out = [], i, m;
+    function ja(x) { return x != null && JA.test(x) && JADDR.test(x) && !ZIP.test(x) && !TEL.test(x); }
+    for (i = 0; i < lines.length; i++) {
+      m = lines[i].match(ZIP);
+      var rest = m ? lines[i].slice(m[0].length).trim() : '';
+      // Số trần không có dấu 〒 chỉ được coi là mã bưu điện khi đứng cạnh địa chỉ Nhật; chữ Latin theo sau thì để nguyên
+      if (!m || (rest && !JA.test(rest)) || !(m[1] || JA.test(rest) || ja(lines[i + 1]) || ja(out[out.length - 1]))) { out.push(lines[i]); continue; }
+      var zip = '〒' + half(m[2]) + '-' + half(m[3]);
+      if (rest) out.push(zip + ' ' + rest);
+      else if (ja(lines[i + 1])) { out.push(zip + ' ' + lines[i + 1]); i++; }
+      else if (ja(out[out.length - 1])) out[out.length - 1] = zip + ' ' + out[out.length - 1];
+      else out.push(zip);
+    }
+    return out;
+  }
   function parseText(t) {
     var c = blank(), raw = String(t || '');
     c.emails = dedupeList(raw.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || [], true);
@@ -1745,7 +1802,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       .replace(/ (?=(tel|t[eo][lk]|phone|fax|mobile|cell|hotline|đt|điện thoại|di động|電話|携帯)\s*([.:：]|[+(]?\d))/gi, '\n')
       .replace(/ (?=(e-?mail|web(site)?|tax code|vat code|mst)\s*[.:：])/gi, '\n')
       .split(/\n+/).map(function (s) { return s.trim().replace(/^[\s|•·*_~"'‘’—–\-©®@%()\[\]]+/, '').replace(/^[A-Z] (?=[A-Z][a-z])/, '').replace(/^\d (?=(Add\b|[A-ZÀ-Ỹ]{2,}))/, ''); }).filter(function (s) { return s.length > 1 && /[\p{L}\p{N}]/u.test(s); });
-    lines = joinLabels(lines);
+    lines = joinZip(joinLabels(lines));
     for (var k = 1; k + 1 < lines.length; k++) {
       var pv = lines[k - 1], q = lines[k], nx = lines[k + 1];
       if (isAddr(pv) && !isAddr(q) && !/[\d,@]/.test(q) && !TI.test(nx) && !AD.test(nx) && !OFF.test(nx) && !/[:：]/.test(nx) && PLACE_P.test(plain(nx)) && !TEL.test(q) && !MOB.test(q)) { lines[k] = nx; lines[k + 1] = q; }
@@ -1791,7 +1848,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       var lo = orphans[orphans.length - 1];
       if (lo && lo.i === i - 1 && addrLevels(s).length && addrLevels(s).every(function (v) { return v >= 5; })) { lo.s = joinAddr(lo.s, s); lo.i = i; return; }
       if (lk && ck && lk !== ck && was && !AD.test(s) && strongKey(cur.label + ' ' + cur.lat) !== lk) { orphans.push({ k: lk, s: s, i: i, from: cur }); return; }
-      if (AD.test(s) || (cur && !cur.closed && was && (empty(cur) || PLACE.test(s) || PLACE_P.test(plain(s)) || (/,$/.test(cur.lat) && s.split(' ').length >= 2)) && !TI.test(s))) {
+      if (AD.test(s) || (cur && was && !cur.closed && cur.ja && /(ビル|タワー|プラザ|[0-9０-９]\s?階|階$)/.test(s) && !TI.test(s)) || (cur && !cur.closed && was && (empty(cur) || PLACE.test(s) || PLACE_P.test(plain(s)) || (/,$/.test(cur.lat) && s.split(' ').length >= 2)) && !TI.test(s))) {
         var full = cur && !JA.test(s) && addrLevels(cur.lat).some(function (v) { return v >= 5; }), lv = addrLevels(s)[0];
         // Địa chỉ trên đã tới tỉnh/thành mà dòng này lại bắt đầu từ số nhà, tên đường: là địa chỉ thứ hai
         if (!cur || cur.closed || (/〒/.test(s) && cur.ja) || (full && (lv === 1 || lv === 2))) open('');
@@ -1972,9 +2029,10 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     body += '<div class="sc-more"><button class="sc-ghost" data-a="expand">' + (full ? '－ ' + T('Thu gọn', 'Collapse', '折りたたむ') : '＋ ' + T('Mở rộng thủ công', 'More fields', '項目を追加')) + '</button></div>';
     var multi = !existing && queue && queue.list.length > 1;
     var title = existing ? T('Sửa liên hệ', 'Edit contact', '連絡先を編集') : man ? T('Thêm liên hệ', 'New contact', '連絡先を追加') : multi ? T('Thẻ ' + (queue.i + 1) + '/' + queue.list.length, 'Card ' + (queue.i + 1) + '/' + queue.list.length, '名刺 ' + (queue.i + 1) + '/' + queue.list.length) : T('Thẻ mới', 'New card', '新しい名刺');
-    page(title, body, (multi ? '<button class="sc-ghost" data-a="skipc">' + T('Bỏ qua thẻ này', 'Skip this card', 'この名刺をスキップ') + '</button>' : '') + '<button class="btnp" data-a="save">✓ ' + T('Lưu', 'Save', '保存') + (multi && queue.i < queue.list.length - 1 ? T(' và sang thẻ tiếp', ' and next', 'して次へ') : '') + '</button>',
+    page(title, body, (multi ? '<div class="sc-ftp"><button class="sc-ghost" data-a="later">' + T('Để lại, làm sau', 'Do later', 'あとで確認') + '</button><button class="sc-ghost" data-a="skipc">' + T('Bỏ qua thẻ này', 'Skip this card', 'スキップ') + '</button></div>' : '') + '<button class="btnp" data-a="save">✓ ' + T('Lưu', 'Save', '保存') + (multi && queue.i < queue.list.length - 1 ? T(' và sang thẻ tiếp', ' and next', 'して次へ') : '') + '</button>',
       existing ? close : queue && (saved || queue.i || !shots.length) ? leave : (shots.length ? review : close));
     var bd = root.querySelector('.sc-bd');
+    var lt = root.querySelector('[data-a=later]'); if (lt) lt.onclick = laterCard;
     var sk = root.querySelector('[data-a=skipc]'); if (sk) sk.onclick = function () { if (!nextInQueue()) done(); };
     if (finals && finals.length) { bd.insertAdjacentHTML('beforebegin', '<div class="sc-hw"><div class="sc-bl"></div><div class="sc-hf"><div class="sc-hero"></div></div></div>'); buildHero(finals); }
     function grow() { bd.querySelectorAll('.sc-au').forEach(fit); }
@@ -2197,6 +2255,18 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     ['tax', 'website'].forEach(function (k) { if (c[k]) m[k] = c[k]; });
     if (c.note) m.note = old.note ? old.note + '\n' + c.note : c.note;
     return m;
+  }
+  // Để lại: thẻ xuống cuối hàng. Các thẻ còn lại đều đã để lại thì về Danh bạ, thẻ vẫn nằm ở mục "chưa duyệt"
+  function laterCard() {
+    var q = queue, it = q.list[q.i], rest = q.list.slice(q.i + 1);
+    it.later = true;
+    if (rest.every(function (x) { return x.later; })) {
+      var n = rest.length + 1;
+      SH.toast(T('Còn ' + n + ' thẻ để lại, duyệt tiếp ở Danh bạ', n + ' card(s) left for later. Continue from Contacts.', n + '枚は「あとで」にしました。連絡先から続けられます。'), 4000);
+      return leave();
+    }
+    q.list.splice(q.i, 1); q.list.push(it);
+    keepImages(); showQueue();
   }
   var saving = false, saved = 0;
   function done(id) {
