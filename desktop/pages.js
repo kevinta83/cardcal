@@ -31,6 +31,7 @@
   // Số ngày khai chấm công do lịch điện thoại (ẩn) tính: đổi tháng hoặc đổi dữ liệu thì tính lại
   var workSig = '';
   D.syncMonth = function () {
+    if (!document.getElementById('calRoot')) return; // dữ liệu mới tới lúc trang còn đang dựng
     var s = SH.calendar.state, d = D.dt(V.d), k = [d.getFullYear(), d.getMonth()].concat(['calData', 'sh.trips.v1', 'saleshub.cal.companyDays', 'saleshub.cal.holidays'].map(function (x) { return localStorage.getItem(x); })).join('|') + SH.lang();
     if (k === workSig) return; workSig = k; s.y = d.getFullYear(); s.m = d.getMonth(); SH.calendar.render();
   };
