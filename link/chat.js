@@ -156,6 +156,11 @@
     function draw() { L.act('mine').then(qrCanvas).then(function (c) { s.querySelector('.lk-qrb').replaceChildren(c); }, fail); } draw();
     s.querySelector('.lk-nm').onchange = function (e) { if (e.target.value.trim()) L.act('rename', e.target.value).then(draw); };
   }
+  function rename() {
+    var s = SH.sheet('<h2>' + T('Tên của bạn trong Chat', 'Your name in Chat', 'チャットでの表示名') + '</h2><form><input class="sh-in" maxlength="60" autocomplete="name" aria-label="' + T('Tên hiển thị', 'Display name', '表示名') + '" value="' + esc(L.state().name || L.name()) + '"><button class="btnp btn3d" style="margin-top:12px">' + T('Lưu', 'Save', '保存') + '</button></form>'), i = s.querySelector('input');
+    s.querySelector('form').onsubmit = function (e) { e.preventDefault(); var n = i.value.trim(); if (!n) return i.focus(); L.act('rename', n).then(function () { s.close(); SH.toast(T('Đã đổi tên', 'Name changed', '名前を変更しました')); document.dispatchEvent(new CustomEvent('sh:chat')); }, fail); };
+    i.focus(); i.select();
+  }
   function noRelay() { if (L.state().relay) return false; SH.toast(T('Chưa có trạm kết nối', 'The connection relay isn’t set up yet', '中継サーバーが未設定です')); return true; }
   function pair() { // hiện mã dùng một lần để máy khác của mình quét
     if (noRelay()) return;
@@ -201,9 +206,9 @@
   function list() {
     if (!ov) return;
     if (at) { var c = convs().filter(function (x) { return x.id === at; })[0], h = ov.querySelector('.lk-ht small'); if (c && h) h.textContent = status(c); return; }
-    ov.innerHTML = head(T('Chat và file', 'Chat and files', 'チャットとファイル')) + '<div class="sc-bd"><div class="lk-list">' + (listHTML() || '<div class="lk-none">' + ic('qr') + '<b>' + T('Chưa có ai để nhắn', 'No one to message yet', 'まだ相手がいません') + '</b><span>' + T('Quét mã trên máy tính hoặc mã của đồng nghiệp để bắt đầu.', 'Scan the code on your computer or a colleague’s code to start.', 'パソコンや同僚のコードを読み取って始めましょう。') + '</span></div>') + '</div></div>' +
+    ov.innerHTML = head(T('Chat và file', 'Chat and files', 'チャットとファイル'), L.state().name || L.name(), '<button class="sc-x" data-a="name" aria-label="' + T('Đổi tên', 'Change name', '名前を変更') + '">' + ic('pen') + '</button>') + '<div class="sc-bd"><div class="lk-list">' + (listHTML() || '<div class="lk-none">' + ic('qr') + '<b>' + T('Chưa có ai để nhắn', 'No one to message yet', 'まだ相手がいません') + '</b><span>' + T('Quét mã trên máy tính hoặc mã của đồng nghiệp để bắt đầu.', 'Scan the code on your computer or a colleague’s code to start.', 'パソコンや同僚のコードを読み取って始めましょう。') + '</span></div>') + '</div></div>' +
       '<div class="sc-ft"><div class="lk-ft"><button class="sc-ghost" data-a="my">' + ic('qr') + T('Mã của tôi', 'My code', 'マイコード') + '</button><button class="btnp btn3d" data-a="scan">' + ic('scan') + T('Quét mã', 'Scan code', '読み取る') + '</button></div></div>';
-    ov.querySelector('.sc-x').onclick = close; ov.querySelector('[data-a=my]').onclick = myQr; ov.querySelector('[data-a=scan]').onclick = scan;
+    ov.querySelector('.sc-x').onclick = close; ov.querySelector('[data-a=name]').onclick = rename; ov.querySelector('[data-a=my]').onclick = myQr; ov.querySelector('[data-a=scan]').onclick = scan;
     ov.querySelector('.lk-list').onclick = function (e) { var b = e.target.closest('[data-conv]'); if (b) talk(b.dataset.conv); };
   }
   function talk(id) {
@@ -250,5 +255,5 @@
     else setTimeout(function () { accept(window.SH_LINK); }, 800);
   } });
 
-  SH.chat = { open: open, sendTo: sendTo, what: what, close: close, devices: devices, thread: thread, convs: convs, status: status, listHTML: listHTML, avatar: avatar, convMenu: convMenu, files: files, attach: attach, fileSheet: fileSheet, save: save, kind: kind, fname: fname, mb: mb, day: day, hm: hm, ic: ic, myQr: myQr, pair: pair, scan: scan, accept: accept, badge: badge };
+  SH.chat = { open: open, rename: rename, sendTo: sendTo, what: what, close: close, devices: devices, thread: thread, convs: convs, status: status, listHTML: listHTML, avatar: avatar, convMenu: convMenu, files: files, attach: attach, fileSheet: fileSheet, save: save, kind: kind, fname: fname, mb: mb, day: day, hm: hm, ic: ic, myQr: myQr, pair: pair, scan: scan, accept: accept, badge: badge };
 })();

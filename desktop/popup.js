@@ -88,6 +88,8 @@
     if (x === 'tuck') { tuck = true; return draw(); } if (x === 'top') { S.set({ top: !S.get().top }); return draw(); } if (tuck) tuck = false; if (x === 'open') { if (!S.get().keep) tab = 'today'; return draw(); }
     if (x === 'newnote') return A.newnote(); open(x); if (x === 'con') $('#pq').focus();
   });
+  // Nút Popup và Thu gọn ở cửa sổ lớn
+  if (window.BroadcastChannel) new BroadcastChannel('sh-desk').onmessage = function (e) { setTuck(e.data === 'tuck'); };
   document.addEventListener('dk:data', function () { clearTimeout(timer); timer = setTimeout(function () { var a = document.activeElement; if (tab === 'chat' && D.thread) { chatState(); return C.badge(); } if (a && a.closest('#dk') && /INPUT|TEXTAREA/.test(a.tagName) && a.value) return C.badge(); draw(); }, 150); });
   setInterval(tick, 1000); D.start(); draw();
 })();

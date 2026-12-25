@@ -260,7 +260,9 @@ fn apply(app: AppHandle, cfg: String) -> Result<Vec<String>, String> {
             let _ = t.set_menu(Some(m));
         }
     }
-    Ok(bind_keys(&app, &c))
+    // Trang gửi lại toàn bộ cài đặt sau mỗi thay đổi nhỏ: chỉ đăng ký lại phím khi phím đổi hoặc còn phím chưa lấy được
+    let busy = app.state::<Busy>().0.lock().unwrap().clone();
+    Ok(if c.keys != old.keys || !busy.is_empty() { bind_keys(&app, &c) } else { busy })
 }
 
 #[tauri::command]

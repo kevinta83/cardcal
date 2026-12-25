@@ -4,6 +4,7 @@
   'use strict';
   var T = window.__TAURI__, KEY = 'saleshub.desk', DEF = {
     slots: ['next', 'trip', 'bar'], tabs: ['today', 'cal', 'note', 'con', 'chat'], tab: 'today', top: false, clock: true, h24: true, keep: true, autotuck: false, side: 'right', autostart: true, notify: true,
+    nav: ['home', 'lich', 'trip', 'con', 'note', 'files', 'doc'], off: [], bub: null,
     keys: { popup: 'Ctrl+Alt+7', tuck: 'Ctrl+Alt+8', full: 'Ctrl+Alt+9', chat: 'Ctrl+Alt+C', note: 'Ctrl+Alt+N', find: 'Ctrl+Alt+F', top: 'Ctrl+Alt+T' }
   };
   function get() {
@@ -11,15 +12,22 @@
     var r = Object.assign({}, DEF, o); r.keys = Object.assign({}, DEF.keys, o.keys);
     var at = o.tabs || DEF.tabs;
     r.tabs = DEF.tabs.slice().sort(function (a, b) { var i = at.indexOf(a), j = at.indexOf(b); return (i < 0 ? 9 : i) - (j < 0 ? 9 : j); });
+    r.nav = DEF.nav.filter(function (k) { return r.nav.indexOf(k) < 0; }).reduce(function (a, k) { a.splice(DEF.nav.indexOf(k), 0, k); return a; }, r.nav.filter(function (k) { return DEF.nav.indexOf(k) >= 0; })); // mục mới thêm vào app hiện đúng chỗ của nó
     return r;
   }
   function call(cmd, args) { return T && T.core ? T.core.invoke(cmd, args || {}) : Promise.reject(new Error('web')); }
   function quiet(cmd, args) { call(cmd, args).catch(function (e) { if (T) console.warn('shell', cmd, e); }); }
   function set(p) {
     var o = Object.assign(get(), p); localStorage.setItem(KEY, JSON.stringify(o));
-    if (p.keys || 'side' in p || 'top' in p || 'autotuck' in p || p.lang) call('apply', { cfg: JSON.stringify(o) }).then(busy, function () { });
+    // Windows giữ một bản của mọi cài đặt, để cài lại app hay xoá bộ nhớ trang vẫn còn như cũ
+    call('apply', { cfg: JSON.stringify(o) }).then(function (l) { if (p.keys) busy(l); }, function () { });
     if ('autostart' in p) quiet('autostart', { on: !!p.autostart });
     return o;
+  }
+  // Bộ nhớ của trang trống (vừa cài lại, vừa xoá dữ liệu): lấy lại cài đặt Windows đã giữ
+  function restore() {
+    if (!T || localStorage.getItem(KEY)) return Promise.resolve();
+    return Promise.race([call('prefs').then(function (r) { var c = r && r[0]; if (!c || !c.nav) return; delete c.tucked; localStorage.setItem(KEY, JSON.stringify(c)); }, function () { }), new Promise(function (r) { setTimeout(r, 1500); })]);
   }
   // Windows trả về các phím mà app khác đang giữ
   function busy(l) { var SH = window.SalesHub, k = (l || []).map(function (n) { return get().keys[n]; }); if (k.length) SH.toast(SH.t('', 'App khác đang dùng phím: ', 'Used by another app: ', '他のアプリが使用中：') + k.join(', '), 5000); }
@@ -33,5 +41,7 @@
       n.onclick = function () { window.focus(); if (go) go(); };
     }
   }
-  window.DKS = { hash: location.hash.slice(1), native: !!T, popup: /[?&]popup\b/.test(location.search), DEF: DEF, get: get, set: set, call: call, quiet: quiet, on: on, notify: notify };
+  // Bảng chia sẻ của Windows trong app không mở được: các nút Chia sẻ đều tải file về máy
+  try { Object.defineProperty(navigator, 'canShare', { value: function () { return false; }, configurable: true }); } catch (e) { }
+  window.DKS = { ready: restore(), hash: location.hash.slice(1), native: !!T, popup: /[?&]popup\b/.test(location.search), DEF: DEF, get: get, set: set, call: call, quiet: quiet, on: on, notify: notify };
 })();
