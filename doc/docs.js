@@ -97,6 +97,7 @@
     pin: '<svg viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4-1-6zM12 13v8"/></svg>',
     pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
     share: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>',
+    del: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
     imp: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M12 18v-7m-3 4 3 3 3-3"/></svg>',
     img: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.500-3.500L6 21"/></svg>'
   };
@@ -130,10 +131,10 @@
       var np = a.filter(function (r) { return r.pin; }).length, pinB = function (r, c) { return '<button class="' + c + ' dc-pin' + (r.pin ? ' on' : '') + '" data-a="pin" aria-pressed="' + r.pin + '" aria-label="' + T('Ghim', 'Pin', 'ピン留め') + '">' + IC.pin + '</button>'; };
       var one = a[0], sub = function (r) { return when(r.created) + ', ' + r.pages + ' ' + T('trang', r.pages > 1 ? 'pages' : 'page', 'ページ') + ', ' + mb(r.size); };
       var hero = one ? '<div class="dl-hero dc-it2" data-id="' + esc(one.id) + '"><button class="dl-tx" data-a="open"><b>' + esc(one.name) + '</b><small>' + sub(one) + '</small></button>' +
-        '<button class="dl-fan" data-a="open" aria-label="PDF">' + fan(one) + '</button><div class="dl-bt">' + pinB(one, 'dc-rb') + '<button class="dc-rb" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-rb" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button></div></div>' : '';
+        '<button class="dl-fan" data-a="open" aria-label="PDF">' + fan(one) + '</button><div class="dl-bt">' + pinB(one, 'dc-rb') + '<button class="dc-rb" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-rb" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button><button class="dc-rb" data-a="del" aria-label="' + T('Xoá', 'Delete', '削除') + '">' + IC.del + '</button></div></div>' : '';
       ov.querySelector('.dc-rows').innerHTML = one ? hero + '<div class="dc-cnt">' + a.length + T(' file', a.length > 1 ? ' files' : ' file', '件') + (np ? ', ' + np + T(' đã ghim', ' pinned', '件ピン留め') : '') + '</div>' + a.slice(1).map(function (r) {
         return '<div class="dc-row dc-it2" data-id="' + esc(r.id) + '"><button class="dc-open" data-a="open"><span class="dc-pdf">' + (r.thumbs && r.thumbs[0] ? '<img alt="" src="' + esc(r.thumbs[0]) + '">' : '') + '</span><span class="dc-tx"><b>' + esc(r.name) + '</b><small>' + sub(r) + '</small></span></button>' +
-          pinB(r, 'dc-mini') + '<button class="dc-mini" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-mini" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button></div>';
+          pinB(r, 'dc-mini') + '<button class="dc-mini" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-mini" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button><button class="dc-mini" data-a="del" aria-label="' + T('Xoá', 'Delete', '削除') + '">' + IC.del + '</button></div>';
       }).join('') : '<div class="empty"><b>' + T('Chưa có tài liệu', 'No documents yet', '書類はまだありません') + '</b></div>';
       shots(a);
     });
@@ -151,6 +152,7 @@
     var b = e.target.closest('[data-a]'), row = e.target.closest('.dc-it2'); if (!b || !row) return;
     var id = row.dataset.id, a = b.dataset.a;
     if (a === 'pin') return setPinned(id, !b.classList.contains('on'));
+    if (a === 'del') return D.get(id).then(function (r) { if (r) confirmDel(r); });
     D.get(id).then(function (r) {
       if (!r) return;
       if ((a === 'edit' || a === 'open') && SH.pdfEditor && SH.pdfEditor.open) return SH.pdfEditor.open({ id: r.id, name: r.name, bytes: r.bytes });
@@ -159,6 +161,12 @@
     });
   }
   // Chưa có phần Sửa PDF: bút mở các việc đơn giản (đổi tên, xoá)
+  // Xoá hẳn file khỏi máy: hỏi lại một lần, không có cách hoàn tác
+  function confirmDel(r) {
+    var s = SH.sheet('<h2>' + T('Xoá file này?', 'Delete this file?', 'このファイルを削除しますか？') + '</h2><p class="sx-note">' + esc(r.name) + '.pdf</p>' +
+      '<div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Huỷ', 'Cancel', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">' + T('Xoá', 'Delete', '削除') + '</button></div>');
+    s.querySelector('[data-a=ok]').onclick = function () { s.close(); D.remove(r.id); SH.toast(T('Đã xoá ' + r.name + '.pdf', 'Deleted ' + r.name + '.pdf', r.name + '.pdf を削除しました'), 2500); };
+  }
   function actions(r) {
     var s = SH.sheet('<h2>' + esc(r.name) + '.pdf</h2><input class="sh-in" id="dcRen" value="' + esc(r.name) + '">' +
       '<div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-a="del">' + T('Xóa', 'Delete', '削除') + '</button><button class="btnp btn3d" data-a="ok">' + T('Lưu tên', 'Save name', '名前を保存') + '</button></div>');
