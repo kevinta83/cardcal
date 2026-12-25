@@ -92,12 +92,27 @@
   // Ảnh thẻ to ở đầu màn chi tiết (ảnh đầu tiên); chạm để xem tất cả ảnh
   function bigCard(c, el) {
     if (!c.images || !c.images[0]) { el.hidden = true; return; }
-    SH.cardFiles.get(c.images[0]).then(function (b) {
-      if (!b) { el.hidden = true; return; }
-      var u = URL.createObjectURL(b), i = new Image();
-      i.onload = function () { URL.revokeObjectURL(u); el.classList.toggle('tall', i.naturalHeight > i.naturalWidth); }; i.src = u; i.alt = '';
-      el.appendChild(i);
-    }).catch(function () { el.hidden = true; });
+    var idx = 0, img = new Image(); img.alt = '';
+    el.appendChild(img);
+    function show(n) {
+      SH.cardFiles.get(c.images[n]).then(function (b) {
+        if (!b) { if (!n) el.hidden = true; return; }
+        el.hidden = false;
+        var u = URL.createObjectURL(b);
+        img.onload = function () { URL.revokeObjectURL(u); el.classList.toggle('tall', img.naturalHeight > img.naturalWidth); };
+        img.src = u;
+      }).catch(function () { if (!n) el.hidden = true; });
+    }
+    show(0);
+    // Thẻ có 2 mặt trở lên: mũi tên bên phải để xem mặt kế tiếp
+    if (c.images.length > 1) {
+      var nx = document.createElement('button');
+      nx.type = 'button'; nx.className = 'ct-next';
+      nx.setAttribute('aria-label', T('Ảnh kế tiếp', 'Next photo', '次の画像'));
+      nx.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+      nx.addEventListener('click', function (e) { e.stopPropagation(); idx = (idx + 1) % c.images.length; show(idx); });
+      el.appendChild(nx);
+    }
   }
   function zoomImgs(c) {
     if (!c.images || !c.images.length) return;

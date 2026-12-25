@@ -1314,7 +1314,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     }).then(function (w) { hideDl(); return w; }).catch(function (e) { hideDl(); ocrP = null; throw e; });
     return ocrP;
   }
-  function finalOf(sh) { return pretty(flatOf(sh) || sh.src, sh, true); }
+  function finalOf(sh) { var out = pretty(flatOf(sh) || sh.src, sh, true); out.jaSide = !!sh.ja; return out; }
   function hasText(sh) { return sh.text != null && sh.textFor === flatOf(sh); }
   // Đọc chữ một ảnh: kết quả lưu trong ảnh; có chữ Nhật thì mới cần Gemini
   function ocrShot(sh) {
@@ -1979,6 +1979,8 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     var p = Promise.resolve();
     if (finals && finals.length) {
       var stamp = Date.now().toString(36);
+      // Mặt có tên tiếng Nhật được đặt lên đầu (ảnh đầu tiên hiện to ở màn chi tiết)
+      finals = finals.slice().sort(function (a, b) { return (b.jaSide ? 1 : 0) - (a.jaSide ? 1 : 0); });
       p = Promise.all(finals.map(toBlob)).then(function (blobs) {
         var map = {}; c.images = blobs.map(function (b, i) { var k = 'img/' + c.id + '-' + stamp + '-' + i + '.jpg'; map[k] = b; return k; });
         return SH.cardFiles.put(map);

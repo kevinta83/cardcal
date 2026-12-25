@@ -45,6 +45,7 @@ h2.ct-nm{padding:0 44px;overflow-wrap:anywhere}
 /* Chi tiết liên hệ: ảnh thẻ to, 3 dòng ngắn, mũi tên mở rộng, dock 4 nút có tên */
 .ct-card{margin:6px 0 0;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px #E6DEDE,0 6px 16px rgba(30,10,10,.16);line-height:0;cursor:zoom-in;background:#F6F2F2}
 .ct-card img{width:100%;display:block}
+.ct-card .ct-next{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;border-radius:19px;background:rgba(255,255,255,.94);color:#C01D16;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer;line-height:1}
 .ct-hd{display:flex;align-items:center;gap:10px;padding:10px 2px 0}
 .ct-inf{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .ct-inf b{font-size:17px;overflow-wrap:anywhere}.ct-inf small{font-size:14px;color:#7a6e6e;overflow-wrap:anywhere}
