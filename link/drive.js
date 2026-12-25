@@ -44,15 +44,16 @@
   }
   // File đính kèm trong Ghi chú: nằm trên Drive chừng nào ghi chú còn, xoá ghi chú thì xoá luôn. sent = {mã file: 1} do máy này gửi lên
   var NPRE = 'SalesHub-note-', SENT = 'saleshub.notes.sent';
-  function noteFiles(t) {
+  // first = chạy trước khi ghi danh sách ghi chú: chỉ gửi file lên, để máy kia thấy ghi chú là lấy được file ngay
+  function noteFiles(t, first) {
     if (X.up() || localStorage.getItem('saleshub.notes') === null) return; var u = SH.notes.used(), sent = SH.jget(SENT, {}); function mark() { localStorage.setItem(SENT, JSON.stringify(sent)); }
     function find(id) { return query(t, "name='" + NPRE + id + "'", 1).then(function (r) { return r[0]; }); }
-    return Object.keys(sent).filter(function (id) { return !u[id]; }).reduce(function (p, id) {
+    return Object.keys(sent).filter(function (id) { return !u[id] && !first; }).reduce(function (p, id) {
       return p.then(function () { return find(id); }).then(function (f) { return f && req(t, API + '/' + encodeURIComponent(f.id), { method: 'DELETE' }); }).then(function () { delete sent[id]; mark(); });
     }, Promise.resolve()).then(function () { return SH.notes.keys(); }).then(function (h) {
       return Object.keys(u).filter(function (id) { return !sent[id] || h.indexOf(id) < 0; }).reduce(function (p, id) {
         return p.then(function () {
-          if (h.indexOf(id) < 0) return Date.now() - (miss[id] || 0) < 120000 ? null : find(id).then(function (f) { if (!f) { miss[id] = Date.now(); return; } return req(t, API + '/' + encodeURIComponent(f.id) + '?alt=media').then(function (x) { return x.arrayBuffer(); }).then(unlock).then(function (a) { return X.blobPut('note:' + id, new Blob([a], { type: u[id].type })); }); });
+          if (h.indexOf(id) < 0) return first || Date.now() - (miss[id] || 0) < 120000 ? null : find(id).then(function (f) { if (!f) { miss[id] = Date.now(); return; } return req(t, API + '/' + encodeURIComponent(f.id) + '?alt=media').then(function (x) { return x.arrayBuffer(); }).then(unlock).then(function (a) { return X.blobPut('note:' + id, new Blob([a], { type: u[id].type })); }); });
           return SH.notes.blob(id).then(function (b) { if (!b || b.size > MAX) return; return find(id).then(function (f) { return f || b.arrayBuffer().then(lock).then(function (c) { return put(t, '', NPRE + id, new Blob([c])); }); }).then(function () { sent[id] = 1; mark(); }); });
         });
       }, Promise.resolve());
@@ -65,9 +66,10 @@
     if (Date.now() - cleaned < 6 * 3600000) return; cleaned = Date.now();
     return query(t, "name contains '" + PRE + "' and modifiedTime < '" + new Date(Date.now() - KEEP).toISOString() + "'", 50).then(function (l) { return Promise.all(l.filter(function (f) { return f.name.indexOf(PRE) === 0; }).map(function (f) { return req(t, API + '/' + encodeURIComponent(f.id), { method: 'DELETE' }).catch(function () { }); })); });
   }
+  var cur = null;
   function run() {
-    var t = tok(); if (busy || !t || !X.active() || !navigator.onLine) return Promise.resolve(); busy = true;
-    return records(t).then(function () { return files(t); }).then(function () { return noteFiles(t); }).then(function () { return clean(t); }).catch(function (e) { console.warn('link: Drive', e.message); }).then(function () { busy = false; });
+    if (busy) return cur; var t = tok(); if (!t || !X.active() || !navigator.onLine) return Promise.resolve(); busy = true;
+    return cur = Promise.resolve(noteFiles(t, true)).then(function () { return records(t); }).then(function () { return files(t); }).then(function () { return noteFiles(t); }).then(function () { return clean(t); }).catch(function (e) { console.warn('link: Drive', e.message); }).then(function () { busy = false; });
   }
   // Đang nối thẳng thì ghi Drive thưa hơn, chỉ để giữ bản mới nhất
   var n = 0; setInterval(function () { n++; if (!document.hidden && (!X.up() || n % 8 === 0) || n % 20 === 0) run(); }, 15000);

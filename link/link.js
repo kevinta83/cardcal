@@ -277,7 +277,7 @@
   }
   function make(room, d, pub, tries) {
     if (ses[d]) hang(ses[d]);
-    var pc = new RTCPeerConnection({ iceServers: ICE }), s = { did: d, pub: pub, own: pub === me.pub, room: room, pc: pc, ice: [], tries: tries || 0, parts: {}, inx: {}, up: false, sent: 0 };
+    var pc = new RTCPeerConnection({ iceServers: ICE }), s = { did: d, pub: pub, own: pub === me.pub, room: room, pc: pc, ice: [], tries: tries || 0, at: Date.now(), parts: {}, inx: {}, up: false, sent: 0 };
     ses[d] = s; s.c = pc.createDataChannel('c', { negotiated: true, id: 0 }); s.f = pc.createDataChannel('f', { negotiated: true, id: 1 }); s.f.binaryType = 'arraybuffer'; s.f.bufferedAmountLowThreshold = HIGH / 4;
     pc.onicecandidate = function (e) { if (e.candidate) sig(s, { k: 'ice', c: e.candidate.toJSON() }); };
     pc.onconnectionstatechange = function () { if (pc.connectionState === 'failed' || pc.connectionState === 'closed') hang(s); else if (pc.connectionState === 'disconnected') setTimeout(function () { if (pc.connectionState === 'disconnected') hang(s); }, 6000); };
@@ -287,6 +287,8 @@
     return s;
   }
   var blocked = 0;
+  // Máy kia vừa vào phòng: cuộc gọi dở trước đó gửi cho lần mở cũ của nó, bỏ đi để gọi lại ngay thay vì chờ 20 giây
+  function fresh(r, d) { var s = ses[d]; if (s && !s.up && s.room === r && Date.now() - s.at > 1500) { s.tries = 9; hang(s); } }
   function call(room, d, pub, tries) {
     if (d === did || ses[d] && !ses[d].dead) return;
     var s = make(room, d, pub, tries); s.off = true;
@@ -295,7 +297,7 @@
   function gotSig(room, d, pub, o) {
     var s = ses[d];
     if (o.k === 'off') {
-      if (s && s.off && !s.up && did < d) return; // hai bên cùng gọi: giữ cuộc gọi của máy mã nhỏ hơn
+      if (s && s.off && !s.up && did < d && Date.now() - s.at < 2500) return; // hai bên cùng gọi: giữ cuộc gọi của máy mã nhỏ hơn, trừ khi cuộc gọi đó đã cũ (máy kia vừa mở lại nên không nhận được)
       s = make(room, d, pub);
       s.pc.setRemoteDescription({ type: 'offer', sdp: o.sdp }).then(function () { return flushIce(s); }).then(function () { return s.pc.createAnswer(); }).then(function (a) { return s.pc.setLocalDescription(a); })
         .then(function () { return sig(s, { k: 'ans', sdp: s.pc.localDescription.sdp }); }).catch(function () { hang(s); });
@@ -441,14 +443,14 @@
   function ownRoom() {
     if (own$ || !paired()) return;
     own$ = 'wait'; roomOf(me.pub).then(function (id) {
-      var r = own$ = Room(id, { peers: function (l) { l.forEach(function (d) { if (knows(d)) call(r, d, me.pub); }); }, join: function () { }, msg: function (d, m) { incoming(r, d, m); } });
+      var r = own$ = Room(id, { peers: function (l) { l.forEach(function (d) { if (knows(d)) call(r, d, me.pub); }); }, join: function (d) { fresh(r, d); }, msg: function (d, m) { incoming(r, d, m); } });
     });
   }
   function join(pub) { // vào phòng của người khác để tìm máy đang mở của họ
     var p = peer(pub); if (!p || rooms[pub]) return; rooms[pub] = 'wait';
     roomOf(pub).then(function (id) {
-      function knock(d) { var q = peer(pub); if (!q) return; if (q.st === 'ok') return call(r, d, pub); keyFor(pub).then(function (k) { return seal(k, { k: 'hi', n: myName() }); }).then(function (c) { r.send(JSON.stringify({ f: me.pub, c: c }), d); }); }
-      var r = rooms[pub] = Room(id, { peers: function (l) { l.forEach(knock); }, join: knock, msg: function (d, m) { incoming(r, d, m); } });
+      function knock(d) { var q = peer(pub); if (!q || knows(d)) return; /* máy của chính mình cũng đang tìm người này: hai máy gặp nhau ở phòng riêng */ if (q.st === 'ok') return call(r, d, pub); keyFor(pub).then(function (k) { return seal(k, { k: 'hi', n: myName() }); }).then(function (c) { r.send(JSON.stringify({ f: me.pub, c: c }), d); }); }
+      var r = rooms[pub] = Room(id, { peers: function (l) { l.forEach(knock); }, join: function (d) { fresh(r, d); knock(d); }, msg: function (d, m) { incoming(r, d, m); } });
     });
   }
   function knows(d) { return get(DEV, []).some(function (x) { return x.did === d; }); }

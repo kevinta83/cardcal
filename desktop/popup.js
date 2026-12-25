@@ -79,7 +79,9 @@
   // Windows đôi khi bỏ qua lệnh đổi cỡ (vừa bật máy, đổi màn hình): kiểm tra lại rồi gọi lần nữa
   function ensure() { clearTimeout(fixT); if (!S.native) return; var n = 0; (function chk() { fixT = setTimeout(function () { if (real() === tuck || n++ > 2) return; S.quiet('tuck', { on: tuck }); chk(); }, 600 + n * 700); })(); }
   function setTuck(on) { tuck = on; S.quiet('tuck', { on: on }); draw(); ensure(); }
-  addEventListener('resize', function () { if (S.native && ($('#dk .tong') ? 1 : 0) !== (real() ? 1 : 0)) draw(); });
+  // Việc cần làm ngay khi Popup đã mở đủ (con trỏ vào ô tìm): lệnh tới trước, cửa sổ đổi cỡ sau một nhịp
+  var wish = null; function want(f) { if (real()) wish = f; else f(); }
+  addEventListener('resize', function () { if (S.native && ($('#dk .tong') ? 1 : 0) !== (real() ? 1 : 0)) draw(); if (wish && !real()) { var f = wish; wish = null; f(); } });
   S.renew = function (go) { var a = document.activeElement; if (!real() && a && /INPUT|TEXTAREA/.test(a.tagName)) return setTimeout(function () { S.renew(go); }, 60000); go(); };
   function full(p) { if (S.native) S.quiet('show_full', { page: p || '' }); else window.open('desktop/index.html' + (p ? '#' + p.split(':')[0] : ''), 'saleshub-full'); }
   Object.assign(A, {
@@ -90,7 +92,7 @@
   // Lệnh từ phím tắt và khay hệ thống
   S.on('popup', function (x) {
     if (x === 'tuck') { tuck = true; ensure(); return draw(); } if (x === 'top') { S.set({ top: !S.get().top }); return draw(); } tuck = false; ensure(); if (x === 'open') { if (!S.get().keep) tab = 'today'; return draw(); }
-    if (x === 'newnote') return A.newnote(); open(x); if (x === 'con') $('#pq').focus();
+    if (x === 'newnote') return want(A.newnote); open(x); if (x === 'con') want(function () { if ($('#pq')) $('#pq').focus(); });
   });
   // Nút Popup và Thu gọn ở cửa sổ lớn
   if (window.BroadcastChannel) new BroadcastChannel('sh-desk').onmessage = function (e) { tuck = e.data === 'tuck'; draw(); if (S.native) ensure(); };
