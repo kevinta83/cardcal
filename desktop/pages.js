@@ -114,27 +114,44 @@
   /* ---------- công tác ---------- */
   st.tlm = 'ev';
   function mins(t) { var p = String(t || '').split(':'); return +p[0] * 60 + +(p[1] || 0); }
-  // Xếp các dải vào hàng còn trống: dải nào chạm nhau thì xuống hàng dưới
-  function lanes(list) { var end = []; list.forEach(function (o) { for (var k = 0; end[k] > o.x; k++); o.k = k; end[k] = o.x + o.span + 8; }); return end.length; }
-  function dayHeads(ds, dw) { return ds.map(function (s) { return '<button class="td1' + (s === st.tday ? ' on' : '') + (s === today() ? ' now' : '') + '" style="flex:0 0 ' + dw + 'px" data-a="tday:' + s + '">' + D.dow(D.dt(s)) + ' ' + dm(s) + '</button>'; }).join(''); }
-  // Timeline sự kiện: mỗi ngày trải từ 5h tới 24h, dải màu dài đúng bằng thời gian diễn ra
+  function dayHeads(ds, dw) { return ds.map(function (s, i) { return '<button class="td1' + (s === st.tday ? ' on' : '') + (s === today() ? ' now' : '') + '" style="flex:' + (i === ds.length - 1 ? 1 : 0) + ' 0 ' + dw + 'px" data-a="tday:' + s + '">' + D.dow(D.dt(s)) + ' ' + dm(s) + '</button>'; }).join(''); }
+  // Timeline sự kiện: mỗi ngày trải từ 5h tới 24h. Mọi dải màu nằm trên cùng một đường, dài đúng bằng thời gian diễn ra; thẻ tên ở trên và dưới, có đường dẫn tới dải
   function tlEvents(ds, dw, its) {
-    var H0 = 5 * 60, k = dw / (19 * 60), W = dw * ds.length, l = [], h = '';
+    var H0 = 5 * 60, k = dw / (19 * 60), W = dw * ds.length, l = [], h = '', STEP = 52, CH = 44;
     its.forEach(function (x) {
       var i = ds.indexOf(x.date); if (i < 0) return;
-      var a = x.start ? mins(x.start) : H0, b = x.end ? mins(x.end) : x.start ? a + 60 : 24 * 60, over = b < a; if (over) b += 24 * 60; // qua đêm: kéo sang ngày sau
-      function at(m) { return m > 24 * 60 ? dw + Math.max(0, m - 24 * 60 - H0) * k : Math.max(0, m - H0) * k; }
-      var x0 = i * dw + at(a), w = Math.max(10, Math.min(W, i * dw + at(b)) - x0), t = x.start ? x.start + (x.end ? T(' đến ', ' to ', '～') + x.end : '') : T('Cả ngày', 'All day', '終日'), need = Math.min(230, Math.max(74, x.title.length * 7.4 + 20)), inn = w >= need;
-      if (!inn && x0 + w + need > W) x0 = Math.max(0, Math.min(x0, W - need - w - 8));
-      l.push({ e: x, x: x0, w: w, inn: inn, need: need, span: inn ? w : w + need, t: t });
+      var a = x.start ? mins(x.start) : H0, b = x.end ? mins(x.end) : x.start ? a + 60 : 24 * 60; if (b < a) b += 24 * 60; // qua đêm: kéo sang ngày sau
+      function at(m) { return i * dw + (m > 24 * 60 ? dw + Math.max(0, m - 24 * 60 - H0) * k : Math.max(0, m - H0) * k); }
+      var x0 = Math.min(at(a), W - 12), w = Math.max(12, Math.min(W, at(b)) - x0), t = x.start ? x.start + (x.end ? T(' đến ', ' to ', '～') + x.end : '') : T('Cả ngày', 'All day', '終日');
+      l.push({ e: x, x: x0, w: w, end: Math.max(b, a + 1) + i * 1440, beg: a + i * 1440, all: !x.start, ax: x0 + Math.min(w / 2, 14), cw: Math.max(x.end ? 134 : 104, Math.min(190, x.title.length * 7.4 + x.title.replace(/[^\u3000-\u9fff]/g, '').length * 6 + 40)), t: t });
     });
-    l.sort(function (p, q) { return p.x - q.x; }); var n = lanes(l);
+    l.sort(function (p, q) { return p.beg - q.beg || q.end - p.end; });
+    // Trùng giờ: chia đôi, chia ba bề dày của dải để vẫn nằm trên một đường
+    var grp = []; function split() { var n = Math.min(3, grp.length); grp.forEach(function (o, i) { o.n = n; o.i = i % n; }); grp = []; }
+    var till = 0; l.forEach(function (o) { if (o.all) return; if (grp.length && o.beg >= till) { split(); till = 0; } grp.push(o); till = Math.max(till, o.end); }); split();
+    // Xếp thẻ từ phải sang trái, thẻ sớm hơn ra lớp ngoài: đường dẫn không cắt qua thẻ khác
+    var side = [[], []], last = 1;
+    l.slice().sort(function (p, q) { return q.ax - p.ax; }).forEach(function (o) {
+      o.cx = Math.max(0, Math.min(o.ax - 16, W - o.cw - 6)); var best;
+      [1 - last, last].forEach(function (s) {
+        var c = side[s], v = 0; while (c[v] && c[v].some(function (z) { return z.cx < o.cx + o.cw + 8 && o.cx < z.cx + z.cw + 8; })) v++;
+        var cut = c.slice(0, v).some(function (r) { return r.some(function (z) { return o.ax > z.cx - 3 && o.ax < z.cx + z.cw + 3; }); }) || c.slice(v + 1).some(function (r) { return r.some(function (z) { return z.ax > o.cx - 3 && z.ax < o.cx + o.cw + 3; }); }), cost = v + (cut ? 2.5 : 0);
+        if (!best || cost < best.cost) best = { s: s, v: v, cost: cost };
+      });
+      o.s = last = best.s; o.v = best.v; (side[o.s][o.v] = side[o.s][o.v] || []).push(o);
+    });
+    var Y = 58 + Math.max(1, side[0].length) * STEP + 14, hgt = Y + 20 + Math.max(1, side[1].length) * STEP + 4;
     for (var d = 0; d < ds.length; d++) for (var q = 6; q <= 21; q += 3) h += '<span class="hr" style="left:' + (d * dw + (q * 60 - H0) * k) + 'px">' + q + '</span>';
     if (ds.indexOf(today()) >= 0) { var z = new Date(), m = z.getHours() * 60 + z.getMinutes(); if (m > H0) h += '<i class="nowl" style="left:' + (ds.indexOf(today()) * dw + (m - H0) * k) + 'px"></i>'; }
-    return { n: n, h: h + l.map(function (o) {
-      var c = TR.colors[o.e.kind] || TR.colors.other, tx = '<span><b>' + esc(o.e.title) + '</b><small>' + o.t + '</small></span>';
-      return '<button class="gb' + (o.inn ? '' : ' out') + '" style="left:' + o.x + 'px;top:' + (58 + o.k * 46) + 'px;width:' + o.span + 'px;--c:' + c + '" data-a="ev:' + o.e.id + '" title="' + esc(o.e.title + ', ' + o.t + (o.e.loc ? ', ' + o.e.loc : '')) + '"><i style="width:' + o.w + 'px">' + (o.inn ? tx : '') + '</i>' + (o.inn ? '' : tx) + '</button>';
-    }).join('') };
+    h += '<i class="axl" style="top:' + (Y - 2) + 'px"></i>';
+    function bar(o) { var f = o.all ? 8 : 18, ht = o.all ? f : f / o.n, y = o.all ? Y - 4 : Y - 9 + o.i * ht; return '<i class="gb' + (o.all ? ' all' : '') + '" data-a="ev:' + o.e.id + '" title="' + o.tip + '" style="left:' + o.x + 'px;top:' + y + 'px;width:' + o.w + 'px;height:' + ht + 'px;--c:' + o.c + '"></i>'; }
+    l.forEach(function (o) { o.c = TR.colors[o.e.kind] || TR.colors.other; o.tip = esc(o.e.title + ', ' + o.t + (o.e.loc ? ', ' + o.e.loc : '')); });
+    h += l.filter(function (o) { return o.all; }).map(bar).join('') + l.map(function (o) {
+      var y = o.s ? Y + 20 + o.v * STEP : Y - 20 - CH - o.v * STEP, g = o.all ? 4 : 9;
+      return '<i class="gl" style="left:' + (o.ax - 1) + 'px;top:' + (o.s ? Y + g : y + CH) + 'px;height:' + (o.s ? y - Y - g : Y - g - y - CH) + 'px;background:' + o.c + '"></i>' +
+        '<button class="gt" style="left:' + o.cx + 'px;top:' + y + 'px;width:' + o.cw + 'px;--c:' + o.c + '" data-a="ev:' + o.e.id + '" title="' + o.tip + '"><b>' + esc(o.e.title) + '</b><small>' + o.t + '</small></button>';
+    }).join('') + l.filter(function (o) { return !o.all; }).map(bar).join('');
+    return { hgt: hgt, h: h };
   }
   function sums(l) { var s = {}; l.forEach(function (e) { s[e.cur] = (s[e.cur] || 0) + +e.amount; }); return s; }
   // Timeline chi phí: mỗi ngày một cột, tổng của ngày ở trên, từng khoản ở dưới; xanh = công ty, cam = cá nhân
@@ -157,7 +174,7 @@
       (old.length ? '<h3 style="margin:15px 0 5px">' + T('Đã đi', 'Past', '過去') + '</h3>' + old.map(function (t) { return '<button class="ro2' + (cur === t ? ' on' : '') + '" data-a="tsel:' + t.id + '"><i>' + ic('plane') + '</i><div><b>' + esc(t.name) + '</b>' + D.range(t.start, t.end) + '</div><em>' + D.nday(D.gap(t.start, t.end) + 1) + '</em></button>'; }).join('') : '') + '</section>';
     var n = Math.min(31, D.gap(cur.start, cur.end) + 1), ds = [], its = TR.all(cur.id), i, ex = TR.exps(cur.id).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }); for (i = 0; i < n; i++) ds.push(D.add(cur.start, i));
     if (ds.indexOf(st.tday) < 0) st.tday = ds.indexOf(today()) >= 0 ? today() : ds[0];
-    var isX = st.tlm === 'ex', dw = Math.max(isX ? 210 : 250, Math.floor((window.innerWidth - (window.innerWidth > 1280 ? 660 : 450)) / n)), tl = isX ? tlExp(ds, dw, ex.slice().reverse()) : tlEvents(ds, dw, its), hgt = isX ? 32 + 34 + (tl.n + 1) * 36 + 12 : 62 + Math.max(2, tl.n) * 46;
+    var isX = st.tlm === 'ex', dw = Math.max(isX ? 210 : 250, Math.floor((window.innerWidth - (window.innerWidth > 1280 ? 660 : 450)) / n)), tl = isX ? tlExp(ds, dw, ex.slice().reverse()) : tlEvents(ds, dw, its), hgt = isX ? 32 + 34 + (tl.n + 1) * 36 + 12 : tl.hgt;
     var di = its.filter(function (x) { return x.date === st.tday; });
     return h + '<div class="main trp"><section class="p"><div class="ch"><h1 class="el">' + esc(cur.name) + '</h1>' + nv('edit', 'tripedit', T('Sửa chuyến', 'Edit trip', '出張を編集')) + '<div style="margin-left:auto;display:flex;gap:9px">' + gh('share', T('Chia sẻ', 'Share', '共有'), 'tripshare') + nv('trash', 'tripdel', T('Xóa chuyến', 'Delete trip', '削除')) + '</div></div>' +
       '<div class="ch tlh">' + seg('tlm', [['ev', T('Sự kiện', 'Events', '予定')], ['ex', T('Chi phí', 'Expenses', '経費')]], st.tlm) + (isX ? '<span class="lgd"><i style="background:#2369A5"></i>' + T('Công ty', 'Company', '会社') + '<i style="background:#E0701A"></i>' + T('Cá nhân', 'Personal', '個人') + '</span>' : '') + '<span style="flex:1"></span>' + (isX ? '' : gBox(cur.id)) + '</div>' +
