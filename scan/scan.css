@@ -241,3 +241,16 @@ textarea.sc-au{display:block;padding:8px 10px;line-height:22px;min-height:40px;r
 .sc-cowarn{color:#D92D20;font-size:15px;font-weight:600;padding:4px 2px 10px}
 
 .sc-kind{width:118px;height:46px;flex:none;box-sizing:border-box;border-radius:10px;border:1.5px solid #DA251D;background:#fff;color:#A8150F;font:700 16px Inter,system-ui,sans-serif;padding:0 6px}
+
+/* Khung màu bao cả thẻ (mockup 56 phương án B): xanh = thẻ nhiều ảnh, cam = thẻ 1 ảnh */
+.sc-gs .sc-grp,.sc-gs .sc-grp.wide{border:2px solid #D98200;background:#FFF0D6;border-radius:16px;padding:5px}
+.sc-gs .sc-grp.wide{border-color:#2B6CC4;background:#DBE8FA}
+.sc-gs .sc-glab{position:relative;background:none;color:#8A5200;padding:4px 58px 4px 5px;margin:0 0 4px;min-height:22px;line-height:18px}
+.sc-gs .sc-grp.wide .sc-glab{color:#17498A}
+.sc-gs .sc-glab::after{content:attr(data-c);position:absolute;right:0;top:2px;background:#D98200;color:#fff;border-radius:10px;padding:0 8px;line-height:20px;font-size:12px}
+.sc-gs .sc-grp.wide .sc-glab::after{background:#2B6CC4}
+.sc-gs .sc-grp.sc-drop{outline:3px dashed #2B7DE9;outline-offset:2px}
+.sc-gs .sc-glab{white-space:normal;overflow-wrap:anywhere}
+
+/* Duyệt thẻ: Để lại (trái) và Bỏ qua (phải) cùng hàng */
+.sc-ftp{display:flex;gap:8px}.sc-ftp .sc-ghost{flex:1;min-width:0;min-height:50px}
