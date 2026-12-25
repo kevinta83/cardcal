@@ -132,7 +132,7 @@
     if (!o || !o.bytes) return Promise.reject(new Error('no pdf'));
     close(true);
     var bytes = o.bytes instanceof Uint8Array ? o.bytes : new Uint8Array(o.bytes);
-    S = { id: o.id || null, name: (o.name || T('Tai lieu', 'Document', '書類')).replace(/\.pdf$/i, ''), srcs: {}, pages: [], sel: [], tab: o.tab || 'pages', cols: Math.max(1, Math.min(4, +(localStorage.getItem('sh.pe.cols') || 3))), drag: false, hist: [], signs: [], cur: null, dirty: false };
+    S = { id: o.id || null, name: (o.name || T('Tai lieu', 'Document', '書類')).replace(/\.pdf$/i, ''), srcs: {}, pages: [], sel: [], tab: o.tab || 'pages', viewable: o.tab === 'view', cols: Math.max(1, Math.min(4, +(localStorage.getItem('sh.pe.cols') || 3))), drag: false, hist: [], signs: [], cur: null, dirty: false };
     pageCache = {}; textCache = {};
     var root = S.root = el('<div class="pe" role="dialog">' +
       '<div class="pe-hd"><button class="pe-rb" data-a="close" aria-label="' + T('Đóng', 'Close', '閉じる') + '">‹' + '</button>' +
@@ -171,7 +171,9 @@
     var a = e.target.closest('[data-a],[data-tab]'); if (!a || !S) return;
     if (a.dataset.tab) { if (S.tab !== a.dataset.tab) { S.tab = a.dataset.tab; S.cur = null; draw(); } return; }
     var act = a.dataset.a;
-    if (act === 'close') close();
+    if (act === 'close') { if (S.viewable && S.tab !== 'view') { S.tab = 'view'; S.cur = null; draw(); } else close(); }
+    else if (act === 'ins') insertSheet();
+    else if (act === 'share') shareNow();
     else if (act === 'undo') undo();
     else if (act === 'save') saveSheet();
   }
@@ -180,8 +182,9 @@
     if (!S) return;
     S.root.querySelectorAll('.pe-tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === S.tab); });
     S.root.classList.toggle('pe-mode-text', S.tab === 'text');
+    S.root.classList.toggle('pe-mode-view', S.tab === 'view');
     var body = S.root.querySelector('.pe-body'); body.innerHTML = '';
-    if (S.tab === 'pages') drawPages(body); else drawView(body);
+    if (S.tab === 'pages') drawPages(body); else { drawView(body); if (S.tab === 'view') body.appendChild(dock()); }
     updUndo();
   }
 
@@ -481,6 +484,19 @@
   }
 
   /* ---------- tab Ký tên / Chữ: xem các trang ---------- */
+  /* Màn xem tài liệu: các nút chỉnh sửa nằm ở mép dưới, mỗi nút mở một việc */
+  function dock() {
+    var items = [['sign', IC.pen, T('Ký tên', 'Sign', '署名')], ['text', IC.text, T('Thêm chữ', 'Add text', '文字追加')], ['pages', IC.pages, T('Sắp trang', 'Pages', 'ページ')], ['ins', IC.ins, T('Chèn trang', 'Insert', '挿入')], ['share', IC.share, T('Chia sẻ', 'Share', '共有')]];
+    return el('<div class="pe-dock">' + items.map(function (x) {
+      var at = x[0] === 'ins' || x[0] === 'share' ? 'data-a="' + x[0] + '"' : 'data-tab="' + x[0] + '"';
+      return '<button ' + at + '><i>' + x[1] + '</i><span>' + x[2] + '</span></button>';
+    }).join('') + '</div>');
+  }
+  // Chia sẻ: có thay đổi chưa lưu thì mở bảng Lưu (có nút Lưu và chia sẻ), không thì chia sẻ bản đang lưu
+  function shareNow() {
+    if (S.dirty || !S.id || !SH.docs || !SH.docs.get) return saveSheet();
+    SH.docs.get(S.id).then(function (r) { if (r) return SH.docs.share(r); }).catch(function () { SH.toast(T('Bấm Chia sẻ lần nữa', 'Tap Share again', 'もう一度共有をタップ')); });
+  }
   function drawView(body) {
     var v = el('<div class="pe-view"></div>'); body.appendChild(v);
     var W = Math.min(v.clientWidth - 44, 600);

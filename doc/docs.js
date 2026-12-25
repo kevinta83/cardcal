@@ -184,7 +184,7 @@
     if (a === 'del') return D.get(id).then(function (r) { if (r) confirmDel(r); });
     D.get(id).then(function (r) {
       if (!r) return;
-      if ((a === 'edit' || a === 'open') && SH.pdfEditor && SH.pdfEditor.open) return SH.pdfEditor.open({ id: r.id, name: r.name, bytes: r.bytes });
+      if ((a === 'edit' || a === 'open') && SH.pdfEditor && SH.pdfEditor.open) return SH.pdfEditor.open({ id: r.id, name: r.name, bytes: r.bytes, tab: 'view' });
       if (a === 'edit') return actions(r);
       share(r).catch(function () { SH.toast(T('Bấm Chia sẻ lần nữa', 'Tap Share again', 'もう一度共有をタップ')); });
     });
