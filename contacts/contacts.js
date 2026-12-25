@@ -11,7 +11,9 @@
   function others(o) { var f = first(o); return LG.map(function (l) { return o && o[l]; }).filter(function (v) { return v && v !== f; }); }
   // Thông tin rút gọn theo ngôn ngữ app: app tiếng Nhật thì ưu tiên tiếng Nhật, còn lại ưu tiên tiếng Anh (thiếu thì lấy ngôn ngữ khác)
   function pick(o) { if (!o) return ''; return SH.lang() === 'ja' ? (o.ja || o.en || o.vi || '') : (o.en || o.vi || o.ja || ''); }
-  function listName(c) { return pick(c.name) || pick(c.company) || T('(Chưa có tên)', '(No name)', '(名前なし)'); }
+  // Khách đã có phiên âm カタカナ thì hiện theo tên tiếng Nhật (Kevin 25/12)
+  function jaName(c) { return c.kana && c.name && c.name.ja ? c.name.ja : ''; }
+  function listName(c) { return jaName(c) || pick(c.name) || pick(c.company) || T('(Chưa có tên)', '(No name)', '(名前なし)'); }
   function mapUrl(q) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q); }
   var IC = {
     call: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>',
@@ -72,7 +74,7 @@
     return /^[A-Z]$/.test(l) ? { g: l, s: '1' + l, k: SH.norm(listName(c)) } : { g: '#', s: '2', k: listName(c) };
   }
 
-  function dispName(c) { return first(c.name) || first(c.company) || T('(Chưa có tên)', '(No name)', '(名前なし)'); }
+  function dispName(c) { return jaName(c) || first(c.name) || first(c.company) || T('(Chưa có tên)', '(No name)', '(名前なし)'); }
   SH.contactName = dispName;
 
   // Cấp bậc theo chức danh: số càng nhỏ càng cao
@@ -193,11 +195,11 @@
     var heads = {}, hs = view.querySelectorAll('.ct-h > span:first-child');
     Array.prototype.forEach.call(hs, function (sp) {
       if (sp.parentNode.dataset.g === '__none') return;   // nhóm chưa rõ công ty không tính theo chữ cái
-      if (sp.parentNode.dataset.k) return;
+      var jk = sp.parentNode.dataset.k; if (jk) { if (!heads[jk]) heads[jk] = sp.parentNode; return; }
       var t = SH.norm((sp.textContent || '').trim()).charAt(0).toUpperCase(), k = /^[A-Z]$/.test(t) ? (kana ? 'A' : t) : kana && letters.indexOf(t) >= 0 ? t : '#';
       if (!heads[k]) heads[k] = sp.parentNode;
     });
-    var rows = kana ? {} : kanaRows(SH.contactStore.all());
+    var rows = mode === 'co' ? kanaRows(SH.contactStore.all()) : {};
     var el = document.createElement('div'); el.className = mode === 'co' ? 'ct-idx co' : 'ct-idx';
     el.innerHTML = '<div class="ct-ipill">' + letters.map(function (l) { return '<i' + (heads[l] || rows[l] ? ' class="has"' : '') + '>' + l + '</i>'; }).join('') + '</div><b class="ct-ibub" hidden></b>';
     view.appendChild(el);
@@ -219,7 +221,7 @@
       var r = pill.getBoundingClientRect(), i = 0, best = 1e9;   // lấy đúng chữ gần ngón tay nhất (màn ngang chữ rất sát nhau)
       Array.prototype.forEach.call(pill.children, function (it, n) { var q = it.getBoundingClientRect(), d = Math.abs(y - (q.top + q.height / 2)); if (d < best) { best = d; i = n; } });
       var l = letters[i], tgt = null, j;
-      pick = !kana && KROWS.indexOf(l) >= 0 ? l : '';
+      pick = mode === 'co' && KROWS.indexOf(l) >= 0 ? l : '';
       if (pick || kanaPick) { bub.textContent = l; bub.style.top = Math.max(0, Math.min(r.height - 56, y - r.top - 28)) + 'px'; bub.hidden = false; if (!pick) pick = 'latin:' + l; return; }
       for (j = i; j < letters.length && !tgt; j++) tgt = heads[letters[j]];
       for (j = i - 1; j >= 0 && !tgt; j--) tgt = heads[letters[j]];
@@ -273,7 +275,6 @@
   function kanaRows(list) {
     var out = {};
     if (mode === 'co') { var al = aliases(list), g = {}; list.forEach(function (c) { var n = groupName(c, al); if (n) (g[coKey(n)] = g[coKey(n)] || []).push(c); }); Object.keys(g).forEach(function (k) { var r = companyRows(g[k]); if (r) out[r] = 1; }); }
-    else list.forEach(function (c) { var r = kanaRow(c.kana); if (r) out[r] = 1; });
     return out;
   }
   // Danh sách rút gọn theo một hàng カナ
@@ -282,15 +283,13 @@
     var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', T('Đóng', 'Close', '閉じる'));
     x.onclick = function () { kanaPick = ''; render(view); }; h.appendChild(x); view.appendChild(h);
     var byKana = function (a, b) { return kanaBase(a.k).localeCompare(kanaBase(b.k), 'ja'); };
-    if (mode === 'co') {
-      var al = aliases(list), g = {};
-      list.forEach(function (c) { var n = groupName(c, al); if (n) (g[coKey(n)] = g[coKey(n)] || { n: n, l: [] }).l.push(c); });
-      Object.keys(g).map(function (k) { var v = g[k], ja = v.l.filter(function (c) { return c.company && c.company.ja; }); v.k = ja.length ? coKana(ja) : ''; return v; })
-        .filter(function (v) { return kanaRow(v.k) === kanaPick; }).sort(byKana).forEach(function (v) {
-          view.appendChild(head(v.n.toLocaleUpperCase('vi'), v.l.length));
-          v.l.forEach(function (c) { view.appendChild(row(c, listLines(c))); });
-        });
-    } else list.filter(function (c) { return kanaRow(c.kana) === kanaPick; }).map(function (c) { return { c: c, k: c.kana }; }).sort(byKana).forEach(function (v) { view.appendChild(row(v.c, listLines(v.c))); });
+    var al = aliases(list), g = {};
+    list.forEach(function (c) { var n = groupName(c, al); if (n) (g[coKey(n)] = g[coKey(n)] || { n: n, l: [] }).l.push(c); });
+    Object.keys(g).map(function (k) { var v = g[k], ja = v.l.filter(function (c) { return c.company && c.company.ja; }); v.k = ja.length ? coKana(ja) : ''; return v; })
+      .filter(function (v) { return kanaRow(v.k) === kanaPick; }).sort(byKana).forEach(function (v) {
+        view.appendChild(head(v.n.toLocaleUpperCase('vi'), v.l.length));
+        v.l.forEach(function (c) { view.appendChild(row(c, listLines(c))); });
+      });
     alphaIndex(view);
   }
   function fillKana(list) {   // liên hệ đã lưu trước đây: điền một lần, anh sửa hay xoá thì giữ nguyên ý anh
@@ -319,7 +318,7 @@
       b.onclick = function () { mode = b.dataset.m; kanaPick = ''; render(view); };
     });
     var cmp = function (a, b) { return a.localeCompare(b, 'vi'); };
-    if (kanaPick && (mode === 'co' || (mode === 'az' && SH.lang() !== 'ja'))) { kanaList(view, list); return; }
+    if (kanaPick && mode === 'co') { kanaList(view, list); return; }
     if (mode === 'new') {
       list.slice().sort(function (a, b) { return addedAt(b) - addedAt(a); }).forEach(function (c) { var t = addedAt(c); view.appendChild(row(c, listLines(c), t ? dayText(t) : '')); });
     } else if (mode === 'az' && SH.lang() === 'ja') {
@@ -330,10 +329,15 @@
       });
       alphaIndex(view);
     } else if (mode === 'az') {
-      var last = '';
-      list.slice().sort(function (a, b) { return cmp(listName(a), listName(b)); }).forEach(function (c) {
+      var last = '', inKana = function (c) { return !!(jaName(c) && kanaRow(c.kana)); };
+      list.filter(function (c) { return !inKana(c); }).sort(function (a, b) { return cmp(listName(a), listName(b)); }).forEach(function (c) {
         var k = SH.norm(listName(c)).charAt(0).toUpperCase();
         if (k !== last) { view.appendChild(head(k)); last = k; }
+        view.appendChild(row(c, listLines(c)));
+      });
+      var lr = '';
+      list.filter(inKana).sort(function (a, b) { return kanaBase(a.kana).localeCompare(kanaBase(b.kana), 'ja'); }).forEach(function (c) {
+        var r = kanaRow(c.kana); if (r !== lr) { var h = head(r); h.dataset.k = r; view.appendChild(h); lr = r; }
         view.appendChild(row(c, listLines(c)));
       });
       alphaIndex(view);
@@ -567,7 +571,7 @@
   function shareImages(list) {
     var keys = []; list.forEach(function (c) { (c.images || []).forEach(function (k) { keys.push(k); }); });
     if (!keys.length) return SH.toast(T('Không có ảnh danh thiếp để chia sẻ', 'No card photos to share', '共有する名刺画像がありません'), 3000);
-    var base = list.length === 1 ? String(listName(list[0])).replace(/[^\w.-]+/g, '_') || 'SalesHub' : 'SalesHub';
+    var base = list.length === 1 ? String(first(list[0].name) || listName(list[0])).replace(/[^\w.-]+/g, '_') || 'SalesHub' : 'SalesHub';
     Promise.all(keys.map(function (k) { return SH.cardFiles.get(k); })).then(function (blobs) {
       var files = [];
       blobs.forEach(function (b, i) { if (b) files.push(new File([b], base + '-' + (i + 1) + '.jpg', { type: b.type || 'image/jpeg' })); });
@@ -632,8 +636,8 @@
       [c.name, c.company, c.dept, c.title].concat(c.addresses || []).forEach(function (o) { if (o) LG.forEach(function (l) { f.push(o[l]); }); });
       if (c.name && c.name.ja) f.push(c.name.ja.replace(/[\s\u3000]/g, ''));
       if (!SH.match(q, f) && !kanaHit(c)) return;
-      var jn = c.name && c.name.ja;
-      out.push({ ic: '👤', title: dispName(c), sub: [jn && jn !== dispName(c) ? jn : '', first(c.company), role(c)].filter(Boolean).join(' · '), go: function () { detail(c.id); } });
+      var alt = jaName(c) ? first(c.name) : c.name && c.name.ja;   // tên còn lại, để nhận ra người
+      out.push({ ic: '👤', title: dispName(c), sub: [alt && alt !== dispName(c) ? alt : '', first(c.company), role(c)].filter(Boolean).join(' · '), go: function () { detail(c.id); } });
     });
     return out;
   };
