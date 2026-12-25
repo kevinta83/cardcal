@@ -1,10 +1,10 @@
 {
-  "version": "1.0.2",
-  "notes": "MeishiDesk 1.0.2",
-  "pub_date": "2026-12-25T03:09:34Z",
+  "version": "1.0.3",
+  "notes": "MeishiDesk 1.0.3",
+  "pub_date": "2026-12-25T09:32:59Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTkJtUStvdVNmZWMxNUU4U1JYSFRqdjI3UTFqc3lmckRWTExiNENZd3psd1FZOVdibGxRQ1VncTdZMDdYS3hDdUJMc1VCdDBPV0N5N2M2S2RlZVRPeGR4NzNmUzM3cWdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTY4MTY1CWZpbGU6TWVpc2hpRGVza18xLjAuMl94NjQtc2V0dXAuZXhlCXZlcnNpb246MS4wLjIKd2lXc3hlUFVDYXBSa2trMDhOaEZwRmZzZEhaRVRuR0NIVStFUDh2T2w3SzA3Q1o0Y3M3OW5FWXdzdmU2ajdwSkYwMXRpOHJ0cVV1SDNFZ080cWtVQmc9PQo=",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRTkJtUStvdVNmZWJ1ZTVGUjJETUZxR3RrY0VEak5wVHU1eVZhVzRaK0p6WmtrR2d3WmZjL1E4cnJxS2xiY001WjBjT0tqL2swNXk4V0lYQnlJS0JDQ2RnYmxDNlZ3S3dNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MTkxMTU2CWZpbGU6TWVpc2hpRGVza18xLjAuM194NjQtc2V0dXAuZXhlCXZlcnNpb246MS4wLjMKWWJZUVZ6QlN6RGZ2dTd4cjl5V2lHdTE0c0t2QTBpdllJNUdwL0E2Z2g1MlBMb3lsV0o0ZlN0dll5ZUc0eDhRa25zcU92WjhZVW5Da2ZuNlNQR2Z0RHc9PQo=",
       "url": "https://kevinta83.github.io/cardcal/pc/MeishiDesk-setup.exe"
     }
   }
