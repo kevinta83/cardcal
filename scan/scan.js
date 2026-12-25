@@ -1688,7 +1688,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     if (manual) { fui.man = true; }
     var man = fui.man, mine = man ? SH.lang() : 'en'; // nhập tay: hiện sẵn một ô theo ngôn ngữ app cho mỗi mục
     var full = fui.full, open = fui.open;
-    applyPhones(c); c.cert = ml(c.cert); c.dept = ml(c.dept); c.kana = c.kana || (SH.kana && !c.kanaAuto ? SH.kana.fromName(c) : '');
+    applyPhones(c); c.cert = ml(c.cert); c.dept = ml(c.dept); if (SH.kana) c.kana = c.kana ? SH.kana.fixOrder(c.kana, c) : c.kanaAuto ? '' : SH.kana.fromName(c);
     if (!c.emails || !c.emails.length) c.emails = [''];
     if (!c.phones || !c.phones.length) c.phones = [''];
     if (!c.addresses || !c.addresses.length) c.addresses = blank().addresses;

@@ -262,7 +262,7 @@
   function fillKana(list) {   // liên hệ đã lưu trước đây: điền một lần, anh sửa hay xoá thì giữ nguyên ý anh
     list.forEach(function (c) {
       if (c.kanaAuto || !SH.kana) return;
-      var k = c.kana || SH.kana.fromName(c); if (!k) return;
+      var k = c.kana ? SH.kana.fixOrder(c.kana, c) : SH.kana.fromName(c); if (!k) return;
       c.kana = k; c.kanaAuto = 1; SH.contactStore.save(c);
     });
   }
