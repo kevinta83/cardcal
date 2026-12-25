@@ -172,3 +172,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body #calRoot .bdseg button{height:40px;grid-auto-flow:column;align-items:center;justify-content:center;gap:7px}
   body #calRoot .bdseg .bdi3{width:28px;height:28px}
 }
+
+/* Duyệt thẻ màn ngang: hai nút phụ đủ rộng để chữ không xuống dòng */
+@media (orientation:landscape) and (max-height:520px){
+  body .sc-ov:has(>.sc-hw)>.sc-ft>.sc-ftp{flex:2.4 1 0;min-width:0;padding:0;gap:6px}
+  body .sc-ov:has(>.sc-hw)>.sc-ft>.sc-ftp>.sc-ghost{height:46px;min-height:0;font-size:13px;padding:0 2px;white-space:nowrap}
+}
