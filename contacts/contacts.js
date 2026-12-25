@@ -35,45 +35,13 @@
     return SH.dm(d, d.getFullYear() !== n.getFullYear());
   }
 
-  /* ---------- xếp あかさたな khi app tiếng Nhật ----------
-   * Lấy カナ đã nhập; chưa có thì đoán từ họ viết chữ Latin (chỉ để xếp, không hiện ra màn hình). */
+  /* ---------- hàng カナ (khách có フリガナ) ---------- */
   var ROWS = [['あ', 'アイウエオヴ'], ['か', 'カキクケコ'], ['さ', 'サシスセソ'], ['た', 'タチツテト'], ['な', 'ナニヌネノ'], ['は', 'ハヒフヘホ'], ['ま', 'マミムメモ'], ['や', 'ヤユヨ'], ['ら', 'ラリルレロ'], ['わ', 'ワヰヱヲン']];
   function toKata(v) { return String(v || '').normalize('NFKC').replace(/[\u3041-\u3096]/g, function (x) { return String.fromCharCode(x.charCodeAt(0) + 96); }); }
   function kanaBase(v) {
     return toKata(v).normalize('NFD').replace(/[\u3099\u309a]/g, '').normalize('NFC')
       .replace(/[ァィゥェォッャュョヮ]/g, function (x) { return { 'ァ': 'ア', 'ィ': 'イ', 'ゥ': 'ウ', 'ェ': 'エ', 'ォ': 'オ', 'ッ': 'ツ', 'ャ': 'ヤ', 'ュ': 'ユ', 'ョ': 'ヨ', 'ヮ': 'ワ' }[x]; });
   }
-  var ROMA = { '': 'アイウエオ', k: 'カキクケコ', s: 'サシスセソ', t: 'タチツテト', n: 'ナニヌネノ', h: 'ハヒフヘホ', m: 'マミムメモ', y: 'ヤイユエヨ', r: 'ラリルレロ', w: 'ワイウエヲ', g: 'カキクケコ', z: 'サシスセソ', j: 'サシスセソ', d: 'タチツテト', b: 'ハヒフヘホ', p: 'ハヒフヘホ', f: 'ハヒフヘホ' };
-  function romaKana(w) {
-    var o = '', x = w.toLowerCase().replace(/[^a-z]/g, '').replace(/tsu/g, 'tu').replace(/shi/g, 'si').replace(/chi/g, 'ti').replace(/sh/g, 'sy').replace(/ch/g, 'ty').replace(/([kstpgdbz])\1/g, 'q$1').replace(/m(?=[bp])/g, 'n'), m;
-    while (x) {
-      if (x[0] === 'q') { o += 'ツ'; x = x.slice(1); }
-      else if ((m = /^([kstnhmrgzjdbpf]?)(y?)([aiueo])/.exec(x)) || (m = /^([yw])()([aiueo])/.exec(x))) {
-        if (m[2] && m[1]) o += ROMA[m[1]][1] + { a: 'ヤ', i: 'イ', u: 'ユ', e: 'エ', o: 'ヨ' }[m[3]];
-        else o += ROMA[m[1] || (m[2] ? 'y' : '')]['aiueo'.indexOf(m[3])];
-        x = x.slice(m[0].length);
-      } else if (x[0] === 'n') { o += 'ン'; x = x.slice(1); }
-      else return '';
-    }
-    return o;
-  }
-  function jaKey(c) {
-    var nm = c.name || {};
-    if (c.kana) return kanaBase(c.kana);
-    if (!nm.ja) return '';
-    var k = toKata(nm.ja); if (/^[\u30a0-\u30ff]/.test(k)) return kanaBase(k);
-    var w = String(nm.en || '').replace(/^(mr|ms|mrs|dr)\.?\s+/i, '').split(/[\s,]+/).filter(Boolean); if (!w.length) return '';
-    var cap = w.filter(function (x) { return x.length > 1 && x === x.toUpperCase(); }), fam = cap.length && cap.length < w.length ? cap[0] : w[w.length - 1];
-    var a = romaKana(fam); return a ? a + ' ' + w.filter(function (x) { return x !== fam; }).map(romaKana).join('') : '';
-  }
-  // Nhóm của một liên hệ trong app tiếng Nhật: hàng kana, rồi chữ Latin, cuối cùng là chữ Hán chưa rõ cách đọc
-  function jaGroup(c) {
-    var k = jaKey(c), i, l;
-    for (i = 0; k && i < ROWS.length; i++) if (ROWS[i][1].indexOf(k.charAt(0)) >= 0) return { g: ROWS[i][0], s: '0' + i, k: k };
-    l = SH.norm(listName(c)).charAt(0).toUpperCase();
-    return /^[A-Z]$/.test(l) ? { g: l, s: '1' + l, k: SH.norm(listName(c)) } : { g: '#', s: '2', k: listName(c) };
-  }
-
   function dispName(c) { return jaName(c) || first(c.name) || first(c.company) || T('(Chưa có tên)', '(No name)', '(名前なし)'); }
   SH.contactName = dispName;
 
@@ -206,13 +174,13 @@
   // Thanh chữ cái A-Z bên phải: gần như trong suốt, chạm vào thì trượt ra và hiện rõ cùng bong bóng chữ
   var idxFit = null;
   function alphaIndex(view) {
-    // Mọi ngôn ngữ: A-Z, rồi hàng カナ ngay dưới, cuối là #. Tiêu đề tiếng Nhật (あ か さ…) đổi sang hàng カナ tương ứng
+    // Mọi ngôn ngữ: A-Z, rồi hàng カナ ngay dưới, cuối là #
     var letters = ('ABCDEFGHIJKLMNOPQRSTUVWXYZ' + KROWS + '#').split('');
     var heads = {}, hs = view.querySelectorAll('.ct-h > span:first-child');
     Array.prototype.forEach.call(hs, function (sp) {
       if (sp.parentNode.dataset.g === '__none') return;   // nhóm chưa rõ công ty không tính theo chữ cái
       var jk = sp.parentNode.dataset.k; if (jk) { if (!heads[jk]) heads[jk] = sp.parentNode; return; }
-      var t = SH.norm((sp.textContent || '').trim()).charAt(0).toUpperCase(), hi = 'あかさたなはまやらわ'.indexOf(t), k = /^[A-Z]$/.test(t) ? t : hi >= 0 ? KROWS[hi] : KROWS.indexOf(t) >= 0 ? t : '#';
+      var t = SH.norm((sp.textContent || '').trim()).charAt(0).toUpperCase(), k = /^[A-Z]$/.test(t) ? t : '#';
       if (!heads[k]) heads[k] = sp.parentNode;
     });
     var rows = mode === 'co' ? kanaRows(SH.contactStore.all()) : {};
@@ -337,25 +305,21 @@
     if (kanaPick && mode === 'co') { kanaList(view, list); return; }
     if (mode === 'new') {
       list.slice().sort(function (a, b) { return addedAt(b) - addedAt(a); }).forEach(function (c) { var t = addedAt(c); view.appendChild(row(c, listLines(c), t ? dayText(t) : '')); });
-    } else if (mode === 'az' && SH.lang() === 'ja') {
-      var lg = '';
-      list.map(function (c) { return { c: c, j: jaGroup(c) }; }).sort(function (a, b) { return a.j.s < b.j.s ? -1 : a.j.s > b.j.s ? 1 : a.j.k.localeCompare(b.j.k, 'ja'); }).forEach(function (x) {
-        if (x.j.g !== lg) { view.appendChild(head(x.j.g)); lg = x.j.g; }
-        view.appendChild(row(x.c, listLines(x.c)));
-      });
-      alphaIndex(view);
     } else if (mode === 'az') {
-      var last = '', inKana = function (c) { return !!(jaName(c) && kanaRow(c.kana)); };
-      list.filter(function (c) { return !inKana(c); }).sort(function (a, b) { return cmp(listName(a), listName(b)); }).forEach(function (c) {
-        var k = SH.norm(listName(c)).charAt(0).toUpperCase();
-        if (k !== last) { view.appendChild(head(k)); last = k; }
+      // Một thứ tự cho mọi ngôn ngữ, đúng như thanh trượt: A-Z, rồi ア-ワ, cuối cùng # (tên chưa rõ cách đọc)
+      var inKana = function (c) { return !!(jaName(c) && kanaRow(c.kana)); };
+      var abc = function (c) { var k = SH.norm(listName(c)).charAt(0).toUpperCase(); return /^[A-Z]$/.test(k) ? k : '#'; };
+      var addAbc = function (l) { var last = ''; l.sort(function (a, b) { return cmp(listName(a), listName(b)); }).forEach(function (c) {
+        var k = abc(c); if (k !== last) { view.appendChild(head(k)); last = k; }
         view.appendChild(row(c, listLines(c)));
-      });
+      }); };
+      addAbc(list.filter(function (c) { return !inKana(c) && abc(c) !== '#'; }));
       var lr = '';
       list.filter(inKana).sort(function (a, b) { return kanaBase(a.kana).localeCompare(kanaBase(b.kana), 'ja'); }).forEach(function (c) {
         var r = kanaRow(c.kana); if (r !== lr) { var h = head(r); h.dataset.k = r; view.appendChild(h); lr = r; }
         view.appendChild(row(c, listLines(c)));
       });
+      addAbc(list.filter(function (c) { return !inKana(c) && abc(c) === '#'; }));
       alphaIndex(view);
     } else {
       var g = {}, al = aliases(list);
