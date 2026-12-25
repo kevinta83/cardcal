@@ -1685,7 +1685,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       else if (!h.lat && !c.name.ja && /^[\u30a0-\u30ff]{1,8}([ \u3000・][\u30a0-\u30ff]{1,8}){1,3}$/.test(h.ja.replace(/\s+/g, ' ').trim()) && h.ja.length <= 22) c.name.ja = h.ja.replace(/\s+/g, ' ').trim();
       if (w.length < 2 || w.length > 5 || PLACE.test(h.lat) || !w.every(function (k) { return /^\p{Lu}[\p{L}.'’-]*$/u.test(k); })) return;
       if (h.lat === h.lat.toUpperCase()) pt += 2;
-      if (VI.test(h.lat)) pt += 1;
+      if (VI.test(h.lat)) pt += HO[plain(w[0])] ? 2 : 1; // bắt đầu bằng họ người Việt: đủ để nhận là tên dù thẻ không có chức danh, email
       if (user && w.some(function (k) { return k.length > 1 && user.indexOf(plain(k)) >= 0; })) pt += 4;
       if (VI.test(h.lat) ? pt > bestV : pt > bestE) {
         if (VI.test(h.lat)) bestV = pt; else bestE = pt;
