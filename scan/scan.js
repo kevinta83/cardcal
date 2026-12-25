@@ -1424,22 +1424,27 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   function finalOf(sh) { var out = pretty(flatOf(sh) || sh.src, sh, true); out.jaSide = !!sh.ja; return out; }
   function hasText(sh) { return sh.text != null && sh.textFor === flatOf(sh); }
   // Đọc chữ một ảnh: kết quả lưu trong ảnh; có chữ Nhật thì mới cần Gemini
+  function recog(w, f) {
+    var segs = null;
+    function out(t) { return { text: t, segs: segs }; }
+    return w.recognize(f).then(function (r) {
+      var d = r && r.data, t = layoutText(d); segs = layoutSegs(d);
+      // Chữ to đậm đứng riêng (thường là TÊN) đôi khi bị chế độ quét thường bỏ qua: chưa thấy tên thì quét lại kiểu "chữ rời rạc" và bù dòng còn thiếu
+      if (d && d.lines && !any(parseText(t).name).length) {
+        return w.setParameters({ tessedit_pageseg_mode: '11' }).then(function () { return w.recognize(f); }).then(function (r2) {
+          return w.setParameters({ tessedit_pageseg_mode: '3' }).then(function () { var d2 = mergeLines(d, r2 && r2.data); segs = layoutSegs(d2); return out(layoutText(d2)); });
+        }, function () { return out(t); });
+      }
+      return out(t);
+    });
+  }
   function ocrShot(sh) {
     if (sh.ocrBusy) return sh.ocrBusy;
     if (sh.pend) return sh.pend.then(function () { return ocrShot(sh); });
     var f = flatOf(sh), segs = null; quickRead(sh);
     // Mọi lượt đọc xếp hàng chung một worker, vì lượt 2 đổi chế độ quét trang
     sh.ocrBusy = ocrQ = ocrQ.catch(function () { }).then(function () { return quickQ; }).then(function () { f = flatOf(sh); return ocrWorker(); }).then(function (w) {
-      return w.recognize(f).then(function (r) {
-        var d = r && r.data, t = layoutText(d); segs = layoutSegs(d);
-        // Chữ to đậm đứng riêng (thường là TÊN) đôi khi bị chế độ quét thường bỏ qua: chưa thấy tên thì quét lại kiểu "chữ rời rạc" và bù dòng còn thiếu
-        if (d && d.lines && !any(parseText(t).name).length) {
-          return w.setParameters({ tessedit_pageseg_mode: '11' }).then(function () { return w.recognize(f); }).then(function (r2) {
-            return w.setParameters({ tessedit_pageseg_mode: '3' }).then(function () { var d2 = mergeLines(d, r2 && r2.data); segs = layoutSegs(d2); return layoutText(d2); });
-          }, function () { return t; });
-        }
-        return t;
-      });
+      return recog(w, f).then(function (r) { segs = r.segs; return r.text; });
     }).then(function (t) {
       sh.text = t; sh.segs = segs; sh.textFor = f; sh.ja = (t.match(CJK) || []).length >= 2; return t;
     }).catch(function () { return null; }).then(function (t) { sh.ocrBusy = null; chips(); regroup(); return t; });
@@ -1704,7 +1709,9 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   function plain(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
   function langOf(s) { return JA.test(s) ? 'ja' : VI.test(s) ? 'vi' : 'en'; }
   // Địa chỉ: máy hay đọc nhầm vài dấu trong địa chỉ tiếng Anh, nên chỉ tính là tiếng Việt khi đủ nhiều từ có dấu
-  function latLang(s) { var w = s.split(/\s+/).filter(function (x) { return /[a-zà-ỹđ]{2}/i.test(x); }); return w.filter(function (x) { return VI.test(x); }).length > w.length * 0.25 ? 'vi' : 'en'; }
+  // Từ chỉ địa chỉ tiếng Việt: máy đọc rơi dấu thì vẫn nhận ra là tiếng Việt
+  var VIAD = /\b(duong|phuong|quan|huyen|tinh|toa nha|tang|kcn|thi xa|thanh pho|khu pho|dia chi)\b/g;
+  function latLang(s) { if (VI.test(s) && (plain(s).match(VIAD) || []).length >= 2) return 'vi'; var w = s.split(/\s+/).filter(function (x) { return /[a-zà-ỹđ]{2}/i.test(x); }); return w.filter(function (x) { return VI.test(x); }).length > w.length * 0.25 ? 'vi' : 'en'; }
   function joinAddr(a, b) {
     if (!a) return b;
     if (JA.test(a) && JA.test(b)) return a + b;
@@ -1765,7 +1772,53 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   }
   function strongKey(s) { var p = plain(s); return /\b(hanoi|ha noi)\b/.test(p) ? 'hanoi' : /\b(hcm|hcmc|tphcm|ho chi minh|saigon|sai gon)\b/.test(p) ? 'hcm' : ''; }
   function isAddr(s) { return AD.test(s) || PLACE_P.test(plain(s)) || OFF.test(s); }
-  // Gộp các văn phòng cùng một nơi (mặt Việt và mặt Anh) thành một nhóm
+  // Số chữ sai khác giữa hai chuỗi (nhãn bị gạch chân hay bị đọc sai một, hai dấu hoặc chữ cái)
+  function editDist(a, b) {
+    var p = [], i, j;
+    for (j = 0; j <= b.length; j++) p[j] = j;
+    for (i = 1; i <= a.length; i++) { var d = p[0]; p[0] = i; for (j = 1; j <= b.length; j++) { var t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, d + (a[i - 1] === b[j - 1] ? 0 : 1)); d = t; } }
+    return p[b.length];
+  }
+  function isAddrLabel(x) {
+    var p = plain(x).replace(/[^a-z]+/g, ' ').trim();
+    return /^(address|addr?|d ?c)$/.test(p) || /ch/.test(p) && p.split(' ').length === 2 && editDist(p, 'dia chi') <= 2;
+  }
+  // Dòng có cấu trúc địa chỉ (nhiều phần ngăn bằng dấu phẩy, có phường/quận/tỉnh) thì không được bỏ, kể cả khi nhãn đứng trước bị đọc sai
+  function addrLike(s) {
+    if (JA.test(s) || TI.test(s)) return false;
+    var v = addrLevels(s).filter(function (n) { return n >= 1; });
+    return /,/.test(s) && v.length >= 2 && v.some(function (n) { return n >= 3; });
+  }
+  /* Cùng một văn phòng in bằng hai thứ tiếng: nhãn dịch khác nhau nhưng tên riêng và con số giống nhau.
+     Đổi từ chỉ loại địa danh về một cách viết, bỏ chúng đi, rồi so phần còn lại. */
+  function addrKeys(t) {
+    var p = ' ' + plain(t).replace(/[^a-z0-9]+/g, ' ') + ' ';
+    p = p.replace(/ (tp hcm|tphcm|hcmc|ho chi minh|sai gon|saigon) /g, ' hcm ').replace(/ ha noi /g, ' hanoi ');
+    var skip = {}; 'lot lo street str st duong road rd ward phuong district dist quan province tinh town tx thi xa city tp thanh pho floor tang building toa nha viet nam vietnam vn kcn khu industrial park zone sip no so'.split(' ').forEach(function (w) { skip[w] = 1; });
+    var out = {};
+    p.split(' ').forEach(function (w) { if (w && !skip[w]) out[w] = 1; });
+    return Object.keys(out);
+  }
+  function pairOffices(list) {
+    var pairs = [];
+    list.forEach(function (a, i) {
+      list.forEach(function (b, j) {
+        if (!a.en || a.vi || !b.vi || b.en) return;
+        var x = addrKeys(a.en), y = addrKeys(b.vi), n = x.filter(function (w) { return y.indexOf(w) >= 0; }).length, v = n / Math.max(1, Math.min(x.length, y.length));
+        var ka = strongKey(a.label + ' ' + a.en), kb = strongKey(b.label + ' ' + b.vi);
+        if (n >= 3 && v >= 0.5 && !(ka && kb && ka !== kb)) pairs.push({ i: i, j: j, v: v, n: n });
+      });
+    });
+    var used = {}, gone = {};
+    pairs.sort(function (p, q) { return q.v - p.v || q.n - p.n; }).forEach(function (p) {
+      if (used[p.i] || used[p.j]) return;
+      used[p.i] = used[p.j] = 1;
+      var a = list[p.i], b = list[p.j], keep = Math.min(p.i, p.j), drop = Math.max(p.i, p.j);
+      var m = { label: a.label || b.label, en: a.en, vi: b.vi, ja: a.ja || b.ja, tel: a.tel || b.tel };
+      list[keep] = m; gone[drop] = 1;
+    });
+    return list.filter(function (_, i) { return !gone[i]; });
+  }
   // Một địa chỉ ở Nhật in hai thứ tiếng (cùng mã bưu điện, hoặc cả thẻ chỉ có đúng một cặp): gộp làm một
   function pairJapan(list) {
     function zip(v) { var m = String(v || '').match(/(?:^|\D)(\d{3})-(\d{4})(?!\d)/); return m ? m[1] + m[2] : ''; }
@@ -1779,6 +1832,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     });
     return list;
   }
+  // Gộp các văn phòng cùng một nơi (mặt Việt và mặt Anh) thành một nhóm
   function mergeOffices(list) {
     var out = [];
     list.forEach(function (a) {
@@ -1852,7 +1906,10 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if ((m = s.match(/^add\s*[:：]?\s+(\d.*)$/i))) { open(latLang(m[1]) === 'en' ? 'Head office' : 'Trụ sở'); add(m[1]); return; }
       m = s.match(/^(.{2,45}?)\s*[:：]\s*(.*)$/);
       if (m && HEADL.test(plain(m[1]).trim())) { open(latLang(m[2] || '') === 'en' ? 'Head office' : 'Trụ sở'); if (m[2]) add(m[2]); return; }
-      if (m && OFF.test(m[1]) && !CO.test(m[1])) { open(m[1]); if (m[2]) add(m[2]); return; }
+      if (m && OFF.test(m[1]) && !CO.test(m[1])) { open(editDist(plain(m[1]).trim(), 'head office') <= 2 ? 'Head Office' : m[1]); if (m[2]) add(m[2]); return; }
+      // "Địa Chỉ:" gạch chân hay bị đọc thành "Dia Chi:", "Bia Chỉ:"
+      if (m && isAddrLabel(m[1]) && !ADL.test(s)) { if (!cur || !empty(cur)) open(''); if (m[2]) add(m[2]); else prevAddr = true; return; }
+      if ((m = s.match(/^([^\s:：,]{2,4} ch[^\s:：,]{1,2})\s*[.:：]?\s+(.+)$/i)) && isAddrLabel(m[1]) && /,/.test(m[2])) { if (!cur || !empty(cur)) open(''); add(m[2]); return; }
       if ((m = s.match(/^(\S{0,12}(?:本社|本店|支店|支社|営業所|事務所|工場|オフィス))\s*[:：]?\s*(〒.+|\S*[都道府県市区].*\d.*)$/))) { open(m[1]); add(m[2]); return; }
       if (OFF.test(s) && s.length < 45 && !/\d/.test(s) && !CO.test(s) && !TI.test(s)) { open(s); return; }
       if (ADL.test(s)) { if (!cur || !empty(cur)) open(''); add(s.replace(ADL, '')); return; }
@@ -1864,7 +1921,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       var lo = orphans[orphans.length - 1];
       if (lo && lo.i === i - 1 && addrLevels(s).length && addrLevels(s).every(function (v) { return v >= 5; })) { lo.s = joinAddr(lo.s, s); lo.i = i; return; }
       if (lk && ck && lk !== ck && was && !AD.test(s) && strongKey(cur.label + ' ' + cur.lat) !== lk) { orphans.push({ k: lk, s: s, i: i, from: cur }); return; }
-      if (AD.test(s) || (cur && was && !cur.closed && cur.ja && /(ビル|タワー|プラザ|[0-9０-９]\s?階|階$)/.test(s) && !TI.test(s)) || (cur && !cur.closed && was && (empty(cur) || PLACE.test(s) || PLACE_P.test(plain(s)) || (/,$/.test(cur.lat) && s.split(' ').length >= 2)) && !TI.test(s))) {
+      if (AD.test(s) || addrLike(s) || (cur && was && !cur.closed && cur.ja && /(ビル|タワー|プラザ|[0-9０-９]\s?階|階$)/.test(s) && !TI.test(s)) || (cur && !cur.closed && was && (empty(cur) || PLACE.test(s) || PLACE_P.test(plain(s)) || (/,$/.test(cur.lat) && s.split(' ').length >= 2)) && !TI.test(s))) {
         var full = cur && !JA.test(s) && addrLevels(cur.lat).some(function (v) { return v >= 5; }), lv = addrLevels(s)[0];
         // Địa chỉ trên đã tới tỉnh/thành mà dòng này lại bắt đầu từ số nhà, tên đường: là địa chỉ thứ hai
         if (!cur || cur.closed || (/〒/.test(s) && cur.ja) || (full && (lv === 1 || lv === 2))) open('');
@@ -1907,7 +1964,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if (x) a[latLang(x)] = x;
       return a;
     });
-    ads = pairJapan(mergeOffices(joinBroken(ads)));
+    ads = pairJapan(pairOffices(mergeOffices(joinBroken(ads))));
     if (ads.length) c.addresses = ads;
     c.phones = mob.concat(land).filter(function (v, i, a) { return a.findIndex(function (w) { return w.replace(/\D/g, '') === v.replace(/\D/g, ''); }) === i; });
     if (c.tax) c.phones = c.phones.filter(function (v) { return v.replace(/\D/g, '') !== c.tax.replace(/\D/g, ''); }); // mã số thuế ở mặt kia bị đọc thành số điện thoại
@@ -1956,7 +2013,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   }
   /* Thẻ duyệt dở giữ cả chữ gốc trên ảnh (t) và các ô người dùng đã sửa (ed). Tăng PARSEVER mỗi khi cách xếp chữ vào ô
      thay đổi: mở lại thẻ dở thì xếp lại từ chữ gốc bằng cách mới, ô đã sửa tay giữ nguyên. */
-  var PARSEVER = 2;
+  var PARSEVER = 3;
   function edKey(p) { return /^(name|dept|title|cert|company)\./.test(p) ? p : p.split('.')[0]; }
   function markEd(c, p) { var it = queue && queue.list[queue.i]; if (it && it.c === c) (it.ed = it.ed || {})[edKey(p)] = 1; }
   function reparse(c, txt, ed) {
@@ -2495,6 +2552,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     if (saving) return; saving = true;
     if (!c.id) { c.id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); c.createdAt = Date.now(); }
     c.updatedAt = Date.now();
+    if (finals && finals.length) c.readVer = READVER;
     var oldImgs = c.images || [];
     var p = Promise.resolve();
     if (finals && finals.length) {
@@ -2554,6 +2612,218 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       s.querySelector('[data-a=new]').onclick = function () { s.close(); dropDraft(); start.apply(null, args); };
     });
   }
+
+  /* ---------- Đọc lại thẻ đã lưu (mockup 55) ----------
+   * Tăng READVER mỗi khi phần đọc thẻ thay đổi: app đọc lại ảnh thẻ đã lưu, chỉ BÁO chỗ khác, người dùng đồng ý mới sửa. */
+  var READVER = 2, RKEY = 'saleshub.reread', rrBusy = false, rrHide = false, rrSkip = {};
+  function rrState() {
+    var st = SH.jget(RKEY, null);
+    if (!st || st.ver !== READVER) st = { ver: READVER, done: {}, diff: {}, n: 0 };
+    return st;
+  }
+  function rrPending(st) {
+    return SH.contactStore.all().filter(function (c) { return c.images && c.images.length && (c.readVer || 1) < READVER && !st.done[c.id] && !rrSkip[c.id]; });
+  }
+  function loose(s) { return SH.norm(s).replace(/[^\p{L}\p{N}]+/gu, ''); }
+  function near(a, b) { // khác tối đa 2 ký tự: coi là cùng một số hoặc email đọc hơi lệch
+    if (Math.abs(a.length - b.length) > 2 || Math.min(a.length, b.length) < 6) return false;
+    var prev = [], i, j;
+    for (j = 0; j <= b.length; j++) prev[j] = j;
+    for (i = 1; i <= a.length; i++) {
+      var cur = [i];
+      for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+    return prev[b.length] <= 2;
+  }
+  // Bản đọc lại chỉ đáng báo khi thêm hoặc sửa thật: bỏ qua bản mất dấu, bị cụt, hay lệch một hai ký tự do máy đọc
+  function worse(nv, ov) {
+    var a = loose(nv), b = loose(ov);
+    if (!a || a === b || b.indexOf(a) >= 0) return true;
+    var marks = function (s) { return (String(s).normalize('NFD').match(/[\u0300-\u036f]|đ/gi) || []).length; };
+    return (marks(nv) < marks(ov) && near(a, b)) || (marks(nv) === marks(ov) && near(a, b) && a.length <= b.length);
+  }
+  function words(s) { return SH.norm(s).split(/[^\p{L}\p{N}]+/u).filter(function (w) { return w.length > 1; }); }
+  function sameOffice(a, b) {
+    var x = words(LG.map(function (l) { return a[l] || ''; }).join(' ')), y = words(LG.map(function (l) { return b[l] || ''; }).join(' '));
+    if (!x.length || !y.length) return 0;
+    return x.filter(function (w) { return y.indexOf(w) >= 0; }).length / Math.min(x.length, y.length);
+  }
+  function diffCard(old, got) {
+    var out = [];
+    ['name', 'title', 'dept', 'company'].forEach(function (k) {
+      LG.forEach(function (l) {
+        var nv = str(got[k] && got[k][l]), ov = str(old[k] && old[k][l]);
+        if (!nv || (ov && worse(nv, ov))) return;
+        // chữ đã nằm ở ngôn ngữ hoặc mục khác thì không báo lại
+        var held = ['name', 'title', 'dept', 'cert', 'company'].some(function (f) { return LG.some(function (g) { return loose(old[f] && old[f][g]).indexOf(loose(nv)) >= 0; }); });
+        if (!ov && held) return;
+        out.push({ k: k, l: l, o: ov, n: nv });
+      });
+    });
+    var mine = (old.addresses || []);
+    (got.addresses || []).forEach(function (a) {
+      var best = -1, score = 0.5;
+      mine.forEach(function (b, i) { var v = sameOffice(a, b); if (v >= score) { score = v; best = i; } });
+      LG.forEach(function (l) {
+        var nv = str(a[l]); if (loose(nv).length < 8) return;
+        if (mine.some(function (b) { return LG.some(function (g) { return loose(b[g]).indexOf(loose(nv)) >= 0; }); })) return;
+        var ov = best >= 0 ? str(mine[best][l]) : '';
+        if (ov && worse(nv, ov)) return;
+        out.push({ k: 'addr', l: l, i: best, o: ov, n: nv, label: str(a.label), tel: str(a.tel) });
+      });
+    });
+    var phones = (old.phones || []).concat(mine.map(function (b) { return b.tel; })).filter(Boolean);
+    (got.phones || []).forEach(function (p) {
+      var d = digits(p); if (d.length < 8 || phones.some(function (q) { return digits(q) === d; })) return;
+      var i = (old.phones || []).findIndex(function (q) { return near(digits(q), d); });
+      out.push({ k: 'phones', i: i, o: i >= 0 ? old.phones[i] : '', n: p });
+    });
+    (got.emails || []).forEach(function (m) {
+      var x = String(m).toLowerCase(), list = old.emails || [];
+      if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(x) || list.some(function (q) { return String(q).toLowerCase() === x; })) return;
+      var i = list.findIndex(function (q) { return near(String(q).toLowerCase(), x); });
+      out.push({ k: 'emails', i: i, o: i >= 0 ? list[i] : '', n: m });
+    });
+    ['website', 'tax'].forEach(function (k) {
+      var nv = str(got[k]), ov = str(old[k]);
+      if (nv && (!ov || !worse(nv, ov))) out.push({ k: k, o: ov, n: nv });
+    });
+    return out;
+  }
+  function savedImage(key) {
+    return SH.cardFiles.get(key).then(function (b) { return b ? createImageBitmap(b).then(function (m) { return scaled(m, m.width, m.height); }) : null; });
+  }
+  // Đọc lại một thẻ đã lưu, giống hệt cách đọc khi quét: đọc trên máy, thẻ có chữ Nhật thì nhờ Gemini chép chữ
+  function readSaved(c) {
+    return Promise.all(c.images.map(savedImage)).then(function (cs) {
+      cs = cs.filter(Boolean); if (!cs.length) return null;
+      var q = ocrQ = ocrQ.catch(function () { }).then(function () { return quickQ; }).then(ocrWorker).then(function (w) {
+        return cs.reduce(function (p, f) { return p.then(function (all) { return recog(w, f).then(function (r) { all.push(r); return all; }); }); }, Promise.resolve([]));
+      });
+      return q.then(function (rs) {
+        var local = rs.map(function (r) { return r.text || ''; });
+        if ((local.join('').match(CJK) || []).length < 2) return local.join('\n');
+        return Promise.all(cs.map(function (f) { return toBlob(shrink(f, 1300)); }))
+          .then(function (bs) { return SH.gemini(prompt(bs.length, ''), bs, { fast: true, chunkPrompt: function (n) { return prompt(n, ''); } }); })
+          .then(function (r) {
+            var src = (r && r.photos) || [], map = {};
+            src.forEach(function (x) { var n = parseInt(x && x.n, 10); if (n > 0) map[n] = ((x && Array.isArray(x.lines)) ? x.lines : []).map(str).filter(Boolean); });
+            return rs.map(function (x, i) { return map[i + 1] && map[i + 1].length >= 2 ? weave(x.segs, map[i + 1]) : x.text || ''; }).join('\n');
+          }, function (e) {
+            // Vài chữ Nhật lẻ thường là máy đọc nhầm: dùng kết quả trên máy. Thẻ tiếng Nhật thật thì chờ Gemini.
+            if ((local.join('').match(CJK) || []).length < 8) return local.join('\n');
+            throw e;
+          });
+      }).then(function (txt) { return txt.trim() ? clean(splitDept(splitCert(parseText(txt)))) : null; });
+    });
+  }
+  function rrRun() {
+    if (rrBusy || root || !SH.cardFiles || !SH.cardFiles.get || document.hidden) return;
+    var st = rrState(), list = rrPending(st);
+    if (!list.length) return;
+    rrBusy = true;
+    var c = list[0];
+    readSaved(c).then(function (got) {
+      var now = rrState(), cur = SH.contactStore.byId(c.id);
+      now.done[c.id] = 1; now.n++;
+      if (got && cur) { var d = diffCard(cur, got); if (d.length) now.diff[c.id] = d; }
+      SH.jset(RKEY, now);
+      rrBusy = false;
+      if (!rrPending(now).length) rrRefresh();
+      else setTimeout(rrRun, 800);
+    }).catch(function () { rrBusy = false; rrSkip[c.id] = 1; setTimeout(rrRun, 800); rrBanner(); }); // mất mạng hoặc Gemini bận: bỏ qua thẻ này, lần mở app sau đọc lại
+  }
+  function rrList(st) { return Object.keys(st.diff).filter(function (id) { return SH.contactStore.byId(id); }); }
+  var rrView = null;
+  // Đọc xong hết: vẽ lại danh bạ để hiện nhãn trên từng dòng, trừ khi đang mở màn khác
+  function rrRefresh() {
+    if (!root && !document.querySelector('.sh-sheet') && rrView && rrView.isConnected && rrList(rrState()).length && SH.contacts) SH.contacts.render(rrView);
+    else rrBanner();
+  }
+  function rrBanner(view) {
+    if (view) rrView = view; else view = rrView;
+    if (!view || !view.isConnected) return;
+    var old = view.querySelector('.sc-rr'); if (old) old.remove();
+    var st = rrState(), ids = rrList(st);
+    if (!ids.length || rrHide || rrPending(st).length) return;
+    var b = document.createElement('div'); b.className = 'sc-rr';
+    b.innerHTML = '<b>' + T('Đã đọc lại ' + st.n + ' thẻ', st.n + ' cards re-read', st.n + '枚を再読み取りしました') + '</b><small>' + T(ids.length + ' thẻ có thông tin khác bản đang lưu', ids.length + ' differ from what is saved', ids.length + '枚に保存内容との違いがあります') + '</small>'
+      + '<div><button class="btnp go">' + T('Xem ' + ids.length + ' thẻ', 'Review ' + ids.length, ids.length + '枚を確認') + '</button><button class="sc-ghost no">' + T('Để sau', 'Later', 'あとで') + '</button></div>';
+    b.querySelector('.go').onclick = function () { rrReview(rrList(rrState()), 0); };
+    b.querySelector('.no').onclick = function () { rrHide = true; b.remove(); };
+    view.insertBefore(b, view.firstChild);
+  }
+  function rrDrop(id) { var st = rrState(); delete st.diff[id]; SH.jset(RKEY, st); }
+  function rrDone() { close(); if (SH.contacts && rrView && rrView.isConnected) SH.contacts.render(rrView); }
+  function rrLabel(it) {
+    var lg = { en: T('tiếng Anh', 'English', '英語'), vi: T('tiếng Việt', 'Vietnamese', 'ベトナム語'), ja: T('tiếng Nhật', 'Japanese', '日本語') };
+    var names = { name: T('Tên', 'Name', '氏名'), title: T('Chức danh', 'Job title', '役職'), dept: T('Bộ phận', 'Department', '部署'), company: T('Công ty', 'Company', '会社名'), addr: T('Địa chỉ', 'Address', '住所'), phones: T('Điện thoại', 'Phone', '電話番号'), emails: 'Email', website: 'Website', tax: T('Mã số thuế', 'Tax code', '税コード') };
+    if (!it.l) return names[it.k];
+    return T(names[it.k] + ' ' + lg[it.l], names[it.k] + ' (' + lg[it.l] + ')', names[it.k] + '（' + lg[it.l] + '）');
+  }
+  function rrApply(c, items) {
+    items.forEach(function (it) {
+      if (it.k === 'addr') {
+        c.addresses = c.addresses || [];
+        var a = it.i >= 0 ? c.addresses[it.i] : null;
+        if (!a) { // nhiều ngôn ngữ của cùng một văn phòng mới thì vào chung một ô
+          a = c.addresses.filter(function (x) { return x._rr && !x[it.l] && (x.label === it.label || x.tel === it.tel); })[0];
+          if (!a) { a = { label: it.label, en: '', ja: '', vi: '', tel: it.tel, _rr: 1 }; c.addresses.push(a); }
+        }
+        a[it.l] = it.n;
+      } else if (it.l) { c[it.k] = ml(c[it.k]); c[it.k][it.l] = it.n; }
+      else if (it.k === 'phones' || it.k === 'emails') {
+        c[it.k] = c[it.k] || [];
+        if (it.i >= 0) c[it.k][it.i] = it.n; else c[it.k].push(it.n);
+      } else c[it.k] = it.n;
+    });
+    (c.addresses || []).forEach(function (x) { delete x._rr; });
+    c.addresses = (c.addresses || []).filter(function (x) { return x.en || x.ja || x.vi || x.tel; });
+    c.updatedAt = Date.now(); c.readVer = READVER;
+    SH.contactStore.save(c);
+  }
+  function rrReview(ids, i) {
+    if (i >= ids.length) return rrDone();
+    var c = SH.contactStore.byId(ids[i]), items = rrState().diff[ids[i]];
+    if (!c || !items) return rrReview(ids, i + 1);
+    var on = items.map(function (it) { return !it.o; });
+    page(T('Thẻ ' + (i + 1) + '/' + ids.length, 'Card ' + (i + 1) + '/' + ids.length, '名刺 ' + (i + 1) + '/' + ids.length),
+      '<div class="rr-who">' + esc(SH.contactName(c)) + '</div><div class="rr-img"></div>' + items.map(function (it, n) {
+        return '<button class="rr-f" data-n="' + n + '" aria-pressed="' + on[n] + '"><i></i><span><b>' + esc(rrLabel(it)) + ' <em>' + (it.o ? T('Khác', 'Different', '相違') : T('Đang thiếu', 'Missing', '未入力')) + '</em></b>'
+          + '<span class="rr-old"><u>' + T('Đang lưu', 'Saved', '保存中') + '</u>' + (it.o ? esc(it.o) : T('(trống)', '(empty)', '（空欄）')) + '</span><span class="rr-new"><u>' + T('Đọc lại', 'Re-read', '再読み取り') + '</u>' + esc(it.n) + '</span></span></button>';
+      }).join(''),
+      '<button class="btnp rr-ok"></button><button class="sc-ghost rr-no">' + T('Giữ nguyên thẻ này', 'Keep as saved', 'このまま変更しない') + '</button>',
+      function () { rrDone(); }, 'rr');
+    var box = root.querySelector('.rr-img');
+    (c.images || []).forEach(function (k) {
+      SH.cardFiles.get(k).then(function (b) { if (!b) return; var m = document.createElement('img'), u = URL.createObjectURL(b); m.onload = function () { URL.revokeObjectURL(u); }; m.src = u; m.alt = ''; box.appendChild(m); }).catch(function () { });
+    });
+    var ok = root.querySelector('.rr-ok');
+    function paint() {
+      var n = on.filter(Boolean).length;
+      ok.textContent = T('Cập nhật ' + n + ' mục đã chọn', 'Update ' + n + ' selected', '選択した' + n + '件を更新'); ok.disabled = !n;
+    }
+    paint();
+    [].forEach.call(root.querySelectorAll('.rr-f'), function (el) {
+      el.onclick = function () { var n = +el.dataset.n; on[n] = !on[n]; el.setAttribute('aria-pressed', on[n]); paint(); };
+    });
+    ok.onclick = function () {
+      var cur = SH.contactStore.byId(ids[i]); if (cur) rrApply(cur, items.filter(function (_, n) { return on[n]; }));
+      rrDrop(ids[i]); SH.toast(T('Đã cập nhật', 'Updated', '更新しました')); rrReview(ids, i + 1);
+    };
+    root.querySelector('.rr-no').onclick = function () { rrDrop(ids[i]); rrReview(ids, i + 1); };
+  }
+  SH.reread = {
+    run: rrRun, banner: rrBanner,
+    tag: function (id) {
+      var st = rrState(), d = st.diff[id]; if (!d || rrPending(st).length) return '';
+      var miss = d.filter(function (x) { return !x.o; }).length;
+      return miss === d.length ? T('Thiếu ' + d.length + ' mục', d.length + ' missing', d.length + '件未入力') : T('Khác ' + d.length + ' mục', d.length + ' differ', d.length + '件相違');
+    },
+    _test: { diffCard: diffCard, rrState: rrState, rrApply: rrApply, VER: READVER }
+  };
+
   SH.capWords = capWords;
   SH.scan = {
     open: open, draftInfo: draftInfo, resume: resumeDraft, dropDraft: dropDraft,
