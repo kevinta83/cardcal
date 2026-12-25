@@ -1291,14 +1291,16 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   function splitDept(c) {
     c.dept = ml(c.dept); c.title = ml(c.title);
     LG.forEach(function (l) {
-      if (!c.title[l] || c.dept[l]) return;
+      if (!c.title[l]) return;
       var D = [], P = [];
       c.title[l].split('\n').forEach(function (line) {
         if (!line.trim()) return;
         var r = cutLine(line.trim(), l);
         D = D.concat(r.d); P = P.concat(r.p.filter(Boolean));
       });
-      if (D.length) { c.dept[l] = D.join('\n'); c.title[l] = P.join('\n'); }
+      if (!D.length) return;
+      var had = str(c.dept[l]).split('\n').filter(Boolean);
+      c.dept[l] = had.concat(D.filter(function (x) { return !had.some(function (y) { return SH.norm(y) === SH.norm(x); }); })).join('\n'); c.title[l] = P.join('\n');
     });
     return c;
   }
@@ -1373,7 +1375,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     return pl.groups.filter(function (g) { return pl.gem.indexOf(g[0]) >= 0; }).map(function (g) {
       // Ảnh nào AI trả quá ít dòng thì dùng chữ đọc trên máy của ảnh đó
       var txt = g.map(function (i) { var a = map[pl.gem.indexOf(i) + 1]; return a && a.split('\n').length >= 2 ? weave(shots[i].segs, a.split('\n')) : (shots[i].text || ''); }).join('\n');
-      return { c: parseText(txt), finals: g.map(function (i) { return fin[i]; }) };
+      return { c: parseText(txt), txt: txt, finals: g.map(function (i) { return fin[i]; }) };
     });
   }
   function groupCards(r, finals, texts) {
@@ -1498,7 +1500,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     Promise.all(shots.map(ensureText)).then(function () {
       if (job !== busy || !root) return;
       var pl = plan(), fin = shots.map(finalOf);
-      function local(g) { return { c: parseText(g.map(function (i) { return shots[i].text || ''; }).join('\n')), finals: g.map(function (i) { return fin[i]; }) }; }
+      function local(g) { var t = g.map(function (i) { return shots[i].text || ''; }).join('\n'); return { c: parseText(t), txt: t, finals: g.map(function (i) { return fin[i]; }) }; }
       function isGem(g) { return pl.gem.indexOf(g[0]) >= 0; }
       function go(cards) {
         startQueue(cards.sort(function (a, b) { return fin.indexOf(a.finals[0]) - fin.indexOf(b.finals[0]); }));
@@ -1692,7 +1694,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   var JA = /[\u3040-\u30ff\u3400-\u9fff]/, VI = /[ăâđêôơưàáạảãằắặẳẵầấậẩẫèéẹẻẽềếệểễìíịỉĩòóọỏõồốộổỗờớợởỡùúụủũừứựửữỳýỵỷỹ]/i;
   var CO = /(co\.?,?\s*ltd|company|corporation|corp\b|\binc\b|\bjsc\b|joint stock|limited|công ty|tập đoàn|株式会社|有限会社|合同会社|\(株\))/i;
   var TI = /(director|manager|engineer|architect|president|\bceo\b|\bcfo\b|\bcoo\b|chief|head of\b|officer|leader|specialist|executive|consultant|supervisor|coordinator|secretary|accountant|founder|assistant|\bsales\b|giám đốc|trưởng|phó |kỹ sư|chuyên viên|nhân viên|kế toán|社長|部長|次長|課長|係長|室長|所長|店長|取締役|主任|主査|担当|マネージャー|マネジャー|ディレクター|シニア|アソシエイト|スペシャリスト|コンサルタント|アナリスト|リーダー|チーフ|エグゼクティブ|プレジデント|アシスタント|オフィサー|代表|建築士)/i;
-  var AD = /(\d.*(road|street|\bst\b|district|\bdist\b|province|city|ward|commune|park|vietnam|japan|đường|quận|huyện|phường|xã|tỉnh|tp\.?)|\b(room|floor|tower|building|plaza|industrial (park|zone))\b|tầng|tòa nhà|khu công nghiệp|〒|[都道府県市区町村].*\d|\d.*[都道府県市区町村])/i;
+  var AD = /(\d.*(road|street|\bst\b|district|\bdist\b|province|city|ward|commune|park|vietnam|japan|đường|quận|huyện|phường|xã|tỉnh|tp\.?)|\b(room|floor|tower|building|plaza|industrial (park|zone))\b|\d.*[a-z]-(?:cho|machi|chome|ku|shi|gun|ken|fu)\b|tầng|tòa nhà|khu công nghiệp|〒|[都道府県市区町村].*\d|\d.*[都道府県市区町村])/i;
   var PLACE = /\b(district|dist|city|ward|province|commune|street|road|vietnam|viet nam|japan|hanoi|ha noi|ho chi minh|hcmc?|da nang|hai phong|tokyo|osaka)\b|quận|huyện|phường|thành phố|tỉnh|hà nội|hồ chí minh|việt nam|[都道府県市区町村]/i;
   var OFF = /\b(head|main|branch|representative|rep|registered|liaison|sales)\.?\s+[o0d]ff?ice\b|\b[o0d]f[fr]ice\b|\boffice\b|\bfactory\b|\bbranch\b|headquarters?|\bhq\b|trụ sở|chi nhánh|văn phòng|\bvp(đd|gd)?\b|nhà máy|(本社|本店|支店|支社|営業所|事務所|工場|オフィス)(?!長)/i;
   var ADL = /^(address|addr?|địa chỉ|đ\/?c|住所|所在地)\s*[.:：]\s*/i;
@@ -1764,6 +1766,19 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   function strongKey(s) { var p = plain(s); return /\b(hanoi|ha noi)\b/.test(p) ? 'hanoi' : /\b(hcm|hcmc|tphcm|ho chi minh|saigon|sai gon)\b/.test(p) ? 'hcm' : ''; }
   function isAddr(s) { return AD.test(s) || PLACE_P.test(plain(s)) || OFF.test(s); }
   // Gộp các văn phòng cùng một nơi (mặt Việt và mặt Anh) thành một nhóm
+  // Một địa chỉ ở Nhật in hai thứ tiếng (cùng mã bưu điện, hoặc cả thẻ chỉ có đúng một cặp): gộp làm một
+  function pairJapan(list) {
+    function zip(v) { var m = String(v || '').match(/(?:^|\D)(\d{3})-(\d{4})(?!\d)/); return m ? m[1] + m[2] : ''; }
+    var ja = list.filter(function (a) { return a.ja && !a.en && !a.vi; }), en = list.filter(function (a) { return a.en && !a.ja && (zip(a.en) || /\bjapan\b/i.test(a.en)); });
+    ja.forEach(function (j) {
+      var z = zip(j.ja), hit = en.filter(function (e) { return !e.ja && z && zip(e.en) === z; })[0];
+      if (!hit && ja.length === 1 && en.length === 1 && !(z && zip(en[0].en))) hit = en[0];
+      if (!hit) return;
+      hit.ja = j.ja; if (!hit.label) hit.label = j.label; if (!hit.tel) hit.tel = j.tel;
+      list = list.filter(function (x) { return x !== j; });
+    });
+    return list;
+  }
   function mergeOffices(list) {
     var out = [];
     list.forEach(function (a) {
@@ -1892,7 +1907,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if (x) a[latLang(x)] = x;
       return a;
     });
-    ads = mergeOffices(joinBroken(ads));
+    ads = pairJapan(mergeOffices(joinBroken(ads)));
     if (ads.length) c.addresses = ads;
     c.phones = mob.concat(land).filter(function (v, i, a) { return a.findIndex(function (w) { return w.replace(/\D/g, '') === v.replace(/\D/g, ''); }) === i; });
     if (c.tax) c.phones = c.phones.filter(function (v) { return v.replace(/\D/g, '') !== c.tax.replace(/\D/g, ''); }); // mã số thuế ở mặt kia bị đọc thành số điện thoại
@@ -1939,9 +1954,59 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
         .then(function (b) { return draftDb('readwrite', function (o) { o.put(b, 'img'); }); });
     });
   }
+  /* Thẻ duyệt dở giữ cả chữ gốc trên ảnh (t) và các ô người dùng đã sửa (ed). Tăng PARSEVER mỗi khi cách xếp chữ vào ô
+     thay đổi: mở lại thẻ dở thì xếp lại từ chữ gốc bằng cách mới, ô đã sửa tay giữ nguyên. */
+  var PARSEVER = 2;
+  function edKey(p) { return /^(name|dept|title|cert|company)\./.test(p) ? p : p.split('.')[0]; }
+  function markEd(c, p) { var it = queue && queue.list[queue.i]; if (it && it.c === c) (it.ed = it.ed || {})[edKey(p)] = 1; }
+  function reparse(c, txt, ed) {
+    var n = parseText(txt);
+    Object.keys(ed).forEach(function (k) {
+      var q = k.split('.');
+      if (q[1]) { n[q[0]] = ml(n[q[0]]); n[q[0]][q[1]] = c[q[0]] ? c[q[0]][q[1]] : ''; } else n[k] = c[k];
+    });
+    if (ed.phones) n.telKind = c.telKind;
+    if (!any(n.company).length) n.company = c.company; // công ty có thể đã được đọc bù
+    Object.keys(c).forEach(function (k) { if (!(k in n)) n[k] = c[k]; });
+    return n;
+  }
+  // Thẻ dở từ bản cũ không có chữ gốc: đọc lại ảnh trên máy, chỉ bù phòng ban và chức vụ còn thiếu
+  function readAgain(it) {
+    var ts = [], p = Promise.resolve();
+    it.finals.forEach(function (f) {
+      p = p.then(function () { return ocrQ = ocrQ.catch(function () { }).then(ocrWorker).then(function (w) { return w.recognize(f); }).then(function (r) { ts.push(layoutText(r && r.data)); }); });
+    });
+    return p.then(function () { return fillPost(it.c, parseText(ts.join('\n')), it.ed || {}); });
+  }
+  function fillPost(c, n, ed) {
+    var ch = false;
+    function flat(v) { return SH.norm(v).replace(/[^\p{L}\p{N}]+/gu, ''); }
+    LG.forEach(function (l) {
+      if (ed['dept.' + l] || ed['title.' + l]) return;
+      var old = [c.dept[l], c.title[l]].join('\n').split('\n').map(str).filter(Boolean), D = str(n.dept[l]).split('\n').filter(Boolean), P = str(n.title[l]).split('\n').filter(Boolean), all = D.concat(P).map(flat);
+      if (all.length <= old.length || !old.every(function (x) { return all.indexOf(flat(x)) >= 0; })) return; // chỉ nhận khi bản đọc lại chứa đủ mọi dòng cũ
+      function mine(x) { return old.filter(function (y) { return flat(y) === flat(x); })[0] || x; }
+      c.dept[l] = D.map(mine).join('\n'); c.title[l] = P.map(mine).join('\n'); ch = true;
+    });
+    return ch;
+  }
+  function freshen(list, todo) {
+    var it = todo.shift(); if (!queue || queue.list !== list || !it) return;
+    (it.old && it.finals.length ? readAgain(it) : Promise.resolve(false)).then(function (ch) {
+      it.old = false;
+      if (ch && queue && queue.list === list) {
+        keepState();
+        if (fui.c === it.c && root) {
+          var show = function () { if (fui.c !== it.c || !root || !root.querySelector('.sc-bd')) return; var y = root.querySelector('.sc-bd').scrollTop; form(it.c, it.finals, null); root.querySelector('.sc-bd').scrollTop = y; };
+          var a = document.activeElement; // đang gõ dở thì đợi gõ xong mới vẽ lại
+          if (moving || (a && a.dataset && a.dataset.p && root.contains(a))) { it.redraw = show; } else show();
+        }
+      }
+    }).catch(function () { }).then(function () { freshen(list, todo); });
+  }
   function keepState() {
     clearTimeout(keepT); if (!queue || queue.list.length < 1) return;
-    var st = { i: queue.i, cards: queue.list.map(function (it) { return it.c; }) }, json = JSON.stringify(st);
+    var st = { i: queue.i, v: PARSEVER, cards: queue.list.map(function (it) { return it.c; }), src: queue.list.map(function (it) { return { t: it.txt || '', ed: it.ed || {} }; }) }, json = JSON.stringify(st);
     chain(function () { return draftDb('readwrite', function (o) { o.put(JSON.parse(json), 'st'); }); });
   }
   function keepSoon() { clearTimeout(keepT); keepT = setTimeout(keepState, 500); }
@@ -1959,11 +2024,13 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
         if (!st || st.i >= st.cards.length) return;
         return Promise.all(st.cards.map(function (c, i) {
           if (i < st.i) return { c: c, finals: [] };
-          fixLang(c); // thẻ đọc từ bản cũ có thể còn chữ nằm sai ô ngôn ngữ
+          var sr = (st.src && st.src[i]) || { t: '', ed: {} }, old = st.v !== PARSEVER, ed = sr.ed || {};
+          if (old && sr.t) c = reparse(c, sr.t, ed);
+          else if (old && !Object.keys(ed).length) splitDept(splitCert(fixLang(c))); // thẻ đọc từ bản cũ có thể còn chữ nằm sai ô
           return Promise.all((imgs[i] || []).map(function (b) {
             return createImageBitmap(b).then(function (bm) { var cv = document.createElement('canvas'); cv.width = bm.width; cv.height = bm.height; cv.getContext('2d').drawImage(bm, 0, 0); return cv; });
-          })).then(function (f) { return { c: c, finals: f }; });
-        })).then(function (list) { queue = { list: list, i: st.i }; showQueue(); });
+          })).then(function (f) { return { c: c, finals: f, txt: sr.t, ed: ed, old: old && !sr.t }; });
+        })).then(function (list) { queue = { list: list, i: st.i }; showQueue(); freshen(list, list.slice(st.i)); });
       }).catch(function () { SH.toast(T('Không mở lại được các thẻ đang duyệt dở', 'Couldn’t reopen the pending cards', '未確認の名刺を開けません'), 4000); });
   }
   window.addEventListener('pagehide', function () { if (queue) keepState(); });
@@ -2006,24 +2073,24 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     }
     function group(key, obj, title) {
       var h = rows(key, obj);
-      return h ? '<div class="sc-g"><h4>' + esc(title) + '</h4>' + h + '</div>' : '';
+      return h ? '<div class="sc-g" data-g="' + key + '"><h4>' + esc(title) + '</h4>' + h + '</div>' : '';
     }
-    var body = group('name', c.name, T('Tên khách hàng', 'Name', '氏名')) + group('dept', c.dept, T('Phòng ban', 'Department', '部署')) + group('title', c.title, T('Chức vụ', 'Position', '役職')) + group('cert', c.cert, T('Chứng chỉ', 'Qualification', '資格')) + group('company', c.company, T('Công ty', 'Company', '会社'));
+    var GT = groupTitles(), body = GKEYS.map(function (k) { return group(k, c[k], GT[k]); }).join('');
     var adr = c.addresses.map(function (a, i) {
       var k = 'addresses.' + i, has = a.label || a.tel || LG.some(function (l) { return str(a[l]); });
       if (!has && !full && !(man && !i)) return '';
-      return '<div class="sc-addr">' + ((a.label || full) ? inp(k + '.label', a.label || '', T('Tên địa chỉ (vd: VP Hà Nội)', 'Label (e.g. Hanoi office)', '名称（例：ハノイ支店）')) : '') + rows(k, a) +
+      return '<div class="sc-addr" data-i="' + i + '">' + ((a.label || full) ? inp(k + '.label', a.label || '', T('Tên địa chỉ (vd: VP Hà Nội)', 'Label (e.g. Hanoi office)', '名称（例：ハノイ支店）')) : '') + rows(k, a) +
         ((a.tel || full) ? '<div class="sc-r"><span class="sc-tel">☎</span>' + inp(k + '.tel', a.tel || '', '+84 24 xxxx xxxx', 'tel') + '</div>' : '') + '</div>';
     }).join('');
-    if (adr || full) body += '<div class="sc-g"><h4>' + T('Địa chỉ', 'Addresses', '住所') + '</h4>' + adr + (full ? '<button class="sc-add" data-add="addresses">＋ ' + T('Thêm địa chỉ', 'Add address', '住所を追加') + '</button>' : '') + '</div>';
+    if (adr || full) body += '<div class="sc-g" data-g="addresses"><h4>' + T('Địa chỉ', 'Addresses', '住所') + '</h4>' + adr + (full ? '<button class="sc-add" data-add="addresses">＋ ' + T('Thêm địa chỉ', 'Add address', '住所を追加') + '</button>' : '') + '</div>';
     var pr = c.phones.map(function (p, i) { return { p: str(p), i: i }; }).filter(function (x) { return full || x.p || (man && !x.i); }).map(function (x) {
       var kd = SH.telKind(c, x.p);
       return '<div class="sc-r"><select class="sc-kind" data-kind="' + x.i + '" aria-label="' + T('Loại số', 'Number type', '番号の種類') + '">' + ['m', 'o'].map(function (k) { return '<option value="' + k + '"' + (k === kd ? ' selected' : '') + '>' + SH.telLabel(k) + '</option>'; }).join('') + '</select>' + inp('phones.' + x.i, c.phones[x.i] || '', '—', 'tel') + '</div>';
     }).join('');
-    if (pr || full) body += '<div class="sc-g"><h4>' + T('Điện thoại', 'Phone', '電話') + '</h4>' + pr + (full ? '<button class="sc-add" data-add="phones">＋ ' + T('Thêm số', 'Add number', '番号を追加') + '</button>' : '') + '</div>';
+    if (pr || full) body += '<div class="sc-g" data-g="phones"><h4>' + T('Điện thoại', 'Phone', '電話') + '</h4>' + pr + (full ? '<button class="sc-add" data-add="phones">＋ ' + T('Thêm số', 'Add number', '番号を追加') + '</button>' : '') + '</div>';
     var em = c.emails.map(function (p, i) { return { p: str(p), i: i }; }).filter(function (x) { return full || x.p || (man && !x.i); }).map(function (x) { return '<div class="sc-r">' + inp('emails.' + x.i, c.emails[x.i] || '', '—', 'email') + '</div>'; }).join('');
     if (em || full) body += '<div class="sc-g"><h4>' + T('Email', 'Email', 'メール') + '</h4>' + em + (full ? '<button class="sc-add" data-add="emails">＋ ' + T('Thêm email', 'Add email', 'メールを追加') + '</button>' : '') + '</div>';
-    if (full || c.tax) body += '<div class="sc-g"><h4>' + T('Mã số thuế', 'Tax code', '税コード') + '</h4>' + inp('tax', c.tax || '', '—') + '</div>';
+    if (full || c.tax) body += '<div class="sc-g" data-g="tax"><h4>' + T('Mã số thuế', 'Tax code', '税コード') + '</h4><div class="sc-r">' + inp('tax', c.tax || '', '—') + '</div></div>';
     if (full || c.website) body += '<div class="sc-g"><h4>' + T('Website', 'Website', 'ウェブサイト') + '</h4>' + inp('website', c.website || '', '—') + '</div>';
     if (full || c.note) body += '<div class="sc-g"><h4>📝 ' + T('Ghi chú riêng', 'Private note', '自分用メモ') + '</h4><textarea class="sc-in" data-p="note" rows="3">' + esc(c.note || '') + '</textarea></div>';
     if (!existing) body += linkHTML(c);
@@ -2049,8 +2116,12 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
         if (sel) sel.value = SH.telKind(c, e.target.value);
       }
       var parts = p.split('.'), o = c; for (var i = 0; i < parts.length - 1; i++) o = o[parts[i]];
-      o[parts[parts.length - 1]] = e.target.value;
+      o[parts[parts.length - 1]] = e.target.value; markEd(c, p);
       if (queue) keepSoon();
+    });
+    fieldDrag(bd, c, function (then) { form(c, finals, existing); then(root.querySelector('.sc-bd')); });
+    bd.addEventListener('focusout', function () {
+      setTimeout(function () { var it = queue && queue.list[queue.i], a = document.activeElement; if (it && it.c === c && it.redraw && !(a && a.dataset && a.dataset.p)) { var f = it.redraw; it.redraw = null; f(); } }, 60);
     });
     bd.addEventListener('change', function (e) {
       if (!e.target.classList.contains('sc-kind')) return;
@@ -2079,6 +2150,144 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     bd.addEventListener('input', function (e) { if (/^company\./.test(e.target.dataset.p || '')) coCheck(); });
     coCheck();
     if (!existing && finals && finals.length && !any(c.company).length && !rereadTried.has(c)) reread(c, finals, existing);
+  }
+
+  /* ---------- kéo cả ô sang ô khác khi chữ nằm sai mục ----------
+   * Nhấn giữ một ô rồi kéo: các ô nhận được hiện ra (kể cả ô đang trống), thả vào ô nào thì chữ chuyển sang ô đó.
+   * Phòng ban, chức vụ, chứng chỉ, địa chỉ, ghi chú đã có chữ thì nối thêm; ô chỉ có một giá trị (tên, công ty, số) thì đổi chỗ. */
+  var GKEYS = ['name', 'dept', 'title', 'cert', 'company'], moving = false;
+  function groupTitles() {
+    return { name: T('Tên khách hàng', 'Name', '氏名'), dept: T('Phòng ban', 'Department', '部署'), title: T('Chức vụ', 'Position', '役職'), cert: T('Chứng chỉ', 'Qualification', '資格'), company: T('Công ty', 'Company', '会社'),
+      addresses: T('Địa chỉ', 'Addresses', '住所'), phones: T('Điện thoại', 'Phone', '電話'), tax: T('Mã số thuế', 'Tax code', '税コード') };
+  }
+  function fKind(p) {
+    return /^((name|dept|title|cert|company|addresses\.\d+)\.(en|ja|vi)|kana)$/.test(p) ? 'text' : /^(phones\.\d+|addresses\.\d+\.tel|tax)$/.test(p) ? 'num' : '';
+  }
+  function getP(c, p) { return p.split('.').reduce(function (o, k) { return o == null ? '' : o[k]; }, c) || ''; }
+  function setP(c, p, v) {
+    var q = p.split('.'), o = c;
+    if (q[0] === 'addresses') while (c.addresses.length <= +q[1]) c.addresses.push({ label: '', en: '', ja: '', vi: '', tel: '' });
+    for (var i = 0; i < q.length - 1; i++) o = o[q[i]];
+    o[q[q.length - 1]] = v;
+  }
+  function moveField(c, from, to) {
+    var a = str(getP(c, from)), b = str(getP(c, to)), k = to.split('.')[0], back = '';
+    if (!a || from === to || !fKind(to) || fKind(from) !== fKind(to)) return false;
+    var multi = /^(dept|title)$/.test(k);
+    if (!multi) a = a.replace(/\s*\n\s*/g, k === 'addresses' || k === 'cert' ? ', ' : ' ');
+    if (!b) b = a;
+    else if (multi) b = b + '\n' + a;
+    else if (k === 'cert') b = b + ', ' + a;
+    else if (k === 'addresses' && !/\.tel$/.test(to)) b = b.replace(/[\s,]+$/, '') + ', ' + a;
+    else { back = b; b = a; }
+    setP(c, to, b); setP(c, from, back);
+    if (from === 'kana' || to === 'kana') c.kanaAuto = true; // người dùng đã tự xếp: không tự điền đè lên
+    markEd(c, from); markEd(c, to);
+    return true;
+  }
+  function fieldDrag(bd, c, redraw) {
+    var block = false;
+    bd.addEventListener('click', function (e) {
+      if (block) { block = false; e.stopImmediatePropagation(); e.preventDefault(); return; }
+      // Trên màn cảm ứng, ô chưa mở nhận chạm qua cả dòng (để nhấn giữ không bật bôi đen chữ): chạm nhẹ thì mở ô để gõ
+      var r = e.target.closest('.sc-r'); if (!r || e.target.closest('button,select,.sc-in')) return;
+      var f = r.querySelector('.sc-in[data-p]'); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (x) { } }
+    }, true);
+    bd.addEventListener('contextmenu', function (e) { if (moving) e.preventDefault(); });
+    bd.addEventListener('pointerdown', function (e) {
+      block = false;
+      var r = e.target.closest('.sc-r'), f = r && r.querySelector('.sc-in[data-p]');
+      if (moving || !f || e.button || e.isPrimary === false || e.target.closest('select') || f === document.activeElement) return;
+      var from = f.dataset.p, kind = fKind(from); if (!kind || !str(f.value)) return;
+      var pid = e.pointerId, sx = e.clientX, sy = e.clientY, x = sx, y = sy, on = false, over = null, ghost = null, raf = 0;
+      var timer = setTimeout(begin, 300);
+      function begin() {
+        on = moving = true; if (document.activeElement && root.contains(document.activeElement)) document.activeElement.blur();
+        var s = window.getSelection && getSelection(); if (s) s.removeAllRanges();
+        var top = r.getBoundingClientRect().top;
+        slots(bd, c, from, kind); r.classList.add('sc-fsrc'); bd.classList.add('sc-moving');
+        bd.scrollTop += r.getBoundingClientRect().top - top; // các ô trống vừa hiện ra không làm ô đang giữ chạy khỏi ngón tay
+        ghost = document.createElement('div'); ghost.className = 'sc-fg'; ghost.textContent = f.value; ghost.style.width = f.offsetWidth + 'px';
+        document.body.appendChild(ghost); place(); roll();
+        if (navigator.vibrate) try { navigator.vibrate(12); } catch (z) { }
+      }
+      function place() {
+        ghost.style.left = Math.max(6, Math.min(innerWidth - ghost.offsetWidth - 6, x - ghost.offsetWidth / 2)) + 'px'; ghost.style.top = (y - ghost.offsetHeight - 14) + 'px';
+        var el = document.elementFromPoint(x, y), t = el && el.closest && el.closest('.sc-r'), q = t && bd.contains(t) && t.querySelector('[data-p],[data-slot]'), p = q && (q.dataset.p || q.dataset.slot);
+        if (!p || p === from || fKind(p) !== kind) t = null;
+        if (over !== t) { if (over) over.classList.remove('sc-drop'); if (t) t.classList.add('sc-drop'); over = t; }
+      }
+      function roll() {
+        if (!on) return;
+        var b = bd.getBoundingClientRect(), z = Math.min(30, b.height / 6), d = y < b.top + z ? y - b.top - z : y > b.bottom - z ? y - b.bottom + z : 0;
+        if (d) { var was = bd.scrollTop; bd.scrollTop += Math.max(-12, Math.min(12, d / 3)); if (bd.scrollTop !== was) place(); }
+        raf = requestAnimationFrame(roll);
+      }
+      function mv(ev) {
+        if (ev.pointerId !== pid) return; x = ev.clientX; y = ev.clientY;
+        if (!on) { if (Math.hypot(x - sx, y - sy) > 10) end(); return; }
+        ev.preventDefault(); place();
+      }
+      function tm(ev) { if (on) ev.preventDefault(); }
+      function end() {
+        clearTimeout(timer); cancelAnimationFrame(raf);
+        document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', no); document.removeEventListener('touchmove', tm);
+      }
+      function finish(to) {
+        end(); if (!on) return; on = moving = false; ghost.remove();
+        block = true; setTimeout(function () { block = false; }, 400);
+        var keep = JSON.stringify(c), it = queue && queue.list[queue.i], ed = it && JSON.stringify(it.ed || {}), aim = to ? over.getBoundingClientRect().top : r.getBoundingClientRect().top, done = to && moveField(c, from, to);
+        redraw(function (nb) {
+          var n = nb.querySelector('[data-p="' + (done ? to : from) + '"]'), row = n && n.closest('.sc-r');
+          if (row) nb.scrollTop += row.getBoundingClientRect().top - aim;
+          if (!done) return;
+          if (row) row.classList.add('sc-moved');
+          if (queue) keepSoon();
+          undoBar(function () {
+            var o = JSON.parse(keep); Object.keys(c).forEach(function (k) { delete c[k]; }); Object.assign(c, o); if (it) it.ed = JSON.parse(ed);
+            redraw(function (b2) { var m = b2.querySelector('[data-p="' + from + '"]'); if (m) m.scrollIntoView({ block: 'center' }); }); if (queue) keepSoon();
+          });
+        });
+      }
+      function up(ev) { if (ev.pointerId !== pid) return; var q = on && over && over.querySelector('[data-p],[data-slot]'); finish(q ? q.dataset.p || q.dataset.slot : ''); }
+      function no(ev) { if (ev.pointerId === pid) finish(''); }
+      document.addEventListener('pointermove', mv, { passive: false }); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', no); document.addEventListener('touchmove', tm, { passive: false });
+    });
+  }
+  // Hiện thêm các ô trống có thể nhận chữ đang kéo
+  function slots(bd, c, from, kind) {
+    var q = from.split('.'), lang = kind === 'text' ? (q[q.length - 1] === 'kana' ? 'ja' : q[q.length - 1]) : '', GT = groupTitles(), order = GKEYS.concat('addresses', 'phones', 'tax');
+    function grp(k) {
+      var g = bd.querySelector('.sc-g[data-g="' + k + '"]'); if (g) return g;
+      g = el('<div class="sc-g" data-g="' + k + '"><h4>' + esc(GT[k]) + '</h4></div>');
+      var nx = null; for (var i = order.indexOf(k) + 1; i < order.length && !nx; i++) nx = bd.querySelector('.sc-g[data-g="' + order[i] + '"]');
+      if (!nx) { var pv = null; for (i = order.indexOf(k) - 1; i >= 0 && !pv; i--) pv = bd.querySelector('.sc-g[data-g="' + order[i] + '"]'); nx = pv ? pv.nextSibling : bd.firstChild; }
+      bd.insertBefore(g, nx); return g;
+    }
+    function slot(box, p, tag, before) { if (!bd.querySelector('[data-p="' + p + '"]')) box.insertBefore(el('<div class="sc-r"><span class="sc-tel">' + esc(tag) + '</span><div class="sc-in sc-slot" data-slot="' + p + '">—</div></div>'), before || null); }
+    function langs(box, k, list) {
+      list.forEach(function (l) {
+        var nx = null; LG.slice(LG.indexOf(l) + 1).forEach(function (m) { var n = bd.querySelector('[data-p="' + k + '.' + m + '"]'); if (n && !nx) nx = n.closest('.sc-r'); });
+        var tl = bd.querySelector('[data-p="' + k + '.tel"]'); slot(box, k + '.' + l, l.toUpperCase(), nx || (tl && tl.closest('.sc-r')));
+      });
+    }
+    if (kind === 'text') {
+      GKEYS.forEach(function (k) { langs(grp(k), k, k === q[0] ? LG : [lang]); });
+      var ad = bd.querySelectorAll('.sc-addr');
+      if (ad.length) ad.forEach(function (a) { langs(a, 'addresses.' + a.dataset.i, q[0] === 'addresses' && q[1] === a.dataset.i ? LG : [lang]); });
+      else langs(grp('addresses'), 'addresses.0', [lang]);
+    } else {
+      var n = c.phones.findIndex(function (v) { return !str(v); });
+      slot(grp('phones'), 'phones.' + (n < 0 ? c.phones.length : n), '☎'); slot(grp('tax'), 'tax', '#');
+      bd.querySelectorAll('.sc-addr').forEach(function (a) { slot(a, 'addresses.' + a.dataset.i + '.tel', '☎'); });
+    }
+  }
+  function undoBar(back) {
+    document.querySelectorAll('.sc-undo').forEach(function (x) { x.remove(); });
+    var b = el('<button type="button" class="sc-undo">↩ ' + T('Hoàn tác', 'Undo', '元に戻す') + '</button>'), ft = root.querySelector('.sc-ft'), host = root;
+    b.style.bottom = (ft ? innerHeight - ft.getBoundingClientRect().top + 10 : 20) + 'px';
+    root.appendChild(b); b.onclick = function () { b.remove(); if (root === host) back(); };
+    setTimeout(function () { b.remove(); }, 6000);
   }
 
   /* Gắn thẻ vào sự kiện đã tạo: mặc định chưa gắn; bấm vòng tròn thì gợi ý sự kiện gần nhất, "Đổi" mở danh sách ngay bên dưới */
@@ -2352,6 +2561,6 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     fromFiles: function (fs) { fs = [].slice.call(fs).filter(function (f) { return /^image\//.test(f.type); }).slice(0, MAXSHOTS); if (!fs.length) return; close(); Promise.all(fs.map(function (f) { return createImageBitmap(f).then(function (b) { return scaled(b, b.width, b.height); }, function () { SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません')); }); })).then(function (cs) { cs = cs.filter(Boolean); if (!cs.length) return; cs.forEach(addShot); review(); }); },
     fromFile: function (f) { SH.scan.fromFiles([f]); },
     add: function () { close(); queue = null; form(blank(), null, false, true); },
-    _test: { groupCards: groupCards, splitDept: splitDept, clean: clean, pretty: pretty, looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, layoutSegs: layoutSegs, weave: weave, mergeLines: mergeLines, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { moveField: moveField, resumeDraft: resumeDraft, groupCards: groupCards, splitDept: splitDept, clean: clean, pretty: pretty, looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, layoutSegs: layoutSegs, weave: weave, mergeLines: mergeLines, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();
