@@ -240,6 +240,7 @@
   /* 1. Camera: khung bóng người, đổi camera trước/sau, chọn ảnh từ Album */
   function open() {
     preload();
+    if (SH.noCam) return album();
     var o = shell('dark');
     o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">✕</button><b>' + T('Ảnh chân dung', 'ID photo', '証明写真') + '</b><span></span></div>' +
       '<div class="sc-bd"><div class="sc-cam pt-cam"><video playsinline muted autoplay></video>' +

@@ -75,6 +75,7 @@
   /* ---------- 1b. camera trong app: chụp liên tiếp, viền xanh khi thấy thẻ ---------- */
   function start() { close(); SH.vision.preload(); quickWorker().catch(function () { }); camera(); }   // nạp sẵn bộ đọc nhanh trong lúc chụp hoặc chọn ảnh
   function camera() {
+    if (SH.noCam) return fromLibrary();
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return fallbackStart();
     page(SH.t('scan'),
       '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div><div class="sc-chips"></div>' +
@@ -792,11 +793,11 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
         '<button class="sc-t' + (sh.enh ? ' on' : '') + '" data-enh="' + n + '" aria-label="' + T('Làm đẹp ảnh', 'Enhance photo', '画像を補正') + '"><svg viewBox="0 0 24 24"><defs><linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE4FF"/><stop offset="1" stop-color="#6EC1FF"/></linearGradient><linearGradient id="gG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE27A"/><stop offset="1" stop-color="#FF9F0A"/></linearGradient></defs><rect x="2.5" y="5" width="17" height="14" rx="2.4" fill="url(#gS)" stroke="#2B7DE9" stroke-width="1.4"/><circle cx="8" cy="10" r="1.7" fill="#fff"/><path d="M3.5 17.5l4.6-4.6 3.4 3.4 2.6-2.6 5 5" fill="none" stroke="#2B7DE9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.2 0.5L20.6 4.6L24.4 6L20.6 7.4L19.2 11.5L17.8 7.4L14 6L17.8 4.6Z" fill="url(#gG)" stroke="#E08600" stroke-width=".6" stroke-linejoin="round"/></svg></button>' +
         '<button class="sc-t" data-del="' + n + '" aria-label="' + T('Xóa ảnh', 'Delete photo', '写真を削除') + '"><svg viewBox="0 0 24 24"><defs><linearGradient id="gR" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF6B57"/><stop offset="1" stop-color="#DA251D"/></linearGradient></defs><circle cx="12.5" cy="12.8" r="9" fill="#8E120C"/><circle cx="12" cy="12" r="9" fill="url(#gR)"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></button></div></div>';
     };
-    page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
+    page((SH.noCam ? T('Ảnh danh thiếp', 'Card photos', '名刺画像') : T('Ảnh đã chụp', 'Photos', '撮影した写真')) + ' (' + shots.length + ')',
       '<div class="sc-gs">' + shotGroups().map(function (g, gi) {
         return '<div class="sc-grp' + (g.length > 1 ? ' wide' : '') + '" data-gi="' + gi + '"><div class="sc-glab">' + esc(cardLabel(gi, g)) + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
       }).join('') + '</div>' +
-      '<div class="sc-bar2"><button class="sc-b2 sec" data-a="more">＋ ' + T('Chụp thêm', 'Add more', '追加撮影') + '</button><button class="sc-b2 pri" data-a="read">' + T('Tạo danh thiếp', 'Create card', '名刺を作成') + '</button></div>',
+      '<div class="sc-bar2"><button class="sc-b2 sec" data-a="more">＋ ' + (SH.noCam ? T('Thêm ảnh', 'Add photos', '画像を追加') : T('Chụp thêm', 'Add more', '追加撮影')) + '</button><button class="sc-b2 pri" data-a="read">' + T('Tạo danh thiếp', 'Create card', '名刺を作成') + '</button></div>',
       '', function () { close(); });
     root.querySelectorAll('.sc-cell').forEach(function (cellEl) {
       var n = +cellEl.dataset.n, sh = shots[n], t = cellEl.querySelector('canvas'), f = flatOf(sh);

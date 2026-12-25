@@ -330,7 +330,7 @@
   /* ---------- chèn trang từ file khác ---------- */
   function insertSheet() {
     var st = { src: 'docs' };
-    var hasDocs = !!(SH.docs && SH.docs.list), hasCam = !!(SH.docscan && SH.docscan.capture);
+    var hasDocs = !!(SH.docs && SH.docs.list), hasCam = !SH.noCam && !!(SH.docscan && SH.docscan.capture);
     if (!hasDocs) st.src = 'device';
     var sh = SH.sheet('<h2>' + T('Chèn trang', 'Insert pages', 'ページを挿入') + '</h2>' +
       '<div class="pe-seg pe-src">' + (hasDocs ? '<button data-s="docs">' + IC.file + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</button>' : '') +
@@ -700,7 +700,7 @@
   function newSign(cb) { // cb: nơi khác (công cụ Chữ ký của phần quét tài liệu) nhận chữ ký vừa tạo
     var st = { mode: 'draw', color: COLORS[1], thick: 4, img: null, crop: null, tint: 'keep' };
     var o = el('<div class="pe-new"><div class="pe-hd"><button class="pe-rb" data-x="back" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹' + '</button><div class="pe-t">' + T('Chữ ký mới', 'New signature', '新しい署名') + '</div><button class="pe-rb" data-x="undo">' + IC.undo + '</button></div>' +
-      '<div class="pe-nb"><div class="pe-seg pe-ms"><button data-m="draw">' + IC.pen + T('Vẽ', 'Draw', '手書き') + '</button><button data-m="cam">' + IC.cam + T('Chụp ảnh', 'Photo', '撮影') + '</button><button data-m="pic">' + IC.img + T('Ảnh có sẵn', 'Image', '画像') + '</button></div><div class="pe-mb"></div></div>' +
+      '<div class="pe-nb"><div class="pe-seg pe-ms"><button data-m="draw">' + IC.pen + T('Vẽ', 'Draw', '手書き') + '</button><button data-m="cam"' + (SH.noCam ? ' hidden' : '') + '>' + IC.cam + T('Chụp ảnh', 'Photo', '撮影') + '</button><button data-m="pic">' + IC.img + T('Ảnh có sẵn', 'Image', '画像') + '</button></div><div class="pe-mb"></div></div>' +
       '<div class="pe-nbot"></div><input type="file" accept="image/*" hidden class="pe-cfi" capture="environment"><input type="file" accept="image/*" hidden class="pe-pfi"></div>');
     document.body.appendChild(o);
     var strokes = [], pad = null;

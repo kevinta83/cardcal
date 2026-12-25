@@ -567,7 +567,7 @@
     var opt = function (k, ic, t, sub) { return '<button type="button" class="ct-opt" data-s="' + k + '"><i>' + ic + '</i><span><b>' + t + '</b><small>' + sub + '</small></span></button>'; };
     var s = SH.sheet('<h2 class="ct-sht">' + T('Chia sẻ liên hệ', 'Share contact', '連絡先を共有') + '</h2>' +
       (list.length === 1 ? opt('qr', '▦', T('Mã QR', 'QR code', 'QRコード'), T('Nhanh, không kèm ảnh thẻ', 'Quick, no card photo', '名刺画像なし')) : '') +
-      (list.some(function (c) { return c.images && c.images.length; }) ? opt('img', '▣', T('Ảnh danh thiếp (JPG)', 'Card photos (JPG)', '名刺画像（JPG）'), T('Gửi ảnh thẻ qua bảng chia sẻ', 'Send card photos via share sheet', '名刺画像を共有')) : '') +
+      (list.some(function (c) { return c.images && c.images.length; }) ? opt('img', '▣', T('Ảnh danh thiếp (JPG)', 'Card photos (JPG)', '名刺画像（JPG）'), SH.noCam ? T('Tải ảnh thẻ về máy', 'Download card photos', '名刺画像をダウンロード') : T('Gửi ảnh thẻ qua bảng chia sẻ', 'Send card photos via share sheet', '名刺画像を共有')) : '') +
       opt('pkg', '⇪', T('File Data (.cardcal)', 'Data file (.cardcal)', 'データファイル（.cardcal）'), T('Đủ thông tin và ảnh thẻ', 'All details and card photos', '全情報と名刺画像')));
     s.addEventListener('click', function (e) {
       var b = e.target.closest('[data-s]'); if (!b) return;
@@ -590,7 +590,9 @@
   function refresh() { if (SH.currentView && SH.currentView() === 'contacts') SH.show('contacts', { keepScroll: true }); }
 
   SH.loadQr = loadQr;
-  SH.contacts = { render: render, open: detail, pack: packFile, kit: { role: role, addr: prefAddr, pick: pick, map: mapUrl, name: listName, added: addedAt, qr: qrSheet, share: shareSheet, vcf: manyToPhone, search: function (q) { return SH.contactStore.all().filter(function (c) { return SH.match(q, [JSON.stringify([c.name, c.kana, c.company, c.phones, c.emails, c.dept, c.title])]); }); } }, toggleSel: toggleSel, importFile: function (f) { importPkg(f); } };
+  SH.contacts = { render: render, open: detail, pack: packFile, kit: { role: role, addr: prefAddr, pick: pick, map: mapUrl, name: listName, added: addedAt, qr: qrSheet, share: shareSheet, vcf: manyToPhone, del: function (list, ok) {
+    (list.length === 1 ? confirmDel : confirmMany)(list.length === 1 ? list[0] : list, function () { list.forEach(function (c) { SH.contactStore.remove(c.id); }); ok(); });
+  }, search: function (q) { return SH.contactStore.all().filter(function (c) { return SH.match(q, [JSON.stringify([c.name, c.kana, c.company, c.phones, c.emails, c.dept, c.title])]); }); } }, toggleSel: toggleSel, importFile: function (f) { importPkg(f); } };
   SH.search = SH.search || {};
   SH.search.contacts = function (q) {
     var all = SH.contactStore.all(), al = aliases(all), out = [], seen = {};

@@ -214,6 +214,7 @@
    * ===================================================================== */
   function open() { close(); pages = []; if (SH.vision) SH.vision.preload(); camera(); }
   function camera() {
+    if (SH.noCam) return pickLib(false, cap ? back : null);
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return pickLib();
     var autoOn = (SH.jget(OPT_KEY) || {}).auto !== false, sub = cap && cap.direct;
     page(T('Quét tài liệu', 'Scan documents', '書類スキャン'),
@@ -856,7 +857,7 @@
   function makeOnPdf() {
     var C = comp, all = [];
     C.pages.forEach(function (p, k) { p.items.forEach(function (it) { all.push({ page: k, it: it }); }); });
-    if (!all.length) return SH.toast(T('Chưa có ảnh nào trên trang, bấm Chụp để thêm', 'No photo placed yet, tap Scan to add one', '画像がありません。撮影して追加してください'));
+    if (!all.length) return SH.toast(T('Chưa có ảnh nào trên trang', 'No photo placed yet', '画像がありません'));
     busy(true);
     each(all, function (x) { return jpeg(x.it.c, QUAL[C.o.qual]).then(function (j) { var it = x.it; return { page: x.page, cx: it.cx, cy: it.cy, w: it.w, h: it.h, rot: it.rot, jpg: j.b }; }); })
       .then(function (items) { return SH.pdfEditor.stamp(C.pdf.bytes, items); })
@@ -877,7 +878,7 @@
       (panel ? '<div class="dc-dial"><div class="dc-dh"><span>' + T('Độ xoay', 'Rotation', '回転') + '</span><b class="dc-dv"></b></div><input type="range" min="-180" max="180" step="1" class="dc-rg">' +
         '<div class="dc-qk">' + [0, 90, 180, 270].map(function (a) { return '<button data-q="' + a + '">' + a + '°</button>'; }).join('') + '<button data-d="-1">↺ 1°</button><button data-d="1">↻ 1°</button></div></div>'
         : '<div class="dc-strip">' + C.pages.map(function (x, i) { return '<button class="dc-sp' + (i === C.cur ? ' on' : '') + '" data-p="' + i + '"><canvas></canvas><i>' + (i + 1) + '</i></button>'; }).join('') + (C.pdf ? '' : '<button class="dc-sp dc-spadd" data-p="add">＋</button>') + '</div>' +
-        '<div class="dc-tools"><button class="sc-ghost" data-a="cam">' + CIC.cam + '<span>' + T('Chụp', 'Scan', '撮影') + '</span></button><button class="sc-ghost" data-a="lib">' + CIC.img + '<span>' + T('Thư viện ảnh', 'Photos', '写真') + '</span></button>' + (C.pdf ? '<button class="sc-ghost" data-a="move">' + CIC.top + '<span>' + T('Sang trang', 'To page', 'ページ移動') + '</span></button>'
+        '<div class="dc-tools"' + (SH.noCam ? ' style="grid-template-columns:repeat(3,1fr)"' : '') + '><button class="sc-ghost" data-a="cam"' + (SH.noCam ? ' hidden' : '') + '>' + CIC.cam + '<span>' + T('Chụp', 'Scan', '撮影') + '</span></button><button class="sc-ghost" data-a="lib">' + CIC.img + '<span>' + T('Thư viện ảnh', 'Photos', '写真') + '</span></button>' + (C.pdf ? '<button class="sc-ghost" data-a="move">' + CIC.top + '<span>' + T('Sang trang', 'To page', 'ページ移動') + '</span></button>'
           : '<button class="sc-ghost" data-a="top">' + CIC.top + '<span>' + T('Lên trên', 'To front', '前面へ') + '</span></button>') + '<button class="sc-ghost" data-a="del">' + CIC.del + '<span>' + T('Xóa', 'Delete', '削除') + '</span></button></div>') + '</div>',
       panel ? '<div class="dc-two"><button class="sc-ghost" data-a="cancel">' + T('Huỷ', 'Cancel', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">✓ ' + T('Xong', 'Done', '完了') + '</button></div>'
         : '<button class="btnp btn3d" data-a="make">' + (C.pdf ? T('Tạo PDF và chia sẻ', 'Create and share PDF', 'PDFを作成して共有') : T('Tạo PDF (' + n + ' trang)', 'Create PDF (' + n + (n > 1 ? ' pages)' : ' page)'), 'PDF作成（' + n + 'ページ）')) + '</button>',
@@ -1045,7 +1046,7 @@
         return { c: it.c, m: m.concat([cx - 0.5 * (m[0] + m[2]), cy - 0.5 * (m[1] + m[3])]) };
       }) };
     });
-    if (!list.length) return SH.toast(T('Trang còn trống, bấm Chụp để thêm ảnh', 'The page is empty, tap Scan to add photos', 'ページが空です。撮影して追加してください'));
+    if (!list.length) return SH.toast(T('Trang còn trống', 'The page is empty', 'ページが空です'));
     busy(true);
     makePdf(list, QUAL[C.o.qual]).then(function (pdf) { return deliver(C.o.name, pdf, list.length); })
       .catch(function (e) { busy(false); if (e && e.cancel) return; SH.toast(T('Chưa tạo được PDF', 'Couldn’t create the PDF', 'PDFを作成できません') + (e && e.message ? ': ' + e.message : '')); });

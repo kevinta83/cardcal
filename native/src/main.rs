@@ -332,6 +332,17 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     let w = window(app, "popup", format!("{PAGE}?popup&tuck"))?;
     place(&w, &c, false);
     let _ = w.show();
+    // Lúc vừa bật máy, vị trí đặt trước khi cửa sổ hiện có thể bị Windows bỏ qua: đặt lại sau khi đã hiện
+    let app2 = app.clone();
+    std::thread::spawn(move || {
+        for wait in [300, 1500] {
+            std::thread::sleep(Duration::from_millis(wait));
+            let c = cfg(&app2);
+            if c.tucked {
+                place(&w, &c, false);
+            }
+        }
+    });
     let icon = app.default_window_icon().cloned().expect("icon");
     TrayIconBuilder::with_id("main")
         .icon(icon)

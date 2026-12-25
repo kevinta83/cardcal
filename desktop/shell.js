@@ -2,6 +2,7 @@
  * Mở bằng trình duyệt thì các lệnh Windows bỏ qua, phần còn lại vẫn chạy. */
 (function () {
   'use strict';
+  if (window.SalesHub) window.SalesHub.noCam = true; // máy tính không chụp, chỉ chọn ảnh có sẵn
   var T = window.__TAURI__, KEY = 'saleshub.desk', DEF = {
     slots: ['next', 'trip', 'bar'], tabs: ['today', 'cal', 'note', 'con', 'chat'], tab: 'today', top: false, clock: true, h24: true, keep: true, autotuck: false, side: 'right', autostart: true, notify: true,
     nav: ['home', 'lich', 'trip', 'con', 'note', 'files', 'doc'], off: [], bub: null,
