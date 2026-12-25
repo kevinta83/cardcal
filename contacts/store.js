@@ -123,10 +123,11 @@
     return top[top.length - 1];
   }
   function toKata(v) { return String(v || '').normalize('NFKC').replace(/[\u3041-\u3096]/g, function (x) { return String.fromCharCode(x.charCodeAt(0) + 96); }); }
-  // Chỉ tên người Nhật: thẻ có hiragana/katakana ở đâu đó hoặc có số +81 (tên chữ Hán của người Trung Quốc thì bỏ qua)
+  // Bỏ qua tên chữ Hán của người Trung, Hàn (khách Nhật làm việc ở Việt Nam thường chỉ có số +84)
   function japanese(c) {
-    var t = [c.name, c.company, c.title, c.dept].concat(c.addresses || []).map(function (o) { return (o && o.ja) || ''; }).join(' ');
-    return /[\u3041-\u30fa]|株式会社|有限会社|[都道府県]/.test(t) || (c.phones || []).concat((c.addresses || []).map(function (a) { return a && a.tel; })).some(function (p) { return /^\+81/.test(String(p || '').trim()); });
+    var t = [c.company].concat(c.addresses || []).map(function (o) { return (o && o.ja) || ''; }).join(' ');
+    if (/[\u3041-\u30fa]|株式会社/.test(t)) return true;
+    return !/公司|股份|주식/.test(t) && !(c.phones || []).some(function (p) { return /^\+(86|886|852|82)/.test(String(p || '').trim()); });
   }
   function fromName(c) {
     var nm = (c && c.name) || {}, ja = String(nm.ja || '').trim();

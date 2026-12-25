@@ -34,7 +34,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   /* ---- Danh bạ: 2 cột ---- */
   body[data-view=contacts] #view:has(.ct-row){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px 10px}
   body #view>.ct-h{grid-column:1/-1}
-  body #view:has(.ct-seg [data-m=az].on)>.ct-h:not(.ct-jah):not([data-k]){display:none}
+  body #view:has(.ct-seg [data-m=az].on)>.ct-h:not([data-k]){display:none}
   body #view>.ct-seg{order:-2}
   body #view>.ct-tools{order:-1;margin:0;justify-self:end;gap:12px}
   body #view>.ct-tools>*{margin-bottom:0}

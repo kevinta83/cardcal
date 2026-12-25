@@ -162,7 +162,7 @@ body[data-view=contacts] #view:has(.ct-seg [data-m=co].on)>.ct-wrap,body[data-vi
 .ct-ln.ct-got{font-size:13px;color:#5D666C}
 .ct-evs{display:flex;gap:10px;margin:12px 0}
 .ct-evs>button{flex:1;min-width:0;height:48px;margin:0;padding:0 8px;font-size:15px}
-/* Phần tiếng Nhật dưới A-Z; thanh chữ có thêm hàng アカサ nên chữ nhỏ lại một chút */
-.ct-h.ct-jah{margin-top:18px;border-top:1px solid #E0D6D6;padding-top:14px}
+/* Thanh chữ có thêm hàng アカサ nên chữ nhỏ lại một chút */
 .ct-ipill i{font-size:9.5px}
-body[data-view=contacts] #view:has(.ct-seg [data-m=az].on)>.ct-wrap{margin-right:14px}
+.ct-h.ct-kpick button{flex:0 0 32px;height:32px;margin:0;border:0;border-radius:17px;background:#EBE4E4;color:#C01D16;font-size:15px;font-weight:700}
+.ct-h.ct-kpick{justify-content:flex-start}.ct-h.ct-kpick>span{flex:0 0 auto}.ct-h.ct-kpick button{margin-left:14px}

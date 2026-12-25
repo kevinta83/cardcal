@@ -192,15 +192,16 @@
     var kana = mode === 'az' && SH.lang() === 'ja', letters = (kana ? 'あかさたなはまやらわA#' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' + KROWS + '#').split('');
     var heads = {}, hs = view.querySelectorAll('.ct-h > span:first-child');
     Array.prototype.forEach.call(hs, function (sp) {
-      if (sp.parentNode.dataset.g === '__none' || sp.parentNode.classList.contains('ct-jah')) return;   // nhóm chưa rõ công ty không tính theo chữ cái
-      var jk = sp.parentNode.dataset.k; if (jk) { if (!heads[jk]) heads[jk] = sp.parentNode; return; }
+      if (sp.parentNode.dataset.g === '__none') return;   // nhóm chưa rõ công ty không tính theo chữ cái
+      if (sp.parentNode.dataset.k) return;
       var t = SH.norm((sp.textContent || '').trim()).charAt(0).toUpperCase(), k = /^[A-Z]$/.test(t) ? (kana ? 'A' : t) : kana && letters.indexOf(t) >= 0 ? t : '#';
       if (!heads[k]) heads[k] = sp.parentNode;
     });
+    var rows = kana ? {} : kanaRows(SH.contactStore.all());
     var el = document.createElement('div'); el.className = mode === 'co' ? 'ct-idx co' : 'ct-idx';
-    el.innerHTML = '<div class="ct-ipill">' + letters.map(function (l) { return '<i' + (heads[l] ? ' class="has"' : '') + '>' + l + '</i>'; }).join('') + '</div><b class="ct-ibub" hidden></b>';
+    el.innerHTML = '<div class="ct-ipill">' + letters.map(function (l) { return '<i' + (heads[l] || rows[l] ? ' class="has"' : '') + '>' + l + '</i>'; }).join('') + '</div><b class="ct-ibub" hidden></b>';
     view.appendChild(el);
-    var pill = el.firstChild, bub = el.lastChild, cur = '';
+    var pill = el.firstChild, bub = el.lastChild, cur = '', pick = '';
     // Nằm gọn dưới nút lọc (Tên khách hàng / Theo công ty) và trên thanh menu đáy
     function pinned() { var sg = view.querySelector('.ct-seg'); return sg && getComputedStyle(sg).position === 'sticky' ? sg : null; }
     function fit() {
@@ -215,8 +216,11 @@
     if (idxFit) { window.removeEventListener('resize', idxFit); document.removeEventListener('sh:rotate', idxFit); }
     idxFit = fit; window.addEventListener('resize', fit); document.addEventListener('sh:rotate', fit);
     function go(y) {
-      var r = pill.getBoundingClientRect(), i = Math.max(0, Math.min(letters.length - 1, Math.floor((y - r.top) / r.height * letters.length)));
+      var r = pill.getBoundingClientRect(), i = 0, best = 1e9;   // lấy đúng chữ gần ngón tay nhất (màn ngang chữ rất sát nhau)
+      Array.prototype.forEach.call(pill.children, function (it, n) { var q = it.getBoundingClientRect(), d = Math.abs(y - (q.top + q.height / 2)); if (d < best) { best = d; i = n; } });
       var l = letters[i], tgt = null, j;
+      pick = !kana && KROWS.indexOf(l) >= 0 ? l : '';
+      if (pick || kanaPick) { bub.textContent = l; bub.style.top = Math.max(0, Math.min(r.height - 56, y - r.top - 28)) + 'px'; bub.hidden = false; if (!pick) pick = 'latin:' + l; return; }
       for (j = i; j < letters.length && !tgt; j++) tgt = heads[letters[j]];
       for (j = i - 1; j >= 0 && !tgt; j--) tgt = heads[letters[j]];
       if (tgt && !tgt.offsetParent && tgt.nextElementSibling) tgt = tgt.nextElementSibling;   // màn ngang ẩn tiêu đề chữ cái
@@ -226,7 +230,14 @@
     el.addEventListener('pointerdown', function (e) { e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('on'); cur = ''; go(e.clientY); });
     el.addEventListener('pointermove', function (e) { if (el.classList.contains('on')) go(e.clientY); });
     var end = function () { el.classList.remove('on'); bub.hidden = true; cur = ''; };
-    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('pointerup', function () {
+      end(); var p = pick; pick = ''; if (!p) return;
+      if (p.indexOf('latin:') === 0) {   // đang lọc theo カナ mà chạm chữ Latin: trở về danh sách đầy đủ rồi nhảy tới chữ đó
+        kanaPick = ''; render(curView); var l = p.slice(6), t = [].slice.call(curView.querySelectorAll('.ct-h')).filter(function (h) { return SH.norm(h.textContent).charAt(0).toUpperCase() === l; })[0];
+        window.scrollTo(0, t ? Math.max(0, (t.offsetParent ? t : t.nextElementSibling).getBoundingClientRect().top + window.pageYOffset - 200) : 0);
+      } else if (rows[p]) { kanaPick = p; render(curView); window.scrollTo(0, 0); }
+    });
+    el.addEventListener('pointercancel', function () { pick = ''; end(); });
   }
   function head(t, n) { var d = document.createElement('div'); d.className = 'ct-h'; d.innerHTML = '<span>' + esc(t) + '</span>' + (n ? '<em>' + n + '</em>' : ''); return d; }
 
@@ -249,15 +260,38 @@
       view.insertBefore(b, view.firstChild);
     });
   }
-  /* Phần tiếng Nhật nằm dưới A-Z: khách có フリガナ được liệt kê thêm một lần theo hàng ア カ サ… */
-  var KROWS = 'アカサタナハマヤラワ';
+  /* Hàng ア カ サ… trên thanh trượt, dưới A-Z: chạm vào thì danh sách chỉ còn hàng đó, xếp theo カナ, trình bày như cũ */
+  var KROWS = 'アカサタナハマヤラワ', kanaPick = '';
   function kanaRow(k) { var i = k ? ROWS.findIndex(function (r) { return r[1].indexOf(kanaBase(k).charAt(0)) >= 0; }) : -1; return i < 0 ? '' : KROWS[i]; }
-  function jaHead() { var h = head('日本語'); h.classList.add('ct-jah'); return h; }
   function coKana(members) {
     var co = members[0].company || {}, ja = String(co.ja || '').replace(/株式会社|有限会社|合同会社|[(（]株[)）]|㈱/g, '').trim();
     if (!ja) return '';
     if (/^[\u3041-\u30fa]/.test(ja)) return SH.kana.toKata(ja);
     return SH.kana.roma(String(co.en || '').split(/[\s,.]+/)[0] || '');
+  }
+  function companyRows(members) { return members.some(function (c) { return c.company && c.company.ja; }) ? kanaRow(coKana(members.filter(function (c) { return c.company && c.company.ja; }))) : ''; }
+  function kanaRows(list) {
+    var out = {};
+    if (mode === 'co') { var al = aliases(list), g = {}; list.forEach(function (c) { var n = groupName(c, al); if (n) (g[coKey(n)] = g[coKey(n)] || []).push(c); }); Object.keys(g).forEach(function (k) { var r = companyRows(g[k]); if (r) out[r] = 1; }); }
+    else list.forEach(function (c) { var r = kanaRow(c.kana); if (r) out[r] = 1; });
+    return out;
+  }
+  // Danh sách rút gọn theo một hàng カナ
+  function kanaList(view, list) {
+    var h = head(kanaPick); h.dataset.k = kanaPick; h.classList.add('ct-kpick');
+    var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', T('Đóng', 'Close', '閉じる'));
+    x.onclick = function () { kanaPick = ''; render(view); }; h.appendChild(x); view.appendChild(h);
+    var byKana = function (a, b) { return kanaBase(a.k).localeCompare(kanaBase(b.k), 'ja'); };
+    if (mode === 'co') {
+      var al = aliases(list), g = {};
+      list.forEach(function (c) { var n = groupName(c, al); if (n) (g[coKey(n)] = g[coKey(n)] || { n: n, l: [] }).l.push(c); });
+      Object.keys(g).map(function (k) { var v = g[k], ja = v.l.filter(function (c) { return c.company && c.company.ja; }); v.k = ja.length ? coKana(ja) : ''; return v; })
+        .filter(function (v) { return kanaRow(v.k) === kanaPick; }).sort(byKana).forEach(function (v) {
+          view.appendChild(head(v.n.toLocaleUpperCase('vi'), v.l.length));
+          v.l.forEach(function (c) { view.appendChild(row(c, listLines(c))); });
+        });
+    } else list.filter(function (c) { return kanaRow(c.kana) === kanaPick; }).map(function (c) { return { c: c, k: c.kana }; }).sort(byKana).forEach(function (v) { view.appendChild(row(v.c, listLines(v.c))); });
+    alphaIndex(view);
   }
   function fillKana(list) {   // liên hệ đã lưu trước đây: điền một lần, anh sửa hay xoá thì giữ nguyên ý anh
     list.forEach(function (c) {
@@ -282,9 +316,10 @@
     view.innerHTML = '<div class="ct-seg"><button data-m="az">' + T('Tên', 'By name', '名前順') + '</button><button data-m="co">' + T('Theo công ty', 'By company', '会社別') + '</button><button data-m="new">' + T('Mới nhất', 'Newest', '新着順') + '</button></div>';
     view.querySelectorAll('.ct-seg button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.m === mode);
-      b.onclick = function () { mode = b.dataset.m; render(view); };
+      b.onclick = function () { mode = b.dataset.m; kanaPick = ''; render(view); };
     });
     var cmp = function (a, b) { return a.localeCompare(b, 'vi'); };
+    if (kanaPick && (mode === 'co' || (mode === 'az' && SH.lang() !== 'ja'))) { kanaList(view, list); return; }
     if (mode === 'new') {
       list.slice().sort(function (a, b) { return addedAt(b) - addedAt(a); }).forEach(function (c) { var t = addedAt(c); view.appendChild(row(c, listLines(c), t ? dayText(t) : '')); });
     } else if (mode === 'az' && SH.lang() === 'ja') {
@@ -301,14 +336,6 @@
         if (k !== last) { view.appendChild(head(k)); last = k; }
         view.appendChild(row(c, listLines(c)));
       });
-      if (!selSet) {
-        var ja = list.filter(function (c) { return c.name && c.name.ja && kanaRow(c.kana); }).sort(function (a, b) { return kanaBase(a.kana).localeCompare(kanaBase(b.kana), 'ja'); }), lr = '';
-        if (ja.length) view.appendChild(jaHead());
-        ja.forEach(function (c) {
-          var r = kanaRow(c.kana); if (r !== lr) { var h = head(r); h.dataset.k = r; view.appendChild(h); lr = r; }
-          view.appendChild(row(c, listLines(c), c.kana));
-        });
-      }
       alphaIndex(view);
     } else {
       var g = {}, al = aliases(list);
@@ -325,15 +352,6 @@
           view.appendChild(w);
         });
       });
-      if (!selSet) {
-        var jg = Object.keys(g).filter(function (k) { return k !== '__none'; }).map(function (k) { var m = g[k].l.filter(function (c) { return c.company && c.company.ja; }); return m.length ? { l: g[k].l, n: m[0].company.ja, k: coKana(m) } : null; })
-          .filter(function (x) { return x && kanaRow(x.k); }).sort(function (a, b) { return kanaBase(a.k).localeCompare(kanaBase(b.k), 'ja'); });
-        if (jg.length) view.appendChild(jaHead());
-        jg.forEach(function (x) {
-          var h = head(x.n, x.l.length); h.dataset.k = kanaRow(x.k); view.appendChild(h);
-          x.l.forEach(function (c) { view.appendChild(row(c, listLines(c))); });
-        });
-      }
       alphaIndex(view);
     }
   }
@@ -601,11 +619,21 @@
       var mem = all.filter(function (x) { return groupName(x, al) && coKey(groupName(x, al)) === k; });
       out.push({ ic: '🏢', title: nm.toLocaleUpperCase('vi'), sub: T(mem.length + ' người', mem.length + ' people', mem.length + '人'), go: function () { companySheet(nm, mem); } });
     });
+    // Gõ romaji, hiragana hay katakana đều tìm được qua ô カナ: "igu" và "イグ" ra 井口
+    var k = SH.kana.toKata(q).replace(/[\s\u3000・]/g, ''), kr = '', lat = q.trim().toLowerCase();
+    if (/^[a-z]{2,}$/.test(lat)) for (var n = lat.length; n > 1 && !kr; n--) if (n >= lat.length - 2) kr = SH.kana.roma(lat.slice(0, n));
+    function kanaHit(c) {
+      var v = c.kana || (c.kanaAuto ? '' : SH.kana.fromName(c)); if (!v) return false;
+      if (/^[\u30a1-\u30faー]+$/.test(k) && v.replace(/[\s・]/g, '').indexOf(k) >= 0) return true;
+      return !!kr && v.split(/[\s・]+/).some(function (w) { return w.indexOf(kr) === 0; });
+    }
     SH.contactStore.all().forEach(function (c) {
       var f = [c.note, c.tax, c.website, c.kana].concat(c.phones || [], c.emails || []);
       [c.name, c.company, c.dept, c.title].concat(c.addresses || []).forEach(function (o) { if (o) LG.forEach(function (l) { f.push(o[l]); }); });
-      if (!SH.match(q, f)) return;
-      out.push({ ic: '👤', title: dispName(c), sub: [first(c.company), role(c)].filter(Boolean).join(' · '), go: function () { detail(c.id); } });
+      if (c.name && c.name.ja) f.push(c.name.ja.replace(/[\s\u3000]/g, ''));
+      if (!SH.match(q, f) && !kanaHit(c)) return;
+      var jn = c.name && c.name.ja;
+      out.push({ ic: '👤', title: dispName(c), sub: [jn && jn !== dispName(c) ? jn : '', first(c.company), role(c)].filter(Boolean).join(' · '), go: function () { detail(c.id); } });
     });
     return out;
   };
