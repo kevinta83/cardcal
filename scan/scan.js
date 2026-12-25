@@ -1031,14 +1031,15 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       '(2) never translate, transliterate, romanize, correct, add or remove accents, reorder, merge or split lines; ' +
       '(3) do not decide which field any text belongs to: no names, titles, companies, addresses, phones, emails, tax codes, labels; ' +
       '(4) if a Japanese or Chinese character is hard to read, write your best reading of that character only; ' +
-      '(5) do not invent text that is not visible; (6) output nothing except the JSON.';
+      '(5) if blocks of text are printed side by side, copy the left block from top to bottom first, then the block to its right; a line never runs across two blocks; a label and the value on the same row (Tel : +84 ...) are one line; ' +
+      '(6) do not invent text that is not visible; (7) output nothing except the JSON.';
   }
   function str(v) { return typeof v === 'string' ? v.trim() : ''; }
   // Mã quốc gia của danh thiếp theo địa chỉ: Trung Quốc 86, Hàn Quốc 82, Đức 49, Nhật 81, Việt Nam 84
   var COUNTRY = [
     ['86', /china|中国|prc\b|beijing|shanghai|shenzhen|guangzhou|hangzhou|nanjing|chengdu|wuhan|tianjin|北京|上海|深圳|广州|杭州|南京|成都|武汉|天津|trung quốc/i],
     ['82', /korea|hàn quốc|대한민국|seoul|busan|incheon|서울|부산|인천|한국/i],
-    ['49', /germany|deutschland|đức|berlin|munich|münchen|hamburg|frankfurt|düsseldorf|stuttgart|köln|cologne/i],
+    ['49', /germany|deutschland|(?:nước|chlb) đức|,\s*đức\s*$|berlin|munich|münchen|hamburg|frankfurt|düsseldorf|stuttgart|köln|cologne/i],
     ['81', /japan|日本|tokyo|osaka|kyoto|yokohama|nagoya|[都道府県市区町村]/i],
     ['84', /vietnam|viet nam|việt nam|hanoi|hà nội|ho chi minh|hồ chí minh|da nang|đà nẵng|hcm|tp\.?\s?hcm|quận|phường|tỉnh|thành phố/i]
   ];
@@ -1334,7 +1335,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     src.forEach(function (x) { var n = parseInt(x && x.n, 10); if (n > 0) map[n] = ((x && Array.isArray(x.lines)) ? x.lines : []).map(str).filter(Boolean).join('\n'); });
     return pl.groups.filter(function (g) { return pl.gem.indexOf(g[0]) >= 0; }).map(function (g) {
       // Ảnh nào AI trả quá ít dòng thì dùng chữ đọc trên máy của ảnh đó
-      var txt = g.map(function (i) { var a = map[pl.gem.indexOf(i) + 1]; return a && a.split('\n').length >= 2 ? a : (shots[i].text || ''); }).join('\n');
+      var txt = g.map(function (i) { var a = map[pl.gem.indexOf(i) + 1]; return a && a.split('\n').length >= 2 ? weave(shots[i].segs, a.split('\n')) : (shots[i].text || ''); }).join('\n');
       return { c: parseText(txt), finals: g.map(function (i) { return fin[i]; }) };
     });
   }
@@ -1387,21 +1388,21 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   function ocrShot(sh) {
     if (sh.ocrBusy) return sh.ocrBusy;
     if (sh.pend) return sh.pend.then(function () { return ocrShot(sh); });
-    var f = flatOf(sh); quickRead(sh);
+    var f = flatOf(sh), segs = null; quickRead(sh);
     // Mọi lượt đọc xếp hàng chung một worker, vì lượt 2 đổi chế độ quét trang
     sh.ocrBusy = ocrQ = ocrQ.catch(function () { }).then(function () { return quickQ; }).then(function () { f = flatOf(sh); return ocrWorker(); }).then(function (w) {
       return w.recognize(f).then(function (r) {
-        var d = r && r.data, t = layoutText(d);
+        var d = r && r.data, t = layoutText(d); segs = layoutSegs(d);
         // Chữ to đậm đứng riêng (thường là TÊN) đôi khi bị chế độ quét thường bỏ qua: chưa thấy tên thì quét lại kiểu "chữ rời rạc" và bù dòng còn thiếu
         if (d && d.lines && !any(parseText(t).name).length) {
           return w.setParameters({ tessedit_pageseg_mode: '11' }).then(function () { return w.recognize(f); }).then(function (r2) {
-            return w.setParameters({ tessedit_pageseg_mode: '3' }).then(function () { return layoutText(mergeLines(d, r2 && r2.data)); });
+            return w.setParameters({ tessedit_pageseg_mode: '3' }).then(function () { var d2 = mergeLines(d, r2 && r2.data); segs = layoutSegs(d2); return layoutText(d2); });
           }, function () { return t; });
         }
         return t;
       });
     }).then(function (t) {
-      sh.text = t; sh.textFor = f; sh.ja = (t.match(CJK) || []).length >= 2; return t;
+      sh.text = t; sh.segs = segs; sh.textFor = f; sh.ja = (t.match(CJK) || []).length >= 2; return t;
     }).catch(function () { return null; }).then(function (t) { sh.ocrBusy = null; chips(); regroup(); return t; });
     chips();
     return sh.ocrBusy;
@@ -1507,28 +1508,147 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   }
   /* Ghép chữ máy đọc thành từng dòng theo vị trí trên thẻ: hai văn phòng in cạnh nhau (2 cột)
    * bị máy đọc dính vào một dòng, nên cắt ở khoảng trống lớn rồi đọc hết cột trái mới sang cột phải. */
-  function layoutText(data) {
-    var lines = (data && data.lines) || [];
-    if (!lines.length || !lines[0].words) return (data && data.text) || '';
+  var LABEL = /^(tel(ephone)?|t[eo][l1k]|phone|hotline|fax|mobile|mob|cell(phone)?|hp|e-?mail|web(site)?|url|vat(\s*(code|no\.?))?|tax(\s*(code|id|no\.?))?|mst|mã số thuế|đt|đtdđ|điện thoại|di động|電話(番号)?|携帯(電話)?|ファックス|ファクス|メール|t|f|m|e|w)\s*[.:：]?$/i;
+  var VALUE = /^[:：.\-–]+\s*([+(]?\s*\+?\d|$)|^[:：]|^[+(]?\s*\+?\d|^www\.|^https?:|@/i;
+  function wordsOf(ln) { return (ln.words || []).filter(function (w) { return str(w.text); }); }
+  // Vết bẩn (chỉ có dấu) và mẩu 1-3 ký tự máy gần như không chắc thì không dùng để tìm mép cột
+  function solid(w) { var t = str(w.text); return /[\p{L}\p{N}:：&+(]/u.test(t) && !(w.confidence < 25 && t.length < 4); }
+  function midOf(a) { a = a.slice().sort(function (x, y) { return x - y; }); return a[a.length >> 1] || 0; }
+  function lineOf(ws) {
+    function b(k, f) { return f.apply(null, ws.map(function (w) { return w.bbox[k]; })); }
+    var h = midOf(ws.map(function (w) { return w.bbox.y1 - w.bbox.y0; }));
+    return { ws: ws, sw: ws.filter(solid), h: h, x0: b('x0', Math.min), x1: b('x1', Math.max), y: midOf(ws.map(function (w) { return (w.bbox.y0 + w.bbox.y1) / 2; })) };
+  }
+  /* Rãnh giữa hai cột: từ 3 dòng trở lên có chữ bắt đầu ở cùng một hoành độ mà bên trái cùng tầm đó có chữ khác, và suốt đoạn đó
+     không chữ nào vắt ngang qua. Khoảng trống có thể hẹp (dòng dài nhất của cột trái gần chạm cột phải), hai cột có thể in lệch
+     nhau nửa dòng, nên phải nhìn cả khối chứ không xét riêng từng dòng.
+     "Tel      : +84…" cũng thẳng hàng như vậy nhưng bên trái chỉ là nhãn, không phải cột. */
+  function gutter(ls) {
+    var pts = [], best = null;
+    ls.forEach(function (ln, r) {
+      ln.sw.forEach(function (w, i) {
+        var lf, x = w.bbox.x0;
+        if (i) { if (x - ln.sw[i - 1].bbox.x1 < ln.h * 0.8) return; lf = ln.sw.slice(0, i).map(function (v) { return str(v.text); }).join(' '); }
+        else {
+          var side = ls.filter(function (o) { return o !== ln && Math.abs(o.y - ln.y) < ln.h * 1.1 && o.sw.length && o.sw[0].bbox.x0 < x - ln.h * 2 && o.sw.filter(function (v) { return v.bbox.x0 < x - ln.h * 0.7; }).every(function (v) { return v.bbox.x1 < x - ln.h * 0.4; }); })[0];
+          if (!side) return;
+          lf = side.sw.map(function (v) { return str(v.text); }).join(' ');
+        }
+        pts.push({ x: x, r: r, h: ln.h, lab: LABEL.test(lf) || lf.replace(/[^\p{L}\p{N}]/gu, '').length < 3 || /^[:：]/.test(str(w.text)) });
+      });
+    });
+    pts.forEach(function (p) {
+      // vắt ngang: một chữ đè lên mép, hoặc hai chữ sát nhau (cùng một câu) nằm hai bên mép
+      function cut(r) { return ls[r].sw.some(function (w, i, a) { return w.bbox.x0 < p.x - p.h * 0.7 && (w.bbox.x1 > p.x + p.h * 0.3 || a[i + 1] && a[i + 1].bbox.x0 > p.x - p.h * 0.7 && a[i + 1].bbox.x0 - w.bbox.x1 < p.h * 0.6); }); }
+      var a = p.r, b = p.r;
+      while (a > 0 && !cut(a - 1)) a--;
+      while (b + 1 < ls.length && !cut(b + 1)) b++;
+      var same = pts.filter(function (q) { return Math.abs(q.x - p.x) < p.h * 0.6 && q.r >= a && q.r <= b; });
+      if (same.filter(function (q) { return !q.lab; }).length < 3 || (best && best.n >= same.length)) return;
+      // chỉ lấy từ dòng đầu tới dòng cuối có mép cột, nới thêm các dòng sát ngay trên và dưới
+      var f = Math.min.apply(null, same.map(function (q) { return q.r; })), l = Math.max.apply(null, same.map(function (q) { return q.r; }));
+      while (f > a && ls[f].y - ls[f - 1].y < p.h * 1.9) f--;
+      while (l < b && ls[l + 1].y - ls[l].y < p.h * 1.9) l++;
+      // cột thật thì bên trái cũng phải là một khối chữ: ít nhất 3 dòng không phải nhãn hay mẩu chữ của logo
+      var body = ls.slice(f, l + 1).filter(function (ln) {
+        var t = ln.sw.filter(function (w) { return w.bbox.x0 < p.x - p.h * 0.6; }).map(function (w) { return str(w.text); }).join(' ');
+        return !LABEL.test(t) && t.replace(/[^\p{L}\p{N}]/gu, '').length >= 5;
+      }).length;
+      if (body < 3) return;
+      best = { x: midOf(same.map(function (q) { return q.x; })) - p.h * 0.6, a: f, b: l, n: same.length };
+    });
+    return best;
+  }
+  // Trả về từng đoạn chữ theo thứ tự đọc (hết cột trái mới sang cột phải), kèm vị trí để biết những đoạn nào in ngang hàng nhau
+  function layoutSegs(data) {
+    var ls = ((data && data.lines) || []).map(wordsOf).filter(function (w) { return w.length; }).map(lineOf);
+    return readBlock(ls, 0);
+  }
+  function readBlock(ls, deep) {
+    var g = deep < 6 && ls.length > 2 ? gutter(ls) : null;
+    if (!g) return readRows(ls);
+    var L = [], R = [];
+    ls.slice(g.a, g.b + 1).forEach(function (ln) {
+      var x = ln.ws.filter(function (w) { return w.bbox.x0 < g.x; }), y = ln.ws.filter(function (w) { return w.bbox.x0 >= g.x; });
+      if (x.length) L.push(lineOf(x)); if (y.length) R.push(lineOf(y));
+    });
+    return [ls.slice(0, g.a), L, R, ls.slice(g.b + 1)].reduce(function (o, k) { return k.length ? o.concat(readBlock(k, deep + 1)) : o; }, []);
+  }
+  function readRows(ls) {
     var out = [], cols = null;
     function flush() { if (cols) cols.forEach(function (k) { out = out.concat(k.t); }); cols = null; }
     function over(a, b) { return Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.3 * Math.min(a.x1 - a.x0, b.x1 - b.x0); }
-    lines.forEach(function (ln) {
-      var ws = ln.words.filter(function (w) { return str(w.text); }); if (!ws.length) return;
-      var hs = ws.map(function (w) { return w.bbox.y1 - w.bbox.y0; }).sort(function (a, b) { return a - b; }), h = hs[hs.length >> 1], segs = [];
-      ws.forEach(function (w, i) {
-        var g = segs[segs.length - 1], t = str(w.text), pv = i && str(ws[i - 1].text);
-        if (g && w.bbox.x0 - g.x1 < h * 1.6) {
+    ls.forEach(function (ln) {
+      var h = ln.h, segs = [];
+      ln.ws.forEach(function (w, i) {
+        var g = segs[segs.length - 1], t = str(w.text), pv = i && str(ln.ws[i - 1].text), gap = g ? w.bbox.x0 - g.x1 : 0;
+        if (g && (gap < h * 1.6 || (LABEL.test(g.t) && VALUE.test(t) && gap < h * 9))) {
           g.t += (JA.test(t) && JA.test(pv) && (t.length < 2 || pv.length < 2) ? '' : ' ') + t; g.x1 = Math.max(g.x1, w.bbox.x1);
-        } else segs.push({ x0: w.bbox.x0, x1: w.bbox.x1, t: t });
+        } else segs.push({ x0: w.bbox.x0, x1: w.bbox.x1, t: t, y: ln.y, h: h });
       });
       var hit = cols ? segs.map(function (g) { return cols.filter(function (k) { return over(g, k); }); }) : [];
       var fits = cols && hit.every(function (m, i) { return m.length === 1 && (!i || m[0] !== hit[i - 1][0]); });
-      if (!fits) { flush(); if (segs.length === 1) { out.push(segs[0].t); return; } cols = segs.map(function (g) { return { x0: g.x0, x1: g.x1, t: [] }; }); hit = cols.map(function (k) { return [k]; }); }
-      segs.forEach(function (g, i) { var k = hit[i][0]; k.t.push(g.t); k.x0 = Math.min(k.x0, g.x0); k.x1 = Math.max(k.x1, g.x1); });
+      if (!fits) { flush(); if (segs.length === 1) { out.push(segs[0]); return; } cols = segs.map(function (g) { return { x0: g.x0, x1: g.x1, t: [] }; }); hit = cols.map(function (k) { return [k]; }); }
+      segs.forEach(function (g, i) { var k = hit[i][0]; k.t.push(g); k.x0 = Math.min(k.x0, g.x0); k.x1 = Math.max(k.x1, g.x1); });
     });
     flush();
-    return out.join('\n');
+    return out;
+  }
+  function layoutText(data) {
+    var lines = (data && data.lines) || [];
+    if (!lines.length || !lines[0].words) return (data && data.text) || '';
+    return layoutSegs(data).map(function (g) { return g.t; }).join('\n');
+  }
+  // Nhãn đứng riêng một dòng rồi mới tới số ("Tel", ": +84…"), hoặc cả cụm nhãn rồi cả cụm số: ghép lại từng cặp theo thứ tự
+  function joinLabels(list) {
+    var out = [], i = 0;
+    while (i < list.length) {
+      var n = 0, m = 0;
+      while (i + n < list.length && LABEL.test(list[i + n])) n++;
+      while (n && m < n && i + n + m < list.length && VALUE.test(list[i + n + m]) && !LABEL.test(list[i + n + m])) m++;
+      if (n && m === n) { for (var k = 0; k < n; k++) out.push(list[i + k].replace(/\s*[.:：]$/, '') + ': ' + list[i + n + k].replace(/^[:：]\s*/, '')); i += 2 * n; }
+      else out.push(list[i++]);
+    }
+    return out;
+  }
+  /* AI đọc chữ chính xác hơn nhưng không biết vị trí, nên hay đọc ngang qua hai cột. Máy biết vị trí nhưng đọc sai vài chữ.
+     Ghép hai bên: thứ tự và cột theo máy, mặt chữ theo AI. Dòng AI dính hai cột thì cắt ở chỗ khớp nhất với từng đoạn của máy. */
+  function gram(t) { var x = plain(t).replace(/[^\p{L}\p{N}]/gu, ''), o = {}, i; for (i = 0; i + 1 < x.length; i++) { var g = x.substr(i, 2); o[g] = (o[g] || 0) + 1; } return { o: o, n: Math.max(0, x.length - 1) }; }
+  function alike(a, b) { var x = gram(a), y = gram(b), k, n = 0; if (!x.n || !y.n) return 0; for (k in x.o) n += Math.min(x.o[k], y.o[k] || 0); return 2 * n / (x.n + y.n); }
+  function weave(segs, ai) {
+    ai = joinLabels(ai);
+    if (!segs || !segs.length || !ai.length) return ai.join('\n');
+    var got = segs.map(function () { return []; }), head = [], last = -1;
+    ai.forEach(function (t) {
+      var best = null;
+      segs.forEach(function (g, i) {
+        var v = alike(t, g.t); if (got[i].length) v *= 0.8; // hai dòng giống hệt nhau thì mỗi dòng về một chỗ
+        if (v > 0.5 && (!best || v > best.v)) best = { v: v, set: [i], parts: [t] };
+      });
+      var w = t.split(/\s+/);
+      // Cắt dòng AI thành 2-4 phần cho những đoạn in ngang hàng nhau, từ trái sang phải
+      function cut(set, parts, from) {
+        var here = segs[set[set.length - 1]];
+        segs.forEach(function (g, i) {
+          if (set.length > 3 || g.x0 <= here.x1 - here.h || Math.abs(g.y - here.y) > here.h * 0.8) return;
+          for (var c = from + 1; c < w.length; c++) {
+            var L = w.slice(from, c).join(' '), x = alike(L, here.t); if (x < 0.4) continue;
+            var R = w.slice(c).join(' '), y = alike(R, g.t), ps = parts.concat({ t: L, v: x }), all = ps.concat({ t: R, v: y });
+            var v = all.reduce(function (n, k) { return n + k.v; }, 0) / all.length;
+            if (y > 0.4 && (!best || v > best.v + 0.02)) best = { v: v, set: set.concat(i), parts: all.map(function (k) { return k.t; }) };
+            cut(set.concat(i), ps, c);
+          }
+        });
+      }
+      if (w.length > 1 && w.length < 40 && (!best || best.v < 0.97)) segs.forEach(function (g, i) { cut([i], [], 0); });
+      if (best) { best.set.forEach(function (i, k) { got[i].push(best.parts[k]); }); last = best.set[0]; }
+      else if (last < 0) head.push(t); else got[last].push(t); // chữ máy không đọc được (thường là chữ Hán): đứng ngay sau dòng AI đọc trước nó
+    });
+    var digits = ai.join(' ').replace(/\D/g, '');
+    return head.concat(segs.reduce(function (o, g, i) {
+      if (got[i].length) return o.concat(got[i]);
+      var d = g.t.replace(/\D/g, ''); return d.length >= 9 && digits.indexOf(d.slice(-8)) < 0 ? o.concat(g.t) : o; // AI bỏ sót số điện thoại
+    }, [])).join('\n');
   }
 
   // Tách chữ thô thành các trường bằng quy tắc (không cần AI)
@@ -1539,7 +1659,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   var PLACE = /\b(district|dist|city|ward|province|commune|street|road|vietnam|viet nam|japan|hanoi|ha noi|ho chi minh|hcmc?|da nang|hai phong|tokyo|osaka)\b|quận|huyện|phường|thành phố|tỉnh|hà nội|hồ chí minh|việt nam|[都道府県市区町村]/i;
   var OFF = /\b(head|main|branch|representative|rep|registered|liaison|sales)\.?\s+[o0d]ff?ice\b|\b[o0d]f[fr]ice\b|\boffice\b|\bfactory\b|\bbranch\b|headquarters?|\bhq\b|trụ sở|chi nhánh|văn phòng|\bvp(đd|gd)?\b|nhà máy|(本社|本店|支店|支社|営業所|事務所|工場|オフィス)(?!長)/i;
   var ADL = /^(address|addr?|địa chỉ|đ\/?c|住所|所在地)\s*[.:：]\s*/i;
-  var TEL = /^(tel(ephone)?|t[eo][l1k]|phone|hotline|đt|điện thoại|電話|t)\s*[.:：]?\s*(?=[^a-zA-Z]|[BO]\d)/i, FAX = /^(fax|ファックス|f)\s*[.:：]?\s*(?=[+(\d])/i, MOB = /^(mobile|mob|cell(phone)?|handphone|hp|di động|đtdđ|携帯(電話)?|m)\s*[.:：]?\s*(?=[+(\d])/i;
+  var TEL = /^(tel(ephone)?|t[eo][l1k]|phone|hotline|đt|điện thoại|電話)\s*[.:：]?\s*(?=[^a-zA-Z]|[BO]\d)|^t(\s*[.:：]\s*|\s+)(?=[+(0]|\d{2,})/i, FAX = /^(fax|ファックス|f)\s*[.:：]?\s*(?=[+(\d])/i, MOB = /^(mobile|mob|cell(phone)?|handphone|hp|di động|đtdđ|携帯(電話)?|m)\s*[.:：]?\s*(?=[+(\d])/i;
   var NUM = /\(?\+?\d[\d ().-]{7,}\d/g;
   var HO = { nguyen: 'nguyễn', tran: 'trần', le: 'lê', pham: 'phạm', hoang: 'hoàng', huynh: 'huỳnh', vu: 'vũ', vo: 'võ', dang: 'đặng', bui: 'bùi', do: 'đỗ', ho: 'hồ', ngo: 'ngô', duong: 'dương', ly: 'lý', dinh: 'đinh', doan: 'đoàn', trinh: 'trịnh', ta: 'tạ', luong: 'lương' };
   function plain(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
@@ -1573,6 +1693,8 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     var x = addrLevels(a), y = addrLevels(b), top = Math.max.apply(null, x), has = function (l, v) { return l.indexOf(v) >= 0; };
     if (!y.length || has(y, 1) || has(y, 2) || Math.max.apply(null, y) < 3) return false; // dòng dưới có số nhà, tên đường: là địa chỉ khác
     if (!has(x, 1) && !has(x, 2)) return false;
+    // "…, Thu Duc City," rồi "Ho Chi Minh City"; "…, Bien Hoa City," rồi "Dong Nai Province": thành phố nằm trong tỉnh, thành phố lớn hơn
+    if (top === 5 && y[0] === 5 && !strongKey(a) && !/\b(province|tinh)\b/.test(plain(a)) && (strongKey(b) || /\b(province|tinh)\b/.test(plain(b)))) return true;
     return y[0] > top || (y[0] === 0 && top < 3 && /,\s*$/.test(a)) || (y[0] === 0 && top < 3 && y.length > 1);
   }
   // Hai ô địa chỉ liền nhau thật ra là một địa chỉ bị ngắt dòng -> ghép lại (dùng cho cả kết quả AI)
@@ -1621,8 +1743,9 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     c.emails = dedupeList(raw.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g) || [], true);
     var lines = raw.replace(/[ \t\u3000]+/g, ' ')
       .replace(/ (?=(tel|t[eo][lk]|phone|fax|mobile|cell|hotline|đt|điện thoại|di động|電話|携帯)\s*([.:：]|[+(]?\d))/gi, '\n')
-      .replace(/ (?=(e-?mail|web(site)?|tax code|mst)\s*[.:：])/gi, '\n')
+      .replace(/ (?=(e-?mail|web(site)?|tax code|vat code|mst)\s*[.:：])/gi, '\n')
       .split(/\n+/).map(function (s) { return s.trim().replace(/^[\s|•·*_~"'‘’—–\-©®@%()\[\]]+/, '').replace(/^[A-Z] (?=[A-Z][a-z])/, '').replace(/^\d (?=(Add\b|[A-ZÀ-Ỹ]{2,}))/, ''); }).filter(function (s) { return s.length > 1 && /[\p{L}\p{N}]/u.test(s); });
+    lines = joinLabels(lines);
     for (var k = 1; k + 1 < lines.length; k++) {
       var pv = lines[k - 1], q = lines[k], nx = lines[k + 1];
       if (isAddr(pv) && !isAddr(q) && !/[\d,@]/.test(q) && !TI.test(nx) && !AD.test(nx) && !OFF.test(nx) && !/[:：]/.test(nx) && PLACE_P.test(plain(nx)) && !TEL.test(q) && !MOB.test(q)) { lines[k] = nx; lines[k + 1] = q; }
@@ -1634,7 +1757,8 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     lines.forEach(function (s, i) {
       var was = prevAddr, m; prevAddr = false;
       if (/@/.test(s)) return;
-      if ((m = s.match(/(tax\s*(code|id|no\.?)?|mst|mã số thuế)(?![a-zà-ỹ])[^\d]{0,4}([\d-]{9,14})/i))) { c.tax = m[3]; return; }
+      if ((m = s.match(/((?:tax|vat)\s*(code|id|no\.?)?|mst|mã số thuế)(?![a-zà-ỹ])[^\d]{0,4}([\d-]{9,14})/i))) { c.tax = m[3]; return; }
+      if ((m = s.match(/(https?:\/\/)?www\.[\w-]+(\.[\w-]+)+(\/\S*)?/i)) && !AD.test(s)) { if (!c.website) c.website = m[0]; return; } // đuôi riêng của hãng: www.vn.sharp
       if ((m = s.match(/(https?:\/\/)?(www\.)?[\w-]+(\.[\w-]+)*\.(com|vn|jp|net|org|asia|info|biz)(\.[a-z]{2})?\b(\/\S*)?/i)) && !AD.test(s)) { if (!c.website) c.website = m[0]; return; }
       if (FAX.test(s)) return;
       var isMob = MOB.test(s), isTel = !isMob && TEL.test(s), body = s;
@@ -1713,6 +1837,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     ads = mergeOffices(joinBroken(ads));
     if (ads.length) c.addresses = ads;
     c.phones = mob.concat(land).filter(function (v, i, a) { return a.findIndex(function (w) { return w.replace(/\D/g, '') === v.replace(/\D/g, ''); }) === i; });
+    if (c.tax) c.phones = c.phones.filter(function (v) { return v.replace(/\D/g, '') !== c.tax.replace(/\D/g, ''); }); // mã số thuế ở mặt kia bị đọc thành số điện thoại
     if (!c.phones.length) c.phones = [''];
     if (!c.emails.length) c.emails = [''];
     return caseFix(applyPhones(splitDept(splitCert(c))));
@@ -2156,6 +2281,6 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     fromFiles: function (fs) { fs = [].slice.call(fs).filter(function (f) { return /^image\//.test(f.type); }).slice(0, MAXSHOTS); if (!fs.length) return; close(); Promise.all(fs.map(function (f) { return createImageBitmap(f).then(function (b) { return scaled(b, b.width, b.height); }, function () { SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません')); }); })).then(function (cs) { cs = cs.filter(Boolean); if (!cs.length) return; cs.forEach(addShot); review(); }); },
     fromFile: function (f) { SH.scan.fromFiles([f]); },
     add: function () { close(); queue = null; form(blank(), null, false, true); },
-    _test: { groupCards: groupCards, splitDept: splitDept, clean: clean, pretty: pretty, looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, mergeLines: mergeLines, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
+    _test: { groupCards: groupCards, splitDept: splitDept, clean: clean, pretty: pretty, looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, layoutSegs: layoutSegs, weave: weave, mergeLines: mergeLines, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };
 })();
