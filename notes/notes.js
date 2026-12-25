@@ -257,4 +257,20 @@
   }
 
   SH.notes = { all: all, of: of, put: put, make: make, del: del, done: done, empty: empty, askDel: askDel, raw: raw, save: save, add: add, drop: drop, blob: blob, putBlob: putBlob, keys: keys, used: used, gc: gc, strip: strip, fill: fill, show: show, recs: recs, pack: pack, importFile: importFile, send: send, open: open, close: close, name: name };
+
+  /* ---------- vuốt từ mép trái để quay lại màn hình chính (có thanh Menu) ---------- */
+  var sw = null;
+  document.addEventListener('touchstart', function (e) {
+    sw = null; if (e.touches.length !== 1 || !(ov || ed)) return;
+    var t = e.touches[0]; if (t.clientX > 24) return;
+    sw = { x: t.clientX, y: t.clientY, t: Date.now() };
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!sw) return; var t = e.touches[0]; if (Math.abs(t.clientY - sw.y) > 40 && Math.abs(t.clientY - sw.y) > Math.abs(t.clientX - sw.x)) sw = null;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!sw) return; var s0 = sw; sw = null; var t = e.changedTouches[0];
+    if (t.clientX - s0.x < 80 || Date.now() - s0.t > 700 || Math.abs(t.clientY - s0.y) > 60) return;
+    var b = (ed || ov) && (ed || ov).querySelector('[data-a="back"]'); if (b) b.click();
+  }, { passive: true });
 })();
