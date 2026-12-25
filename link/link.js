@@ -8,9 +8,9 @@
   var SH = window.SalesHub = window.SalesHub || {}, M = window.SHMerge;
   var LED = 'saleshub.link.led', DEV = 'saleshub.link.devs', PEER = 'saleshub.link.peers', DID = 'saleshub.link.did', READ = 'saleshub.link.read',
     LOST = 'saleshub.link.lost', SKIP = 'saleshub.link.docskip', NOTE = 'saleshub.notes', BASE = 'https://kevinta83.github.io/cardcal/#link=';
-  var SINGLES = { birthdays: 'saleshub.cal.birthdays', companyDays: 'saleshub.cal.companyDays', bdGroups: 'saleshub.cal.bdGroups', holidays: 'saleshub.cal.holidays', bdRemind: 'saleshub.cal.bdRemind', geminiKey: 'saleshub.geminiKey', groqKey: 'saleshub.groqKey' };
+  var SINGLES = { birthdays: 'saleshub.cal.birthdays', companyDays: 'saleshub.cal.companyDays', bdGroups: 'saleshub.cal.bdGroups', holidays: 'saleshub.cal.holidays', bdRemind: 'saleshub.cal.bdRemind', geminiKey: 'saleshub.geminiKey', groqKey: 'saleshub.groqKey', gcalShow: 'saleshub.cal.gcalShow' };
   // Khoá AI lưu dạng chuỗi thường (không phải JSON); chỉ đi giữa các máy của chính mình, đã mã hoá. '' = đã xoá khoá
-  var RAW = { geminiKey: 1, groqKey: 1 };
+  var RAW = { geminiKey: 1, groqKey: 1, gcalShow: 1 };
   function single(k) { return RAW[k] ? localStorage.getItem(SINGLES[k]) : get(SINGLES[k], null); }
   var CHUNK = 16 * 1024, HIGH = 1024 * 1024, ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }];
   function T(vi, en, ja) { return SH.t('', vi, en, ja); }
@@ -387,13 +387,13 @@
     var p = peer(s.pub); if (!p || p.st !== 'ok' || !m || !/^[\w-]{8,40}$/.test(m.id)) return;
     if (msgs[m.id]) { if (msgs[m.id].p === s.pub) tx(s, { t: 'got', id: m.id }); return; }
     var r = { id: m.id, p: s.pub, o: 0, t: Date.now(), x: String(m.x || '').slice(0, 20000) };
-    if (m.f && /^[\w-]{8,40}$/.test(m.f.id)) r.f = { id: m.f.id, name: String(m.f.name || 'file').slice(0, 200), size: +m.f.size || 0, type: String(m.f.type || '').slice(0, 100) };
+    if (m.f && /^[\w-]{8,40}$/.test(m.f.id)) r.f = { id: m.f.id, name: String(m.f.name || 'file').slice(0, 200), size: +m.f.size || 0, type: String(m.f.type || '').slice(0, 100) }; if (r.f && m.f.n > 0) r.f.n = Math.min(999, Math.floor(m.f.n));
     putMsg(r).then(function () { tx(s, { t: 'got', id: r.id }); emit('sh:msg', r); tell({ t: 'msg', m: r }); push(scan()); missing(); });
   }
   function flushTo(s) { Object.keys(msgs).map(function (i) { return msgs[i]; }).filter(function (m) { return m.o && m.p === s.pub && !m.ok; }).sort(function (a, b) { return a.t - b.t; }).forEach(function (m) { tx(s, { t: 'msg', m: { id: m.id, x: m.x, f: m.f } }); }); }
   function send(conv, o) { // o: {x: chữ, file: Blob}
     var m = { id: rid(12), p: conv, o: 1, did: did, t: Date.now(), x: o.x || '' }, w = Promise.resolve();
-    if (o.file) { m.f = { id: rid(12), name: o.file.name || 'file', size: o.file.size, type: o.file.type || '' }; w = blobPut('msg:' + m.f.id, o.file); }
+    if (o.file) { m.f = { id: rid(12), name: o.file.name || 'file', size: o.file.size, type: o.file.type || '' }; if (o.n) m.f.n = o.n; w = blobPut('msg:' + m.f.id, o.file); }
     return w.then(function () { return putMsg(m); }).then(function () { if (conv === 'me') push(scan()); else { join(conv); each(function (s) { if (s.pub === conv && !s.own) flushTo(s); }); push(scan()); } return m; });
   }
 

@@ -388,6 +388,10 @@
     itemsOf(t.id).forEach(function (x) { x.gcal = false; });
     t.gsync = false; gKeep(); render();
   }
+  function gRetry(t) {
+    var gl = gAll(t).filter(function (x) { return !x.gcalId; });
+    if (!t.gsync) gToggle(t); else if (gBusy) return; else if (gl.length) gPush(t, gl); else toast(T('Đã đồng bộ Google Calendar', 'Synced to Google Calendar', 'Googleカレンダーに同期しました'));
+  }
   function gAlarm(t, v) {
     t.alarm = v; gAll(t).forEach(function (x) { x.alarm = v; }); gKeep(); gPush(t, gAll(t));
   }
@@ -558,7 +562,7 @@
     else if (a === 'it') { var its = S.items.filter(function (i) { return i.id === el.dataset.id; })[0]; if (its) itemSheet(t, its); else window.SalesHub.meet.open(el.dataset.id); }
     else if (a === 'linkev') window.SalesHub.meet.linkSheet(t);
     else if (a === 'gsync') gToggle(t);
-    else if (a === 'gretry') { var gl = gAll(t).filter(function (x) { return !x.gcalId; }); if (!t.gsync) gToggle(t); else if (gBusy) return; else if (gl.length) gPush(t, gl); else toast(T('Đã đồng bộ Google Calendar', 'Synced to Google Calendar', 'Googleカレンダーに同期しました')); }
+    else if (a === 'gretry') gRetry(t);
     else if (a === 'addex') expSheet(t, el.dataset.d || R.selDay || clampDate(today(), t), null);
     else if (a === 'ex') expSheet(t, null, S.exps.filter(function (x) { return x.id === el.dataset.id; })[0]);
     else if (a === 'view') { var vx = S.exps.filter(function (x) { return x.id === el.dataset.id; })[0]; if (vx) expView(t, vx); }
@@ -580,13 +584,15 @@
     var s = sheet('<h2>' + T('Tạo công tác', 'New trip', '出張を作成') + '</h2><div class="tr-ways">' + it('tai', '📷', T('Đọc từ ảnh', 'From a photo', '写真から読み取り')) +
       (held ? it('thl', '↻', T('Thử lại với ảnh đã giữ', 'Retry with saved photo', '保存した写真で再試行')) : '') +
       it('tman', '✏️', T('Nhập tay', 'Enter manually', '手入力')) + it('trc', '📥', T('Nhập từ file', 'Import from file', 'ファイルから取り込み')) + '</div>');
-    $('#tai', s).onclick = function () { // chưa tạo chuyến, chờ xác nhận các mục đọc được
-      var d = today(); closeSheet(); R.mode = 'sch';
-      pickPhotoFor({ id: uid(), name: T('Chuyến công tác mới', 'New trip', '新しい出張'), start: d, end: addD(d, 2), autoName: true, autoDate: true });
-    };
+    $('#tai', s).onclick = function () { closeSheet(); tripFromPhoto(); };
     $('#tman', s).onclick = function () { tripSheet(); };
     $('#trc', s).onclick = function () { closeSheet(); recvTrip(); };
     if (held) $('#thl', s).onclick = function () { itemSheet(S.draft, null, 'ai'); };
+  }
+  // Chưa tạo chuyến, chờ xác nhận các mục đọc được
+  function tripFromPhoto() {
+    var d = today(); R.mode = 'sch';
+    pickPhotoFor({ id: uid(), name: T('Chuyến công tác mới', 'New trip', '新しい出張'), start: d, end: addD(d, 2), autoName: true, autoDate: true });
   }
   function tripSheet(t) {
     var d0 = today(), d1 = addD(d0, 2);
@@ -601,7 +607,7 @@
       if (!a || !b || b < a) { toast(T('Ngày về phải sau ngày đi', 'Return date must be after departure', '帰着日は出発日以降にしてください')); return; }
       if (t) { t.name = n || t.name; t.start = a || t.start; t.end = b || t.end; save(); closeSheet(); render(); return; }
       var nt = { id: uid(), name: n, start: a, end: b };
-      S.trips.push(nt); save(); closeSheet();
+      S.trips.push(nt); save(); closeSheet(); made(nt.id);
       R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render();
       itemSheet(nt, null);
     }
@@ -616,10 +622,11 @@
     save(); closeSheet(); R.trip = null; render();
   }
   // Chuyến từ ảnh chỉ là bản nháp cho tới khi có mục đầu tiên được lưu
+  function made(id) { document.dispatchEvent(new CustomEvent('sh:trip', { detail: id })); } // bản máy tính mở chuyến vừa tạo
   function commitTrip(t) {
     if (!trip(t.id)) S.trips.push(t);
     if (S.draft && S.draft.id === t.id) S.draft = null;
-    R.trip = t.id;
+    R.trip = t.id; made(t.id);
   }
   // Chọn ảnh ngay trong cử chỉ chạm (iOS chỉ mở được bộ chọn file khi có chạm), rồi đọc luôn
   function pickPhotoFor(t) {
@@ -865,6 +872,11 @@
     if (o.exp) pkg.exps = expsOf(t.id).map(function (e) { return { date: e.date, amount: e.amount, cur: e.cur, payer: e.payer, cat: e.cat, note: e.note || '' }; });
     return pkg;
   }
+  // Tên file giữ chữ Nhật, chữ Việt; chỉ bỏ ký tự máy không cho đặt tên. Số mục đi kèm để màn chat hiện "6 mục" thay cho dung lượng
+  function packTrip(t, o) {
+    var p = buildPkg(t, o || {}), f = new File([JSON.stringify(p)], ('MeishiDesk-' + t.name).replace(/[\\/:*?"<>|,]+/g, ' ').trim().replace(/\s+/g, '-').slice(0, 60) + '.json', { type: 'application/json' });
+    f.items = p.items.length; return f;
+  }
   function shareSheet(t) {
     var its = allOf(t.id), nMom = its.filter(function (i) { return i.mom; }).length, nNote = its.filter(function (i) { return i.note; }).length;
     var o = { mom: false, note: false, exp: false };
@@ -877,12 +889,11 @@
         row('note', '🔒', T('Kèm ghi chú cá nhân', 'Include private notes', '自分用メモを含める'), nNote ? T(nNote + ' mục có ghi chú', nNote + ' with notes', 'メモあり ' + nNote + '件') : T('Chưa có ghi chú nào', 'No notes yet', 'メモはまだありません'), !nNote) +
         row('exp', '💳', T('Kèm chi phí', 'Include expenses', '経費を含める'), T('Mặc định tắt', 'Off by default', '初期設定はオフ')) +
         (risky ? '<div class="tr-note" style="color:#B3261E">' + T('MOM, ghi chú và chi phí có thể chứa thông tin khách hàng hoặc nội bộ. Chỉ gửi cho người cần biết, theo quy định bảo mật của công ty bạn.', 'MOM, notes and expenses may include customer or internal information. Share only with people who need it, in line with your company’s security policy.', '議事録・メモ・経費には顧客情報や社内情報が含まれる場合があります。勤務先の情報セキュリティ方針に従い、必要な人にだけ共有してください。') + '</div>' : '<div class="tr-note">' + T('Chỉ gửi lịch, giờ, địa điểm. Người nhận mở MeishiDesk vào Công tác → “Tạo công tác” → “Nhận từ file”.', 'Only dates, times and places are sent. The recipient opens MeishiDesk → Trips → “New trip” → “Import a shared file”.', '送信されるのは日付・時刻・場所のみです。受け取った人は MeishiDeskの「出張」→「出張を作成」→「共有ファイルを取り込む」で開きます。') + '</div>') +
-        '<div class="tr-save"><button class="tr-btn" id="shGo">' + T('Chia sẻ (AirDrop, Zalo, Mail...)', 'Share (AirDrop, Zalo, Mail…)', '共有（AirDrop・Zalo・メールなど）') + '</button></div>');
+        '<div class="tr-save">' + (window.SalesHub.chat ? '<button class="tr-btn ghost" id="shChat">' + T('Gửi qua chat', 'Send in chat', 'チャットで送る') + '</button>' : '') + '<button class="tr-btn" id="shGo">' + (window.DK ? T('Lưu file về máy', 'Save file', 'ファイルを保存') : T('Chia sẻ', 'Share', '共有')) + '</button></div>');
       s.addEventListener('click', function (ev) { var b = ev.target.closest('.sw'); if (!b || b.disabled) return; o[b.dataset.k] = !o[b.dataset.k]; draw(); });
+      if ($('#shChat', s)) $('#shChat', s).onclick = function () { closeSheet(); window.SalesHub.chat.sendTo([packTrip(t, o)]); };
       $('#shGo', s).onclick = function () {
-        var blob = new Blob([JSON.stringify(buildPkg(t, o))], { type: 'application/json' });
-        var nm = ('MeishiDesk-' + t.name).replace(/[^\w\u00C0-\u1EF9 -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + '.json';
-        var f = new File([blob], nm, { type: 'application/json' });
+        var f = packTrip(t, o), blob = f, nm = f.name;
         if (navigator.canShare && navigator.canShare({ files: [f] })) {
           navigator.share({ files: [f] }).then(closeSheet).catch(function (err) { if (err && err.name !== 'AbortError') toast(T('Không mở được bảng chia sẻ', 'Couldn’t open the share sheet', '共有画面を開けません')); });
         } else {
@@ -914,7 +925,7 @@
           if (!ok(e.date) || !(+e.amount > 0)) return;
           S.exps.push({ id: uid(), tripId: nt.id, date: e.date, amount: +e.amount, cur: ['VND', 'JPY', 'USD'].indexOf(e.cur) >= 0 ? e.cur : 'VND', payer: e.payer === 'me' ? 'me' : 'co', cat: str(e.cat, 20) || 'other', note: str(e.note, 300), att: [], ts: Date.now() + k });
         });
-        save(); R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render(); toast(T('Đã nhận ' + n + ' mục lịch trình', 'Imported ' + nItems(n), n + '件の行程を取り込みました'));
+        save(); made(nt.id); R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render(); toast(T('Đã nhận ' + n + ' mục lịch trình', 'Imported ' + nItems(n), n + '件の行程を取り込みました'));
       };
       r.readAsText(f);
   }
@@ -1104,9 +1115,9 @@
       reload: function () { load(); if (active && !sheetEl) render(); },
       importFile: importTrip,
       // Dùng cho bản máy tính: các cửa sổ nhập liệu có sẵn, mở thẳng không qua màn chuyến đi
-      kit: { trip: function (id) { return tripSheet(id && trip(id)); }, item: function (id, it, day) { itemSheet(trip(id), it || null, null, null, day); }, exp: function (id, ex, day) { expSheet(trip(id), day || (ex && ex.date) || trip(id).start, ex); }, create: newTrip, manual: function () { tripSheet(); }, share: function (id) { shareSheet(trip(id)); }, remove: function (id) { delTrip(trip(id)); }, icons: iconSheet, receive: recvTrip, excel: function (id) { exportExcel(trip(id)); }, receipts: function (id) { exportReceipts(trip(id)); },
-        all: allOf, exps: expsOf, legs: function (id) { return legs(allOf(id)); }, city: cityNm, kind: kindOf, cat: catOf, kindName: nmK, catName: nmC, colors: KC, fmt: fmt, day: dl, file: fget },
-      pack: function (id) { var t = trip(id); return new File([JSON.stringify(buildPkg(t, {}))], ('MeishiDesk-' + t.name).replace(/[^\w\u00C0-\u1EF9 -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + '.json', { type: 'application/json' }); },
+      kit: { trip: function (id) { return tripSheet(id && trip(id)); }, item: function (id, it, day) { itemSheet(trip(id), it || null, null, null, day); }, exp: function (id, ex, day) { expSheet(trip(id), day || (ex && ex.date) || trip(id).start, ex); }, create: newTrip, photo: tripFromPhoto, manual: function () { tripSheet(); }, share: function (id) { shareSheet(trip(id)); }, remove: function (id) { delTrip(trip(id)); }, icons: iconSheet, receive: recvTrip, excel: function (id) { exportExcel(trip(id)); }, receipts: function (id) { exportReceipts(trip(id)); },
+        all: allOf, exps: expsOf, gToggle: function (id) { gToggle(trip(id)); }, gRetry: function (id) { gRetry(trip(id)); }, gAlarm: function (id, v) { gAlarm(trip(id), v); }, gInfo: function (id) { var t = trip(id), a = gAll(t); return { on: !!t.gsync, n: a.length, left: a.filter(function (x) { return !x.gcalId; }).length, busy: gBusy, alarm: typeof t.alarm === 'number' ? t.alarm : 30 }; }, legs: function (id) { return legs(allOf(id)); }, city: cityNm, kind: kindOf, cat: catOf, kindName: nmK, catName: nmC, colors: KC, fmt: fmt, day: dl, file: fget },
+      pack: function (id, o) { return packTrip(trip(id), o); },
       touch: function () { save(); if (active && !sheetEl) render(); },
       open: function (id) { goTrip(id); },
       editItem: function (id) { var i = S.items.filter(function (x) { return x.id === id; })[0]; if (i) { goTrip(i.tripId); itemSheet(trip(i.tripId), i); } },

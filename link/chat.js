@@ -24,6 +24,9 @@
   function kind(f) { return /\.cardcal$/i.test(f.name) ? 'card' : /^(MeishiDesk|SalesHub)-.*\.json$/i.test(f.name) ? 'plane' : /^image\//.test(f.type) ? 'img' : 'doc'; }
   function fname(f) { return kind(f) === 'plane' ? f.name.replace(/^(MeishiDesk|SalesHub)-/, '').replace(/\.json$/i, '').replace(/-/g, ' ') : f.name; }
 
+  // File lịch trình nhỏ vài KB nên hiện số mục cho dễ hiểu
+  function what(f) { return f.n ? T(f.n + ' mục lịch trình', f.n + (f.n === 1 ? ' itinerary item' : ' itinerary items'), '行程' + f.n + '件') : mb(f.size); }
+
   /* ---------- danh sách hội thoại ---------- */
   function convs() {
     var st = L.state(), o = L.own(), out = [];
@@ -60,7 +63,7 @@
       if (!m.f) return '<div class="lk-b">' + esc(m.x).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') + '</div>';
       var k = kind(m.f), pr = (L.state().prog || {})['msg:' + m.f.id], ready = has[m.f.id];
       if (k === 'img' && ready) return '<button class="lk-b pic" data-f="' + m.id + '"><img alt="' + esc(m.f.name) + '" data-src="' + m.f.id + '"></button>';
-      return '<button class="lk-b file" data-f="' + m.id + '"><span class="lk-fi">' + ic(k) + '</span><span class="lk-tx"><b>' + esc(fname(m.f)) + '</b><small>' + (pr ? Math.round(pr.p * 100) + '%' : mb(m.f.size) + (ready || L.mine(m) ? '' : ', ' + T('chờ tải', 'waiting', '受信待ち'))) + '</small>' + (pr ? '<i class="lk-pr"><i style="width:' + Math.round(pr.p * 100) + '%"></i></i>' : '') + '</span></button>';
+      return '<button class="lk-b file" data-f="' + m.id + '"><span class="lk-fi">' + ic(k) + '</span><span class="lk-tx"><b>' + esc(fname(m.f)) + '</b><small>' + (pr ? Math.round(pr.p * 100) + '%' : what(m.f) + (ready || L.mine(m) ? '' : ', ' + T('chờ tải', 'waiting', '受信待ち'))) + '</small>' + (pr ? '<i class="lk-pr"><i style="width:' + Math.round(pr.p * 100) + '%"></i></i>' : '') + '</span></button>';
     }
     function draw() {
       if (dead) return; var a = L.msgs(conv), d = '', low = ms.scrollHeight - ms.scrollTop - ms.clientHeight < 80;
@@ -88,7 +91,7 @@
     return { close: function () { dead = true; evs.forEach(function (n) { document.removeEventListener(n, draw); }); document.removeEventListener('visibilitychange', draw); }, focus: function () { ta.focus(); } };
   }
   function fail(e) { SH.toast(e && e.message || T('Không gửi được', 'Couldn’t send', '送信できません')); }
-  function files(conv, a) { return a.reduce(function (p, f) { return p.then(function () { return L.act('send', conv, { file: f }); }); }, Promise.resolve()).catch(fail); }
+  function files(conv, a) { return a.reduce(function (p, f) { return p.then(function () { return L.act('send', conv, { file: f, n: f.items }); }); }, Promise.resolve()).catch(fail); }
   function choose(accept, multi, cb) { var i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = multi; i.style.display = 'none'; document.body.appendChild(i); i.onchange = function () { var a = [].slice.call(i.files); i.remove(); if (a.length) cb(a); }; i.click(); }
   function menu(title, rows) { // rows: [id, icon, chữ, việc]
     var s = SH.sheet((title ? '<h2>' + esc(title) + '</h2>' : '') + '<div class="lk-menu">' + rows.map(function (r, i) { return '<button data-i="' + i + '"' + (r[0] === 'del' ? ' class="del"' : '') + '>' + ic(r[1]) + '<span>' + r[2] + '</span></button>'; }).join('') + '</div>');
@@ -102,6 +105,15 @@
       ['card', 'card', T('Danh bạ', 'Contacts', '連絡先'), function () { SH.contacts.pick({ title: T('Gửi liên hệ', 'Send contacts', '連絡先を送る') }).then(function (ids) { if (!ids || !ids.length) return; SH.contacts.pack(ids.map(SH.contactStore.byId).filter(Boolean)).then(function (f) { files(conv, [f]); }); }); }],
       ['trip', 'plane', T('Lịch trình công tác', 'Trip itinerary', '出張行程'), function () { var l = SH.trips.list().sort(function (a, b) { return a.start < b.start ? 1 : -1; }).slice(0, 30); if (!l.length) return SH.toast(T('Chưa có chuyến công tác', 'No trips yet', '出張がありません')); menu(T('Lịch trình công tác', 'Trip itinerary', '出張行程'), l.map(function (t) { return ['t', 'plane', esc(t.name), function () { files(conv, [SH.trips.pack(t.id)]); }]; })); }]
     ]);
+  }
+  // Gửi file từ màn khác: chọn người nhận rồi mở hội thoại đó
+  function sendTo(a) {
+    if (window.DK) return window.DK.sendTo(a);
+    var l = convs(); if (!l.length) { SH.toast(T('Hãy ghép thiết bị trước', 'Pair a device first', '先に端末をペアリングしてください')); return open(); }
+    function run(id) { files(id, a); open(id); }
+    if (l.length === 1) return run(l[0].id);
+    var s = SH.sheet('<h2>' + T('Gửi cho', 'Send to', '送信先') + '</h2><div class="lk-list">' + listHTML() + '</div>');
+    s.querySelector('.lk-list').onclick = function (e) { var b = e.target.closest('[data-conv]'); if (b) { s.close(); run(b.dataset.conv); } };
   }
   function msgById(id) { return L.msgs().filter(function (m) { return m.id === id; })[0]; }
   function msgSheet(id) {
@@ -236,5 +248,5 @@
     else setTimeout(function () { accept(window.SH_LINK); }, 800);
   } });
 
-  SH.chat = { open: open, close: close, devices: devices, thread: thread, convs: convs, status: status, listHTML: listHTML, avatar: avatar, convMenu: convMenu, files: files, attach: attach, fileSheet: fileSheet, save: save, kind: kind, fname: fname, mb: mb, day: day, hm: hm, ic: ic, myQr: myQr, pair: pair, scan: scan, accept: accept, badge: badge };
+  SH.chat = { open: open, sendTo: sendTo, what: what, close: close, devices: devices, thread: thread, convs: convs, status: status, listHTML: listHTML, avatar: avatar, convMenu: convMenu, files: files, attach: attach, fileSheet: fileSheet, save: save, kind: kind, fname: fname, mb: mb, day: day, hm: hm, ic: ic, myQr: myQr, pair: pair, scan: scan, accept: accept, badge: badge };
 })();

@@ -23,6 +23,8 @@
     if (typing) { if (page === 'note' && $('#noteL')) $('#noteL').innerHTML = D.noteList(); if (page === 'con') $('#conL').innerHTML = D.conList(); return D.fillCal(); }
     draw();
   }
+  // Đổi nút đang chọn mà không vẽ lại, để chữ đang gõ không mất
+  function segOn(a, v) { document.querySelectorAll('#dk [data-a^="' + a + ':"]').forEach(function (b) { var on = b.dataset.a === a + ':' + v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
   function step(n) { var d = D.dt(V.d); V.d = V.view === 'day' ? D.add(V.d, n) : V.view === 'week' ? D.add(V.d, 7 * n) : D.ymd(new Date(d.getFullYear() + (V.view === 'year' ? n : 0), d.getMonth() + (V.view === 'year' ? 0 : n), 1)); draw(); }
 
   /* ---------- file vào và ra ---------- */
@@ -49,12 +51,19 @@
   function theDoc(cb) { SH.docs.get(st.doc).then(cb); }
   function pdfName(n) { return /\.pdf$/i.test(n) ? n : n + '.pdf'; }
   function con() { return SH.contactStore.byId(st.con); }
+  // Các module dùng chung gọi "mở Danh bạ", "mở Công tác" của điện thoại: trên máy tính dẫn tới màn tương ứng
+  function openCon(id) { if (S.popup) return S.quiet('show_full', { page: 'con:' + (id || '') }); if (id) st.con = id; go('con'); }
+  function openTrip(id) { if (S.popup) return S.quiet('show_full', { page: 'trip:' + (id || '') }); if (id) { st.trip = id; st.tday = ''; } go('trip'); }
+  var show0 = SH.show; SH.show = function (v, o) { if (v === 'contacts') return o && o.keepScroll ? changed() : openCon(); if (v === 'trips') return openTrip(); return show0(v, o); };
+  SH.contacts.open = openCon; SH.trips.open = openTrip;
+  document.addEventListener('sh:trip', function (e) { if (!S.popup) openTrip(e.detail); });
   D.go = go; D.draw = draw; D.sendTo = sendTo; D.changed = changed;
 
   Object.assign(A, {
     go: go, prev: function () { step(-1); }, next: function () { step(1); }, now: function () { V.d = today(); draw(); }, view: function (v) { V.view = v; draw(); }, month: function (m) { V.d = m + '-01'; V.view = 'month'; draw(); }, layer: function (id) { K.toggle(id); draw(); },
     day: function (s) { K.info(s); }, ev: function (id) { SH.meet.open(id); }, trip: function (id) { st.trip = id; st.tday = ''; go('trip'); }, gear: function () { K.gear(); }, work: function () { K.work(); },
-    add: function () { SH.calendar.openDlg(V.d.slice(0, 7) === today().slice(0, 7) ? today() : V.d, 'event'); }, newkind: function (k) { if (k === 'trip') TR.manual(); if (k === 'leave') SH.calendar.openDlg(V.d, 'leave'); }, qasave: function () { if (st.qa && st.qa.save()) { document.activeElement.blur(); SH.toast(T('Đã lưu', 'Saved', '保存しました')); draw(); } },
+    add: function () { SH.calendar.openDlg(V.d.slice(0, 7) === today().slice(0, 7) ? today() : V.d, 'event'); }, newkind: function (k) { st.qk = k; draw(); }, qtype: function (v) { st.qtype = v; segOn('qtype', v); }, qpart: function (v) { st.qpart = v; segOn('qpart', v); },
+    gcal: function () { var on = K.gcal.on(); K.gcal.set(!on || !K.gcal.ready()).then(function () { if (K.gcal.on() && K.gcal.error() && K.gcal.error() !== 'popup_closed') SH.toast(T('Chưa đăng nhập được Google: ', 'Couldn’t sign in to Google: ', 'Googleにログインできません：') + K.gcal.error(), 4000); draw(); }); draw(); }, qasave: function () { if (st.qa && st.qa.save()) { document.activeElement.blur(); SH.toast(T('Đã lưu', 'Saved', '保存しました')); draw(); } },
     find: function () {
       var o = $('.res'), l = [], i; if (o) return o.remove(); o = document.createElement('div'); o.className = 'res'; o.innerHTML = '<input type="search" placeholder="' + T('Tìm trong lịch', 'Search the calendar', 'カレンダーを検索') + '"><div></div>'; $('#calP').appendChild(o); i = o.firstChild; i.focus();
       i.oninput = function () { l = i.value.trim() ? SH.search.calendar(i.value).slice(0, 20) : []; o.lastChild.innerHTML = l.map(function (r, k) { return '<button data-r="' + k + '"><b>' + esc(r.title) + '</b><small>' + esc(r.sub || '') + '</small></button>'; }).join('') || (i.value.trim() ? D.none(T('Không tìm thấy', 'No matches', '見つかりません')) : ''); };
@@ -69,7 +78,7 @@
     nkadd: function () { var n = D.noteOf(st.note); n.k = (n.k || []).concat({ x: '', d: 0 }); D.quietly(function () { D.putNote(n); }); draw(); var l = document.querySelectorAll('#dk .ed [data-k]'); l[l.length - 1].focus(); }, nkdel: function (i) { var n = D.noteOf(st.note); n.k.splice(+i, 1); D.quietly(function () { D.putNote(n); }); draw(); },
     ndel: function () { var n = D.noteOf(st.note); if ((n.t || n.b || (n.k || []).length) && !confirm(T('Xóa ghi chú này?', 'Delete this note?', 'このメモを削除しますか？'))) return; st.note = ''; D.delNote(n.id); draw(); },
     nchat: function () { var n = D.noteOf(st.note), x = [n.t, (n.k || []).map(function (k) { return (k.d ? '☑ ' : '☐ ') + k.x; }).join('\n'), n.b].filter(Boolean).join('\n'); if (x) toConv(function (id) { SH.link.act('send', id, { x: x }); }); },
-    tsel: function (id) { st.trip = id; st.tday = ''; draw(); }, tday: function (s) { st.tday = s; draw(); }, titem: function () { TR.item(st.trip, null, st.tday); }, texp: function () { TR.exp(st.trip, null, st.tday); }, exp: function (id) { var e = TR.exps(st.trip).filter(function (x) { return x.id === id; })[0]; if (e) TR.exp(st.trip, e); }, txls: function () { TR.excel(st.trip); }, trcp: function () { TR.receipts(st.trip); }, tripnew: function () { TR.manual(); }, tripai: function () { TR.create(); }, tripin: function () { TR.receive(); }, tripedit: function () { TR.trip(st.trip); }, tripshare: function () { TR.share(st.trip); }, tripdel: function () { TR.remove(st.trip); }, tripchat: function () { sendTo([SH.trips.pack(st.trip)]); },
+    tsel: function (id) { st.trip = id; st.tday = ''; draw(); }, tday: function (s) { st.tday = s; draw(); }, tlm: function (m) { st.tlm = m; draw(); }, tgc: function () { TR.gToggle(st.trip); draw(); }, tgr: function () { TR.gRetry(st.trip); draw(); }, titem: function () { TR.item(st.trip, null, st.tday); }, texp: function (d) { TR.exp(st.trip, null, d || st.tday); }, exp: function (id) { var e = TR.exps(st.trip).filter(function (x) { return x.id === id; })[0]; if (e) TR.exp(st.trip, e); }, txls: function () { TR.excel(st.trip); }, trcp: function () { TR.receipts(st.trip); }, tripnew: function () { TR.create(); }, tripai: function () { TR.photo(); }, tripin: function () { TR.receive(); }, tripedit: function () { TR.trip(st.trip); }, tripshare: function () { TR.share(st.trip); }, tripdel: function () { TR.remove(st.trip); }, tripchat: function () { sendTo([SH.trips.pack(st.trip)]); },
     csel: function (id) { st.con = id; draw(); }, conm: function (m) { st.conM = m; draw(); }, conin: function () { pickFile('.cardcal,application/json', false, function (a) { SH.contacts.importFile(a[0]); }); }, addcard: function () { pickFile('image/*', true, SH.scan.fromFiles); }, cedit: function () { SH.scan.edit(st.con); }, cqr: function () { CK.qr([con()]); }, cmap: function () { window.open(CK.map(CK.pick(CK.addr(con()).a)), '_blank', 'noopener'); }, cchat: function () { SH.contacts.pack([con()]).then(function (f) { sendTo([f]); }); }, cmeet: function () { SH.meet.edit({ date: today(), title: '', contactIds: [st.con] }); },
     cimg: function (k) { SH.cardFiles.get(k).then(function (b) { if (b) SH.sheet('<img alt="" src="' + URL.createObjectURL(b) + '" style="width:100%;border-radius:12px;display:block">'); }); }, copy: function () { navigator.clipboard.writeText([].slice.call(arguments).join(':')).then(function () { SH.toast(T('Đã sao chép', 'Copied', 'コピーしました')); }); }, copymom: function (id) { A.copy(SH.meet.find(id).mom); }, link: function () { location.href = [].slice.call(arguments).join(':'); },
     doc: function (id) { st.doc = id; go(page === 'sign' ? 'sign' : 'doc'); }, docin: function () { pickFile('application/pdf,.pdf', true, takeDocs); }, docimg: function () { pickFile('image/*', true, SH.docscan.fromFiles); }, docedit: function () { theDoc(function (r) { SH.pdfEditor.open({ id: r.id, name: r.name, bytes: r.bytes }); }); }, docchat: function () { theDoc(function (r) { sendTo([new File([r.bytes], pdfName(r.name), { type: 'application/pdf' })]); }); }, docsave: function () { theDoc(function (r) { C.save(new Blob([r.bytes], { type: 'application/pdf' }), pdfName(r.name)); }); }, docpin: function () { var d = st.docs.filter(function (x) { return x.id === st.doc; })[0]; SH.docs.pin(d.id, !d.pin); }, docdel: function () { if (confirm(T('Xóa tài liệu này khỏi máy tính?', 'Delete this document from this computer?', 'この書類をパソコンから削除しますか？'))) SH.docs.remove(st.doc); },
@@ -103,7 +112,7 @@
   document.addEventListener('keydown', function (e) {
     if (st.rec) return record(e);
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('#dk [role=button][data-a],#dk [role=checkbox][data-a]')) return act(e);
-    if (e.key === 'Escape') { var o = [].slice.call(document.querySelectorAll('.sh-ov,.tr-ov,.sx-ov,.ct-qrov')).pop(), v = $('#ov'); if (o) (o.querySelector('[data-q=close]') || o).click(); else if (v && !v.hidden) v.click(); }
+    if (e.key === 'Escape') { var o = [].slice.call(document.querySelectorAll('.sh-ov,.tr-ov,.sx-ov,.ct-qrov')).pop(), v = $('#ov'), g = $('#edOv'); if (o) (o.querySelector('[data-q=close]') || o).click(); else if (g) g.click(); else if (v && !v.hidden) v.click(); }
   }, true);
   ['dragover', 'dragleave', 'drop'].forEach(function (n) { document.addEventListener(n, function (e) { if (!e.dataTransfer || [].indexOf.call(e.dataTransfer.types, 'Files') < 0 || e.target.closest && e.target.closest('.lk-th')) return; e.preventDefault(); var z = e.target.closest && e.target.closest('[data-drop]'); document.querySelectorAll('#dk .over').forEach(function (x) { x.classList.remove('over'); }); if (n === 'dragover' && z) z.classList.add('over'); if (n === 'drop') dropped(z ? z.dataset.drop : '', [].slice.call(e.dataTransfer.files)); }); });
   document.addEventListener('paste', function (e) { var a = document.activeElement, f = [].slice.call(e.clipboardData.files); if (!f.length || a && /INPUT|TEXTAREA/.test(a.tagName)) return; e.preventDefault(); dropped(st.conv && page === 'chat' ? 'conv' : { doc: 'doc', sign: 'doc', por: 'por' }[page] || '', f); });
@@ -113,7 +122,7 @@
   var put = Storage.prototype.setItem, WATCH = /^(calData|sh\.trips\.v1|salesHub\.settings|saleshub\.(contacts|notes|cal\.|desk$|link\.(peers|devs)$))/;
   Storage.prototype.setItem = function (k, v) { put.call(this, k, v); if (WATCH.test(k)) changed(); };
   window.addEventListener('storage', function (e) { if (WATCH.test(e.key || '')) { if (e.key === 'saleshub.desk' && S.popup) window.DKP.draw(); changed(); } });
-  ['sh:chat', 'sh:link', 'sh:data', 'sh:paired'].forEach(function (n) { document.addEventListener(n, changed); }); document.addEventListener('sh:lang', function () { S.set({ lang: SH.lang() }); draw(); });
+  ['sh:chat', 'sh:link', 'sh:data', 'sh:paired', 'sh:gcal'].forEach(function (n) { document.addEventListener(n, changed); }); document.addEventListener('sh:lang', function () { S.set({ lang: SH.lang() }); draw(); });
   function load(src, key) { return src.list().then(function (a) { st[key] = a; changed(); }, function () { }); }
   document.addEventListener('sh:docs', function () { Object.keys(D.pages).forEach(function (k) { delete D.pages[k]; }); load(SH.docs, 'docs'); }); document.addEventListener('sh:portraits', function () { load(SH.portraits, 'pots'); });
   window.addEventListener('hashchange', function () { if (!S.popup) go(location.hash.slice(1)); });
@@ -131,13 +140,13 @@
   }
   function boss() {
     setInterval(remind, 20000); remind();
-    document.addEventListener('sh:msg', function (e) { var m = e.detail; if (!m || SH.link.mine(m) || document.hasFocus() && page === 'chat' && st.conv === m.p) return; var c = C.convs().filter(function (x) { return x.id === m.p; })[0]; S.notify(c ? c.name : 'MeishiDesk', m.f ? C.fname(m.f) + ', ' + C.mb(m.f.size) : String(m.x).slice(0, 140), function () { st.conv = m.p; go('chat'); }); });
+    document.addEventListener('sh:msg', function (e) { var m = e.detail; if (!m || SH.link.mine(m) || document.hasFocus() && page === 'chat' && st.conv === m.p) return; var c = C.convs().filter(function (x) { return x.id === m.p; })[0]; S.notify(c ? c.name : 'MeishiDesk', m.f ? C.fname(m.f) + ', ' + C.what(m.f) : String(m.x).slice(0, 140), function () { st.conv = m.p; go('chat'); }); });
   }
   if (navigator.locks) navigator.locks.request('sh-desk-notify', function () { boss(); return new Promise(function () { }); }); else boss();
 
   // Lệnh từ khay hệ thống và phím tắt gửi tới cửa sổ lớn
-  S.on('go', function (p) { if (S.popup) return; var x = String(p).split(':'); if (x[0] === 'trip' && x[1]) return A.trip(x[1]); if (x[0] === 'newnote') return A.newnote(); if (x[0]) go(x[0]); });
+  S.on('go', function (p) { if (S.popup) return; var x = String(p).split(':'); if (x[0] === 'trip' && x[1]) return A.trip(x[1]); if (x[0] === 'con' && x[1]) return openCon(x[1]); if (x[0] === 'newnote') return A.newnote(); if (x[0]) go(x[0]); });
   S.on('update', function (v) { st.up = String(v); if (page === 'set') draw(); });
 
-  D.start = function () { SH.show('calendar'); load(SH.docs, 'docs'); load(SH.portraits, 'pots'); if (S.popup) S.set({ lang: SH.lang() }); if (S.popup) return; var h = S.hash.split(':')[0]; if (h === 'trip') st.trip = S.hash.split(':')[1] || ''; page = P[h] && h !== 'pick' ? h : 'home'; history.replaceState(null, '', location.pathname + location.search + '#' + page); draw(); if (document.fonts) document.fonts.ready.then(changed); };
+  D.start = function () { SH.show('calendar'); load(SH.docs, 'docs'); load(SH.portraits, 'pots'); if (S.popup) S.set({ lang: SH.lang() }); if (S.popup) return; var h = S.hash.split(':')[0]; if (h === 'trip' || h === 'con') st[h] = S.hash.split(':')[1] || ''; page = P[h] && h !== 'pick' ? h : 'home'; history.replaceState(null, '', location.pathname + location.search + '#' + page); draw(); if (document.fonts) document.fonts.ready.then(changed); };
 })();

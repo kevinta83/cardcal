@@ -39,7 +39,9 @@
   function upcoming() { return events().concat(K.items()).filter(function (e) { return e.date >= today() && !over(e); }).sort(byTime); }
   function trips() { return K.trips().slice().sort(function (a, b) { return a.start < b.start ? -1 : 1; }); }
   function nextTrip() { return trips().filter(function (t) { return t.end >= today(); })[0]; }
-  function notes() { return SH.jget(NOTE, []).slice().sort(function (a, b) { return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.u || 0) - (a.u || 0); }); }
+  // Xong hết việc thì xuống cuối danh sách
+  function noteDone(n) { return !!(n.k || []).length && n.k.every(function (k) { return k.d; }); }
+  function notes() { return SH.jget(NOTE, []).slice().sort(function (a, b) { return noteDone(a) - noteDone(b) || (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.u || 0) - (a.u || 0); }); }
   function noteOf(id) { return notes().filter(function (n) { return n.id === id; })[0]; }
   function putNote(n) { var a = SH.jget(NOTE, []), i = a.findIndex(function (x) { return x.id === n.id; }); n.u = Date.now(); if (i < 0) a.push(n); else a[i] = n; localStorage.setItem(NOTE, JSON.stringify(a)); return n; }
   function delNote(id) { localStorage.setItem(NOTE, JSON.stringify(SH.jget(NOTE, []).filter(function (n) { return n.id !== id; }))); }
@@ -58,11 +60,13 @@
         '<span' + (f.ev ? ' data-a="ev:' + f.ev + '"' : ' data-a="note:' + f.note + '"') + '>' + esc(f.x) + '</span>' + (f.at ? '<em class="' + (f.at <= today() ? 'r' : '') + '">' + (f.at === today() ? T('Hôm nay', 'Today', '今日') : dm(f.at)) + '</em>' : '') + '</div>';
     }).join('');
   }
-  function noteHTML(n, sel, max) {
-    var ks = (n.k || []).slice(0, max || 9), ev = n.ev && SH.meet.find(n.ev), ct = n.ct && SH.contactStore.byId(n.ct), body = n.t ? n.b : (n.b || '').split('\n').slice(1).join('\n');
-    return '<div class="nt ' + ({ b: 'bl', g: 'gn', p: 'pk', w: 'wh' }[n.c] || '') + (sel ? ' sel' : '') + '" role="button" tabindex="0" data-a="note:' + n.id + '"><b>' + esc(n.t || (n.b || '').split('\n')[0].slice(0, 60) || T('Ghi chú mới', 'New note', '新規メモ')) + (n.pin ? '<s>' + ic('pinb') + '</s>' : '') + '</b>' +
+  // brief = ghi chú đã xong đang thu gọn: chỉ còn tiêu đề và các dòng đã tick
+  function noteHTML(n, sel, max, brief) {
+    if (noteDone(n) && max) brief = true;
+    var ks = (n.k || []).slice(0, max || 9), ev = n.ev && SH.meet.find(n.ev), ct = n.ct && SH.contactStore.byId(n.ct), body = brief ? '' : n.t ? n.b : (n.b || '').split('\n').slice(1).join('\n');
+    return '<div class="nt ' + ({ b: 'bl', g: 'gn', p: 'pk', w: 'wh' }[n.c] || '') + (sel ? ' sel' : '') + (noteDone(n) ? ' dne' : '') + '" role="button" tabindex="0" data-a="note:' + n.id + '" data-nid="' + n.id + '"><b>' + esc(n.t || (n.b || '').split('\n')[0].slice(0, 60) || (brief ? '' : T('Ghi chú mới', 'New note', '新規メモ'))) + (n.pin ? '<s>' + ic('pinb') + '</s>' : '') + '</b>' +
       ks.map(function (k, i) { return '<div class="t' + (k.d ? ' done' : '') + '"><i class="' + (k.d ? 'c' : '') + '" data-a="tick:' + n.id + ':' + i + '" role="checkbox" tabindex="0" aria-checked="' + !!k.d + '">' + (k.d ? ic('check') : '') + '</i><span>' + esc(k.x) + '</span></div>'; }).join('') + (body ? esc(max && body.length > 90 ? body.slice(0, 90) + '…' : body) : '') +
-      (max ? '' : (ev ? '<u>' + ic('cal') + dm(ev.date) + (ev.start ? ', ' + ev.start : '') + '</u>' : '') + (ct ? '<u>' + ic('card') + esc(SH.contactName(ct)) + '</u>' : '')) + '</div>';
+      (n.day && !brief ? '<u>' + ic('cal') + dm(n.day) + '</u>' : '') + (max || brief ? '' : (ev ? '<u>' + ic('cal') + dm(ev.date) + (ev.start ? ', ' + ev.start : '') + '</u>' : '') + (ct ? '<u>' + ic('card') + esc(SH.contactName(ct)) + '</u>' : '')) + '</div>';
   }
   function contactBtns(c) {
     if (!c) return ''; var ph = (c.phones || [])[0], em = (c.emails || [])[0], ad = (CK.addr(c) || {}).a;
@@ -77,7 +81,12 @@
     var N = { all: T('Tất cả', 'All', 'すべて'), co: T('Công ty', 'Company', '会社'), lu: T('Âm lịch', 'Lunar', '旧暦'), jp: T('Lịch Nhật', 'Japan', '和暦'), bd: T('Sinh nhật', 'Birthdays', '誕生日'), tr: T('Công tác', 'Trips', '出張'), ev: T('Sự kiện', 'Events', '予定') };
     return K.chips.map(function (id) { return [id, id === 'all' ? K.chips.slice(1).every(function (x) { return L[x]; }) : L[id], I[id] ? ic(I[id]) : '<b lang="ja">和</b>', N[id]]; });
   }
-  function layerBar() { return '<div class="lay">' + layers().map(function (l) { return '<button class="' + (l[1] ? '' : 'off') + '" data-a="layer:' + l[0] + '" aria-pressed="' + !!l[1] + '">' + l[2] + l[3] + '</button>'; }).join('') + '</div>'; }
+  function layerBar() { return '<div class="lay">' + layers().map(function (l) { return '<button class="' + (l[1] ? '' : 'off') + '" data-a="layer:' + l[0] + '" aria-pressed="' + !!l[1] + '">' + l[2] + l[3] + '</button>'; }).join('') + googleChip() + '</div>'; }
+  // Bật tắt lịch Google, dùng chung trạng thái với điện thoại; bật mà hết phiên thì bấm để đăng nhập lại
+  function googleChip() {
+    var on = K.gcal.on(), out = on && !K.gcal.ready();
+    return '<button class="gg ' + (on ? out ? 'warn' : '' : 'off') + '" data-a="gcal" aria-pressed="' + on + '" title="' + T('Hiện lịch Google trong app', 'Show Google Calendar in the app', 'Googleカレンダーをアプリに表示') + '">' + ic('ck') + (out ? T('Đăng nhập Google', 'Sign in to Google', 'Googleにログイン') : 'Google') + '</button>';
+  }
   // Màu nền, chữ và nhãn của một ngày, theo đúng lớp lịch đang bật
   function info(s) {
     var d = dt(s), L = ON(), o = { d: d, bg: [], tx: [], red: d.getDay() % 6 === 0, lu: '', rk: '' }, co = K.company(s), sp = K.special(s), lv = K.leave(s), jp = K.jp(s);
@@ -87,6 +96,7 @@
     if (L.co && sp) { o.bg.push(sp.c); o.tx.push(['s', sp.t]); o.sp = 1; }
     if (L.bd) K.birthdays(s).forEach(function (b) { o.bd = 1; o.tx.push(['b', T('Sinh nhật ' + b.name, b.name + ' (birthday)', b.name + 'の誕生日')]); });
     if (L.jp) { o.rk = K.rokuyo(d); var sk = K.sekki(d); if (sk) o.tx.push(['j', sk]); }
+    K.dayNotes(s).forEach(function (n) { var x = K.noteLine(n); if (x) { o.tx.push(['n', x]); o.nt = 1; } });
     if (L.lu) { var l = K.lunar(d); o.lu = SH.lang() === 'vi' && l.d === 15 ? 'Rằm' : l.d === 1 || d.getDate() === 1 ? l.d + '/' + l.m : String(l.d); o.ram = l.d === 1 || l.d === 15; }
     o.trip = L.tr ? K.trips().filter(function (t) { return s >= t.start && s <= t.end; }) : [];
     // Bật lớp Công tác thì mục trong chuyến gộp vào đường xanh, giống điện thoại
@@ -133,19 +143,28 @@
     var c = 'grid-template-columns:repeat(' + n + ',minmax(0,1fr))';
     return '<div class="wk"><div class="wdh" style="' + c + '">' + hd + '</div><div class="wall" style="' + c + '">' + all + '</div><div class="wsc"><div class="wg" style="height:' + 24 * H + 'px">' + o + '</div></div></div>';
   }
+  // Lịch năm: nền ngày theo đúng lớp đang bật, chuyến công tác là dải xanh liền dưới số ngày, chấm cam là có sự kiện
   function yearGrid(y) {
-    var o = '<div class="yr">', L = ON();
+    var o = '<div class="yr">', L = ON(), ev = {}, tr = L.tr ? K.trips() : [];
+    if (L.ev) events().forEach(function (e) { ev[e.date] = 1; });
+    function inTrip(s) { return tr.some(function (t) { return s >= t.start && s <= t.end; }); }
     for (var m = 0; m < 12; m++) {
-      var s0 = weekStart(y + '-' + p2(m + 1) + '-01'), g = '';
-      for (var i = 0, n = weeksIn(y, m) * 7; i < n; i++) { var s = add(s0, i), d = dt(s); g += d.getMonth() !== m ? '<i></i>' : '<i class="' + (s === today() ? 'td' : L.co && K.company(s) ? 'h' : L.tr && K.trips().some(function (t) { return s >= t.start && s <= t.end; }) ? 'tp' : d.getDay() % 6 ? '' : 'r') + '">' + d.getDate() + '</i>'; }
-      o += '<div class="ym" role="button" tabindex="0" data-a="month:' + y + '-' + p2(m + 1) + '"><h4>' + monthOnly(m) + '</h4><div>' + g + '</div></div>';
+      var s0 = weekStart(y + '-' + p2(m + 1) + '-01'), g = '', wd = '';
+      for (var w = 0; w < 7; w++) { var h = dt(add(s0, w)); wd += '<b class="' + (h.getDay() % 6 ? '' : 'r') + '">' + dow(h) + '</b>'; }
+      for (var i = 0, n = weeksIn(y, m) * 7; i < n; i++) {
+        var s = add(s0, i), d = dt(s), sp = L.co && K.special(s), lv = K.leave(s), hol = L.co && K.company(s), c = i % 7, bg = hol ? K.COLOR.co : lv.length ? K.COLOR.lv : L.jp && K.jp(s) ? K.COLOR.jp : sp ? sp.c : '';
+        if (d.getMonth() !== m) { g += '<i></i>'; continue; }
+        var on = inTrip(s), l = on && c && inTrip(add(s, -1)) && d.getDate() > 1, r = on && c < 6 && inTrip(add(s, 1)) && dt(add(s, 1)).getMonth() === m;
+        g += '<i class="' + (s === today() ? 'td ' : '') + (hol || !(d.getDay() % 6) ? 'r' : '') + '"><q' + (bg ? ' style="background:' + bg + '"' : '') + '>' + d.getDate() + '</q>' + (on ? '<s class="ytr' + (l ? ' ytl' : '') + (r ? ' ytg' : '') + '"></s>' : '') + (ev[s] ? '<u></u>' : '') + '</i>';
+      }
+      o += '<div class="ym" role="button" tabindex="0" data-a="month:' + y + '-' + p2(m + 1) + '"><h4>' + monthOnly(m) + '</h4><div class="ywd">' + wd + '</div><div>' + g + '</div></div>';
     }
     return o + '</div>';
   }
 
   window.DK = {
     T: T, ic: ic, $: $, V: V, H: H, A: {}, p2: p2, ymd: ymd, dt: dt, add: add, gap: gap, today: today, now: now, dm: dm, dow: dow, longDay: longDay, monthOnly: monthOnly, monthName: monthName, range: range, nday: nday, left: left, none: none, color: color, ini: ini, comp: comp, clockAt: clockAt,
-    events: events, onDay: onDay, isMeet: isMeet, over: over, upcoming: upcoming, trips: trips, nextTrip: nextTrip, notes: notes, noteOf: noteOf, putNote: putNote, newNote: newNote, delNote: delNote, noteHTML: noteHTML, followHTML: followHTML, contactBtns: contactBtns, TBS: TBS,
+    events: events, onDay: onDay, isMeet: isMeet, over: over, upcoming: upcoming, trips: trips, nextTrip: nextTrip, notes: notes, noteDone: noteDone, noteOf: noteOf, putNote: putNote, newNote: newNote, delNote: delNote, noteHTML: noteHTML, followHTML: followHTML, contactBtns: contactBtns, TBS: TBS,
     layers: layers, layerBar: layerBar, info: info, weekStart: weekStart, weeksIn: weeksIn, monthGrid: monthGrid, hourGrid: hourGrid, yearGrid: yearGrid,
     quietly: function (f) { hush = true; try { f(); } finally { hush = false; } }, hushed: function () { return hush; }
   };

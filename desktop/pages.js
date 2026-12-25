@@ -77,35 +77,95 @@
       seg('gal', [['all', T('Tất cả', 'All', 'すべて')], ['cal', T('Lịch và khách', 'Calendar', '予定・顧客')], ['trip', T('Công tác', 'Trips', '出張')], ['pc', T('Tiện ích máy tính', 'Desktop tools', 'PCツール')]], st.gal, '', 'margin-left:14px') + '<span style="flex:1"></span>' + gh('', T('Về mặc định', 'Reset', '初期設定に戻す'), 'slotdef') + b3('', T('Xong', 'Done', '完了'), 'go:home') + '</div><div class="gal">' +
       Object.keys(W).filter(function (k) { return st.gal === 'all' || W[k].g === st.gal; }).map(function (k) { return '<div class="g' + (k === cur ? ' on' : '') + '" role="button" tabindex="0" data-a="block:' + k + '"><h4>' + W[k].n() + (k === cur ? '<s>' + ic('check') + '</s>' : '') + '</h4>' + W[k].body() + '</div>'; }).join('') + '</div></section></div>';
   };
+  // Ô "Thêm vào lịch": sự kiện, chuyến công tác (từ ảnh, từ file, nhập tay), ngày nghỉ. Cả ba nhập ngay tại chỗ.
+  function dates(a, b) { return '<div class="q1"><label>' + T('Từ ngày', 'From', '開始日') + '<input class="mt-in" type="date" data-q="start" value="' + a + '"></label><label>' + T('Đến ngày', 'To', '終了日') + '<input class="mt-in" type="date" data-q="end" value="' + b + '"></label></div>'; }
+  var QA = {
+    event: { n: function () { return T('Lưu sự kiện', 'Save event', '予定を保存'); } },
+    trip: { n: function () { return T('Tạo công tác', 'Create trip', '出張を作成'); }, f: function (d) {
+      return '<div class="q2">' + gh('img', T('Từ ảnh', 'From photo', '写真から'), 'tripai') + gh('down', T('Từ file', 'From file', 'ファイルから'), 'tripin') + '</div><input class="mt-in" data-q="name" maxlength="120" placeholder="' + T('Tên chuyến', 'Trip name', '出張名') + '" aria-label="' + T('Tên chuyến', 'Trip name', '出張名') + '">' + dates(d, d);
+    } },
+    leave: { n: function () { return T('Lưu ngày nghỉ', 'Save leave', '休暇を保存'); }, f: function (d) {
+      return seg('qtype', [['paid', T('Có phép', 'Paid', '有給')], ['unpaid', T('Không phép', 'Unpaid', '無給')]], st.qtype, 'w') + dates(d, d) + seg('qpart', [['full', T('Cả ngày', 'Full day', '終日')], ['am', T('Sáng', 'Morning', '午前')], ['pm', T('Chiều', 'Afternoon', '午後')]], st.qpart, 'w') + '<input class="mt-in" data-q="note" maxlength="200" placeholder="' + T('Lý do, người duyệt', 'Reason, approver', '理由・承認者') + '" aria-label="' + T('Ghi chú', 'Note', 'メモ') + '" style="margin-top:8px">';
+    } }
+  };
+  st.qk = 'event'; st.qtype = 'paid'; st.qpart = 'full';
   P.lich = function () {
     var w = work();
-    return '<div class="main lich">' + calBox(nv('set', 'gear', T('Cài đặt lịch', 'Calendar settings', 'カレンダー設定'))) + '<div class="col" style="grid-template-rows:minmax(0,1fr) auto"><section class="p y qa"><h3>' + T('Thêm vào lịch', 'Add to calendar', 'カレンダーに追加') + '</h3><div style="margin-top:11px">' + seg('newkind', [['event', T('Sự kiện', 'Event', '予定')], ['trip', T('Công tác', 'Trip', '出張')], ['leave', T('Ngày nghỉ', 'Leave', '休暇')]], 'event', 'w') + '</div><div class="mt-form" id="qaF"></div>' + b3('', T('Lưu sự kiện', 'Save event', '予定を保存'), 'qasave', 'style="width:100%;height:42px;margin-top:10px"') + '</section>' +
+    return '<div class="main lich">' + calBox(nv('set', 'gear', T('Cài đặt lịch', 'Calendar settings', 'カレンダー設定'))) + '<div class="col" style="grid-template-rows:minmax(0,1fr) auto"><section class="p y qa"><h3>' + T('Thêm vào lịch', 'Add to calendar', 'カレンダーに追加') + '</h3><div style="margin-top:11px">' + seg('newkind', [['event', T('Sự kiện', 'Event', '予定')], ['trip', T('Công tác', 'Trip', '出張')], ['leave', T('Ngày nghỉ', 'Leave', '休暇')]], st.qk, 'w') + '</div><div class="mt-form" id="qaF"></div>' + b3('', QA[st.qk].n(), 'qasave', 'style="width:100%;height:42px;margin-top:10px"') + '</section>' +
       '<section class="p" data-a="work" role="button" tabindex="0"><h3>' + T('Cần khai chấm công', 'Days to report', '勤怠申告') + '</h3><div class="big"><b>' + w.total + '</b> ' + T('ngày trong ', 'days in ', '日（') + (SH.lang() === 'vi' ? 'tháng ' + +V.d.slice(5, 7) : D.monthOnly(V.d.slice(5, 7) - 1)) + T('', '', '）') + '</div>' + w.rows.map(function (r) { return '<div class="t"><span>' + esc(r[0]) + '</span><em>' + r[1] + '</em></div>'; }).join('') + '</section></div></div>';
   };
-  P.lich.after = function () { st.qa = SH.meet.form($('#qaF'), { date: V.d < today() ? today() : V.d }); };
+  P.lich.after = function () {
+    var el = $('#qaF'), d = V.d < today() ? today() : V.d, k = st.qk; if (k === 'event') { st.qa = SH.meet.form(el, { date: d }); return; }
+    el.innerHTML = QA[k].f(d); function v(n) { return el.querySelector('[data-q=' + n + ']').value; }
+    var a = el.querySelector('[data-q=start]'), b = el.querySelector('[data-q=end]'); a.onchange = function () { if (b.value < a.value) b.value = a.value; };
+    st.qa = { save: function () {
+      if (k === 'leave') { if (!K.addLeave({ start: v('start'), end: v('end'), type: st.qtype, part: st.qpart, note: v('note').trim() })) return false; SH.calendar.save(); V.d = v('start'); return true; }
+      if (!v('name').trim()) { SH.toast(T('Nhập tên chuyến', 'Enter a trip name', '出張名を入力してください')); return false; }
+      if (!v('start') || v('end') < v('start')) { SH.toast(T('Ngày về phải sau ngày đi', 'Return date must be after departure', '帰着日は出発日以降にしてください')); return false; }
+      V.d = v('start'); return !!SH.trips.add({ name: v('name'), start: v('start'), end: v('end') });
+    } };
+  };
 
   /* ---------- công tác ---------- */
+  st.tlm = 'ev';
+  function mins(t) { var p = String(t || '').split(':'); return +p[0] * 60 + +(p[1] || 0); }
+  // Xếp các dải vào hàng còn trống: dải nào chạm nhau thì xuống hàng dưới
+  function lanes(list) { var end = []; list.forEach(function (o) { for (var k = 0; end[k] > o.x; k++); o.k = k; end[k] = o.x + o.span + 8; }); return end.length; }
+  function dayHeads(ds, dw) { return ds.map(function (s) { return '<button class="td1' + (s === st.tday ? ' on' : '') + (s === today() ? ' now' : '') + '" style="flex:0 0 ' + dw + 'px" data-a="tday:' + s + '">' + D.dow(D.dt(s)) + ' ' + dm(s) + '</button>'; }).join(''); }
+  // Timeline sự kiện: mỗi ngày trải từ 5h tới 24h, dải màu dài đúng bằng thời gian diễn ra
+  function tlEvents(ds, dw, its) {
+    var H0 = 5 * 60, k = dw / (19 * 60), W = dw * ds.length, l = [], h = '';
+    its.forEach(function (x) {
+      var i = ds.indexOf(x.date); if (i < 0) return;
+      var a = x.start ? mins(x.start) : H0, b = x.end ? mins(x.end) : x.start ? a + 60 : 24 * 60, over = b < a; if (over) b += 24 * 60; // qua đêm: kéo sang ngày sau
+      function at(m) { return m > 24 * 60 ? dw + Math.max(0, m - 24 * 60 - H0) * k : Math.max(0, m - H0) * k; }
+      var x0 = i * dw + at(a), w = Math.max(10, Math.min(W, i * dw + at(b)) - x0), t = x.start ? x.start + (x.end ? T(' đến ', ' to ', '～') + x.end : '') : T('Cả ngày', 'All day', '終日'), need = Math.min(230, Math.max(74, x.title.length * 7.4 + 20)), inn = w >= need;
+      if (!inn && x0 + w + need > W) x0 = Math.max(0, Math.min(x0, W - need - w - 8));
+      l.push({ e: x, x: x0, w: w, inn: inn, need: need, span: inn ? w : w + need, t: t });
+    });
+    l.sort(function (p, q) { return p.x - q.x; }); var n = lanes(l);
+    for (var d = 0; d < ds.length; d++) for (var q = 6; q <= 21; q += 3) h += '<span class="hr" style="left:' + (d * dw + (q * 60 - H0) * k) + 'px">' + q + '</span>';
+    if (ds.indexOf(today()) >= 0) { var z = new Date(), m = z.getHours() * 60 + z.getMinutes(); if (m > H0) h += '<i class="nowl" style="left:' + (ds.indexOf(today()) * dw + (m - H0) * k) + 'px"></i>'; }
+    return { n: n, h: h + l.map(function (o) {
+      var c = TR.colors[o.e.kind] || TR.colors.other, tx = '<span><b>' + esc(o.e.title) + '</b><small>' + o.t + '</small></span>';
+      return '<button class="gb' + (o.inn ? '' : ' out') + '" style="left:' + o.x + 'px;top:' + (58 + o.k * 46) + 'px;width:' + o.span + 'px;--c:' + c + '" data-a="ev:' + o.e.id + '" title="' + esc(o.e.title + ', ' + o.t + (o.e.loc ? ', ' + o.e.loc : '')) + '"><i style="width:' + o.w + 'px">' + (o.inn ? tx : '') + '</i>' + (o.inn ? '' : tx) + '</button>';
+    }).join('') };
+  }
+  function sums(l) { var s = {}; l.forEach(function (e) { s[e.cur] = (s[e.cur] || 0) + +e.amount; }); return s; }
+  // Timeline chi phí: mỗi ngày một cột, tổng của ngày ở trên, từng khoản ở dưới; xanh = công ty, cam = cá nhân
+  function tlExp(ds, dw, ex) {
+    var n = 0, h = ds.map(function (d, i) {
+      var l = ex.filter(function (e) { return (e.date < ds[0] ? ds[0] : e.date > ds[ds.length - 1] ? ds[ds.length - 1] : e.date) === d; }); n = Math.max(n, l.length);
+      return '<div class="xd" style="left:' + i * dw + 'px;width:' + dw + 'px"><em>' + (l.length ? money(sums(l)) : '') + '</em>' + l.map(function (e) { var c = TR.cat(e.cat); return '<button class="xb ' + (e.payer === 'me' ? 'me' : 'co') + '" data-a="exp:' + e.id + '"><i>' + esc(c.e) + '</i><span>' + esc(e.note || TR.catName(c)) + '</span><b>' + TR.fmt(e.amount, e.cur) + '</b></button>'; }).join('') + '<button class="xa" data-a="texp:' + d + '" aria-label="' + T('Thêm chi phí', 'Add expense', '経費を追加') + '">' + ic('plus') + '</button></div>';
+    }).join(''); return { n: n, h: h };
+  }
+  function gBox(id) {
+    var g = TR.gInfo(id); if (!g.n) return '';
+    return '<div class="gbx">' + (g.on ? '<div id="tgAl"></div>' + (g.left && !g.busy ? gh('sync', T('Còn ' + g.left + ' mục', g.left + ' left', '残り' + g.left + '件'), 'tgr') : '') : '') + '<span>Google Calendar</span><button class="tgl' + (g.on ? '' : ' off') + '" role="switch" aria-checked="' + g.on + '" aria-label="Google Calendar" data-a="tgc"' + (g.busy ? ' disabled' : '') + '></button></div>';
+  }
   P.trip = function () {
     var all = D.trips(), up = all.filter(function (t) { return t.end >= today(); }), old = all.filter(function (t) { return t.end < today(); }).reverse(), cur = all.filter(function (t) { return t.id === st.trip; })[0] || up[0] || old[0], nd = all.reduce(function (n, t) { return n + D.gap(t.start, t.end) + 1; }, 0);
     st.trip = cur ? cur.id : ''; var mk = b3('plus', T('Tạo công tác', 'New trip', '出張を作成'), 'tripnew');
-    var h = '<div class="main h">' + head(T('Công tác', 'Trips', '出張'), gh('img', T('Tạo từ ảnh lịch trình', 'From an itinerary photo', '行程の写真から作成'), 'tripai') + gh('down', T('Nhập file', 'Import file', 'ファイル取込'), 'tripin') + mk);
+    var h = '<div class="main h">' + head(T('Công tác', 'Trips', '出張'), mk);
     if (!cur) return h + '<section class="p">' + empty('plane', T('Tạo chuyến công tác đầu tiên', 'Create your first trip', '最初の出張を作成'), '', mk) + '</section></div>';
     h += '<div class="main c3"><section class="p y"><div class="stt"><div><b>' + all.length + '</b>' + T('Chuyến', 'Trips', '件') + '</div><div><b>' + nd + '</b>' + T('Ngày', 'Days', '日') + '</div></div>' + (up.length ? '<h3 style="margin:15px 0 7px">' + T('Sắp tới', 'Upcoming', '今後') + '</h3>' : '') + up.map(function (t, i) { return '<button class="tk ' + (cur === t ? 'on' : i ? 'b' : '') + '" data-a="tsel:' + t.id + '"><small>' + (t.start <= today() ? T('Đang đi', 'Now', '出張中') : D.left(t.start)) + '</small><b>' + esc(t.name) + '</b><span>' + D.range(t.start, t.end) + '</span></button>'; }).join('') +
       (old.length ? '<h3 style="margin:15px 0 5px">' + T('Đã đi', 'Past', '過去') + '</h3>' + old.map(function (t) { return '<button class="ro2' + (cur === t ? ' on' : '') + '" data-a="tsel:' + t.id + '"><i>' + ic('plane') + '</i><div><b>' + esc(t.name) + '</b>' + D.range(t.start, t.end) + '</div><em>' + D.nday(D.gap(t.start, t.end) + 1) + '</em></button>'; }).join('') : '') + '</section>';
-    var n = Math.min(31, D.gap(cur.start, cur.end) + 1), ds = [], its = TR.all(cur.id), i; for (i = 0; i < n; i++) ds.push(D.add(cur.start, i));
+    var n = Math.min(31, D.gap(cur.start, cur.end) + 1), ds = [], its = TR.all(cur.id), i, ex = TR.exps(cur.id).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }); for (i = 0; i < n; i++) ds.push(D.add(cur.start, i));
     if (ds.indexOf(st.tday) < 0) st.tday = ds.indexOf(today()) >= 0 ? today() : ds[0];
-    // Mốc giờ 6h–22h trải theo chiều ngang mỗi ngày; hai hàng so le để nhãn không đè nhau
-    var dw = Math.max(230, Math.floor((window.innerWidth - (window.innerWidth > 1280 ? 660 : 450)) / n)), end = [-999, -999], tl = '';
-    its.filter(function (x) { return ds.indexOf(x.date) >= 0; }).forEach(function (x) {
-      var p = (x.start || '09:00').split(':'), f = Math.max(0, Math.min(1, (+p[0] + p[1] / 60 - 6) / 16)), k = end[0] <= end[1] ? 0 : 1, L = Math.max(Math.min(ds.indexOf(x.date) * dw + f * (dw - 70), dw * n - 138), end[k] + 6), c = TR.colors[x.kind] || TR.colors.other; end[k] = L + 134;
-      tl += '<u style="left:' + (L + 18) + 'px;background:' + c + '"></u><button class="tc ' + (k ? 'dn2' : '') + '" style="left:' + L + 'px;--c:' + c + '" data-a="ev:' + x.id + '"><b>' + esc(x.title) + '</b>' + (x.start || T('Cả ngày', 'All day', '終日')) + '</button>';
-    });
-    var di = its.filter(function (x) { return x.date === st.tday; }), ex = TR.exps(cur.id).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }), sum = {}; ex.forEach(function (e) { sum[e.cur] = (sum[e.cur] || 0) + +e.amount; });
-    return h + '<div class="main trp"><section class="p"><div class="ch"><h1 class="el">' + esc(cur.name) + '</h1>' + nv('edit', 'tripedit', T('Sửa chuyến', 'Edit trip', '出張を編集')) + '<div style="margin-left:auto;display:flex;gap:9px">' + gh('share', T('Chia sẻ', 'Share', '共有'), 'tripshare') + gh('chat', T('Gửi qua chat', 'Send in chat', 'チャットで送る'), 'tripchat') + nv('trash', 'tripdel', T('Xóa chuyến', 'Delete trip', '削除')) + '</div></div><div class="tlb"><div class="in0" style="width:' + Math.max(dw * n, end[0], end[1]) + 'px">' +
-      ds.map(function (s) { return '<button class="td1' + (s === st.tday ? ' on' : '') + '" style="flex:0 0 ' + dw + 'px" data-a="tday:' + s + '">' + D.dow(D.dt(s)) + ' ' + dm(s) + '</button>'; }).join('') + '<i class="ax"></i>' + tl + '</div></div></section>' +
+    var isX = st.tlm === 'ex', dw = Math.max(isX ? 210 : 250, Math.floor((window.innerWidth - (window.innerWidth > 1280 ? 660 : 450)) / n)), tl = isX ? tlExp(ds, dw, ex.slice().reverse()) : tlEvents(ds, dw, its), hgt = isX ? 32 + 34 + (tl.n + 1) * 36 + 12 : 62 + Math.max(2, tl.n) * 46;
+    var di = its.filter(function (x) { return x.date === st.tday; });
+    return h + '<div class="main trp"><section class="p"><div class="ch"><h1 class="el">' + esc(cur.name) + '</h1>' + nv('edit', 'tripedit', T('Sửa chuyến', 'Edit trip', '出張を編集')) + '<div style="margin-left:auto;display:flex;gap:9px">' + gh('share', T('Chia sẻ', 'Share', '共有'), 'tripshare') + nv('trash', 'tripdel', T('Xóa chuyến', 'Delete trip', '削除')) + '</div></div>' +
+      '<div class="ch tlh">' + seg('tlm', [['ev', T('Sự kiện', 'Events', '予定')], ['ex', T('Chi phí', 'Expenses', '経費')]], st.tlm) + (isX ? '<span class="lgd"><i style="background:#2369A5"></i>' + T('Công ty', 'Company', '会社') + '<i style="background:#E0701A"></i>' + T('Cá nhân', 'Personal', '個人') + '</span>' : '') + '<span style="flex:1"></span>' + (isX ? '' : gBox(cur.id)) + '</div>' +
+      '<div class="tlb gan" id="tlb"><div class="in0" style="width:' + dw * n + 'px;height:' + hgt + 'px">' + dayHeads(ds, dw) + ds.map(function (s, i) { return '<s class="bd1' + (s === st.tday ? ' on' : '') + '" style="left:' + i * dw + 'px;width:' + dw + 'px"></s>'; }).join('') + tl.h + '</div></div></section>' +
       '<div class="trb"><section class="p y"><div class="ch"><h3>' + D.longDay(st.tday) + '</h3><div style="margin-left:auto">' + gh('plus', T('Thêm mục', 'Add item', '項目を追加'), 'titem') + '</div></div>' + (di.map(function (x) { var k = TR.kind(x.kind); return '<button class="ir" data-a="ev:' + x.id + '"><time>' + (x.start || '') + '</time><i>' + esc(k.e) + '</i><div><b>' + esc(x.title) + '</b>' + esc(x.loc || TR.kindName(k)) + '</div></button>'; }).join('') || none(T('Chưa có mục nào trong ngày này', 'Nothing planned for this day', 'この日の予定はありません'))) + '</section>' +
-      '<section class="p y"><h3>' + T('Chi phí', 'Expenses', '経費') + '</h3><div class="sumc"><span>' + T('Tổng chuyến này', 'Trip total', '合計') + '</span><b>' + (money(sum) || T('Chưa có khoản nào', 'No expenses yet', '経費なし')) + '</b></div><div style="display:grid;gap:9px;margin:13px 0 6px">' + b3('plus', T('Thêm chi phí', 'Add expense', '経費を追加'), 'texp', 'style="height:42px"') + '<div style="display:flex;gap:9px">' + gh('down', 'Excel', 'txls', 'style="flex:1"' + (ex.length ? '' : ' disabled')) + gh('img', T('Ảnh chứng từ', 'Receipts', '領収書'), 'trcp', 'style="flex:1.5"' + (ex.length ? '' : ' disabled')) + '</div></div>' +
+      '<section class="p y"><h3>' + T('Chi phí', 'Expenses', '経費') + '</h3><div class="sumc"><span>' + T('Tổng chuyến này', 'Trip total', '合計') + '</span><b>' + (money(sums(ex)) || T('Chưa có khoản nào', 'No expenses yet', '経費なし')) + '</b></div><div style="display:grid;gap:9px;margin:13px 0 6px">' + b3('plus', T('Thêm chi phí', 'Add expense', '経費を追加'), 'texp', 'style="height:42px"') + '<div style="display:flex;gap:9px">' + gh('down', 'Excel', 'txls', 'style="flex:1"' + (ex.length ? '' : ' disabled')) + gh('img', T('Ảnh chứng từ', 'Receipts', '領収書'), 'trcp', 'style="flex:1.5"' + (ex.length ? '' : ' disabled')) + '</div></div>' +
       ex.map(function (e) { var c = TR.cat(e.cat); return '<button class="ir x" data-a="exp:' + e.id + '"><i>' + esc(c.e) + '</i><div><b>' + esc(e.note || TR.catName(c)) + '</b>' + dm(e.date) + ', ' + (e.payer === 'me' ? T('cá nhân', 'personal', '個人') : T('công ty', 'company', '会社')) + '</div><em>' + TR.fmt(e.amount, e.cur) + '</em></button>'; }).join('') + '</section></div></div></div></div>';
+  };
+  var tlAt = {}; // vẽ lại thì timeline đứng nguyên chỗ đang cuộn
+  P.trip.after = function () {
+    var b = $('#tlb'), a = $('#tgAl'), id = st.trip; if (!b) return;
+    b.scrollLeft = tlAt.id === id ? tlAt.x : 0; b.onscroll = function () { tlAt = { id: id, x: b.scrollLeft }; };
+    if (a) SH.meet.alarmRow(a, TR.gInfo(id).alarm, function (v) { TR.gAlarm(id, v); });
   };
 
   /* ---------- danh bạ ---------- */
@@ -191,7 +251,7 @@
     return hd + '<div class="main cht"><section class="p y"><div class="lk-list" id="cvL">' + C.listHTML(c.id) + '</div><div class="dv"></div><div class="tls"><button data-a="scan">' + ic('scan') + T('Quét mã đồng nghiệp', 'Scan a code', 'コードを読み取る') + '</button><button data-a="devs">' + ic('phn') + T('Thiết bị của tôi', 'My devices', '自分の端末') + '</button></div></section><section class="p chp"><div class="chh">' + C.avatar(c) + '<div><b>' + esc(c.name) + '</b><span id="cvS">' + C.status(c) + '</span></div>' + nv('dots', 'cvmenu', T('Tùy chọn', 'Options', 'オプション')) + '</div><div id="cvT" style="flex:1;min-height:0;display:flex"></div></section>' +
       '<div class="col" style="grid-template-rows:200px minmax(0,1fr)"><section class="p" style="padding:14px" data-drop="conv"><button class="drop" style="height:100%" data-a="clip">' + ic('up') + '<b>' + T('Thả file để gửi', 'Drop files to send', 'ドロップして送信') + '</b>' + T('Hoặc dán bằng Ctrl V', 'Or paste with Ctrl V', 'またはCtrl+Vで貼り付け') + '</button></section><section class="p y"><h3 style="margin-bottom:6px">' + T('File đã nhận', 'Received files', '受信ファイル') + '</h3><div id="cvF">' + D.gotFiles() + '</div></section></div></div></div>';
   };
-  D.gotFiles = function () { return SH.link.msgs(st.conv).filter(function (m) { return m.f && !SH.link.mine(m); }).reverse().slice(0, 20).map(function (m) { return '<button class="fr" data-a="file:' + m.id + '"><i>' + ic({ card: 'card', plane: 'plane', img: 'img' }[C.kind(m.f)] || 'doc') + '</i><div><b>' + esc(C.fname(m.f)) + '</b>' + C.mb(m.f.size) + ', ' + C.day(m.t) + '</div>' + ic('down') + '</button>'; }).join('') || none(T('Chưa có file nào', 'No files yet', 'ファイルはありません')); };
+  D.gotFiles = function () { return SH.link.msgs(st.conv).filter(function (m) { return m.f && !SH.link.mine(m); }).reverse().slice(0, 20).map(function (m) { return '<button class="fr" data-a="file:' + m.id + '"><i>' + ic({ card: 'card', plane: 'plane', img: 'img' }[C.kind(m.f)] || 'doc') + '</i><div><b>' + esc(C.fname(m.f)) + '</b>' + C.what(m.f) + ', ' + C.day(m.t) + '</div>' + ic('down') + '</button>'; }).join('') || none(T('Chưa có file nào', 'No files yet', 'ファイルはありません')); };
   P.chat.after = function () { if ($('#cvT') && st.conv) D.thread = C.thread($('#cvT'), st.conv); };
 
   /* ---------- cài đặt ---------- */

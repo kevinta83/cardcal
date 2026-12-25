@@ -305,7 +305,8 @@
     var gcm = gcOn() && state.layers.ev ? gc.cache[state.y + '-' + state.m] : null;
     if (gcm) Object.keys(gcm).forEach(function (k) { gcm[k].forEach(function (e) { (evBy[k] = evBy[k] || []).push(e); }); });
     Object.keys(evBy).forEach(function (k) { evBy[k].sort(function (a, b) { return (a.start || '99:99') < (b.start || '99:99') ? -1 : 1; }); });
-    var first = new Date(state.y, state.m, 1), off = colOf(first), html = '', todayS = ymd(new Date());
+    var first = new Date(state.y, state.m, 1), off = colOf(first), html = '', todayS = ymd(new Date()), hasNote = {};
+    dayNotes().forEach(function (n) { hasNote[n.day] = 1; });
     for (var w = 0; w < 6; w++) {
       var cells = '', rbs = '';
       for (var i = 0; i < 7; i++) {
@@ -328,6 +329,7 @@
         else if (lay.jp && JP[s]) tag = '<div class="tag" lang="ja" style="color:#2E7D4F">' + esc(JP[s]) + '</div>';
         var tierHtml = tiers.length ? '<div class="tiers">' + tiers.map(function (b) { return '<i style="background:' + b + '"></i>'; }).join('') + '</div>' : '';
         var cake = lay.bd && bdOn(s).length ? '<em class="bdi">' + BDSVG + '</em>' : '';
+        if (hasNote[s]) cake += '<em class="nti' + (cake ? ' two' : '') + '"></em>';
         var shd = '';
         if (!inM) {
           var nbM = function (dd) { return new Date(state.y, state.m, 1 - off + w * 7 + i + dd).getMonth() === state.m; }, sh = [];
@@ -452,6 +454,34 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
 
+  // ---- ghi chú của ngày: nằm chung kho với Ghi chú (saleshub.notes), có thêm day = ngày ----
+  var NOTES = 'saleshub.notes';
+  function notesAll() { return SalesHub.jget(NOTES, []); }
+  function dayNotes(s) { return notesAll().filter(function (n) { return s ? n.day === s : n.day; }); }
+  function noteLine(n) { return String(n.t || n.b || ((n.k || [])[0] || {}).x || '').trim().split('\n')[0]; }
+  function setDayNote(s, id, text) {
+    var a = notesAll(), n = a.filter(function (x) { return x.id === id; })[0];
+    if (!n) { if (!text.trim()) return ''; n = { id: uid() + uid(), t: '', b: '', k: [], c: 'y', pin: false, day: s }; a.push(n); }
+    n.b = text; n.u = Date.now();
+    // Xoá hết chữ thì bỏ luôn ghi chú, trừ khi còn tiêu đề hoặc việc cần làm
+    if (!text.trim() && !n.t && !(n.k || []).length) { a = a.filter(function (x) { return x !== n; }); id = ''; } else id = n.id;
+    localStorage.setItem(NOTES, JSON.stringify(a)); return id;
+  }
+  function noteBox(s) {
+    var l = dayNotes(s); if (!l.length) l = [{ id: '', b: '' }];
+    return '<div class="dnt">' + l.map(function (n) {
+      return '<label>' + (n.t ? '<b>' + esc(n.t) + '</b>' : '') + (n.k || []).map(function (k) { return '<i class="' + (k.d ? 'd' : '') + '">' + esc(k.x) + '</i>'; }).join('') +
+        '<textarea data-note="' + esc(n.id) + '" rows="1" placeholder="' + T('Ghi chú cho ngày này', 'Note for this day', 'この日のメモ') + '" aria-label="' + T('Ghi chú cho ngày này', 'Note for this day', 'この日のメモ') + '">' + esc(n.b || '') + '</textarea></label>';
+    }).join('') + '</div>';
+  }
+  function wireNotes(el, s) {
+    el.querySelectorAll('.dnt textarea').forEach(function (t) {
+      function grow() { t.style.height = 'auto'; t.style.height = Math.min(200, t.scrollHeight) + 'px'; }
+      grow(); t.oninput = function () { grow(); t.dataset.note = setDayNote(s, t.dataset.note, t.value); };
+      t.onchange = render; // vẽ lại lưới khi gõ xong để hiện dấu ghi chú
+    });
+  }
+
   // ---- thông tin ngày (chạm) ----
   var WD_VI = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy'], WD_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], WD_JA = ['日', '月', '火', '水', '木', '金', '土'];
   var MN_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -498,7 +528,7 @@
     state.sel = s; render();
     el.innerHTML = '<h2>' + dayTitle(dt) + '</h2>' + tripHtml +
       rows.map(function (r) { return '<div class="ir' + (r[2] ? ' x' : '') + (r[2] && r[2].indexOf('ev:') === 0 ? ' evr' : '') + '"' + (r[3] ? ' data-ev="' + r[3] + '"' : '') + '><span>' + r[0] + '</span><div>' + r[1] + '</div>' + (r[2] ? '<button class="del" data-del="' + r[2] + '" aria-label="' + T('Xóa', 'Delete', '削除') + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg></button>' : '') + '</div>'; }).join('') +
-      '<button class="save pop-add" id="infoAdd">' + T('+ Thêm sự kiện', '+ Add event', '＋ 予定を追加') + '</button>';
+      noteBox(s) + '<button class="save pop-add" id="infoAdd">' + T('+ Thêm sự kiện', '+ Add event', '＋ 予定を追加') + '</button>';
     document.getElementById('infoAdd').onclick = function () { el.hidden = true; openDlg(s, 'event'); };
     el.querySelectorAll('[data-trip]').forEach(function (r) { r.onclick = function () { closeDlg(); SalesHub.show('trips'); SalesHub.trips.open(r.dataset.trip); }; });
     el.querySelectorAll('[data-ev]').forEach(function (r) { r.onclick = function (e) { if (e.target.closest('.del')) return; closeDlg(); SalesHub.meet.open(r.dataset.ev); }; });
@@ -512,6 +542,7 @@
       };
     });
     var ov = document.getElementById('ov'); ov.className = 'ov light'; ov.hidden = false; el.hidden = false;
+    wireNotes(el, s);
   }
 
   // ---- dialog ----
@@ -558,21 +589,25 @@
     });
   }
   function uid() { return Math.random().toString(36).slice(2, 10); }
+  // Nghỉ nhiều ngày: tạo một dòng cho mỗi ngày làm việc trong khoảng (bỏ T7, CN, ngày nghỉ công ty). Trả về số ngày đã tạo.
+  function addLeave(o) {
+    var a = o.start, b = o.end || a, n = 0;
+    if (!a || b < a) { SalesHub.toast(T('Ngày kết thúc phải sau ngày bắt đầu', 'The end date must be after the start date', '終了日は開始日以降にしてください')); return 0; }
+    for (var d = dayOf(a); ymd(d) <= b && n < 60; d.setDate(d.getDate() + 1)) {
+      var k = ymd(d);
+      if (a !== b && (isWE(d) || COMPANY[k])) continue;
+      // Sáng và chiều là hai nửa riêng: chỉ thay nửa bị trùng, nửa kia giữ nguyên
+      state.data.leaves = state.data.leaves.filter(function (x) { return x.date !== k || (o.part !== 'full' && x.part !== 'full' && x.part !== o.part); });
+      state.data.leaves.push({ id: uid(), date: k, type: o.type, part: o.part, note: o.note || '' }); n++;
+    }
+    if (!n) SalesHub.toast(T('Khoảng này toàn ngày nghỉ, không có ngày làm việc nào', 'No working days in this range', 'この期間に営業日はありません'));
+    return n;
+  }
   function saveForm() {
     var s = state.sel;
     if (state.tab === 'leave') {
-      // Nghỉ nhiều ngày: tạo một dòng cho mỗi ngày làm việc trong khoảng (bỏ T7, CN, ngày nghỉ công ty)
       var a = document.getElementById('lvStart').value || s, b = document.getElementById('lvEnd').value || a;
-      if (b < a) return alert('Ngày kết thúc phải sau ngày bắt đầu');
-      var note = document.getElementById('leaveNote').value, n = 0;
-      for (var d = dayOf(a); ymd(d) <= b && n < 60; d.setDate(d.getDate() + 1)) {
-        var k = ymd(d);
-        if (a !== b && (isWE(d) || COMPANY[k])) continue;
-        // Sáng và chiều là hai nửa riêng: chỉ thay nửa bị trùng, nửa kia giữ nguyên
-        state.data.leaves = state.data.leaves.filter(function (x) { return x.date !== k || (state.leavePart !== 'full' && x.part !== 'full' && x.part !== state.leavePart); });
-        state.data.leaves.push({ id: uid(), date: k, type: state.leaveType, part: state.leavePart, note: note }); n++;
-      }
-      if (!n) return SalesHub.toast(T('Khoảng này toàn ngày nghỉ, không có ngày làm việc nào', 'No working days in this range', 'この期間に営業日はありません'));
+      if (!addLeave({ start: a, end: b, type: state.leaveType, part: state.leavePart, note: document.getElementById('leaveNote').value })) return;
       document.getElementById('leaveNote').value = '';
     } else if (state.tab === 'event') {
       if (!evForm.save()) return;
@@ -741,13 +776,14 @@
           if (!ed || ed === sd) break;
         }
       });
-      gc.cache[key] = by; gc.at[key] = Date.now(); gc.err = ''; delete gc.loading[key]; render();
-    }).catch(function (e) { delete gc.loading[key]; gc.err = e.message || 'error'; gc.cache[key] = gc.cache[key] || {}; gc.at[key] = Date.now(); ensureGc(); });
+      gc.cache[key] = by; gc.at[key] = Date.now(); gc.err = ''; delete gc.loading[key]; render(); gcSaid();
+    }).catch(function (e) { delete gc.loading[key]; gc.err = e.message || 'error'; gc.cache[key] = gc.cache[key] || {}; gc.at[key] = Date.now(); ensureGc(); gcSaid(); });
   }
+  function gcSaid() { document.dispatchEvent(new CustomEvent('sh:gcal')); }
   function setGc(on) {
     localStorage.setItem(GC_KEY, on ? '1' : '0'); gc.cache = {}; gc.err = '';
-    if (!on) { render(); return Promise.resolve(); }
-    return SalesHub.token().then(function () { render(); }).catch(function (e) { gc.err = e.message || 'error'; render(); });
+    if (!on) { render(); gcSaid(); return Promise.resolve(); }
+    return SalesHub.token().then(function () { render(); }).catch(function (e) { gc.err = e.message || 'error'; render(); }).then(gcSaid);
   }
 
   // ---- ⚙ menu và màn sửa: Sinh nhật bạn bè, người thân, Ngày riêng công ty ----
@@ -1138,5 +1174,5 @@
   window.SalesHub.calendar = window.SalesHubCalendar = { mount: mount, state: state, save: save, render: render, openDlg: openDlg, goTo: goTo,
     // Dùng cho bản máy tính: cùng dữ liệu và quy tắc, chỉ khác cách vẽ
     kit: { refresh: function () { loadCompany(); readLayers(); }, company: function (s) { return COMPANY[s] ? coName(s) : ''; }, jp: function (s) { return JP[s] || ''; }, special: special, birthdays: bdOn, allBirthdays: birthdays, nextBirthday: bdNext, leave: leaveOn, leaveBg: lvBg,
-      lunar: lunarOf, rokuyo: function (dt) { return RK[jpInfo(dt).rk]; }, sekki: function (dt) { var j = jpInfo(dt); return j.sek >= 0 ? SEK_JA[j.sek] : j.set ? '節分' : j.hig ? '彼岸' : ''; }, sunFirst: sunFirst, colOf: colOf, chips: CHIPS, label: chipLabel, toggle: toggleChip, trips: allTrips, items: tripItems, google: function (s) { return gcOn() ? gcEvents(s) : []; }, gear: openGear, info: openInfo, stats: renderStats, work: openWork, COLOR: COLOR } };
+      lunar: lunarOf, rokuyo: function (dt) { return RK[jpInfo(dt).rk]; }, sekki: function (dt) { var j = jpInfo(dt); return j.sek >= 0 ? SEK_JA[j.sek] : j.set ? '節分' : j.hig ? '彼岸' : ''; }, sunFirst: sunFirst, colOf: colOf, chips: CHIPS, label: chipLabel, toggle: toggleChip, trips: allTrips, items: tripItems, google: function (s) { return gcOn() ? gcEvents(s) : []; }, gcal: { on: gcOn, set: setGc, ready: function () { return !!gcToken(); }, error: function () { return gc.err; } }, dayNotes: dayNotes, noteLine: noteLine, addLeave: addLeave, gear: openGear, info: openInfo, stats: renderStats, work: openWork, COLOR: COLOR } };
 })();
