@@ -189,10 +189,11 @@
   // Thanh chữ cái A-Z bên phải: gần như trong suốt, chạm vào thì trượt ra và hiện rõ cùng bong bóng chữ
   var idxFit = null;
   function alphaIndex(view) {
-    var kana = mode === 'az' && SH.lang() === 'ja', letters = (kana ? 'あかさたなはまやらわA#' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ#').split('');
+    var kana = mode === 'az' && SH.lang() === 'ja', letters = (kana ? 'あかさたなはまやらわA#' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' + KROWS + '#').split('');
     var heads = {}, hs = view.querySelectorAll('.ct-h > span:first-child');
     Array.prototype.forEach.call(hs, function (sp) {
-      if (sp.parentNode.dataset.g === '__none') return;   // nhóm chưa rõ công ty không tính theo chữ cái
+      if (sp.parentNode.dataset.g === '__none' || sp.parentNode.classList.contains('ct-jah')) return;   // nhóm chưa rõ công ty không tính theo chữ cái
+      var jk = sp.parentNode.dataset.k; if (jk) { if (!heads[jk]) heads[jk] = sp.parentNode; return; }
       var t = SH.norm((sp.textContent || '').trim()).charAt(0).toUpperCase(), k = /^[A-Z]$/.test(t) ? (kana ? 'A' : t) : kana && letters.indexOf(t) >= 0 ? t : '#';
       if (!heads[k]) heads[k] = sp.parentNode;
     });
@@ -218,6 +219,7 @@
       var l = letters[i], tgt = null, j;
       for (j = i; j < letters.length && !tgt; j++) tgt = heads[letters[j]];
       for (j = i - 1; j >= 0 && !tgt; j--) tgt = heads[letters[j]];
+      if (tgt && !tgt.offsetParent && tgt.nextElementSibling) tgt = tgt.nextElementSibling;   // màn ngang ẩn tiêu đề chữ cái
       bub.textContent = l; bub.style.top = Math.max(0, Math.min(r.height - 56, y - r.top - 28)) + 'px'; bub.hidden = false;
       if (tgt && l !== cur) { cur = l; var pg = pinned(); window.scrollTo(0, Math.max(0, tgt.getBoundingClientRect().top + window.pageYOffset - (pg ? pg.getBoundingClientRect().bottom + 6 : 10))); }
     }
@@ -247,10 +249,28 @@
       view.insertBefore(b, view.firstChild);
     });
   }
+  /* Phần tiếng Nhật nằm dưới A-Z: khách có フリガナ được liệt kê thêm một lần theo hàng ア カ サ… */
+  var KROWS = 'アカサタナハマヤラワ';
+  function kanaRow(k) { var i = k ? ROWS.findIndex(function (r) { return r[1].indexOf(kanaBase(k).charAt(0)) >= 0; }) : -1; return i < 0 ? '' : KROWS[i]; }
+  function jaHead() { var h = head('日本語'); h.classList.add('ct-jah'); return h; }
+  function coKana(members) {
+    var co = members[0].company || {}, ja = String(co.ja || '').replace(/株式会社|有限会社|合同会社|[(（]株[)）]|㈱/g, '').trim();
+    if (!ja) return '';
+    if (/^[\u3041-\u30fa]/.test(ja)) return SH.kana.toKata(ja);
+    return SH.kana.roma(String(co.en || '').split(/[\s,.]+/)[0] || '');
+  }
+  function fillKana(list) {   // liên hệ đã lưu trước đây: điền một lần, anh sửa hay xoá thì giữ nguyên ý anh
+    list.forEach(function (c) {
+      if (c.kanaAuto || !SH.kana) return;
+      var k = c.kana || SH.kana.fromName(c); if (!k) return;
+      c.kana = k; c.kanaAuto = 1; SH.contactStore.save(c);
+    });
+  }
   function render(view) {
     draftBar(view);
     hdrVar();
     curView = view; setTimeout(function () { selBar(view); }, 0);
+    fillKana(SH.contactStore.all());
     var list = SH.contactStore.all();
     if (!list.length) {
       view.innerHTML = '<div class="empty"><b>' + T('Chưa có danh thiếp nào', 'No business cards yet', 'まだ名刺がありません') + '</b><p>' +
@@ -281,6 +301,14 @@
         if (k !== last) { view.appendChild(head(k)); last = k; }
         view.appendChild(row(c, listLines(c)));
       });
+      if (!selSet) {
+        var ja = list.filter(function (c) { return c.name && c.name.ja && kanaRow(c.kana); }).sort(function (a, b) { return kanaBase(a.kana).localeCompare(kanaBase(b.kana), 'ja'); }), lr = '';
+        if (ja.length) view.appendChild(jaHead());
+        ja.forEach(function (c) {
+          var r = kanaRow(c.kana); if (r !== lr) { var h = head(r); h.dataset.k = r; view.appendChild(h); lr = r; }
+          view.appendChild(row(c, listLines(c), c.kana));
+        });
+      }
       alphaIndex(view);
     } else {
       var g = {}, al = aliases(list);
@@ -297,6 +325,15 @@
           view.appendChild(w);
         });
       });
+      if (!selSet) {
+        var jg = Object.keys(g).filter(function (k) { return k !== '__none'; }).map(function (k) { var m = g[k].l.filter(function (c) { return c.company && c.company.ja; }); return m.length ? { l: g[k].l, n: m[0].company.ja, k: coKana(m) } : null; })
+          .filter(function (x) { return x && kanaRow(x.k); }).sort(function (a, b) { return kanaBase(a.k).localeCompare(kanaBase(b.k), 'ja'); });
+        if (jg.length) view.appendChild(jaHead());
+        jg.forEach(function (x) {
+          var h = head(x.n, x.l.length); h.dataset.k = kanaRow(x.k); view.appendChild(h);
+          x.l.forEach(function (c) { view.appendChild(row(c, listLines(c))); });
+        });
+      }
       alphaIndex(view);
     }
   }

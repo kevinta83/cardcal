@@ -1018,7 +1018,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   var RULES = 'Rules: put each text exactly as printed into the field of its own language (Japanese into ja, Vietnamese with diacritics into vi, English or romanized into en). ' +
     'First fill lines with every line of text exactly as printed, in its original script; then fill the other fields using ONLY text that is in lines. ' +
     'NEVER translate or transliterate, and never copy the same text into two languages; leave a language empty ("") if the card does not print it. A card printed only in Japanese has empty en fields. One entry per distinct office in addresses, label = office name if printed (e.g. head office, Hanoi office). ' +
-    'kana = the reading (furigana) of the Japanese name ONLY if it is printed in hiragana or katakana near the name; never guess it from kanji or romaji. ' +
+    'kana = the katakana reading of the Japanese name, family name first. Use the printed furigana if there is one; otherwise, if the card also prints the name in romaji, derive the reading from the kanji together with that romaji, restoring long vowels (佐藤 + Sato = サトウ, 松村 + Matsumura = マツムラ). Leave it empty when neither is printed. ' +
     'title = the block with the person\'s department(s) and job position in the company (e.g. Director, 営業本部 / 営業部 / 部長, Giám đốc). Keep EVERY printed line of that block, from top to bottom in the printed order, separated by \\n; never reorder the lines, never merge them into one line. cert = professional licences, qualifications and academic degrees (e.g. First-Class Architect, 一級建築士, 技術士, PMP, MBA, Ph.D.); never put these in title, even when they are printed closer to the name than the position. ' +
     'In addresses, tel = the landline printed with that office; do not repeat it in phones. Mobile number first in phones; do not include fax. tax = tax code if printed. website = web address if printed.';
   function prompt(n, hint) {
@@ -1688,7 +1688,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     if (manual) { fui.man = true; }
     var man = fui.man, mine = man ? SH.lang() : 'en'; // nhập tay: hiện sẵn một ô theo ngôn ngữ app cho mỗi mục
     var full = fui.full, open = fui.open;
-    applyPhones(c); c.cert = ml(c.cert); c.dept = ml(c.dept); c.kana = c.kana || '';
+    applyPhones(c); c.cert = ml(c.cert); c.dept = ml(c.dept); c.kana = c.kana || (SH.kana && !c.kanaAuto ? SH.kana.fromName(c) : '');
     if (!c.emails || !c.emails.length) c.emails = [''];
     if (!c.phones || !c.phones.length) c.phones = [''];
     if (!c.addresses || !c.addresses.length) c.addresses = blank().addresses;

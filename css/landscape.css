@@ -34,7 +34,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   /* ---- Danh bạ: 2 cột ---- */
   body[data-view=contacts] #view:has(.ct-row){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:8px 10px}
   body #view>.ct-h{grid-column:1/-1}
-  body #view:has(.ct-seg [data-m=az].on)>.ct-h{display:none}
+  body #view:has(.ct-seg [data-m=az].on)>.ct-h:not(.ct-jah):not([data-k]){display:none}
   body #view>.ct-seg{order:-2}
   body #view>.ct-tools{order:-1;margin:0;justify-self:end;gap:12px}
   body #view>.ct-tools>*{margin-bottom:0}
@@ -152,7 +152,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body .ct-sel3 .ct-round{width:44px;height:44px}
   body .ct-sel3 .ct-it em{font-size:11px}
   body .ct-idx{top:58px;bottom:8px}
-  body .ct-ipill i{font-size:8px}
+  body .ct-ipill i{font-size:7px}
   /* cửa sổ chi phí: thông tin bên trái, bàn phím số bên phải */
   body .tr-sh.mid{display:grid;grid-template-columns:1fr 1fr;column-gap:18px;align-content:start;padding-bottom:12px}
   body .tr-sh.mid>*{grid-column:1;min-width:0}
