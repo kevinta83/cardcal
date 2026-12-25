@@ -206,12 +206,13 @@
   // Thanh chữ cái A-Z bên phải: gần như trong suốt, chạm vào thì trượt ra và hiện rõ cùng bong bóng chữ
   var idxFit = null;
   function alphaIndex(view) {
-    var kana = mode === 'az' && SH.lang() === 'ja', letters = (kana ? 'あかさたなはまやらわA#' : 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' + KROWS + '#').split('');
+    // Mọi ngôn ngữ: A-Z, rồi hàng カナ ngay dưới, cuối là #. Tiêu đề tiếng Nhật (あ か さ…) đổi sang hàng カナ tương ứng
+    var letters = ('ABCDEFGHIJKLMNOPQRSTUVWXYZ' + KROWS + '#').split('');
     var heads = {}, hs = view.querySelectorAll('.ct-h > span:first-child');
     Array.prototype.forEach.call(hs, function (sp) {
       if (sp.parentNode.dataset.g === '__none') return;   // nhóm chưa rõ công ty không tính theo chữ cái
       var jk = sp.parentNode.dataset.k; if (jk) { if (!heads[jk]) heads[jk] = sp.parentNode; return; }
-      var t = SH.norm((sp.textContent || '').trim()).charAt(0).toUpperCase(), k = /^[A-Z]$/.test(t) ? (kana ? 'A' : t) : kana && letters.indexOf(t) >= 0 ? t : '#';
+      var t = SH.norm((sp.textContent || '').trim()).charAt(0).toUpperCase(), hi = 'あかさたなはまやらわ'.indexOf(t), k = /^[A-Z]$/.test(t) ? t : hi >= 0 ? KROWS[hi] : KROWS.indexOf(t) >= 0 ? t : '#';
       if (!heads[k]) heads[k] = sp.parentNode;
     });
     var rows = mode === 'co' ? kanaRows(SH.contactStore.all()) : {};
