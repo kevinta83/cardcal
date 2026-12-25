@@ -1677,7 +1677,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     });
     // OCR bỏ dấu ở dòng tên in hoa (TRẦN KHÁNH LY -> TRAN KHANH LY) nhưng ngay dưới là chức danh tiếng Việt có dấu và thẻ không có tên Việt nào khác: đó là tên Việt
     if (enAt >= 0 && !c.name.vi && HO[plain(c.name.en.split(' ')[0])] && VI.test(lines[enAt + 1] || '')) {
-      var fw = c.name.en.split(' '), fm = HO[plain(fw[0])]; fw[0] = fm.charAt(0).toUpperCase() + fm.slice(1); c.name.vi = fw.join(' '); c.name.en = '';
+      var fw = c.name.en.toLowerCase().split(' ').map(function (w) { return w.charAt(0).toUpperCase() + w.slice(1); }), fm = HO[plain(fw[0])]; fw[0] = fm.charAt(0).toUpperCase() + fm.slice(1); c.name.vi = fw.join(' '); c.name.en = '';
     }
     orphans.forEach(function (o) {
       // Văn phòng ngay phía trên chưa có tỉnh/thành và không văn phòng nào khác đang thiếu đúng nơi này: là dòng tiếp theo của nó
