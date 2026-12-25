@@ -60,10 +60,12 @@
         '<span' + (f.ev ? ' data-a="ev:' + f.ev + '"' : ' data-a="note:' + f.note + '"') + '>' + esc(f.x) + '</span>' + (f.at ? '<em class="' + (f.at <= today() ? 'r' : '') + '">' + (f.at === today() ? T('Hôm nay', 'Today', '今日') : dm(f.at)) + '</em>' : '') + '</div>';
     }).join('');
   }
+  // Ghi vị trí trên bảng, không đổi giờ sửa để thứ tự chỗ khác giữ nguyên
+  function moveNotes(m) { var a = SH.jget(NOTE, []); a.forEach(function (n) { if (m[n.id]) n.p = m[n.id]; }); localStorage.setItem(NOTE, JSON.stringify(a)); }
   // brief = ghi chú đã xong đang thu gọn: chỉ còn tiêu đề và các dòng đã tick
   function noteHTML(n, sel, max, brief) {
     if (noteDone(n) && max) brief = true;
-    var ks = (n.k || []).slice(0, max || 9), ev = n.ev && SH.meet.find(n.ev), ct = n.ct && SH.contactStore.byId(n.ct), body = brief ? '' : n.t ? n.b : (n.b || '').split('\n').slice(1).join('\n');
+    var ks = (n.k || []).slice(0, max || 99), ev = n.ev && SH.meet.find(n.ev), ct = n.ct && SH.contactStore.byId(n.ct), body = brief ? '' : n.t ? n.b : (n.b || '').split('\n').slice(1).join('\n');
     return '<div class="nt ' + ({ b: 'bl', g: 'gn', p: 'pk', w: 'wh' }[n.c] || '') + (sel ? ' sel' : '') + (noteDone(n) ? ' dne' : '') + '" role="button" tabindex="0" data-a="note:' + n.id + '" data-nid="' + n.id + '"><b>' + esc(n.t || (n.b || '').split('\n')[0].slice(0, 60) || (brief ? '' : T('Ghi chú mới', 'New note', '新規メモ'))) + (n.pin ? '<s>' + ic('pinb') + '</s>' : '') + '</b>' +
       ks.map(function (k, i) { return '<div class="t' + (k.d ? ' done' : '') + '"><i class="' + (k.d ? 'c' : '') + '" data-a="tick:' + n.id + ':' + i + '" role="checkbox" tabindex="0" aria-checked="' + !!k.d + '">' + (k.d ? ic('check') : '') + '</i><span>' + esc(k.x) + '</span></div>'; }).join('') + (body ? esc(max && body.length > 90 ? body.slice(0, 90) + '…' : body) : '') +
       (n.day && !brief ? '<u>' + ic('cal') + dm(n.day) + '</u>' : '') + (max || brief ? '' : (ev ? '<u>' + ic('cal') + dm(ev.date) + (ev.start ? ', ' + ev.start : '') + '</u>' : '') + (ct ? '<u>' + ic('card') + esc(SH.contactName(ct)) + '</u>' : '')) + '</div>';
@@ -164,7 +166,7 @@
 
   window.DK = {
     T: T, ic: ic, $: $, V: V, H: H, A: {}, p2: p2, ymd: ymd, dt: dt, add: add, gap: gap, today: today, now: now, dm: dm, dow: dow, longDay: longDay, monthOnly: monthOnly, monthName: monthName, range: range, nday: nday, left: left, none: none, color: color, ini: ini, comp: comp, clockAt: clockAt,
-    events: events, onDay: onDay, isMeet: isMeet, over: over, upcoming: upcoming, trips: trips, nextTrip: nextTrip, notes: notes, noteDone: noteDone, noteOf: noteOf, putNote: putNote, newNote: newNote, delNote: delNote, noteHTML: noteHTML, followHTML: followHTML, contactBtns: contactBtns, TBS: TBS,
+    events: events, onDay: onDay, isMeet: isMeet, over: over, upcoming: upcoming, trips: trips, nextTrip: nextTrip, notes: notes, noteDone: noteDone, moveNotes: moveNotes, noteOf: noteOf, putNote: putNote, newNote: newNote, delNote: delNote, noteHTML: noteHTML, followHTML: followHTML, contactBtns: contactBtns, TBS: TBS,
     layers: layers, layerBar: layerBar, info: info, weekStart: weekStart, weeksIn: weeksIn, monthGrid: monthGrid, hourGrid: hourGrid, yearGrid: yearGrid,
     quietly: function (f) { hush = true; try { f(); } finally { hush = false; } }, hushed: function () { return hush; }
   };
