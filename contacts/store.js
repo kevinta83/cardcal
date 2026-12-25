@@ -122,6 +122,34 @@
     if (hit.length === 1) return hit[0];
     return top[top.length - 1];
   }
+  /* Từ điển họ tên (lib/names-1): tra chữ Hán trên thẻ ra cách đọc, biết chữ nào là họ, chữ nào là tên,
+   * và giữ đúng âm dài mà chữ Latin hay bỏ (佐藤 = サトウ). */
+  var DIC = {};
+  function readings(kind, kj) {
+    var d = DIC[kind];
+    if (!d) { d = DIC[kind] = {}; String((window.SH_NAMES || {})[kind] || '').split('\n').forEach(function (l) { var i = l.indexOf('='); if (i > 0) d[l.slice(0, i)] = l.slice(i + 1).split(','); }); }
+    return d[kj] || [];
+  }
+  // Bỏ khác biệt do viết Latin: âm dài (サトウ = Sato), ジ/ヂ, ズ/ヅ; loose thì bỏ cả dấu đục (サメシマ = Samejima)
+  function key(k, loose) {
+    var x = String(k || '').replace(/ヂ/g, 'ジ').replace(/ヅ/g, 'ズ').replace(/ー/g, '')
+      .replace(/([オコソトノホモヨロゴゾドボポョ])[ウオ]/g, '$1').replace(/([ウクスツヌフムユルグズブプュ])ウ/g, '$1');
+    return loose ? x.normalize('NFD').replace(/[\u3099\u309a]/g, '') : x;
+  }
+  // Cách đọc trong từ điển khớp chữ Latin w: {kana, score 2 = khớp hẳn, 1 = khớp khi bỏ dấu đục}
+  function lookup(kind, kj, w) {
+    var k = roma(w); if (!k || !kj) return null;
+    var rs = readings(kind, kj), i;
+    for (i = 0; i < rs.length; i++) if (key(rs[i]) === key(k)) return { kana: rs[i], score: 2 };
+    for (i = 0; i < rs.length; i++) if (key(rs[i], true) === key(k, true)) return { kana: k, score: 1 };
+    return null;
+  }
+  // Thẻ viết liền họ tên (井口理沙): cắt ở chỗ từ điển nhận ra
+  function splitKanji(ja) {
+    for (var n = Math.min(ja.length - 1, 4); n > 0; n--) if (readings('s', ja.slice(0, n)).length && readings('g', ja.slice(n)).length) return [ja.slice(0, n), ja.slice(n)];
+    for (n = Math.min(ja.length - 1, 4); n > 0; n--) if (readings('s', ja.slice(0, n)).length) return [ja.slice(0, n), ja.slice(n)];
+    return null;
+  }
   function toKata(v) { return String(v || '').normalize('NFKC').replace(/[\u3041-\u3096]/g, function (x) { return String.fromCharCode(x.charCodeAt(0) + 96); }); }
   // Bỏ qua tên chữ Hán của người Trung, Hàn (khách Nhật làm việc ở Việt Nam thường chỉ có số +84)
   function japanese(c) {
@@ -136,10 +164,16 @@
     if (!japanese(c)) return '';
     var w = String(nm.en || '').replace(/^(mr|ms|mrs|dr)\.?\s+/i, '').replace(/,?\s*(ph\.?d\.?|mba)$/i, '').split(/[\s,.]+/).filter(Boolean);
     if (!w.length || w.length > 3) return '';
-    var parts = ja.split(/[\s\u3000]+/), kf = parts[0], kg = parts.slice(1).join('');
+    var parts = ja.split(/[\s\u3000]+/);
+    if (parts.length === 1) parts = splitKanji(ja) || parts;
+    var kf = parts[0], kg = parts.slice(1).join('');
     if (parts.length === 1 && w.length > 1) { kf = ja.length >= 4 ? ja.slice(0, 2) : ja.slice(0, Math.max(1, ja.length - 2)); kg = ja.slice(kf.length); }
-    var fam = family(w, kf, kg, c.emails), giv = w.filter(function (x) { return x !== fam; });
-    var f = FAM[kf] || word(fam, kf), g = giv.map(function (x) { return word(x, kg); });
+    // Từ điển trước: chữ Latin nào đọc khớp họ (hoặc tên) trên thẻ; không tra được thì dùng cách đoán cũ
+    var sc = w.map(function (x) { var s = lookup('s', kf, x); return (s ? s.score * 2 : 0) + w.filter(function (y) { return y !== x; }).reduce(function (n, y) { var g = lookup('g', kg, y); return n + (g ? g.score : 0); }, 0); });
+    var best = Math.max.apply(null, sc);
+    var fam = best > 0 && sc.indexOf(best) === sc.lastIndexOf(best) ? w[sc.indexOf(best)] : family(w, kf, kg, c.emails), giv = w.filter(function (x) { return x !== fam; });
+    var hs = lookup('s', kf, fam), f = hs ? hs.kana : FAM[kf] || word(fam, kf);
+    var g = giv.map(function (x) { var h = lookup('g', kg, x); return h ? h.kana : word(x, kg); });
     if (!f || g.some(function (x) { return !x; })) return '';
     return [f].concat(g).join(' ').trim();
   }
