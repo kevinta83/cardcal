@@ -139,5 +139,5 @@
   S.on('go', function (p) { if (S.popup) return; var x = String(p).split(':'); if (x[0] === 'trip' && x[1]) return A.trip(x[1]); if (x[0] === 'newnote') return A.newnote(); if (x[0]) go(x[0]); });
   S.on('update', function (v) { st.up = String(v); if (page === 'set') draw(); });
 
-  D.start = function () { SH.show('calendar'); load(SH.docs, 'docs'); load(SH.portraits, 'pots'); if (S.popup) S.set({ lang: SH.lang() }); if (S.popup) return; var h = S.hash.split(':')[0]; if (h === 'trip') st.trip = S.hash.split(':')[1] || ''; page = P[h] && h !== 'pick' ? h : 'home'; draw(); if (document.fonts) document.fonts.ready.then(changed); };
+  D.start = function () { SH.show('calendar'); load(SH.docs, 'docs'); load(SH.portraits, 'pots'); if (S.popup) S.set({ lang: SH.lang() }); if (S.popup) return; var h = S.hash.split(':')[0]; if (h === 'trip') st.trip = S.hash.split(':')[1] || ''; page = P[h] && h !== 'pick' ? h : 'home'; history.replaceState(null, '', location.pathname + location.search + '#' + page); draw(); if (document.fonts) document.fonts.ready.then(changed); };
 })();
