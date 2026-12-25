@@ -1022,12 +1022,16 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     'kana = the katakana reading of the Japanese name, family name first. Use the printed furigana if there is one; otherwise, if the card also prints the name in romaji, derive the reading from the kanji together with that romaji, restoring long vowels (佐藤 + Sato = サトウ, 松村 + Matsumura = マツムラ). Leave it empty when neither is printed. ' +
     'title = the block with the person\'s department(s) and job position in the company (e.g. Director, 営業本部 / 営業部 / 部長, Giám đốc). Keep EVERY printed line of that block, from top to bottom in the printed order, separated by \\n; never reorder the lines, never merge them into one line. cert = professional licences, qualifications and academic degrees (e.g. First-Class Architect, 一級建築士, 技術士, PMP, MBA, Ph.D.); never put these in title, even when they are printed closer to the name than the position. ' +
     'In addresses, tel = the landline printed with that office; do not repeat it in phones. Mobile number first in phones; do not include fax. tax = tax code if printed. website = web address if printed.';
-  function prompt(n, hint) {
-    if (n === 1) return 'This image is a business card. Read it and return ONLY JSON: ' + FIELDS + '. ' + RULES;
-    return 'You get ' + n + ' photos of business cards, numbered 1 to ' + n + ' in the order given. Some photos may be the front and the back of the SAME card ' +
-      '(usually taken one after the other; the back often has the same person or company in another language, or only a logo). Group the photos into cards. ' +
-      (hint ? 'The card boundaries are already known: ' + hint + '. Photos inside one bracket belong to the same card and each bracket is a separate card. Follow this exactly. ' : '') +
-      'Return ONLY JSON: {"cards":[{"photos":[1,2],"card":' + FIELDS + '}]}. Every photo number must appear in exactly one card; photos[0] is the front. ' + RULES;
+  // Quy tắc cho AI (xem channel_private/ai-reading-rules.md): AI chỉ CHÉP chữ in trên ảnh, không gán ô, không dịch, không sửa.
+  // Mọi việc còn lại (tách tên, chức danh, văn phòng, số, email, ghép dòng, ngôn ngữ) do thuật toán của app làm.
+  function prompt(n) {
+    return 'You get ' + n + ' photo(s) of business cards, numbered 1 to ' + n + '. Your ONLY job is to copy the printed text. ' +
+      'Return ONLY this JSON, one entry per photo in order: {"photos":[{"n":1,"lines":["line 1 exactly as printed","line 2 exactly as printed"]}]}. ' +
+      'Rules: (1) each item of lines is one printed line, copied character for character in its original script, with its original spelling and accents; ' +
+      '(2) never translate, transliterate, romanize, correct, add or remove accents, reorder, merge or split lines; ' +
+      '(3) do not decide which field any text belongs to: no names, titles, companies, addresses, phones, emails, tax codes, labels; ' +
+      '(4) if a Japanese or Chinese character is hard to read, write your best reading of that character only; ' +
+      '(5) do not invent text that is not visible; (6) output nothing except the JSON.';
   }
   function str(v) { return typeof v === 'string' ? v.trim() : ''; }
   // Mã quốc gia của danh thiếp theo địa chỉ: Trung Quốc 86, Hàn Quốc 82, Đức 49, Nhật 81, Việt Nam 84
@@ -1320,6 +1324,20 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     return c;
   }
   // Kết quả Gemini -> danh sách thẻ, mỗi thẻ kèm các ảnh của nó; ảnh nào AI bỏ sót thành thẻ riêng
+  // Kết quả AI chỉ là các dòng chữ đã chép; app tự phân tích bằng parseText như khi đọc trên máy
+  function aiLines(r) {
+    var src = (r && r.photos) || (Array.isArray(r) ? r : []);
+    return src.map(function (x) { return ((x && Array.isArray(x.lines)) ? x.lines : []).map(str).filter(Boolean).join('\n'); }).filter(Boolean).join('\n');
+  }
+  function aiCards(pl, r, fin) {
+    var src = (r && r.photos) || (Array.isArray(r) ? r : []), map = {};
+    src.forEach(function (x) { var n = parseInt(x && x.n, 10); if (n > 0) map[n] = ((x && Array.isArray(x.lines)) ? x.lines : []).map(str).filter(Boolean).join('\n'); });
+    return pl.groups.filter(function (g) { return pl.gem.indexOf(g[0]) >= 0; }).map(function (g) {
+      // Ảnh nào AI trả quá ít dòng thì dùng chữ đọc trên máy của ảnh đó
+      var txt = g.map(function (i) { var a = map[pl.gem.indexOf(i) + 1]; return a && a.split('\n').length >= 2 ? a : (shots[i].text || ''); }).join('\n');
+      return { c: parseText(txt), finals: g.map(function (i) { return fin[i]; }) };
+    });
+  }
   function groupCards(r, finals, texts) {
     texts = texts || [];
     function loc(ph) { var t = ph.map(function (v) { return texts[v] || ''; }).join('\n'); return t.trim() ? parseText(t) : null; }
@@ -1451,7 +1469,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
       if (msg) msg.textContent = T('Gemini đang đọc ' + pl.gem.length + ' ảnh…', 'Gemini is reading ' + pl.gem.length + (pl.gem.length === 1 ? ' photo…' : ' photos…'), 'Geminiが ' + pl.gem.length + ' 枚を読み取り中…');
       var o = gemRead(pl);
       o.onRetry = function (n) { if (job === busy && msg) msg.textContent = T('Gemini đang bận, đang thử lại lần ' + n + '…', 'Gemini is busy, retrying (' + n + ')…', 'Geminiが混み合っています。再試行中（' + n + '）…'); };
-      o.p.then(function (r) { return groupCards(r, pl.gem.map(function (i) { return fin[i]; }), pl.gem.map(function (i) { return shots[i].text || ''; })); }).then(function (cards) {
+      o.p.then(function (r) { return aiCards(pl, r, fin); }).then(function (cards) {
         if (job === busy && root) go(pl.groups.filter(function (g) { return !isGem(g); }).map(local).concat(cards));
       }, function () {
         if (job !== busy || !root) return;
@@ -1776,7 +1794,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     Promise.all(finals.map(function (f) { return toBlob(shrink(f, 1300)); }))
       .then(function (bs) { return SH.gemini(prompt(bs.length, ''), bs, { fast: true, chunkPrompt: function (n) { return prompt(n, ''); } }); })
       .then(function (r) {
-        var got = normalize(Array.isArray(r) ? r[0] : (r && r.cards ? (r.cards[0] || {}).card : r));
+        var got = parseText(aiLines(r));
         if (any(got.company).length && !any(c.company).length) { c.company = got.company; if (fui.c === c) form(c, finals, existing); }
       }).catch(function () { });
   }
