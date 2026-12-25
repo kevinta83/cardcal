@@ -103,6 +103,8 @@
     var b = document.createElement('button'); var on = !!(selSet && selSet.has(c.id));
     b.className = 'ct-row' + (on ? ' sel' : '');
     b.innerHTML = (selSet ? '<span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span>' : '') + '<span class="ct-th">' + esc((SH.lang() === 'ja' ? listName(c) : dispName(c)).charAt(0)) + '</span><span class="ct-tx">' + (when ? '<em class="ct-when">' + esc(when) + '</em>' : '') + (SH.lang() === 'ja' && c.kana && c.name && c.name.ja ? '<small class="ct-kana">' + esc(c.kana) + '</small>' : '') + '<b>' + esc(SH.capWords ? SH.capWords(listName(c)) : listName(c)) + '</b>' + (subs || []).filter(Boolean).map(function (x) { return '<small>' + esc(x) + '</small>'; }).join('') + '</span>';
+    var rr = !selSet && SH.reread && SH.reread.tag(c.id);
+    if (rr) { var tg = document.createElement('em'); tg.className = 'ct-rr'; tg.textContent = rr; b.appendChild(tg); }
     var timer = 0, long = false;
     b.onpointerdown = function () { long = false; timer = setTimeout(function () { long = true; if (!selSet) selSet = new Set(); selSet.add(c.id); render(curView); }, 500); };
     b.onpointerup = b.onpointerleave = b.onpointercancel = function () { clearTimeout(timer); };
@@ -231,6 +233,7 @@
   if (window.ResizeObserver) { var ro = new ResizeObserver(hdrVar); document.addEventListener('DOMContentLoaded', function () { var h = document.querySelector('.hero'); if (h) ro.observe(h); }); if (document.readyState !== 'loading') { var hh = document.querySelector('.hero'); if (hh) ro.observe(hh); } }
   // Còn thẻ quét duyệt dở: nhắc ở đầu danh bạ
   function draftBar(view) {
+    if (SH.reread) setTimeout(function () { SH.reread.banner(view); SH.reread.run(); }, 0); // sau khi danh bạ vẽ xong
     if (!SH.scan || !SH.scan.draftInfo) return;
     SH.scan.draftInfo().then(function (d) {
       var old = view.querySelector('.sc-draft'); if (old) old.remove();
