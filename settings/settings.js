@@ -250,7 +250,7 @@
     inp.addEventListener('input', function () { msg.textContent = ''; paint(); }); paint();
     btn.onclick = function () {
       var v = clean(inp.value);
-      if (!v) { localStorage.removeItem(k.store); saved = ''; paint(); render(host); msg.textContent = L('Đã xóa khóa', 'Key removed', '削除しました'); return; }
+      if (!v) { localStorage.setItem(k.store, ''); saved = ''; paint(); render(host); msg.textContent = L('Đã xóa khóa', 'Key removed', '削除しました'); return; }
       msg.textContent = L('Đang kiểm tra khóa…', 'Checking key…', '確認中…'); btn.disabled = true;
       // Khóa gửi qua header, không ghi log. Nhận mọi dạng khóa (AIza… hoặc AQ.…).
       fetch(k.url, { headers: k.head(v) }).then(function (r) {

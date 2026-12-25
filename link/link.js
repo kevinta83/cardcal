@@ -8,7 +8,10 @@
   var SH = window.SalesHub = window.SalesHub || {}, M = window.SHMerge;
   var LED = 'saleshub.link.led', DEV = 'saleshub.link.devs', PEER = 'saleshub.link.peers', DID = 'saleshub.link.did', READ = 'saleshub.link.read',
     LOST = 'saleshub.link.lost', SKIP = 'saleshub.link.docskip', NOTE = 'saleshub.notes', BASE = 'https://kevinta83.github.io/cardcal/#link=';
-  var SINGLES = { birthdays: 'saleshub.cal.birthdays', companyDays: 'saleshub.cal.companyDays', bdGroups: 'saleshub.cal.bdGroups', holidays: 'saleshub.cal.holidays', bdRemind: 'saleshub.cal.bdRemind' };
+  var SINGLES = { birthdays: 'saleshub.cal.birthdays', companyDays: 'saleshub.cal.companyDays', bdGroups: 'saleshub.cal.bdGroups', holidays: 'saleshub.cal.holidays', bdRemind: 'saleshub.cal.bdRemind', geminiKey: 'saleshub.geminiKey', groqKey: 'saleshub.groqKey' };
+  // Khoá AI lưu dạng chuỗi thường (không phải JSON); chỉ đi giữa các máy của chính mình, đã mã hoá. '' = đã xoá khoá
+  var RAW = { geminiKey: 1, groqKey: 1 };
+  function single(k) { return RAW[k] ? localStorage.getItem(SINGLES[k]) : get(SINGLES[k], null); }
   var CHUNK = 16 * 1024, HIGH = 1024 * 1024, ICE = [{ urls: 'stun:stun.cloudflare.com:3478' }];
   function T(vi, en, ja) { return SH.t('', vi, en, ja); }
   function get(k, d) { return SH.jget(k, d); }
@@ -117,7 +120,7 @@
   function current() {
     var o = {};
     Object.keys(LISTS).forEach(function (g) { (LISTS[g].a() || []).forEach(function (x) { var i = x && LISTS[g].id(x); if (i) o[g + ':' + i] = x; }); });
-    Object.keys(SINGLES).forEach(function (k) { var v = get(SINGLES[k], null); if (v !== null) o['s:' + k] = v; });
+    Object.keys(SINGLES).forEach(function (k) { var v = single(k); if (v !== null) o['s:' + k] = v; });
     var ic = trp().icons; if (ic) o['s:tripIcons'] = ic;
     Object.keys(msgs).forEach(function (i) { o['m:' + i] = msgs[i]; });
     Object.keys(pend).forEach(function (i) { o['d:' + i] = pend[i]; });
@@ -160,7 +163,7 @@
       var g = grp(k), id = k.slice(g.length + 1);
       if (g === 'm') { dm = true; if (v) { msgs[id] = v; run('m', 'readwrite', function (s) { s.put(v); }); if (!v.o && v.p !== 'me' || v.p === 'me' && v.did !== did) emit('sh:msg', v); } else { delete msgs[id]; run('m', 'readwrite', function (s) { s.delete(id); }); } return; }
       if (g === 'd') { if (!v) return; if (docMeta[id]) docs('readonly', function (s) { return s.get(id); }).then(function (d) { if (!d) return; d.name = v.name; d.pin = !!v.pin; return docs('readwrite', function (s) { s.put(d); }); }).then(function () { emit('sh:docs'); }); else { pend[id] = v; savePend(); } return; }
-      if (g === 's') { if (!v) return; if (id === 'tripIcons') { trp().icons = v; touched.t = 1; } else if (SINGLES[id]) set(SINGLES[id], v); touched.s = 1; return; }
+      if (g === 's') { if (v === null || v === undefined || v === '' && !RAW[id]) return; if (id === 'tripIcons') { trp().icons = v; touched.t = 1; } else if (RAW[id]) { localStorage.setItem(SINGLES[id], v); if (id === 'geminiKey') localStorage.removeItem('saleshub.geminiModel'); } else if (SINGLES[id]) set(SINGLES[id], v); touched.s = 1; return; }
       var L = LISTS[g]; if (!L) return;
       var a = touched[g] || (touched[g] = L.a()), at = -1;
       a.forEach(function (x, i) { if (L.id(x) === id) at = i; });
