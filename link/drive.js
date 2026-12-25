@@ -1,6 +1,7 @@
 /* SalesHub — đồng bộ giữa các máy của mình qua Google Drive, dùng khi hai máy không cùng mở app.
  * - SalesHub-sync.json: toàn bộ mục đã mã hoá bằng khoá của nhóm máy. Đọc, ghép, rồi mới ghi lại.
  * - SalesHub-file-…: file gửi trong Chat khi máy kia đang tắt, tự xoá sau 7 ngày.
+ * - SalesHub-note-…: file đính kèm trong Ghi chú, giữ tới khi ghi chú bị xoá.
  * Tách khỏi bản sao lưu (settings/drive.js) và Google Sheet. Chỉ chạy khi phiên Google còn hạn, không tự mở cửa sổ đăng nhập. */
 (function () {
   'use strict';
@@ -41,6 +42,23 @@
       });
     }, Promise.resolve());
   }
+  // File đính kèm trong Ghi chú: nằm trên Drive chừng nào ghi chú còn, xoá ghi chú thì xoá luôn. sent = {mã file: 1} do máy này gửi lên
+  var NPRE = 'SalesHub-note-', SENT = 'saleshub.notes.sent';
+  function noteFiles(t) {
+    if (X.up() || localStorage.getItem('saleshub.notes') === null) return; var u = SH.notes.used(), sent = SH.jget(SENT, {}); function mark() { localStorage.setItem(SENT, JSON.stringify(sent)); }
+    function find(id) { return query(t, "name='" + NPRE + id + "'", 1).then(function (r) { return r[0]; }); }
+    return Object.keys(sent).filter(function (id) { return !u[id]; }).reduce(function (p, id) {
+      return p.then(function () { return find(id); }).then(function (f) { return f && req(t, API + '/' + encodeURIComponent(f.id), { method: 'DELETE' }); }).then(function () { delete sent[id]; mark(); });
+    }, Promise.resolve()).then(function () { return SH.notes.keys(); }).then(function (h) {
+      return Object.keys(u).filter(function (id) { return !sent[id] || h.indexOf(id) < 0; }).reduce(function (p, id) {
+        return p.then(function () {
+          if (h.indexOf(id) < 0) return Date.now() - (miss[id] || 0) < 120000 ? null : find(id).then(function (f) { if (!f) { miss[id] = Date.now(); return; } return req(t, API + '/' + encodeURIComponent(f.id) + '?alt=media').then(function (x) { return x.arrayBuffer(); }).then(unlock).then(function (a) { return X.blobPut('note:' + id, new Blob([a], { type: u[id].type })); }); });
+          return SH.notes.blob(id).then(function (b) { if (!b || b.size > MAX) return; return find(id).then(function (f) { return f || b.arrayBuffer().then(lock).then(function (c) { return put(t, '', NPRE + id, new Blob([c])); }); }).then(function () { sent[id] = 1; mark(); }); });
+        });
+      }, Promise.resolve());
+    });
+  }
+  var miss = {};
   function lock(a) { var iv = crypto.getRandomValues(new Uint8Array(12)); return X.key().then(function (k) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, a); }).then(function (c) { var u = new Uint8Array(12 + c.byteLength); u.set(iv); u.set(new Uint8Array(c), 12); return u; }); }
   function unlock(a) { return X.key().then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(a, 0, 12) }, k, new Uint8Array(a, 12)); }); }
   function clean(t) {
@@ -49,7 +67,7 @@
   }
   function run() {
     var t = tok(); if (busy || !t || !X.active() || !navigator.onLine) return Promise.resolve(); busy = true;
-    return records(t).then(function () { return files(t); }).then(function () { return clean(t); }).catch(function (e) { console.warn('link: Drive', e.message); }).then(function () { busy = false; });
+    return records(t).then(function () { return files(t); }).then(function () { return noteFiles(t); }).then(function () { return clean(t); }).catch(function (e) { console.warn('link: Drive', e.message); }).then(function () { busy = false; });
   }
   // Đang nối thẳng thì ghi Drive thưa hơn, chỉ để giữ bản mới nhất
   var n = 0; setInterval(function () { n++; if (!document.hidden && (!X.up() || n % 8 === 0) || n % 20 === 0) run(); }, 15000);

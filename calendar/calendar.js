@@ -464,7 +464,7 @@
     if (!n) { if (!text.trim()) return ''; n = { id: uid() + uid(), t: '', b: '', k: [], c: 'y', pin: false, day: s }; a.push(n); }
     n.b = text; n.u = Date.now();
     // Xoá hết chữ thì bỏ luôn ghi chú, trừ khi còn tiêu đề hoặc việc cần làm
-    if (!text.trim() && !n.t && !(n.k || []).length) { a = a.filter(function (x) { return x !== n; }); id = ''; } else id = n.id;
+    if (!text.trim() && !n.t && !(n.k || []).length && !(n.f || []).length) { a = a.filter(function (x) { return x !== n; }); id = ''; } else id = n.id;
     localStorage.setItem(NOTES, JSON.stringify(a)); return id;
   }
   function noteBox(s) {

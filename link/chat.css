@@ -40,3 +40,11 @@
 .lk-scan{background:#0E1424;z-index:40}.lk-scan .sc-bd{padding:0;position:relative;overflow:hidden}.lk-scan video{width:100%;height:100%;object-fit:cover;display:block}.lk-scan .sc-ft{background:#0E1424}
 .lk-fr{position:absolute;left:50%;top:50%;width:min(66vw,280px);aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #fff;border-radius:28px;box-shadow:0 0 0 100vmax rgba(8,12,24,.45)}
 body .lk-ov{display:flex}body .lk-ov .sc-ft{width:auto}
+/* icon Chat nổi */
+.ca{display:block;width:100%;height:100%}
+#chFab{--b0:104px;position:fixed;z-index:6;width:66px;height:66px;border:0;background:none;padding:0;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;bottom:calc(var(--b0) + env(safe-area-inset-bottom,0px) + var(--y,0)*(100vh - var(--b0) - 156px));filter:drop-shadow(0 3px 5px rgba(60,10,10,.28));transition:transform .15s}
+#chFab.right{right:max(6px,calc(50vw - 209px))}#chFab.left{left:max(6px,calc(50vw - 209px))}#chFab.left .ca{transform:none}#chFab:active{transform:scale(.94)}#chFab.dg{transition:none}
+#chFab .lk-bdg{position:absolute;left:-1px;top:2px;box-shadow:0 0 0 2px #fff;background:#152038}
+@media (orientation:landscape) and (max-height:520px){#chFab{--b0:12px;bottom:calc(var(--b0) + env(safe-area-inset-bottom,0px) + var(--y,0)*(100vh - var(--b0) - 156px))}#chFab.right{right:calc(8px + env(safe-area-inset-right,0px))}#chFab.left{left:calc(80px + env(safe-area-inset-left,0px))}}
+body:has(#updateBanner) #chFab{margin-bottom:84px}
+body:has(.ct-idx) #chFab.right{right:max(34px,calc(50vw - 181px))}

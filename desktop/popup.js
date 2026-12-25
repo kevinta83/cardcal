@@ -4,7 +4,7 @@
   var S = window.DKS, D = window.DK, SH = window.SalesHub, K = SH.calendar.kit, CK = SH.contacts.kit, C = SH.chat, A = D.A, st = D.st, V = D.V, T = D.T, ic = D.ic, esc = SH.esc, $ = D.$, none = D.none, b3 = D.ui.b3, gh = D.ui.gh, nv = D.ui.nv;
   if (!S.popup) return D.start();
   document.body.classList.add('dkp');
-  var tab = S.get().keep ? S.get().tab : 'today', sel = D.today(), q = '', edit = false, conv = '', tuck = S.tuck, timer;
+  var tab = S.get().keep ? S.get().tab : 'today', sel = D.today(), q = '', edit = false, conv = '', tuck = S.tuck, timer, fixT, real = function () { return S.native ? innerWidth < 130 : tuck; }; // vẽ theo cỡ cửa sổ thật, để không bao giờ có Popup đủ nằm trong khung của cái lưỡi
   function ag(e) { return '<button class="ag ' + (D.over(e) ? 'old' : D.isMeet(e) ? 'ev' : '') + '" data-a="' + (e.goog ? 'day:' + e.date : 'ev:' + e.id) + '"><b>' + (e.start || T('Cả ngày', 'All day', '終日')) + '</b><div><strong>' + esc(e.title) + '</strong>' + esc(e.loc || SH.meet.names(e) || '') + '</div></button>'; }
   function soon(e) {
     if (e.date !== D.today() || !e.start) return D.left(e.date).toLowerCase(); var m = Math.ceil((new Date(e.date + 'T' + e.start) - Date.now()) / 60000), h = Math.floor(m / 60), r = m % 60;
@@ -25,7 +25,7 @@
     },
     note: function () {
       var n = edit && D.noteOf(st.note);
-      if (n) return '<div class="scr" id="pn">' + gh('l', T('Tất cả ghi chú', 'All notes', 'メモ一覧'), 'noteback', 'style="height:34px;margin-bottom:10px"') + '<div class="ed ' + D.noteCls(n) + '">' + D.title(n) + D.noteBody(n, 'min-height:220px') + '</div></div>';
+      if (n) return '<div class="scr" id="pn" data-drop="memo:' + n.id + '">' + gh('l', T('Tất cả ghi chú', 'All notes', 'メモ一覧'), 'noteback', 'style="height:34px;margin-bottom:10px"') + '<div class="ed ' + D.noteCls(n) + '">' + D.title(n) + D.noteBody(n, 'min-height:220px') + '</div></div>';
       return '<div class="scr">' + (D.notes().map(function (n) { return D.noteHTML(n, false, 6); }).join('') || none(T('Chưa có ghi chú', 'No notes yet', 'メモはありません'))) + '</div>' + quick('note', T('Ghi nhanh', 'Quick note', 'クイックメモ'));
     },
     con: function () { var p = T('Tìm tên, công ty, số điện thoại', 'Name, company, phone', '氏名・会社・電話'); return '<div class="in1">' + ic('search') + '<input id="pq" type="search" value="' + esc(q) + '" placeholder="' + p + '" aria-label="' + p + '"></div><div class="scr" id="pcl">' + rows() + '</div>'; },
@@ -50,7 +50,7 @@
   }
   function draw() {
     if (D.thread) { D.thread.close(); D.thread = null; } K.refresh(); var g = S.get(), tb = D.TBS(), t = D.today(), d = D.dt(t), l = K.lunar(d), e = $('#dk .scr') || $('#dk .bd'), y = e && $('#dk').dataset.t === tab ? e.scrollTop : 0, on = tab === 'chat' && conv, un = SH.link.unread();
-    if (tuck) { $('#dk').innerHTML = '<button class="tong ' + g.side + '" data-a="untuck" aria-label="' + T('Mở Popup', 'Open popup', 'ポップアップを開く') + '"><img alt="" src="icons/icon-192.png"><b id="tck"></b>' + (un ? '<s>' + un + '</s>' : '') + ic(g.side === 'left' ? 'r' : 'l') + '</button>'; return tick(); }
+    if (real()) { $('#dk').innerHTML = '<button class="tong ' + g.side + '" data-a="untuck" aria-label="' + T('Mở Popup', 'Open popup', 'ポップアップを開く') + '"><img alt="" src="icons/icon-192.png"><b id="tck"></b>' + (un ? '<s>' + un + '</s>' : '') + ic(g.side === 'left' ? 'r' : 'l') + '</button>'; return tick(); }
     var body = B[tab](); on = tab === 'chat' && !!conv;
     function hb(a, i, t, x, c) { return '<i role="button" tabindex="0" class="' + (c || '') + '" data-a="' + a + '" title="' + t + '" aria-label="' + t + '">' + ic(i) + (x || '') + '</i>'; }
     $('#dk').innerHTML = '<section class="pop p2' + (S.native ? '' : ' web') + (g.clock ? '' : ' noc') + '"><header data-tauri-drag-region><div data-tauri-drag-region><b>' + D.longDay(t) + '</b>' + T('Âm lịch ', 'Lunar ', '旧暦') + l.d + '/' + l.m + ', <span lang="ja">' + K.rokuyo(d) + '</span></div>' + hb('ptop', 'pinb', T('Luôn nổi', 'Always on top', '常に前面'), g.top ? T('Luôn nổi', 'On top', '前面') : '', g.top ? 'tp' : '') + hb('pfull', 'exp', T('Mở cửa sổ lớn', 'Open the main window', 'メイン画面')) + hb('ptuck', g.side === 'left' ? 'l' : 'r', T('Thu gọn vào cạnh màn hình', 'Tuck into the edge', '端に収納')) +
@@ -76,7 +76,11 @@
     b.onkeydown = function (e) { var t = e.target.closest('[data-t]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(t.dataset.t); } };
   }
   function shift(n) { var d = D.dt(V.d); V.d = D.ymd(new Date(d.getFullYear(), d.getMonth() + n, 1)); sel = V.d.slice(0, 7) === D.today().slice(0, 7) ? D.today() : V.d; draw(); }
-  function setTuck(on) { tuck = on; S.quiet('tuck', { on: on }); draw(); }
+  // Windows đôi khi bỏ qua lệnh đổi cỡ (vừa bật máy, đổi màn hình): kiểm tra lại rồi gọi lần nữa
+  function ensure() { clearTimeout(fixT); if (!S.native) return; var n = 0; (function chk() { fixT = setTimeout(function () { if (real() === tuck || n++ > 2) return; S.quiet('tuck', { on: tuck }); chk(); }, 600 + n * 700); })(); }
+  function setTuck(on) { tuck = on; S.quiet('tuck', { on: on }); draw(); ensure(); }
+  addEventListener('resize', function () { if (S.native && ($('#dk .tong') ? 1 : 0) !== (real() ? 1 : 0)) draw(); });
+  S.renew = function (go) { var a = document.activeElement; if (!real() && a && /INPUT|TEXTAREA/.test(a.tagName)) return setTimeout(function () { S.renew(go); }, 60000); go(); };
   function full(p) { if (S.native) S.quiet('show_full', { page: p || '' }); else window.open('desktop/index.html' + (p ? '#' + p.split(':')[0] : ''), 'saleshub-full'); }
   Object.assign(A, {
     sel: function (s) { sel = s; draw(); }, mprev: function () { shift(-1); }, mnext: function () { shift(1); }, trip: function (id) { full('trip:' + id); }, pfull: function () { full(); }, ptop: function () { S.set({ top: !S.get().top }); draw(); }, ptuck: function () { setTuck(true); }, untuck: function () { setTuck(false); }, noteback: function () { edit = false; draw(); }, pcon: function (id) { st.con = st.con === id ? '' : id; $('#pcl').innerHTML = rows(); }, convs: function () { conv = ''; draw(); }
@@ -85,11 +89,11 @@
   $('#dk').addEventListener('click', function (e) { var c = e.target.closest('.lk-list [data-conv]'); if (c) conv = c.dataset.conv; });
   // Lệnh từ phím tắt và khay hệ thống
   S.on('popup', function (x) {
-    if (x === 'tuck') { tuck = true; return draw(); } if (x === 'top') { S.set({ top: !S.get().top }); return draw(); } if (tuck) tuck = false; if (x === 'open') { if (!S.get().keep) tab = 'today'; return draw(); }
+    if (x === 'tuck') { tuck = true; ensure(); return draw(); } if (x === 'top') { S.set({ top: !S.get().top }); return draw(); } tuck = false; ensure(); if (x === 'open') { if (!S.get().keep) tab = 'today'; return draw(); }
     if (x === 'newnote') return A.newnote(); open(x); if (x === 'con') $('#pq').focus();
   });
   // Nút Popup và Thu gọn ở cửa sổ lớn
-  if (window.BroadcastChannel) new BroadcastChannel('sh-desk').onmessage = function (e) { setTuck(e.data === 'tuck'); };
+  if (window.BroadcastChannel) new BroadcastChannel('sh-desk').onmessage = function (e) { tuck = e.data === 'tuck'; draw(); if (S.native) ensure(); };
   document.addEventListener('dk:data', function () { clearTimeout(timer); timer = setTimeout(function () { var a = document.activeElement; if (tab === 'chat' && D.thread) { chatState(); return C.badge(); } if (a && a.closest('#dk') && /INPUT|TEXTAREA/.test(a.tagName) && a.value) return C.badge(); draw(); }, 150); });
   setInterval(tick, 1000); D.start(); draw();
 })();

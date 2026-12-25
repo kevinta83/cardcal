@@ -13,7 +13,7 @@
     scan: '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/>', more: '<circle cx="5" cy="12" r="1.200"/><circle cx="12" cy="12" r="1.200"/><circle cx="19" cy="12" r="1.200"/>',
     save: '<path d="M12 4v11M7.500 10.500 12 15l4.500-4.500M5 19h14"/>', bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.500 6.500 4 4"/>', sign: '<path d="M3 17c3-4 5-9 7-9s-1 9 1 9 3-4 4-4 1 3 3 3"/><path d="M3 21h18"/>', por: '<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.500 18c.8-2.300 2.400-3.500 4.500-3.500s3.700 1.200 4.500 3.500"/>',
-    chat: '<path d="M4 5h16v11H9l-5 4z"/>', pin: '<path d="M9 3h6l-1 6 4 4H6l4-4-1-6zM12 13v8"/>', fold: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
+    note: '<path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6M9 9h6M9 13h3"/>', eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>', chat: '<path d="M4 5h16v11H9l-5 4z"/>', pin: '<path d="M9 3h6l-1 6 4 4H6l4-4-1-6zM12 13v8"/>', fold: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'
   };
   function ic(n) { return '<svg viewBox="0 0 24 24" class="lk-i">' + P[n] + '</svg>'; }
   function mb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', SH.lang() === 'en' ? '.' : SH.lang() === 'vi' ? ',' : '.') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
@@ -23,11 +23,11 @@
     var d = new Date(t), n = new Date(), k = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
     return k === 0 ? T('Hôm nay', 'Today', '今日') : k === 1 ? T('Hôm qua', 'Yesterday', '昨日') : SH.dm ? SH.dm(d) : d.getDate() + '/' + (d.getMonth() + 1);
   }
-  function kind(f) { return /\.cardcal$/i.test(f.name) ? 'card' : /^(MeishiDesk|SalesHub)-.*\.json$/i.test(f.name) ? 'plane' : /^image\//.test(f.type) ? 'img' : 'doc'; }
-  function fname(f) { return kind(f) === 'plane' ? f.name.replace(/^(MeishiDesk|SalesHub)-/, '').replace(/\.json$/i, '').replace(/-/g, ' ') : f.name; }
+  function kind(f) { return /\.memo$/i.test(f.name) ? 'note' : /\.cardcal$/i.test(f.name) ? 'card' : /^(MeishiDesk|SalesHub)-.*\.json$/i.test(f.name) ? 'plane' : /^image\//.test(f.type) ? 'img' : 'doc'; }
+  function fname(f) { return kind(f) === 'note' ? f.name.replace(/\.memo$/i, '') : kind(f) === 'plane' ? f.name.replace(/^(MeishiDesk|SalesHub)-/, '').replace(/\.json$/i, '').replace(/-/g, ' ') : f.name; }
 
   // File lịch trình nhỏ vài KB nên hiện số mục cho dễ hiểu
-  function what(f) { return f.n ? T(f.n + ' mục lịch trình', f.n + (f.n === 1 ? ' itinerary item' : ' itinerary items'), '行程' + f.n + '件') : mb(f.size); }
+  function what(f) { return kind(f) === 'note' ? T('Ghi chú, ', 'Note, ', 'メモ、') + mb(f.size) : f.n ? T(f.n + ' mục lịch trình', f.n + (f.n === 1 ? ' itinerary item' : ' itinerary items'), '行程' + f.n + '件') : mb(f.size); }
 
   /* ---------- danh sách hội thoại ---------- */
   function convs() {
@@ -104,15 +104,17 @@
       ['img', 'img', T('Ảnh, video', 'Photos, videos', '写真・動画'), function () { choose('image/*,video/*', true, function (a) { files(conv, a); }); }],
       ['file', 'clip', T('File', 'File', 'ファイル'), function () { choose('', true, function (a) { files(conv, a); }); }],
       ['pdf', 'fold', T('Từ Kho file', 'From Files', 'ファイルから'), function () { SH.files.list().then(function (l) { l = l.filter(function (r) { return r.k[0] !== 'm'; }).slice(0, 60); if (!l.length) return SH.toast(T('Kho file đang trống', 'Files is empty', 'ファイルがありません')); menu(T('Kho file', 'Files', 'ファイル'), l.map(function (r) { return ['d', { pdf: 'doc', img: 'img', vid: 'img' }[r.kind] || 'clip', esc(SH.files.title(r)), function () { SH.files.file(r).then(function (f) { files(conv, [f]); }, fail); }]; })); }); }],
+      ['note', 'note', T('Ghi chú', 'Note', 'メモ'), function () { var l = SH.notes.all().filter(function (n) { return !SH.notes.empty(n); }).slice(0, 60); if (!l.length) return SH.toast(T('Chưa có ghi chú', 'No notes yet', 'メモはありません')); menu(T('Gửi ghi chú', 'Send note', 'メモを送る'), l.map(function (n) { return ['n', 'note', esc(SH.notes.name(n)), function () { SH.notes.pack(n.id).then(function (f) { files(conv, [f]); }); }]; })); }],
       ['card', 'card', T('Danh bạ', 'Contacts', '連絡先'), function () { SH.contacts.pick({ title: T('Gửi liên hệ', 'Send contacts', '連絡先を送る') }).then(function (ids) { if (!ids || !ids.length) return; SH.contacts.pack(ids.map(SH.contactStore.byId).filter(Boolean)).then(function (f) { files(conv, [f]); }); }); }],
       ['trip', 'plane', T('Lịch trình công tác', 'Trip itinerary', '出張行程'), function () { var l = SH.trips.list().sort(function (a, b) { return a.start < b.start ? 1 : -1; }).slice(0, 30); if (!l.length) return SH.toast(T('Chưa có chuyến công tác', 'No trips yet', '出張がありません')); menu(T('Lịch trình công tác', 'Trip itinerary', '出張行程'), l.map(function (t) { return ['t', 'plane', esc(t.name), function () { files(conv, [SH.trips.pack(t.id)]); }]; })); }]
     ]);
   }
   // Gửi file từ màn khác: chọn người nhận rồi mở hội thoại đó
+  function sendText(x) { if (window.DK) return window.DK.sendTo(x); sendTo(x); }
   function sendTo(a) {
     if (window.DK) return window.DK.sendTo(a);
     var l = convs(); if (!l.length) { SH.toast(T('Hãy ghép thiết bị trước', 'Pair a device first', '先に端末をペアリングしてください')); return open(); }
-    function run(id) { files(id, a); open(id); }
+    function run(id) { if (typeof a === 'string') L.act('send', id, { x: a }).catch(fail); else files(id, a); open(id); }
     if (l.length === 1) return run(l[0].id);
     var s = SH.sheet('<h2>' + T('Gửi cho', 'Send to', '送信先') + '</h2><div class="lk-list">' + listHTML() + '</div>');
     s.querySelector('.lk-list').onclick = function (e) { var b = e.target.closest('[data-conv]'); if (b) { s.close(); run(b.dataset.conv); } };
@@ -133,6 +135,8 @@
     L.file(m.f.id).then(function (b) {
       if (!b) return SH.toast(T('File chưa tải xong. Mở app ở máy kia để nhận.', 'Not downloaded yet. Open the app on the other device.', 'まだ受信していません。相手の端末でアプリを開いてください'));
       var k = kind(m.f), pdf = m.f.type === 'application/pdf' || /\.pdf$/i.test(m.f.name), r = [];
+      if (k === 'note') r.push(['n', 'note', T('Thêm vào Ghi chú', 'Add to Notes', 'メモに追加'), function () { close(); SH.notes.importFile(new File([b], m.f.name)); }]);
+      if (k === 'doc' && !pdf && SH.view.can(m.f.name)) r.push(['v', 'eye', T('Mở xem', 'Open', '開く'), function () { SH.view.open(new File([b], m.f.name, { type: b.type })); }]);
       if (k === 'card') r.push(['c', 'card', T('Thêm vào Danh bạ', 'Add to Contacts', '連絡先に追加'), function () { SH.contacts.importFile(new File([b], m.f.name)); }]);
       if (k === 'plane') r.push(['t', 'plane', T('Thêm vào Công tác', 'Add to Trips', '出張に追加'), function () { close(); SH.show('trips'); SH.trips.importFile(new File([b], m.f.name)); }]);
       if (pdf) r.push(['p', 'pen', T('Ký và sửa', 'Sign and edit', '署名・編集'), function () { b.arrayBuffer().then(function (a) { var u = new Uint8Array(a), nm = SH.docs.cleanName(m.f.name); return SH.docs.list().then(function (l) { return l.filter(function (d) { return d.id === 'dc' + m.f.id; })[0] || l.filter(function (d) { return d.name === nm && d.size === b.size; })[0]; }).then(function (d) { return SH.pdfEditor.open({ id: d && d.id, name: nm, bytes: u }); }); }).catch(fail); }]);
@@ -245,6 +249,28 @@
     });
   }
   ['sh:chat', 'sh:unread', 'sh:link', 'sh:lang', 'sh:settings'].forEach(function (n) { document.addEventListener(n, badge); });
+
+  /* ---------- icon Chat nổi trên điện thoại: chạm để mở, kéo để đổi chỗ, luôn nép về cạnh trái hoặc phải ---------- */
+  var FAB = 'saleshub.chatfab', fb = null;
+  function fabGet() { return Object.assign({ on: true, side: 'right', y: 0 }, SH.jget(FAB, {})); } // y: khoảng cách tính từ thanh menu lên, theo phần của chiều cao
+  function fabSet(o) { localStorage.setItem(FAB, JSON.stringify(Object.assign(fabGet(), o))); fab(); }
+  function fab() {
+    if (window.DKS || !document.getElementById('tabs')) return; var s = fabGet(), tb = document.querySelector('#tabs .tab[data-view=chat]');
+    if (!fb) { fb = document.createElement('button'); fb.id = 'chFab'; fb.innerHTML = SH.chatArt() + '<span data-unread></span>'; document.querySelector('.app').appendChild(fb); fabDrag(); }
+    fb.hidden = !s.on || tb && !tb.hidden; fb.className = s.side; fb.style.setProperty('--y', s.y); fb.setAttribute('aria-label', T('Chat và file', 'Chat and files', 'チャットとファイル'));
+  }
+  function fabDrag() {
+    var moved = false; fb.onclick = function () { if (!moved) open(); };
+    fb.onpointerdown = function (d) {
+      var r = fb.getBoundingClientRect(), a = document.querySelector('.app').getBoundingClientRect(); moved = false; fb.setPointerCapture(d.pointerId);
+      fb.onpointermove = function (v) { var dx = v.clientX - d.clientX, dy = v.clientY - d.clientY; if (!moved && Math.hypot(dx, dy) < 8) return; moved = true; fb.classList.add('dg'); fb.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; };
+      fb.onpointerup = fb.onpointercancel = function (v) {
+        fb.onpointermove = fb.onpointerup = fb.onpointercancel = null; if (!moved) return; fb.style.transform = ''; fb.classList.remove('dg');
+        var base = innerHeight - parseFloat(getComputedStyle(fb).getPropertyValue('--b0')) - r.height, y = r.top + v.clientY - d.clientY, room = base - 90; fabSet({ side: v.clientX < a.left + a.width / 2 ? 'left' : 'right', y: Math.max(0, Math.min(1, (base - y) / Math.max(1, room))) }); setTimeout(function () { moved = false; }, 0);
+      };
+    };
+  }
+  document.addEventListener('DOMContentLoaded', fab); ['sh:lang', 'sh:menu'].forEach(function (n) { document.addEventListener(n, fab); });
   document.addEventListener('sh:msg', function (e) {
     var m = e.detail; if (at === m.p && !document.hidden || L.mine(m) || document.body.classList.contains('dk')) return;
     var c = convs().filter(function (x) { return x.id === m.p; })[0]; if (c) SH.toast(c.name + ': ' + (m.f ? fname(m.f) : m.x.slice(0, 80)));
@@ -255,5 +281,5 @@
     else setTimeout(function () { accept(window.SH_LINK); }, 800);
   } });
 
-  SH.chat = { open: open, rename: rename, sendTo: sendTo, what: what, close: close, devices: devices, thread: thread, convs: convs, status: status, listHTML: listHTML, avatar: avatar, convMenu: convMenu, files: files, attach: attach, fileSheet: fileSheet, save: save, kind: kind, fname: fname, mb: mb, day: day, hm: hm, ic: ic, myQr: myQr, pair: pair, scan: scan, accept: accept, badge: badge };
+  SH.chat = { fab: fabGet, setFab: function (v) { fabSet({ on: !!v }); }, sendText: sendText, open: open, rename: rename, sendTo: sendTo, what: what, close: close, devices: devices, thread: thread, convs: convs, status: status, listHTML: listHTML, avatar: avatar, convMenu: convMenu, files: files, attach: attach, fileSheet: fileSheet, save: save, kind: kind, fname: fname, mb: mb, day: day, hm: hm, ic: ic, myQr: myQr, pair: pair, scan: scan, accept: accept, badge: badge };
 })();

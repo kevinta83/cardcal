@@ -1,7 +1,7 @@
 /* MeishiDesk bản máy tính — phần dùng chung cho cửa sổ lớn và Popup: ngày giờ, dữ liệu, ghi chú, lưới lịch. */
 (function () {
   'use strict';
-  var SH = window.SalesHub, K = SH.calendar.kit, CK = SH.contacts.kit, esc = SH.esc, NOTE = 'saleshub.notes', hush = false;
+  var SH = window.SalesHub, K = SH.calendar.kit, CK = SH.contacts.kit, esc = SH.esc, N = SH.notes, NOTE = 'saleshub.notes', hush = false;
   function T(vi, en, ja) { return SH.t('', vi, en, ja); }
   function ic(n) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (window.DKI[n] || '') + '</svg>'; }
   function $(q, r) { return (r || document).querySelector(q); }
@@ -40,12 +40,7 @@
   function trips() { return K.trips().slice().sort(function (a, b) { return a.start < b.start ? -1 : 1; }); }
   function nextTrip() { return trips().filter(function (t) { return t.end >= today(); })[0]; }
   // Xong hết việc thì xuống cuối danh sách
-  function noteDone(n) { return !!(n.k || []).length && n.k.every(function (k) { return k.d; }); }
-  function notes() { return SH.jget(NOTE, []).slice().sort(function (a, b) { return noteDone(a) - noteDone(b) || (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (b.u || 0) - (a.u || 0); }); }
-  function noteOf(id) { return notes().filter(function (n) { return n.id === id; })[0]; }
-  function putNote(n) { var a = SH.jget(NOTE, []), i = a.findIndex(function (x) { return x.id === n.id; }); n.u = Date.now(); if (i < 0) a.push(n); else a[i] = n; localStorage.setItem(NOTE, JSON.stringify(a)); return n; }
-  function delNote(id) { localStorage.setItem(NOTE, JSON.stringify(SH.jget(NOTE, []).filter(function (n) { return n.id !== id; }))); }
-  function newNote(o) { return Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), t: '', b: '', k: [], c: 'y', pin: false }, o); }
+  var noteDone = N.done, notes = N.all, noteOf = N.of, putNote = N.put, delNote = N.del, newNote = N.make; // kho ghi chú dùng chung với điện thoại: notes/notes.js
   // Cần theo dõi: việc chưa xong trong ghi chú, và buổi gặp khách 14 ngày qua chưa có MOM
   function follow() {
     var out = [], t = today();
@@ -68,6 +63,7 @@
     var ks = (n.k || []).slice(0, max || 99), ev = n.ev && SH.meet.find(n.ev), ct = n.ct && SH.contactStore.byId(n.ct), body = brief ? '' : n.t ? n.b : (n.b || '').split('\n').slice(1).join('\n');
     return '<div class="nt ' + ({ b: 'bl', g: 'gn', p: 'pk', w: 'wh' }[n.c] || '') + (sel ? ' sel' : '') + (noteDone(n) ? ' dne' : '') + '" role="button" tabindex="0" data-a="note:' + n.id + '" data-nid="' + n.id + '"><b>' + esc(n.t || (n.b || '').split('\n')[0].slice(0, 60) || (brief ? '' : T('Ghi chú mới', 'New note', '新規メモ'))) + (n.pin ? '<s>' + ic('pinb') + '</s>' : '') + '</b>' +
       ks.map(function (k, i) { return '<div class="t' + (k.d ? ' done' : '') + '"><i class="' + (k.d ? 'c' : '') + '" data-a="tick:' + n.id + ':' + i + '" role="checkbox" tabindex="0" aria-checked="' + !!k.d + '">' + (k.d ? ic('check') : '') + '</i><span>' + esc(k.x) + '</span></div>'; }).join('') + (body ? esc(max && body.length > 90 ? body.slice(0, 90) + '…' : body) : '') +
+      (brief ? '' : max ? ((n.f || []).length ? '<u class="nfc">' + ic('clip') + n.f.length + '</u>' : '') : N.strip(n)) +
       (n.day && !brief ? '<u>' + ic('cal') + dm(n.day) + '</u>' : '') + (max || brief ? '' : (ev ? '<u>' + ic('cal') + dm(ev.date) + (ev.start ? ', ' + ev.start : '') + '</u>' : '') + (ct ? '<u>' + ic('card') + esc(SH.contactName(ct)) + '</u>' : '')) + '</div>';
   }
   function contactBtns(c) {

@@ -37,6 +37,7 @@
     menu: '<rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 17.5h.01M12 17.5h.01M17 17.5h.01M5 4h14M5 8h14"/>',
     gear2: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     plane2: '<g transform="translate(2.2 -1.4) scale(.9)"><path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/></g><path d="M3 22h7"/>',
+    note: '<path d="M5 4h14v10l-5 6H5z"/><path d="M19 14h-5v6M9 9h6M9 13h3"/>',
     chat: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12.500h5"/>',
     link: '<rect x="3" y="5" width="12" height="9" rx="1.500"/><path d="M7 18h4M9 14v4"/><rect x="16" y="9" width="5" height="10" rx="1.500"/>',
     moon: '<path d="M19 14.5A8 8 0 1 1 9.5 5a6.5 6.5 0 0 0 9.5 9.5z"/>'
@@ -120,9 +121,9 @@
     var key = localStorage.getItem(store) || '';
     return (key ? '<span class="sx-dot"></span>' + esc(key.slice(0, 4)) + '••••' + esc(key.slice(-3)) : L('Chưa có', 'Not set', '未設定')) + CHEV;
   }
-  // Mục đã tắt khỏi thanh dưới vẫn mở được từ đây (PDF có dòng riêng ở phần Tài liệu)
+  // Mục đã tắt khỏi thanh dưới vẫn mở được từ đây (Ghi chú, PDF và Chat có dòng riêng)
   function offTabs() {
-    return sh().menuTabs().filter(function (m) { return !m.on && m.id !== 'pdf' && m.id !== 'chat'; }).map(function (m) {
+    return sh().menuTabs().filter(function (m) { return !m.on && ['notes', 'pdf', 'chat'].indexOf(m.id) < 0; }).map(function (m) {
       var d = MENU[m.id]; return row(d[0], d[1], L(d[2], d[3], d[4]), undefined, 'data-a="tab:' + m.id + '"');
     }).join('');
   }
@@ -150,8 +151,8 @@
     return '<div class="sx-sec">' + L('Giao diện', 'Appearance', '表示') + '</div><div class="sx-g">' +
       row('sx-red', 'menu', L('Quản lý menu', 'Edit menu', 'メニューを編集'), undefined, 'data-a="menu"') + offTabs() + '</div>' +
       '<div class="sx-sec">' + L('Kết nối', 'Connections', '接続') + '</div><div class="sx-g">' + row('sx-green', 'chat', L('Chat và file', 'Chat and files', 'チャットとファイル'), '<span data-unread></span>' + CHEV, 'data-a="chat"') + row('sx-blue', 'link', L('Thiết bị của tôi', 'My devices', '自分の端末'), '<span data-devs></span>' + CHEV, 'data-a="link"') + '</div>' +
-      '<div class="sx-sec">' + L('Tài liệu', 'Documents', '書類') + '</div><div class="sx-g">' +
-      row('sx-red', 'doc', L('Kho file', 'Files', 'ファイル'), '<span id="sxFlN"></span>' + CHEV, 'data-a="files"') + '</div>' +
+      (window.DKS ? '' : '<div class="sx-sec">' + L('Ghi chú và file', 'Notes and files', 'メモとファイル') + '</div><div class="sx-g">' + row('sx-orange', 'note', L('Ghi chú', 'Notes', 'メモ'), undefined, 'data-a="notes"') + // máy tính có menu riêng cho hai mục này
+      row('sx-red', 'doc', L('Kho file', 'Files', 'ファイル'), '<span id="sxFlN"></span>' + CHEV, 'data-a="files"') + '</div>') +
       '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
       '<div class="sx-g">' + row('sx-red', 'up', L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), '<small id="sxBk">' + bkShort() + '</small>' + CHEV, 'data-a="google-page"') +
       row('sx-purple', 'key', L('Mã API cho AI', 'AI API keys', 'AIのAPIキー'), '<small>' + aiShort() + '</small>' + CHEV, 'data-a="ai" style="border-top:1px solid #F3EFEF"') +
@@ -448,19 +449,20 @@
 
 
   /* ---------- quản lý menu đáy: Camera + Cài đặt cố định, 4 mục bật/tắt + kéo ≡ đổi thứ tự ---------- */
-  var MENU = { contacts: ['sx-blue', 'card', 'Danh bạ', 'Contacts', '連絡先'], calendar: ['sx-orange', 'cal', 'Lịch', 'Calendar', 'カレンダー'], trips: ['sx-green', 'plane2', 'Công tác', 'Trips', '出張'], pdf: ['sx-red', 'doc', 'Tài liệu PDF', 'PDF documents', 'PDF書類'], chat: ['sx-green', 'chat', 'Chat và file', 'Chat and files', 'チャットとファイル'] };
+  var MENU = { contacts: ['sx-blue', 'card', 'Danh bạ', 'Contacts', '連絡先'], calendar: ['sx-orange', 'cal', 'Lịch', 'Calendar', 'カレンダー'], trips: ['sx-green', 'plane2', 'Công tác', 'Trips', '出張'], notes: ['sx-orange', 'note', 'Ghi chú', 'Notes', 'メモ'], pdf: ['sx-red', 'doc', 'Tài liệu PDF', 'PDF documents', 'PDF書類'], chat: ['sx-green', 'chat', 'Chat và file', 'Chat and files', 'チャットとファイル'] };
   function menuHTML() {
     var fix = function (c, i, t) { return '<div class="sx-row sx-fix"><span class="sx-ib ' + c + '">' + svg(i) + '</span><span>' + t + '</span><span class="sx-lk">' + svg('lock') + '</span></div>'; };
     return '<div class="sx-sec">' + L('Cố định', 'Fixed', '固定') + '</div><div class="sx-g">' + fix('sx-red', 'cam', L('Camera', 'Camera', 'カメラ')) + fix('sx-grey', 'gear2', L('Cài đặt', 'Settings', '設定')) + '</div>' +
       '<div class="sx-sec">' + L('Hiển thị trên trang chính', 'Shown in the tab bar', 'タブバーに表示') + '</div><div class="sx-g" id="sxMenu">' + sh().menuTabs().map(function (m) {
         var d = MENU[m.id], t = L(d[2], d[3], d[4]);
         return '<div class="sx-row sx-layer' + (m.on ? '' : ' off') + '" data-id="' + m.id + '"><span class="sx-ib ' + d[0] + '">' + svg(d[1]) + '</span><span>' + t + '</span><button class="sx-sw" role="switch" aria-checked="' + m.on + '" aria-label="' + esc(t) + '"><span class="sx-tg"></span></button><span class="sx-grip">≡</span></div>';
-      }).join('') + '</div><div class="sx-sec">' + L('Chế độ chụp', 'Camera modes', '撮影モード') + '</div><div class="sx-g" id="sxModes">' + [['card', 'sx-blue', 'card', L('Danh thiếp', 'Cards', '名刺')], ['doc', 'sx-red', 'doc', L('PDF tài liệu', 'Documents', '書類')], ['pt', 'sx-orange', 'people', L('Chân dung', 'ID photo', '証明写真')]].map(function (d) {
+      }).join('') + '</div><div class="sx-g" style="margin-top:12px"><div class="sx-row sx-layer' + (sh().chat.fab().on ? '' : ' off') + '" id="sxFab"><span class="sx-ib" style="background:none">' + sh().chatArt() + '</span><span>' + L('Icon Chat nổi', 'Floating Chat icon', 'チャットのアイコン') + '</span><button class="sx-sw" role="switch" aria-checked="' + sh().chat.fab().on + '" aria-label="' + L('Icon Chat nổi', 'Floating Chat icon', 'チャットのアイコン') + '"><span class="sx-tg"></span></button><span></span></div></div><div class="sx-sec">' + L('Chế độ chụp', 'Camera modes', '撮影モード') + '</div><div class="sx-g" id="sxModes">' + [['card', 'sx-blue', 'card', L('Danh thiếp', 'Cards', '名刺')], ['doc', 'sx-red', 'doc', L('PDF tài liệu', 'Documents', '書類')], ['pt', 'sx-orange', 'people', L('Chân dung', 'ID photo', '証明写真')]].map(function (d) {
         var on = sh().camModes()[d[0]];
         return '<div class="sx-row sx-layer' + (on ? '' : ' off') + '" data-id="' + d[0] + '"><span class="sx-ib ' + d[1] + '">' + svg(d[2]) + '</span><span>' + d[3] + '</span><button class="sx-sw" role="switch" aria-checked="' + on + '" aria-label="' + d[3] + '"><span class="sx-tg"></span></button><span></span></div>';
       }).join('') + '</div>';
   }
   function wireMenu() {
+    host.querySelector('#sxFab .sx-sw').onclick = function () { var on = !sh().chat.fab().on; sh().chat.setFab(on); this.setAttribute('aria-checked', on); this.closest('.sx-layer').classList.toggle('off', !on); };
     host.querySelector('#sxModes').addEventListener('click', function (e) {
       var sw = e.target.closest('.sx-sw'); if (!sw) return;
       var on = sw.getAttribute('aria-checked') !== 'true', m = sh().camModes();
@@ -656,6 +658,7 @@
       if (a === 'drive-get') return sh().drive.offer(false);
       if (a === 'chat') { if (sh().chat) sh().chat.open(); return; }
       if (a === 'link') { if (sh().chat) sh().chat.devices(); return; }
+      if (a === 'notes') { sh().notes.open(); return; }
       if (a === 'files') { if (sh().files) sh().files.open(); return; }
       if (a === 'syncnow') { if (sh().sync && sh().sync.resume) sh().sync.resume().catch(function (er) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログインできません：') + er.message); }); return; }
       if (a === 'google') googleTap(); else if (a === 'gemini') keyTap(KEYS.gemini); else if (a === 'groq') keyTap(KEYS.groq); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();

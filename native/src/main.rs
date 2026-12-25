@@ -3,7 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::{Deserialize, Serialize};
-use std::{collections::HashMap, fs, path::PathBuf, str::FromStr, sync::Mutex, time::Duration};
+use std::{collections::HashMap, fs, path::PathBuf, str::FromStr, sync::{atomic::{AtomicU64, Ordering::SeqCst}, Mutex}, time::Duration};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -124,6 +124,9 @@ fn full(app: &AppHandle, page: &str) {
     }
 }
 
+/// Số thứ tự của lần đặt chỗ mới nhất: lần cũ còn đang trượt thì dừng, không kéo Popup về chỗ cũ.
+static TURN: AtomicU64 = AtomicU64::new(0);
+
 /// Đặt Popup vào góc màn hình, hoặc nép vào cạnh chỉ còn cái lưỡi. `slide` = trượt vào từ mép.
 fn place(w: &WebviewWindow, c: &Cfg, slide: bool) {
     let Ok(Some(m)) = w.current_monitor().map(|m| m.or(w.primary_monitor().ok().flatten())) else { return };
@@ -139,18 +142,32 @@ fn place(w: &WebviewWindow, c: &Cfg, slide: bool) {
     let put = move |w: &WebviewWindow, x: f64| {
         let _ = w.set_position(PhysicalPosition::new((x * k).round() as i32, (y * k).round() as i32));
     };
-    let _ = w.set_size(LogicalSize::new(lw, lh));
+    let size = LogicalSize::new(lw, lh);
+    let _ = w.set_size(size);
     let _ = w.set_always_on_top(c.top || c.tucked);
-    if !slide {
-        return put(w, x);
-    }
-    put(w, from);
+    let turn = TURN.fetch_add(1, SeqCst) + 1;
+    put(w, if slide { from } else { x });
     let w = w.clone();
     std::thread::spawn(move || {
-        for i in 1..=12 {
+        for i in 1..=(if slide { 12 } else { 0 }) {
+            if TURN.load(SeqCst) != turn {
+                return;
+            }
             let t = 1.0 - (1.0 - i as f64 / 12.0).powi(3);
             put(&w, from + (x - from) * t);
             std::thread::sleep(Duration::from_millis(12));
+        }
+        // Windows có lúc bỏ qua lệnh đổi cỡ (vừa bật máy, đổi màn hình có độ phóng khác): xem lại cỡ thật, sai thì đặt lại
+        for wait in [120, 400, 1200] {
+            std::thread::sleep(Duration::from_millis(wait));
+            if TURN.load(SeqCst) != turn {
+                return;
+            }
+            let Ok(s) = w.inner_size() else { return };
+            if (s.width as f64 - lw * k).abs() > 3.0 || (s.height as f64 - lh * k).abs() > 3.0 {
+                let _ = w.set_size(size);
+                put(&w, x);
+            }
         }
     });
 }
@@ -163,8 +180,22 @@ fn set_tucked(app: &AppHandle, on: bool) {
         place(&w, &c, true);
         let _ = w.show();
         if !on {
-            let _ = w.set_focus();
+            front(&w, &c);
         }
+    }
+}
+
+/// Đưa Popup lên trước mọi cửa sổ, kể cả cửa sổ lớn đang phóng to.
+fn front(w: &WebviewWindow, c: &Cfg) {
+    let _ = w.set_always_on_top(true);
+    let _ = w.set_focus();
+    let _ = w.set_always_on_top(c.top || c.tucked);
+}
+
+/// Nút Popup và Thu gọn ở cửa sổ lớn: chuyển hẳn sang Popup, cửa sổ lớn xuống thanh tác vụ.
+fn minimize_full(app: &AppHandle, min: Option<bool>) {
+    if let (Some(true), Some(w)) = (min, app.get_webview_window("full")) {
+        let _ = w.minimize();
     }
 }
 
@@ -174,7 +205,7 @@ fn popup(app: &AppHandle, tab: &str) {
     if hidden || cfg(app).tucked {
         set_tucked(app, false);
     } else if let Some(w) = app.get_webview_window("popup") {
-        let _ = w.set_focus();
+        front(&w, &cfg(app));
     }
     let _ = app.emit("popup", tab);
 }
@@ -238,7 +269,8 @@ fn prefs(app: AppHandle) -> (Cfg, Vec<String>) {
 }
 
 #[tauri::command(async)]
-fn show_popup(app: AppHandle, tab: String) {
+fn show_popup(app: AppHandle, tab: String, min: Option<bool>) {
+    minimize_full(&app, min);
     popup(&app, if tab.is_empty() { "open" } else { &tab });
 }
 
@@ -278,8 +310,9 @@ fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
 
 // Lệnh tạo hoặc đổi cửa sổ phải chạy ngoài luồng chính, nếu không WebView2 trên Windows bị treo
 #[tauri::command(async)]
-fn tuck(app: AppHandle, on: bool) {
+fn tuck(app: AppHandle, on: bool, min: Option<bool>) {
     set_tucked(&app, on);
+    minimize_full(&app, min);
 }
 
 #[tauri::command(async)]

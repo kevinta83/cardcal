@@ -227,6 +227,7 @@
   };
   // Bảng ghi chú: chia cột, mỗi ghi chú nhớ cột và độ cao (n.p), chỗ trùng thì đẩy ghi chú bên dưới xuống
   var GAP = 14, SNAP = 14, hold = null; // hold = chỗ của mọi ghi chú lúc bắt đầu kéo, để các ghi chú khác không tự đổi cột
+  // Không có hiệu ứng trượt khi vẽ lại: trước đây mỗi lần gõ một chữ, mọi tờ đều trượt từ góc trái trên về chỗ cũ nên cả bảng bị giật
   function place(box, keep) { // keep = {id, c, y} đang thả
     var W = box.clientWidth, n = Math.max(1, Math.floor((W + GAP) / (224 + GAP))), cw = (W - GAP * (n - 1)) / n, col = [], pos = box.dataset.b === 'live' && free(), l = [];
     [].forEach.call(box.children, function (el) { el.style.width = cw + 'px'; });
@@ -236,9 +237,17 @@
     l.forEach(function (o) { if (!keep || !keep.live || o.id !== keep.id) o.el.style.transform = 'translate(' + o.c * (cw + GAP) + 'px,' + o.y + 'px)'; });
     box.style.height = Math.max.apply(null, col) + 'px'; return { l: l, n: n, cw: cw };
   }
-  D.fillNotes = function () { var e = $('#noteL'); if (!e) return; e.innerHTML = D.noteList(); e.querySelectorAll('.nbd').forEach(function (b) { place(b); if (b.dataset.b === 'live' && free()) b.onpointerdown = grab; }); };
+  // Chỉ thay những tờ có nội dung mới, các tờ khác giữ nguyên trên màn hình
+  var cards = {}, tops = {};
+  D.fillNotes = function (all) {
+    var e = $('#noteL'), h = D.noteList(), t, fresh = []; if (!e || hold) return; if (all) cards = {}; if (e.__h === h && e.__w === e.clientWidth && !all) return;
+    t = document.createElement('div'); t.innerHTML = h;
+    t.querySelectorAll('.nt').forEach(function (n) { var id = n.dataset.nid, k = n.outerHTML, o = cards[id]; if (o && o.k === k) n.replaceWith(o.e); else { cards[id] = { k: k, e: n }; fresh.push(n); } });
+    t.querySelectorAll('.nbd').forEach(function (b) { b.style.height = tops[b.dataset.b] || ''; }); e.replaceChildren.apply(e, t.childNodes); e.__h = h; e.__w = e.clientWidth;
+    e.querySelectorAll('.nbd').forEach(function (b) { place(b); tops[b.dataset.b] = b.style.height; if (b.dataset.b === 'live' && free()) b.onpointerdown = grab; }); fresh.forEach(SH.notes.fill);
+  };
   function grab(e) {
-    var el = e.target.closest('.nt'), box = e.currentTarget, x0 = e.clientX, y0 = e.clientY, r, br, mv = false, sc = box.closest('.y'), last; if (!el || e.button || e.target.closest('[role=checkbox],.t i')) return;
+    var el = e.target.closest('.nt'), box = e.currentTarget, x0 = e.clientX, y0 = e.clientY, r, br, mv = false, sc = box.closest('.y'), last; if (!el || e.button || e.target.closest('[role=checkbox],.t i,.nf')) return;
     r = el.getBoundingClientRect(); br = box.getBoundingClientRect(); var g = place(box), H = {}; g.l.forEach(function (o) { H[o.id] = { c: o.c, y: o.y }; });
     function at(v) { var b = box.getBoundingClientRect(), x = Math.max(-20, Math.min(br.width - r.width + 20, v.clientX - x0 + r.left - br.left)), y = v.clientY - b.top - (y0 - r.top); return { id: el.dataset.nid, x: x, yy: y, c: Math.max(0, Math.min(g.n - 1, Math.round(x / (g.cw + GAP)))), y: Math.max(0, Math.round(y / SNAP) * SNAP), live: true }; }
     function move(v) {
@@ -253,25 +262,30 @@
     }
     document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
   }
-  D.noteBody = function (n, area) { return (n.k || []).map(function (k, i) { return '<div class="t' + (k.d ? ' done' : '') + '"><i class="' + (k.d ? 'c' : '') + '" data-a="tick:' + n.id + ':' + i + '" role="checkbox" tabindex="0" aria-checked="' + !!k.d + '">' + (k.d ? ic('check') : '') + '</i><input data-k="' + i + '" value="' + esc(k.x) + '" aria-label="' + T('Việc cần làm', 'To-do', 'ToDo') + '"><button class="x" data-a="nkdel:' + i + '" aria-label="' + T('Bỏ', 'Remove', '削除') + '">' + ic('x') + '</button></div>'; }).join('') + '<button class="addk" data-a="nkadd">' + ic('plus') + T('Thêm việc cần làm', 'Add a to-do', 'ToDoを追加') + '</button><textarea data-n="b" style="' + (area || '') + '" placeholder="' + T('Nội dung', 'Write here', '内容') + '" aria-label="' + T('Nội dung', 'Content', '内容') + '">' + esc(n.b) + '</textarea>'; };
+  D.noteBody = function (n, area) { return (n.k || []).map(function (k, i) { return '<div class="t' + (k.d ? ' done' : '') + '"><i class="' + (k.d ? 'c' : '') + '" data-a="tick:' + n.id + ':' + i + '" role="checkbox" tabindex="0" aria-checked="' + !!k.d + '">' + (k.d ? ic('check') : '') + '</i><input data-k="' + i + '" value="' + esc(k.x) + '" aria-label="' + T('Việc cần làm', 'To-do', 'ToDo') + '"><button class="x" data-a="nkdel:' + i + '" aria-label="' + T('Bỏ', 'Remove', '削除') + '">' + ic('x') + '</button></div>'; }).join('') + '<button class="addk" data-a="nkadd">' + ic('plus') + T('Thêm việc cần làm', 'Add a to-do', 'ToDoを追加') + '</button><textarea data-n="b" style="' + (area || '') + '" placeholder="' + T('Nội dung', 'Write here', '内容') + '" aria-label="' + T('Nội dung', 'Content', '内容') + '">' + esc(n.b) + '</textarea>' + SH.notes.strip(n, { edit: true }) + '<button class="addk addf" data-a="nfadd">' + ic('clip') + T('Thêm ảnh hoặc file', 'Add photos or files', '写真・ファイルを追加') + '</button>'; };
   D.noteCls = function (n) { return { p: 'p1', y: '' }[n.c] === undefined ? n.c : { p: 'p1', y: '' }[n.c]; };
   D.title = function (n) { return '<input class="ti" data-n="t" maxlength="120" value="' + esc(n.t) + '" placeholder="' + T('Tiêu đề', 'Title', 'タイトル') + '" aria-label="' + T('Tiêu đề', 'Title', 'タイトル') + '">'; };
   // Gõ tới đâu lưu tới đó, không vẽ lại ô đang gõ
   D.noteEdit = function (el, after) {
-    el.addEventListener('input', function (e) { var n = D.noteOf(st.note), d = e.target.dataset; if (!n) return; if (d.n) n[d.n] = e.target.value; else if (d.k !== undefined) n.k[+d.k].x = e.target.value; else return; D.quietly(function () { D.putNote(n); }); if (after) after(); });
+    SH.notes.fill(el); el.querySelectorAll('input[data-n=t],input[data-k],textarea').forEach(function (i) { i.spellcheck = false; }); // gạch đỏ dưới tên riêng tiếng Việt chỉ gây rối
+    var ta = el.querySelector('textarea[data-n=b]'); function grow() { var s = el.closest('.scr') || el, y = s.scrollTop; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; s.scrollTop = y; } if (ta) { ta.addEventListener('input', grow); grow(); }
+    el.addEventListener('input', function (e) { var n = D.noteOf(st.note), d = e.target.dataset; if (!n) return; if (d.n) n[d.n] = e.target.value; else if (d.k !== undefined) n.k[+d.k].x = e.target.value; else return; D.quietly(function () { D.putNote(n); }); edSig = sig(n); if (after) after(); });
     el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.dataset.k !== undefined && !e.isComposing) { e.preventDefault(); D.A.nkadd(); } });
   };
+  // Có dữ liệu mới từ máy khác: tờ đang mở không đổi thì chỉ làm mới bảng bên trái
+  var edSig = ''; function sig(n) { return JSON.stringify([n.id, n.t, n.b, n.k, n.c, n.pin, n.f, n.ev, n.ct, n.at]); }
   P.note = function () {
     var a = D.notes(), n = D.noteOf(st.note) || a[0], mk = b3('plus', T('Ghi chú mới', 'New note', '新規メモ'), 'newnote'), no = '<option value="">' + T('Không gắn', 'None', 'なし') + '</option>'; st.note = n ? n.id : '';
     var hd = '<div class="main h">' + head(T('Ghi chú', 'Notes', 'メモ'), (n ? seg('notef', [['all', T('Tất cả', 'All', 'すべて')], ['pin', T('Đã ghim', 'Pinned', '固定')], ['do', T('Có việc cần làm', 'With to-dos', 'ToDoあり')]], st.noteF) : '') + mk);
     if (!n) return hd + '<section class="p">' + empty('note', T('Viết ghi chú đầu tiên', 'Write your first note', '最初のメモを書く'), '', mk) + '</section></div>';
     var ups = D.upcoming().slice(0, 30), ev = n.ev && SH.meet.find(n.ev); if (ev && ups.indexOf(ev) < 0) ups.unshift(ev);
-    return hd + '<div class="main note"><section class="p y">' + find('noteQ', st.noteQ, T('Tìm trong ghi chú', 'Search notes', 'メモを検索')) + '<div id="noteL" style="margin-top:15px"></div></section><section class="p y" id="noteE">' + D.title(n) + '<div class="cols" style="margin-top:9px">' +
-      [['y', '#FFE39A', T('Vàng', 'Yellow', '黄')], ['b', '#BFDCF6', T('Xanh dương', 'Blue', '青')], ['g', '#BFE8CF', T('Xanh lá', 'Green', '緑')], ['p', '#FBCFCB', T('Hồng', 'Pink', 'ピンク')], ['w', '#EEF2F8', T('Trắng', 'White', '白')]].map(function (c) { return '<button class="' + (n.c === c[0] ? 'on' : '') + '" style="background:' + c[1] + '" data-a="ncol:' + c[0] + '" aria-label="' + c[2] + '"></button>'; }).join('') + '<span></span>' + nv('pinb', 'npin', T('Ghim', 'Pin', '固定'), n.pin ? 'act' : '') + nv('chat', 'nchat', T('Gửi qua chat', 'Send in chat', 'チャットで送る')) + nv('trash', 'ndel', T('Xóa', 'Delete', '削除')) + '</div><div class="ed ' + D.noteCls(n) + '">' + D.noteBody(n) + '</div>' +
+    edSig = sig(n); return hd + '<div class="main note"><section class="p y" data-drop="newmemo">' + find('noteQ', st.noteQ, T('Tìm trong ghi chú', 'Search notes', 'メモを検索')) + '<div id="noteL" style="margin-top:15px"></div></section><section class="p y" id="noteE" data-drop="memo:' + n.id + '">' + D.title(n) + '<div class="cols" style="margin-top:9px">' +
+      [['y', '#FFE39A', T('Vàng', 'Yellow', '黄')], ['b', '#BFDCF6', T('Xanh dương', 'Blue', '青')], ['g', '#BFE8CF', T('Xanh lá', 'Green', '緑')], ['p', '#FBCFCB', T('Hồng', 'Pink', 'ピンク')], ['w', '#EEF2F8', T('Trắng', 'White', '白')]].map(function (c) { return '<button class="' + (n.c === c[0] ? 'on' : '') + '" style="background:' + c[1] + '" data-a="ncol:' + c[0] + '" aria-label="' + c[2] + '"></button>'; }).join('') + '<span></span>' + nv('pinb', 'npin', T('Ghim', 'Pin', '固定'), n.pin ? 'act' : '') + nv('share', 'nchat', T('Gửi cho người khác', 'Send to someone', '送る')) + nv('trash', 'ndel', T('Xóa', 'Delete', '削除')) + '</div><div class="ed ' + D.noteCls(n) + '">' + D.noteBody(n) + '</div>' +
       '<div class="f"><label for="nEv">' + T('Gắn với sự kiện', 'Linked event', '関連する予定') + '</label><div class="in">' + ic('cal') + '<select id="nEv" data-n="ev">' + no + ups.map(function (e) { return '<option value="' + e.id + '"' + (e.id === n.ev ? ' selected' : '') + '>' + esc(dm(e.date) + (e.start ? ' ' + e.start : '') + ' ' + e.title) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="f"><label for="nCt">' + T('Gắn với khách hàng', 'Linked contact', '関連する連絡先') + '</label><div class="in">' + ic('card') + '<select id="nCt" data-n="ct">' + no + SH.contactStore.all().map(function (c) { return [SH.contactName(c), c.id, D.comp(c)]; }).sort(function (x, y) { return x[0].localeCompare(y[0], 'vi'); }).map(function (c) { return '<option value="' + esc(c[1]) + '"' + (c[1] === n.ct ? ' selected' : '') + '>' + esc(c[0] + (c[2] ? ', ' + c[2] : '')) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="f"><label for="nAt">' + T('Nhắc lúc', 'Remind me at', 'リマインダー') + '</label><div class="in">' + ic('bell') + '<input id="nAt" type="datetime-local" data-n="at" value="' + esc(n.at || '') + '"></div></div></section></div></div>';
   };
+  P.note.soft = function () { var n = D.noteOf(st.note); if (!$('#noteE') || !n || sig(n) !== edSig) return false; D.fillNotes(); return true; };
   P.note.after = function () { if (!$('#noteE')) return; D.fillNotes(); $('#noteQ').oninput = function (e) { st.noteQ = e.target.value; D.fillNotes(); }; D.noteEdit($('#noteE'), D.fillNotes); };
 
   /* ---------- tài liệu, ảnh chân dung ---------- */

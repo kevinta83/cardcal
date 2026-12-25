@@ -58,6 +58,7 @@
     if (view === 'contacts') renderContacts(v);
     if (view === 'calendar' && SH.calendar) SH.calendar.mount(cal);
     var cs = $('#calStrip'); if (cs) cs.hidden = view !== 'calendar';
+    if ($('#hNote')) $('#hNote').hidden = view !== 'calendar' && view !== 'trips' || SH.menuTabs().some(function (m) { return m.id === 'notes' && m.on; });
     var cg = $('#hCalGear'); if (cg) cg.hidden = view !== 'calendar';
     if (view === 'more' && window.renderSettings) window.renderSettings(v);
     if (changed && !(opts && opts.keepScroll)) window.scrollTo(0, 0);
@@ -68,7 +69,7 @@
 
 
   /* ---------- thanh menu đáy: Camera giữa, Cài đặt cuối, 4 mục tùy chọn (tối đa 3 bật) ---------- */
-  var MENU_OPT = ['contacts', 'calendar', 'trips', 'pdf', 'chat'], MENU_DEF = { contacts: true, calendar: true, trips: true, pdf: false, chat: false };
+  var MENU_OPT = ['contacts', 'calendar', 'trips', 'notes', 'pdf', 'chat'], MENU_DEF = { contacts: true, calendar: true, trips: true, notes: false, pdf: false, chat: false }, OWN = { notes: 1, pdf: 1, chat: 1 }; // OWN: mở màn riêng, không phải một tab
   SH.MENU_MAX = 3;
   SH.menuTabs = function () {
     var saved = []; try { saved = (JSON.parse(localStorage.getItem('salesHub.settings')) || {}).menuTabs || []; } catch (e) { }
@@ -94,6 +95,7 @@
     var seq = [on[0], on[1], 'cam', on[2], 'more'];
     seq.forEach(function (id) { tb.appendChild(id === 'cam' ? $('#camBtn') : id ? btn(id) : gap()); });
     MENU_OPT.forEach(function (id) { var b = btn(id); if (!b) return; b.hidden = on.indexOf(id) < 0; if (b.hidden) tb.appendChild(b); });
+    document.dispatchEvent(new CustomEvent('sh:menu'));
   }
   // Chế độ chụp trong màn camera: tắt bớt ở Quản lý menu, luôn còn ít nhất một
   SH.camModes = function () {
@@ -109,11 +111,12 @@
   };
   function markModes() { var m = SH.camModes(); Object.keys(m).forEach(function (k) { document.body.classList.toggle('nm-' + k, !m[k]); }); }
   markModes();
-  SH.firstTab = function () { var m = SH.menuTabs().filter(function (x) { return x.on && x.id !== 'pdf' && x.id !== 'chat'; })[0]; return m ? m.id : 'more'; };
-  // Nút PDF và Chat mở màn riêng, không phải một tab: chặn trước mọi bộ nghe khác trên thanh menu
+  SH.firstTab = function () { var m = SH.menuTabs().filter(function (x) { return x.on && !OWN[x.id]; })[0]; return m ? m.id : 'more'; };
+  // Nút Ghi chú, PDF và Chat mở màn riêng, không phải một tab: chặn trước mọi bộ nghe khác trên thanh menu
   window.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('#tabs .tab[data-view="pdf"],#tabs .tab[data-view="chat"]'); if (!b) return;
+    var b = e.target.closest && e.target.closest('#tabs .tab'); if (!b || !OWN[b.dataset.view]) return;
     e.stopPropagation(); e.preventDefault();
+    if (b.dataset.view === 'notes') { if (SH.notes) SH.notes.open(); return; }
     if (b.dataset.view === 'chat') { if (SH.chat) SH.chat.open(); return; }
     if (SH.docs && SH.docs.openList) SH.docs.openList();
   }, true);
@@ -165,7 +168,7 @@
     $('#hLangTxt').textContent = l.toUpperCase();
     document.querySelectorAll('#tabs [data-t]').forEach(function (el) { el.textContent = SH.t(el.dataset.t); });
     $('#camBtn').setAttribute('aria-label', SH.t('scan'));
-    [['#hAdd', 'Thêm liên hệ', 'New contact', '連絡先を追加'], ['#hImp', 'Thêm từ file dữ liệu', 'Import from file', 'ファイルから追加'], ['#hSearch', 'Tìm kiếm', 'Search', '検索'], ['#hSel', 'Chọn nhiều', 'Select', '複数選択'], ['#hTrSet', 'Cài đặt Công tác', 'Trip settings', '出張の設定']].forEach(function (x) { var b = $(x[0]); if (b) b.setAttribute('aria-label', SH.t('', x[1], x[2], x[3])); });
+    [['#hAdd', 'Thêm liên hệ', 'New contact', '連絡先を追加'], ['#hImp', 'Thêm từ file dữ liệu', 'Import from file', 'ファイルから追加'], ['#hSearch', 'Tìm kiếm', 'Search', '検索'], ['#hSel', 'Chọn nhiều', 'Select', '複数選択'], ['#hNote', 'Ghi chú', 'Notes', 'メモ'], ['#hTrSet', 'Cài đặt Công tác', 'Trip settings', '出張の設定']].forEach(function (x) { var b = $(x[0]); if (b) b.setAttribute('aria-label', SH.t('', x[1], x[2], x[3])); });
     if (cur) show(cur, { keepScroll: true });
   }
   function openLang() {
@@ -193,6 +196,7 @@
     $('#hImpFile').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; if (f && SH.contacts && SH.contacts.importFile) SH.contacts.importFile(f); e.target.value = ''; });
     $('#hSel').addEventListener('click', function () { if (SH.contacts && SH.contacts.toggleSel) SH.contacts.toggleSel(); });
     $('#hLang').addEventListener('click', openLang);
+    if ($('#hNote')) $('#hNote').addEventListener('click', function () { SH.notes.open(); });
     document.addEventListener('sh:lang', applyLang);
     window.addEventListener('hashchange', function () {
       var h = (location.hash || '').slice(1).split('/')[0], b = $('#tabs .tab[data-view="' + h + '"]');

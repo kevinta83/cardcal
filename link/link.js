@@ -204,13 +204,13 @@
   function savePend() { return run('kv', 'readwrite', function (s) { s.put(pend, 'pend'); }); }
   function blobGet(id) {
     var g = id.slice(0, id.indexOf(':')), k = id.slice(g.length + 1);
-    if (g === 'card') return SH.cardFiles.get(k); if (g === 'trip') return trips('readonly', function (s) { return s.get(k); });
+    if (g === 'note') return SH.notes.blob(k); if (g === 'card') return SH.cardFiles.get(k); if (g === 'trip') return trips('readonly', function (s) { return s.get(k); });
     if (g === 'doc') return docs('readonly', function (s) { return s.get(k); }).then(function (d) { return d && (d.blob || new Blob([d.bytes], { type: 'application/pdf' })); });
     return run('f', 'readonly', function (s) { return s.get(k); });
   }
   function blobPut(id, b) {
     var g = id.slice(0, id.indexOf(':')), k = id.slice(g.length + 1), m = {};
-    if (g === 'card') { m[k] = b; return SH.cardFiles.put(m); } if (g === 'trip') return trips('readwrite', function (s) { s.put(b, k); });
+    if (g === 'note') return SH.notes.putBlob(k, b); if (g === 'card') { m[k] = b; return SH.cardFiles.put(m); } if (g === 'trip') return trips('readwrite', function (s) { s.put(b, k); });
     if (g === 'doc') return Promise.resolve().then(function () {
       var p = pend[k]; if (!p) return; var d = { id: k, name: p.name, created: p.created, pages: p.pages, size: b.size, blob: b, thumbs: null, pin: !!p.pin };
       return docs('readwrite', function (s) { s.put(d); }).then(function () { docMeta[k] = p; delete pend[k]; savePend(); emit('sh:docs'); });
@@ -231,14 +231,15 @@
   function missing() { clearTimeout(missT); missT = setTimeout(missingNow, 400); }
   function missingNow() {
     if (!me || !leader) return;
-    Promise.all([other('sh-cards', 2, 'f', 'readonly', function (s) { return s.getAllKeys(); }), trips('readonly', function (s) { return s.getAllKeys(); }), run('f', 'readonly', function (s) { return s.getAllKeys(); })]).then(function (h) {
-      var have = {}; h[0].forEach(function (k) { have['card:' + k] = 1; }); h[1].forEach(function (k) { have['trip:' + k] = 1; }); h[2].forEach(function (k) { have['msg:' + k] = 1; });
+    Promise.all([other('sh-cards', 2, 'f', 'readonly', function (s) { return s.getAllKeys(); }), trips('readonly', function (s) { return s.getAllKeys(); }), run('f', 'readonly', function (s) { return s.getAllKeys(); }), SH.notes.keys()]).then(function (h) {
+      var have = {}; h[0].forEach(function (k) { have['card:' + k] = 1; }); h[1].forEach(function (k) { have['trip:' + k] = 1; }); h[2].forEach(function (k) { have['msg:' + k] = 1; }); h[3].forEach(function (k) { have['note:' + k] = 1; });
       var need = [];
       function add(id, p) { if (!have[id]) { have[id] = 1; need.push([id, p]); } }
       Object.keys(msgs).sort(function (a, b) { return msgs[b].t - msgs[a].t; }).forEach(function (i) { var m = msgs[i]; if (m.f) add('msg:' + m.f.id, m.p === 'me' || m.o ? '' : m.p); });
       if (own().length) {
         get('saleshub.contacts', []).forEach(function (c) { (c.images || []).forEach(function (k) { if (typeof k === 'string') add('card:' + k, ''); }); });
         trp().exps.forEach(function (e) { (e.att || []).forEach(function (f) { add('trip:' + f.id, ''); }); });
+        Object.keys(SH.notes.used()).forEach(function (k) { add('note:' + k, ''); });
         Object.keys(pend).forEach(function (k) { add('doc:' + k, ''); });
       }
       queue = need.filter(function (x) { return !busyX[x[0]]; }); pump();
@@ -353,7 +354,7 @@
 
   /* ---------- gửi file theo khối nhỏ ---------- */
   function mayRead(s, id) { // người khác chỉ lấy được file mình đã gửi cho đúng người đó
-    if (s.own) return /^(card|trip|doc|msg):/.test(id);
+    if (s.own) return /^(card|trip|doc|msg|note):/.test(id);
     return id.slice(0, 4) === 'msg:' && Object.keys(msgs).some(function (i) { var m = msgs[i]; return m.o && m.p === s.pub && m.f && 'msg:' + m.f.id === id; });
   }
   function sendBlob(s, id) {

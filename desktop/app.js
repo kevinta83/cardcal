@@ -22,20 +22,21 @@
     var a = document.activeElement, typing = a && a.closest && a.closest('#dk') && /INPUT|TEXTAREA|SELECT/.test(a.tagName);
     if (page === 'chat' && D.thread) { var c = C.convs().filter(function (x) { return x.id === st.conv; })[0]; if (!c) return draw(); $('#cvL').innerHTML = C.listHTML(st.conv); $('#cvS').textContent = C.status(c); $('#cvF').innerHTML = D.gotFiles(); return C.badge(); }
     if (bub.open) D.bubble(); if (page === 'set') return C.badge();
+    if (P[page].soft && P[page].soft()) return C.badge();
     if (typing) { if (page === 'note') D.fillNotes(); if (page === 'con') $('#conL').innerHTML = D.conList(); return D.fillCal(); }
     draw();
   }
   /* ---------- Popup và logo Chat nổi ---------- */
   var wire = window.BroadcastChannel ? new BroadcastChannel('sh-desk') : null, pw;
-  function popup(m) { // cửa sổ Popup tự đổi dạng khi nhận lệnh; mở bằng trình duyệt thì mở cửa sổ mới
+  function popup(m, min) { // cửa sổ Popup tự đổi dạng khi nhận lệnh; mở bằng trình duyệt thì mở cửa sổ mới
     if (S.popup) return m === 'tuck' ? A.ptuck() : A.untuck();
-    if (S.native) { wire.postMessage(m); return; }
+    if (S.native) { S.call(m === 'tuck' ? 'tuck' : 'show_popup', m === 'tuck' ? { on: true, min: !!min } : { tab: 'open', min: !!min }).then(function () { wire.postMessage(m); }, function () { wire.postMessage(m); }); return; }
     pw = window.open('desktop/index.html?popup' + (m === 'tuck' ? '&tuck' : ''), 'saleshub-popup', m === 'tuck' ? 'width=62,height=210' : 'width=424,height=764'); if (pw) pw.focus();
   }
   var bub = { open: false, list: false, th: null, id: '' };
   D.bubble = function (force) {
     var e = $('#dkBub'); if (S.popup) return;
-    if (!e) { e = document.createElement('div'); e.id = 'dkBub'; e.innerHTML = '<div class="bw" hidden></div><button class="bb" data-drop="me">' + ic('chat') + '<span data-unread></span></button>'; document.body.appendChild(e); grab(e, e.querySelector('.bb')); }
+    if (!e) { e = document.createElement('div'); e.id = 'dkBub'; e.innerHTML = '<div class="bw" hidden></div><button class="bb" data-drop="me">' + SH.chatArt() + '<span data-unread></span></button>'; document.body.appendChild(e); grab(e, e.querySelector('.bb')); }
     e.hidden = page === 'chat'; e.classList.toggle('on', bub.open); var b = e.querySelector('.bb'), w = e.querySelector('.bw'), l = T('Chat và file', 'Chat and files', 'チャットとファイル'); b.title = l; b.setAttribute('aria-label', l); b.setAttribute('aria-expanded', bub.open); seat(e);
     if (!bub.open || e.hidden) { if (bub.th) { bub.th.close(); bub.th = null; } bub.id = ''; w.hidden = true; w.innerHTML = ''; return; }
     var cs = C.convs(), c = cs.filter(function (x) { return x.id === st.conv; })[0]; if (!c && cs.length && !(bub.list && cs.length > 1)) c = cs[0]; if (c && bub.list && cs.length > 1 && !st.conv) c = null;
@@ -53,7 +54,7 @@
     if (a.length > 1) { st.conv = ''; bub.list = true; } else if (a.length) { st.conv = a[0].id; bub.list = false; }
   }
   // Logo nằm ở góc dưới bên phải, kéo đi chỗ khác thì nhớ chỗ mới; khung chat mở về phía còn trống
-  function seat(e) { var p = S.get().bub || [22, 22], x = Math.max(8, Math.min(innerWidth - 66, p[0])), y = Math.max(8, Math.min(innerHeight - 66, p[1])); e.style.right = x + 'px'; e.style.bottom = y + 'px'; e.classList.toggle('lf', x > innerWidth - 420); e.classList.toggle('dn', y > innerHeight - 420); }
+  function seat(e) { var p = S.get().bub || [22, 22], x = Math.max(8, Math.min(innerWidth - 82, p[0])), y = Math.max(8, Math.min(innerHeight - 82, p[1])); e.style.right = x + 'px'; e.style.bottom = y + 'px'; e.classList.toggle('lf', x > innerWidth - 420); e.classList.toggle('dn', y > innerHeight - 420); }
   function grab(e, b) {
     b.onpointerdown = function (d) {
       var r = e.getBoundingClientRect(), mv = false, p; b.setPointerCapture(d.pointerId);
@@ -73,7 +74,7 @@
     function run(id) { cb(id); st.conv = id; if (S.popup) window.DKP.open('chat', id); else go('chat'); } if (c.length === 1) return run(c[0].id);
     var s = SH.sheet('<h2>' + T('Gửi cho', 'Send to', '送信先') + '</h2><div class="lk-list">' + C.listHTML() + '</div>'); s.querySelector('.lk-list').onclick = function (e) { var b = e.target.closest('[data-conv]'); if (b) { s.close(); run(b.dataset.conv); } };
   }
-  function sendTo(files) { toConv(function (id) { C.files(id, files); }); }
+  function sendTo(files) { toConv(function (id) { if (typeof files === 'string') SH.link.act('send', id, { x: files }); else C.files(id, files); }); }
   function isImg(f) { return /^image\//.test(f.type); }
   function isPdf(f) { return f.type === 'application/pdf' || /\.pdf$/i.test(f.name); }
   function takeDocs(fs) {
@@ -83,8 +84,10 @@
   }
   function addFiles(fs) { SH.files.add(fs).then(function (k) { st.file = k; st.fk = ''; SH.toast(T('Đã thêm vào Kho file', 'Added to Files', 'ファイルに追加しました')); }, function () { SH.toast(T('Không lưu được file này', 'Couldn’t save this file', 'ファイルを保存できません')); }); }
   function takePor(fs) { var f = fs.filter(isImg)[0], i = new Image(); if (!f) return; var u = URL.createObjectURL(f); i.onload = function () { SH.portrait.preload(); SH.portrait.prep(i); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }; i.onerror = function () { SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません')); }; i.src = u; }
+  function addMemo(id, fs) { return SH.notes.add(id, fs).then(function () { st.note = id; draw(); }, function () { }); }
+  function newMemo(fs) { var n; D.quietly(function () { n = D.putNote(D.newNote({ t: fs[0].name.replace(/\.[^.]+$/, '').slice(0, 120) })); }); st.note = n.id; st.noteF = 'all'; st.noteQ = ''; return addMemo(n.id, fs); }
   function dropped(where, fs) {
-    if (!fs.length) return; if (where === 'conv') return C.files(st.conv, fs); if (where === 'me') return sendTo(fs); if (where === 'doc') return takeDocs(fs); if (where === 'files') return addFiles(fs); if (where === 'por') return takePor(fs);
+    if (!fs.length) return; if (/\.memo$/i.test(fs[0].name)) return SH.notes.importFile(fs[0]); if (where.slice(0, 5) === 'memo:') return addMemo(where.slice(5), fs); if (where === 'newmemo') return newMemo(fs); if (where === 'conv') return C.files(st.conv, fs); if (where === 'me') return sendTo(fs); if (where === 'doc') return takeDocs(fs); if (where === 'files') return addFiles(fs); if (where === 'por') return takePor(fs);
     if (/\.cardcal$/i.test(fs[0].name)) return SH.contacts.importFile(fs[0]); if (/\.json$/i.test(fs[0].name)) return SH.trips.importFile(fs[0]);
     if (fs.every(isImg)) return SH.scan.fromFiles(fs); go('files'); addFiles(fs);
   }
@@ -121,11 +124,11 @@
     slot: function (i) { st.slot = +i; go('pick'); }, gal: function (g) { st.gal = g; draw(); }, block: function (k) { var s = S.get().slots.slice(), o = s.indexOf(k); if (o >= 0) s[o] = s[st.slot]; s[st.slot] = k; S.set({ slots: s }); }, slotdef: function () { S.set({ slots: S.DEF.slots }); },
     tick: function (id, i) { var n = D.noteOf(id); if (!n || !n.k[i]) return; n.k[i].d = n.k[i].d ? 0 : 1; D.quietly(function () { D.putNote(n); }); draw(); },
     note: function (id) { st.note = id; if (S.popup) return window.DKP.note(id); go('note'); },
-    newnote: function () { var n; D.quietly(function () { n = D.notes().filter(function (x) { return !x.t && !x.b && !(x.k || []).length && !x.day; })[0] || D.putNote(D.newNote()); }); st.note = n.id; st.noteF = 'all'; st.noteQ = ''; if (S.popup) window.DKP.note(n.id); else go('note'); var t = $('#dk .ti'); if (t) t.focus(); },
+    newnote: function () { var n; D.quietly(function () { n = D.notes().filter(function (x) { return SH.notes.empty(x) && !(x.k || []).length; })[0] || D.putNote(D.newNote()); }); st.note = n.id; st.noteF = 'all'; st.noteQ = ''; if (S.popup) window.DKP.note(n.id); else go('note'); var t = $('#dk .ti'); if (t) t.focus(); },
     nfull: function () { st.noteFull = !st.noteFull; D.fillNotes(); }, notef: function (f) { st.noteF = f; draw(); }, ncol: function (c) { var n = D.noteOf(st.note); n.c = c; D.putNote(n); draw(); }, npin: function () { var n = D.noteOf(st.note); n.pin = !n.pin; D.putNote(n); draw(); },
     nkadd: function () { var n = D.noteOf(st.note); n.k = (n.k || []).concat({ x: '', d: 0 }); D.quietly(function () { D.putNote(n); }); draw(); var l = document.querySelectorAll('#dk .ed [data-k]'); l[l.length - 1].focus(); }, nkdel: function (i) { var n = D.noteOf(st.note); n.k.splice(+i, 1); D.quietly(function () { D.putNote(n); }); draw(); },
-    ndel: function () { var n = D.noteOf(st.note); if ((n.t || n.b || (n.k || []).length) && !confirm(T('Xóa ghi chú này?', 'Delete this note?', 'このメモを削除しますか？'))) return; st.note = ''; D.delNote(n.id); draw(); },
-    nchat: function () { var n = D.noteOf(st.note), x = [n.t, (n.k || []).map(function (k) { return (k.d ? '☑ ' : '☐ ') + k.x; }).join('\n'), n.b].filter(Boolean).join('\n'); if (x) toConv(function (id) { SH.link.act('send', id, { x: x }); }); },
+    ndel: function () { var n = D.noteOf(st.note); if (!SH.notes.askDel(n)) return; st.note = ''; D.delNote(n.id); draw(); },
+    nchat: function () { SH.notes.send(st.note); }, nfile: function (id, f) { SH.notes.show(id, f); }, nfadd: function () { var id = st.note; pickFile('', true, function (l) { addMemo(id, l); }); }, nfdel: function (id, f) { D.quietly(function () { SH.notes.drop(id, f); }); draw(); },
     tsel: function (id) { st.trip = id; st.tday = ''; draw(); }, tday: function (s) { st.tday = s; draw(); }, tlm: function (m) { st.tlm = m; draw(); }, tgc: function () { TR.gToggle(st.trip); draw(); }, tgr: function () { TR.gRetry(st.trip); draw(); }, titem: function () { TR.item(st.trip, null, st.tday); }, texp: function (d) { TR.exp(st.trip, null, d || st.tday); }, exp: function (id) { var e = TR.exps(st.trip).filter(function (x) { return x.id === id; })[0]; if (e) TR.exp(st.trip, e); }, txls: function () { TR.excel(st.trip); }, trcp: function () { TR.receipts(st.trip); }, tripnew: function () { TR.create(); }, tripai: function () { TR.photo(); }, tripin: function () { TR.receive(); }, tripedit: function () { TR.trip(st.trip); }, tripshare: function () { TR.share(st.trip); }, tripdel: function () { TR.remove(st.trip); }, tripchat: function () { sendTo([SH.trips.pack(st.trip)]); },
     csel: function (id) { if (st.conS) { if (st.conS[id]) delete st.conS[id]; else st.conS[id] = 1; } else st.con = id; draw(); },
     cpick: function () { st.conS = st.conS ? null : {}; draw(); }, cpall: function () { var a = st.conQ ? CK.search(st.conQ) : SH.contactStore.all(), full = a.every(function (c) { return st.conS[c.id]; }); a.forEach(function (c) { if (full) delete st.conS[c.id]; else st.conS[c.id] = 1; }); draw(); },
@@ -142,7 +145,7 @@
     porin: function () { pickFile('image/*', false, takePor); },
     fk: function (k) { st.fk = st.fk === k ? '' : k; st.fpor = ''; st.fmax = 0; draw(); }, fpor: function (v) { st.fpor = v; draw(); }, fsel: function () { var k = [].join.call(arguments, ':'); st.file = st.file === k ? '' : k; draw(); }, fmore: function () { st.fmax = (st.fmax || 60) + 60; draw(); }, fadd: function () { pickFile('', true, addFiles); },
     fact: function (k) { var r = D.fileOf(st.file), a = r && SH.files.acts(r).filter(function (x) { return x[0] === k; })[0]; if (a) a[3](); },
-    popfull: function () { popup('open'); }, poptuck: function () { popup('tuck'); }, navt: function (k) { var o = S.get().off, i = o.indexOf(k); if (i < 0) o.push(k); else o.splice(i, 1); S.set({ off: o }); draw(); },
+    popfull: function () { popup('open', true); }, poptuck: function () { popup('tuck', true); }, navt: function (k) { var o = S.get().off, i = o.indexOf(k); if (i < 0) o.push(k); else o.splice(i, 1); S.set({ off: o }); draw(); },
     bub: function () { bub.open = !bub.open; if (bub.open) unreadFirst(); D.bubble(true); }, bubx: function () { bub.open = false; go('chat'); }, bubl: function () { st.conv = ''; bub.list = true; D.bubble(true); }, bubm: function () { C.convMenu(st.conv); }, cname: function () { C.rename(); },
     myqr: function () { C.myQr(); }, pair: function () { C.pair(); }, scan: function () { C.scan(); }, devs: function () { C.devices(); }, cvmenu: function () { C.convMenu(st.conv); }, clip: function () { pickFile('', true, function (a) { C.files(st.conv, a); }); }, sendme: function () { pickFile('', true, sendTo); }, file: function (id) { C.fileSheet(st.conv, id); },
     lang: function (l) { SH.setLang(l); }, cfg: function (k) { var o = {}; o[k] = !S.get()[k]; if (k === 'notify' && o[k] && !S.native && window.Notification) Notification.requestPermission(); S.set(o); draw(); }, side: function (v) { S.set({ side: v }); draw(); }, h24: function (v) { S.set({ h24: !!v }); draw(); }, key: function (k) { st.rec = st.rec === k ? '' : k; draw(); }, keydef: function () { S.set({ keys: S.DEF.keys }); draw(); },
@@ -175,14 +178,15 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('#dk [role=button][data-a],#dk [role=checkbox][data-a]')) return act(e);
     if (e.key === 'Escape') { var o = [].slice.call(document.querySelectorAll('.sh-ov,.tr-ov,.sx-ov,.ct-qrov')).pop(), v = $('#ov'), g = $('#edOv'); if (o) (o.querySelector('[data-q=close]') || o).click(); else if (g) g.click(); else if (v && !v.hidden) v.click(); }
   }, true);
-  ['dragover', 'dragleave', 'drop'].forEach(function (n) { document.addEventListener(n, function (e) { if (!e.dataTransfer || [].indexOf.call(e.dataTransfer.types, 'Files') < 0 || e.target.closest && e.target.closest('.lk-th')) return; e.preventDefault(); var z = e.target.closest && e.target.closest('[data-drop]'); document.querySelectorAll('#dk .over').forEach(function (x) { x.classList.remove('over'); }); if (n === 'dragover' && z) z.classList.add('over'); if (n === 'drop') dropped(z ? z.dataset.drop : '', [].slice.call(e.dataTransfer.files)); }); });
-  document.addEventListener('paste', function (e) { var a = document.activeElement, f = [].slice.call(e.clipboardData.files); if (!f.length || a && /INPUT|TEXTAREA/.test(a.tagName)) return; e.preventDefault(); dropped(st.conv && (page === 'chat' || bub.open) ? 'conv' : { doc: 'doc', files: 'files' }[page] || '', f); });
+  ['dragover', 'dragleave', 'drop'].forEach(function (n) { document.addEventListener(n, function (e) { if (!e.dataTransfer || [].indexOf.call(e.dataTransfer.types, 'Files') < 0 || e.target.closest && e.target.closest('.lk-th')) return; e.preventDefault(); var z = e.target.closest && e.target.closest('.nbd .nt,.bd .nt,[data-drop]'), w = z && (z.dataset.drop || 'memo:' + z.dataset.nid); document.querySelectorAll('#dk .over').forEach(function (x) { x.classList.remove('over'); }); if (n === 'dragover' && z) z.classList.add('over'); if (n === 'drop') dropped(w || '', [].slice.call(e.dataTransfer.files)); }); });
+  document.addEventListener('paste', function (e) { var a = document.activeElement, f = [].slice.call(e.clipboardData.files); if (!f.length || document.querySelector('.vw')) return; var ed = $('#noteE,#pn'); if (ed && (!a || !/INPUT|TEXTAREA/.test(a.tagName) || ed.contains(a) && !e.clipboardData.getData('text/plain'))) { e.preventDefault(); return addMemo(st.note, f); } if (a && /INPUT|TEXTAREA/.test(a.tagName)) return; e.preventDefault(); dropped(st.conv && (page === 'chat' || bub.open) ? 'conv' : { doc: 'doc', files: 'files' }[page] || '', f); });
 
   /* ---------- theo dõi dữ liệu ---------- */
   // Mọi nơi lưu dữ liệu đều đi qua localStorage: nghe ở đây để màn đang xem luôn mới
   var put = Storage.prototype.setItem, WATCH = /^(calData|sh\.trips\.v1|salesHub\.settings|saleshub\.(contacts|notes|cal\.|desk$|link\.(peers|devs)$))/;
   Storage.prototype.setItem = function (k, v) { put.call(this, k, v); if (WATCH.test(k)) changed(); };
   window.addEventListener('storage', function (e) { if (WATCH.test(e.key || '')) { if (e.key === 'saleshub.desk' && S.popup) window.DKP.draw(); changed(); } });
+  document.addEventListener('sh:blob', function (e) { if (/^note:/.test(e.detail || '') && $('#noteL')) { D.fillNotes(true); SH.notes.fill($('#noteE')); } });
   ['sh:chat', 'sh:link', 'sh:data', 'sh:paired', 'sh:gcal'].forEach(function (n) { document.addEventListener(n, changed); }); document.addEventListener('sh:lang', function () { S.set({ lang: SH.lang() }); draw(); });
   function load(src, key) { return src.list().then(function (a) { st[key] = a; changed(); }, function () { }); }
 document.addEventListener('sh:docs', function (e) { if (e.detail) st.doc = e.detail; Object.keys(D.pages).forEach(function (k) { delete D.pages[k]; }); load(SH.docs, 'docs'); }); document.addEventListener('sh:files', function () { clearTimeout(ft); ft = setTimeout(load, 200, SH.files, 'files'); }); var ft;

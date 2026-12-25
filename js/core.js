@@ -29,9 +29,9 @@
 
   /* ---------- ngôn ngữ (VI / EN / JA) ---------- */
   var DICT = {
-    vi: { contacts: 'Danh bạ', calendar: 'Lịch', trips: 'Công tác', more: 'Thêm', settings: 'Cài đặt', pdf: 'PDF', chat: 'Chat', scan: 'Quét thẻ', search: 'Tìm kiếm' },
-    en: { contacts: 'Contacts', calendar: 'Calendar', trips: 'Trips', more: 'More', settings: 'Settings', pdf: 'PDF', chat: 'Chat', scan: 'Scan card', search: 'Search' },
-    ja: { contacts: '連絡先', calendar: 'カレンダー', trips: '出張', more: 'その他', settings: '設定', pdf: 'PDF', chat: 'Chat', scan: '名刺スキャン', search: '検索' }
+    vi: { contacts: 'Danh bạ', calendar: 'Lịch', trips: 'Công tác', more: 'Thêm', settings: 'Cài đặt', pdf: 'PDF', notes: 'Ghi chú', chat: 'Chat', scan: 'Quét thẻ', search: 'Tìm kiếm' },
+    en: { contacts: 'Contacts', calendar: 'Calendar', trips: 'Trips', more: 'More', settings: 'Settings', pdf: 'PDF', notes: 'Notes', chat: 'Chat', scan: 'Scan card', search: 'Search' },
+    ja: { contacts: '連絡先', calendar: 'カレンダー', trips: '出張', more: 'その他', settings: '設定', pdf: 'PDF', notes: 'メモ', chat: 'Chat', scan: '名刺スキャン', search: '検索' }
   };
   SH.lang = function () { return localStorage.getItem(K.lang) || 'vi'; };
   SH.setLang = function (l) { localStorage.setItem(K.lang, l); document.documentElement.lang = l; document.dispatchEvent(new CustomEvent('sh:lang')); };
@@ -344,6 +344,8 @@
               return p.then(function () { if (cards[id] instanceof Blob) return blobB64(cards[id]).then(function (b) { files[id] = { t: cards[id].type || 'image/jpeg', d: b }; }); });
             }, Promise.resolve());
           });
+        }).then(function () { // file trong Ghi chú, trừ file quá lớn
+          return idbAll('sh-notes', 'f').then(function (l) { return Object.keys(l).reduce(function (p, id) { return p.then(function () { var b = l[id] && l[id].blob; if (b instanceof Blob && b.size < 10485760) return blobB64(b).then(function (x) { files['note/' + id] = { t: b.type, d: x }; }); }); }, Promise.resolve()); }, function () { });
         }).then(function () {
           return { data: data, files: files, counts: { contacts: contacts.length, leaves: data.leaves.length, events: data.events.length, trips: data.trips.length, tripItems: data.tripItems.length, expenses: data.expenses.length, files: Object.keys(files).length } };
         });
@@ -379,6 +381,7 @@
         var f = r.files[k]; if (k.indexOf('img/') !== 0) return;
         cards[k] = typeof f === 'string' ? b64Blob(f, 'image/jpeg') : b64Blob(f.d, f.t);
       });
+      if (SH.notes) Object.keys(r.files || {}).forEach(function (k) { var f = r.files[k]; if (k.indexOf('note/') === 0) SH.notes.putBlob(k.slice(5), b64Blob(f.d, f.t)); });
       return idbPut('sh-trips', 'f', map).then(function () { if (SH.cardFiles) return SH.cardFiles.put(cards); });
     }
   };

@@ -122,6 +122,7 @@
   function readTry() { try { return JSON.parse(sessionStorage.getItem(SS)) || {}; } catch (e) { return {}; } }
 
   function showBanner(text, onUpdate) {
+    if (window.DKS && DKS.renew) return DKS.renew(onUpdate); // Popup nhỏ quá, không hiện thanh báo: tự lấy bản mới lúc rảnh
     var b = document.getElementById('updateBanner');
     if (b) { b.querySelector('span').textContent = text; return; }
     b = document.createElement('div');

@@ -35,8 +35,8 @@
     return type === 'application/pdf' || x === 'pdf' ? 'pdf' : /^image\//.test(type) || IMG.test(x) ? 'img' : /^video\//.test(type) || VID.test(x) ? 'vid' : 'oth';
   }
   function isPdf(f) { return kindOf(f.name, f.type) === 'pdf'; }
-  function own(r) { return /\.cardcal$/i.test(r.name) ? 'card' : /^(MeishiDesk|SalesHub)-.*\.json$/i.test(r.name) ? 'trip' : ''; }
-  function title(r) { return own(r) === 'trip' ? SH.chat.fname(r) : r.name; }
+  function own(r) { return /\.cardcal$/i.test(r.name) ? 'card' : /\.memo$/i.test(r.name) ? 'memo' : /^(MeishiDesk|SalesHub)-.*\.json$/i.test(r.name) ? 'trip' : ''; }
+  function title(r) { return /trip|memo/.test(own(r)) ? SH.chat.fname(r) : r.name; }
 
   /* ---------- danh sách chung ---------- */
   function got() { // file nhận qua chat và đã tải xong
@@ -62,7 +62,7 @@
   function id(r) { return r.k.slice(2); }
   function file(r) { // File để mở, gửi, tải về
     var p = r.k[0] === 'd' ? SH.docs.get(id(r)).then(function (d) { return d && d.bytes; }) : r.k[0] === 'p' ? SH.portraits.bytes(id(r)) :
-      r.k[0] === 'm' ? SH.link.file(r.bid) : tx('f', 'readonly', function (s) { return s.get(id(r)); }).then(function (f) { return f && f.blob; });
+      r.k[0] === 'm' ? SH.link.file(r.bid) : r.k[0] === 'n' ? SH.notes.blob(id(r)) : tx('f', 'readonly', function (s) { return s.get(id(r)); }).then(function (f) { return f && f.blob; });
     return p.then(function (b) { if (!b) throw new Error('gone'); return new File([b], r.name, { type: r.type || 'application/octet-stream' }); });
   }
   function remove(r) {
@@ -127,8 +127,8 @@
   function fill(root, map) { root.querySelectorAll('[data-kt]').forEach(function (e) { var r = map[e.dataset.kt]; if (r) thumb(r).then(function (u) { if (u) e.innerHTML = '<img alt="" src="' + esc(u) + '">'; }); }); }
 
   /* ---------- hình của từng loại ---------- */
-  var COL = { xls: '#1F7A4D', xlsx: '#1F7A4D', csv: '#1F7A4D', doc: '#245FA8', docx: '#245FA8', ppt: '#C2542A', pptx: '#C2542A', zip: '#6B5B95', rar: '#6B5B95', '7z': '#6B5B95', dwg: '#5A6678', dxf: '#5A6678', mp3: '#A03A6B', m4a: '#A03A6B', pdf: '#C9261C', cardcal: '#2369A5' };
-  function badge(r) { var x = extOf(r.name), o = own(r), s = o === 'card' ? T('Danh bạ', 'Contacts', '連絡先') : o === 'trip' ? T('Lịch', 'Trip', '行程') : { docx: 'DOC', xlsx: 'XLS', pptx: 'PPT' }[x] || x.toUpperCase().slice(0, 4) || 'FILE'; return '<span class="kf-x' + (o ? ' o' : '') + '" style="--c:' + (o === 'trip' ? '#2369A5' : COL[x] || '#5A6678') + '"><b>' + s + '</b></span>'; }
+  var COL = { xls: '#1F7A4D', xlsx: '#1F7A4D', csv: '#1F7A4D', doc: '#245FA8', docx: '#245FA8', ppt: '#C2542A', pptx: '#C2542A', zip: '#6B5B95', rar: '#6B5B95', '7z': '#6B5B95', dwg: '#5A6678', dxf: '#5A6678', mp3: '#A03A6B', m4a: '#A03A6B', pdf: '#C9261C', cardcal: '#2369A5', memo: '#B7791F' };
+  function badge(r) { var x = extOf(r.name), o = own(r), s = o === 'card' ? T('Danh bạ', 'Contacts', '連絡先') : o === 'trip' ? T('Lịch', 'Trip', '行程') : o === 'memo' ? T('Ghi chú', 'Note', 'メモ') : { docx: 'DOC', xlsx: 'XLS', pptx: 'PPT' }[x] || x.toUpperCase().slice(0, 4) || 'FILE'; return '<span class="kf-x' + (o ? ' o' : '') + '" style="--c:' + (o === 'trip' ? '#2369A5' : COL[x] || '#5A6678') + '"><b>' + s + '</b></span>'; }
   function pic(r) { return r.kind === 'oth' ? badge(r) : '<span class="kf-p ' + r.kind + '" data-kt="' + esc(r.k) + '">' + (r.kind === 'pdf' ? badge(r) : '') + '</span>'; }
   function mb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', SH.lang() === 'en' ? '.' : SH.lang() === 'vi' ? ',' : '.') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   function sub(r) { return SH.chat.day(r.created) + ' ' + SH.chat.hm(r.created) + ', ' + (r.n ? SH.chat.what(r) : mb(r.size)) + (r.pages ? ', ' + r.pages + ' ' + T('trang', r.pages > 1 ? 'pages' : 'page', 'ページ') : ''); }
@@ -157,6 +157,8 @@
     var o = own(r), a = [], touch = matchMedia('(pointer:coarse)').matches;
     if (o === 'card') a.push(['use', 'card', T('Thêm vào Danh bạ', 'Add to Contacts', '連絡先に追加'), function () { file(r).then(function (x) { SH.contacts.importFile(x); }); }]);
     if (o === 'trip') a.push(['use', 'plane', T('Thêm vào Công tác', 'Add to Trips', '出張に追加'), function () { file(r).then(function (x) { close(); SH.show('trips'); SH.trips.importFile(x); }); }]);
+    if (o === 'memo') a.push(['use', 'note', T('Thêm vào Ghi chú', 'Add to Notes', 'メモに追加'), function () { file(r).then(function (x) { close(); SH.notes.importFile(x); }); }]);
+    if (r.kind === 'oth' && !o && SH.view.can(r.name)) a.push(['view', 'eye', T('Mở xem', 'Open', '開く'), function () { file(r).then(SH.view.open).catch(gone); }]);
     if (r.kind === 'pdf') a.push(['edit', 'pen', T('Chỉnh sửa', 'Edit', '編集'), function () { edit(r); }], ['sign', 'sign', T('Gắn chữ ký', 'Add signature', '署名を追加'), function () { edit(r, 'sign'); }]);
     if (r.kind === 'img') a.push(['pdf', 'doc', T('Tạo PDF', 'Create PDF', 'PDFを作成'), function () { file(r).then(function (x) { SH.docscan.fromFiles([x]); }); }]);
     if (r.kind === 'img' && !r.por) a.push(['por', 'por', T('Tạo ảnh chân dung', 'Create ID photo', '証明写真を作成'), function () { img(r).then(function (i) { SH.portrait.preload(); SH.portrait.prep(i); }); }], ['scan', 'card', T('Đọc danh thiếp', 'Read business card', '名刺を読み取る'), function () { file(r).then(function (x) { SH.scan.fromFiles([x]); }); }]);
