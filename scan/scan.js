@@ -794,7 +794,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     };
     page(T('Ảnh đã chụp', 'Photos', '撮影した写真') + ' (' + shots.length + ')',
       '<div class="sc-gs">' + shotGroups().map(function (g, gi) {
-        return '<div class="sc-grp' + (g.length > 1 ? ' wide' : '') + '" data-gi="' + gi + '"><div class="sc-glab">' + esc(cardLabel(gi, g)) + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
+        return '<div class="sc-grp' + (g.length > 1 ? ' wide' : '') + '" data-gi="' + gi + '"><div class="sc-glab" data-c="' + T(g.length + ' ảnh', g.length + (g.length > 1 ? ' photos' : ' photo'), g.length + '枚') + '">' + esc(cardLabel(gi, g)) + '</div><div class="sc-grid">' + g.map(function (i) { return cell(shots[i], i); }).join('') + '</div></div>';
       }).join('') + '</div>' +
       '<div class="sc-bar2"><button class="sc-b2 sec" data-a="more">＋ ' + T('Chụp thêm', 'Add more', '追加撮影') + '</button><button class="sc-b2 pri" data-a="read">' + T('Tạo danh thiếp', 'Create card', '名刺を作成') + '</button></div>',
       '', function () { close(); });
