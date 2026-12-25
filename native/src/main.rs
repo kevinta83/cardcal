@@ -34,16 +34,21 @@ struct Cfg {
     side: String,
     lang: String,
     tucked: bool,
+    /// Các cài đặt chỉ trang web hiểu: giữ nguyên để trả lại khi bộ nhớ của trang bị xoá.
+    #[serde(flatten)]
+    web: serde_json::Map<String, serde_json::Value>,
 }
 
 impl Default for Cfg {
     fn default() -> Self {
         let keys = [("popup", "Ctrl+Alt+7"), ("tuck", "Ctrl+Alt+8"), ("full", "Ctrl+Alt+9"), ("chat", "Ctrl+Alt+C"), ("note", "Ctrl+Alt+N"), ("find", "Ctrl+Alt+F"), ("top", "Ctrl+Alt+T")];
-        Cfg { keys: keys.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(), top: false, autotuck: false, side: "right".into(), lang: "vi".into(), tucked: false }
+        Cfg { keys: keys.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(), top: false, autotuck: false, side: "right".into(), lang: "vi".into(), tucked: false, web: Default::default() }
     }
 }
 
 struct Shared(Mutex<Cfg>);
+/// Tên các phím tắt mà app khác đang giữ.
+struct Busy(Mutex<Vec<String>>);
 
 fn cfg(app: &AppHandle) -> Cfg {
     app.state::<Shared>().0.lock().unwrap().clone()
@@ -174,9 +179,10 @@ fn popup(app: &AppHandle, tab: &str) {
     let _ = app.emit("popup", tab);
 }
 
-fn toggle_popup(app: &AppHandle) {
+/// `front` = Popup đang bị cửa sổ khác che thì đưa lên trước thay vì ẩn (bấm ở khay thì Popup luôn mất tiêu điểm nên không xét).
+fn toggle_popup(app: &AppHandle, front: bool) {
     let Some(w) = app.get_webview_window("popup") else { return };
-    if w.is_visible().unwrap_or(false) && !cfg(app).tucked {
+    if w.is_visible().unwrap_or(false) && !cfg(app).tucked && !(front && !w.is_focused().unwrap_or(true)) {
         let _ = w.hide();
     } else {
         popup(app, "open");
@@ -185,7 +191,7 @@ fn toggle_popup(app: &AppHandle) {
 
 fn run_key(app: &AppHandle, name: &str) {
     match name {
-        "popup" => toggle_popup(app),
+        "popup" => toggle_popup(app, true),
         "tuck" if cfg(app).tucked => popup(app, "open"),
         "tuck" => {
             let _ = app.emit("popup", "tuck");
@@ -221,7 +227,19 @@ fn bind_keys(app: &AppHandle, c: &Cfg) -> Vec<String> {
             busy.push(name.clone());
         }
     }
+    *app.state::<Busy>().0.lock().unwrap() = busy.clone();
     busy
+}
+
+/// Cài đặt đã ghi trên máy và các phím đang bị app khác giữ.
+#[tauri::command]
+fn prefs(app: AppHandle) -> (Cfg, Vec<String>) {
+    (cfg(&app), app.state::<Busy>().0.lock().unwrap().clone())
+}
+
+#[tauri::command(async)]
+fn show_popup(app: AppHandle, tab: String) {
+    popup(&app, if tab.is_empty() { "open" } else { &tab });
 }
 
 #[tauri::command]
@@ -301,17 +319,17 @@ fn tray_menu(app: &AppHandle, l: &str) -> tauri::Result<Menu<tauri::Wry>> {
 fn setup(app: &AppHandle) -> tauri::Result<()> {
     let stored = cfg_file(app).and_then(|f| fs::read(f).ok()).and_then(|b| serde_json::from_slice::<Cfg>(&b).ok());
     let first = stored.is_none();
-    let c = stored.unwrap_or_default();
+    // Mỗi lần khởi động đều bắt đầu ở Popup thu gọn
+    let c = Cfg { tucked: true, ..stored.unwrap_or_default() };
     app.manage(Shared(Mutex::new(c.clone())));
+    app.manage(Busy(Mutex::new(vec![])));
     if first {
         save(app, c.clone());
         let _ = app.autolaunch().enable();
     }
-    let w = window(app, "popup", format!("{PAGE}?popup{}", if c.tucked { "&tuck" } else { "" }))?;
+    let w = window(app, "popup", format!("{PAGE}?popup&tuck"))?;
     place(&w, &c, false);
-    if c.tucked {
-        let _ = w.show();
-    }
+    let _ = w.show();
     let icon = app.default_window_icon().cloned().expect("icon");
     TrayIconBuilder::with_id("main")
         .icon(icon)
@@ -324,7 +342,7 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
         })
         .on_tray_icon_event(|t, e| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
-                toggle_popup(t.app_handle());
+                toggle_popup(t.app_handle(), false);
             }
         })
         .build(app)?;
@@ -343,7 +361,7 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![apply, autostart, notify, tuck, show_full, update])
+        .invoke_handler(tauri::generate_handler![apply, autostart, notify, tuck, show_full, show_popup, prefs, update])
         .on_window_event(|w, e| {
             if w.label() != "popup" {
                 return;
