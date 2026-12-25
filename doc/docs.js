@@ -122,6 +122,7 @@
     ov.querySelector('[data-a=new]').onclick = function () { closeList(); SH.docscan.open(); };
     ov.querySelector('.dc-rows').addEventListener('click', tapAll);
     swipeOn(ov.querySelector('.dc-rows'));
+    edgeBack(ov, closeList);
     document.addEventListener('sh:docs', draw);
     draw();
   }
@@ -151,6 +152,16 @@
   }
   // Vuốt trái một dòng để hiện nút Xoá; vuốt phải hoặc chạm chỗ khác thì đóng lại
   var swRow = null, swX = 0, swDx = 0, swMoved = false, swBase = 0;
+  // Vuốt từ mép trái vào giữa = quay lại màn trước (giống nút ‹)
+  function edgeBack(box, back) {
+    var on = false, sx = 0, sy = 0;
+    box.addEventListener('pointerdown', function (e) { on = e.clientX < 24; sx = e.clientX; sy = e.clientY; });
+    box.addEventListener('pointerup', function (e) {
+      if (on && e.clientX - sx > 60 && Math.abs(e.clientY - sy) < 40) back();
+      on = false;
+    });
+    box.addEventListener('pointercancel', function () { on = false; });
+  }
   function swipeOn(box) {
     box.addEventListener('pointerdown', function (e) {
       swMoved = false;

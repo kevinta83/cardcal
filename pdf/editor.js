@@ -145,6 +145,7 @@
       '<div class="pe-body"><div class="pe-busy">' + T('Đang mở…', 'Opening…', '開いています…') + '</div></div></div>');
     root.querySelector('.pe-t').textContent = S.name;
     document.body.appendChild(root); document.body.classList.add('pe-open');
+    edgeBack(root, function () { var b = root.querySelector('[data-a=close]'); if (b) b.click(); });
     root.addEventListener('click', onClick);
     document.addEventListener('sh:rotate', onRotate);
     return pdfjsOpen(bytes).then(function (doc) {
@@ -178,6 +179,16 @@
     else if (act === 'save') saveSheet();
   }
 
+  // Vuốt từ mép trái vào giữa = quay lại màn trước (giống nút ‹)
+  function edgeBack(box, back) {
+    var on = false, sx = 0, sy = 0;
+    box.addEventListener('pointerdown', function (e) { on = e.clientX < 24; sx = e.clientX; sy = e.clientY; });
+    box.addEventListener('pointerup', function (e) {
+      if (on && e.clientX - sx > 60 && Math.abs(e.clientY - sy) < 40) back();
+      on = false;
+    });
+    box.addEventListener('pointercancel', function () { on = false; });
+  }
   function draw() {
     if (!S) return;
     S.root.querySelectorAll('.pe-tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === S.tab); });
