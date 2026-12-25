@@ -1,4 +1,4 @@
-/* SalesHub — ảnh chân dung: phần tính toán trên điểm ảnh (tách nền, làm đẹp). Không đụng giao diện,
+/* MeishiDesk — ảnh chân dung: phần tính toán trên điểm ảnh (tách nền, làm đẹp). Không đụng giao diện,
  * chạy được trong trang (SalesHub.portraitPx) và trong luồng nền (Worker, cuối file).
  *
  * Tách nền 2 bước:

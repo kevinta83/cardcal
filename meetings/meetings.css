@@ -1,4 +1,4 @@
-/* SalesHub — sự kiện có gắn khách, MOM (.mt-*) */
+/* MeishiDesk — sự kiện có gắn khách, MOM (.mt-*) */
 .mt-in{display:block;width:100%;min-width:0;min-height:44px;border:1px solid #E6DEDE;border-radius:12px;background:#fff;padding:10px 12px;margin:0 0 8px;font:400 16px/1.4 Inter,"Noto Sans JP",system-ui,sans-serif;color:#1A1212;-webkit-appearance:none;appearance:none;box-sizing:border-box;text-align:left}
 textarea.mt-in{resize:vertical;margin-top:4px}
 .mt-in::placeholder{color:#B0A6A6}

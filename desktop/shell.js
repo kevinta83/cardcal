@@ -1,4 +1,4 @@
-/* SalesHub bản máy tính — cầu nối với phần Windows (Tauri) và cài đặt riêng của máy này.
+/* MeishiDesk bản máy tính — cầu nối với phần Windows (Tauri) và cài đặt riêng của máy này.
  * Mở bằng trình duyệt thì các lệnh Windows bỏ qua, phần còn lại vẫn chạy. */
 (function () {
   'use strict';

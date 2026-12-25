@@ -1,4 +1,4 @@
-/* SalesHub: đọc lịch công ty từ file PDF hoặc ảnh (SalesHub.coFile).
+/* MeishiDesk: đọc lịch công ty từ file PDF hoặc ảnh (SalesHub.coFile).
  * Đọc trên máy trước: PDF lấy chữ có sẵn, ảnh và PDF scan dùng Tesseract. Tìm các dòng "Tên kỳ nghỉ: 04.02 - 10.02".
  * Chỉ khi máy không đọc đủ mới gửi ảnh trang lịch cho AI.
  * read(file, {ai, busy}) -> { year, ai, groups: [{ key, name, days: ['YYYY-MM-DD'] }] } */

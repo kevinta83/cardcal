@@ -1,4 +1,4 @@
-/* SalesHub — ảnh chân dung (ảnh thẻ, ảnh hộ chiếu).
+/* MeishiDesk — ảnh chân dung (ảnh thẻ, ảnh hộ chiếu).
  * Chụp (camera trước/sau) hoặc chọn 1 ảnh từ Album → tách người khỏi tường → làm đẹp → đổi nền → cắt đúng cỡ.
  * Mọi thứ chạy ngay trên điện thoại, ảnh không gửi đi đâu.
  *  - MODNet (Apache-2.0): mặt nạ người. Chạy bằng onnxruntime-web có sẵn ở lib/vision-1/.

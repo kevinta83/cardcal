@@ -70,7 +70,7 @@
   }
   function create(tok) {
     var d = new Date();
-    return call(tok, API, { properties: { title: 'SalesHub dữ liệu (' + d.getDate() + '-' + (d.getMonth() + 1) + '-' + d.getFullYear() + ')' },
+    return call(tok, API, { properties: { title: 'MeishiDesk dữ liệu (' + d.getDate() + '-' + (d.getMonth() + 1) + '-' + d.getFullYear() + ')' },
       sheets: TABS.map(function (t) { return { properties: { title: t, gridProperties: { frozenRowCount: 1 } } }; }) })
       .then(function (j) { var st = { id: j.spreadsheetId, email: email() }; localStorage.setItem(STATE, JSON.stringify(st)); return st; });
   }

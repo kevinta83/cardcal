@@ -1,4 +1,4 @@
-/* SalesHub — tạo file Excel (.xlsx) ngay trên máy, không cần thư viện: SalesHub.xlsx.build({ name, cols, rows, merges }) → Uint8Array.
+/* MeishiDesk — tạo file Excel (.xlsx) ngay trên máy, không cần thư viện: SalesHub.xlsx.build({ name, cols, rows, merges }) → Uint8Array.
  * Ô: null | { v: chữ hoặc số, s: kiểu, f: công thức }. Số có f thì v là kết quả tính sẵn (để xem trước trên iPhone vẫn thấy số). */
 (function () {
   'use strict';

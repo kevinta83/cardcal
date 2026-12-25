@@ -1,4 +1,4 @@
-/* SalesHub — kiểu nút và tiêu đề dùng chung cho mọi tab.
+/* MeishiDesk — kiểu nút và tiêu đề dùng chung cho mọi tab.
  * 22/12: nút chính = nút đỏ nổi 3D (giống nút máy ảnh), chữ trắng; anh Kevin thấy xám nhạt quá mờ. Đỏ chỉ giữ cho đầu trang lớn, nút máy ảnh,
  * ngày hôm nay và các điểm nhấn nhỏ. Tab nào cần nút mới: dùng class .btn3d (hoặc .btn3d.sm). */
 :root{

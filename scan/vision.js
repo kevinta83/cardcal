@@ -1,4 +1,4 @@
-/* SalesHub — hai mô hình nhỏ chạy ngay trên máy (ảnh không gửi đi đâu):
+/* MeishiDesk — hai mô hình nhỏ chạy ngay trên máy (ảnh không gửi đi đâu):
  *  - corners: khoanh vùng tấm thẻ (scanic 2.0.0 + scanic-ml 0.3.0, giấy phép MIT)
  *  - turn: thẻ đang quay 0/90/180/270° (PaddleClas text image orientation, Apache-2.0; chạy bằng onnxruntime-web 1.31.1, MIT)
  * Tệp nằm trong lib/vision-1/, sw.js lưu lại sau lần tải đầu. Đổi tệp thì đổi tên thư mục và MODELS trong sw.js. */

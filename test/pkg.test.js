@@ -40,8 +40,8 @@ let n = 0; const t = (name, f) => f().then(() => { n++; console.log('ok -', name
     await assert.rejects(P.unpack(txt), /hãy nhập mật khẩu/);
   });
   await t('file không phải gói', async () => {
-    await assert.rejects(P.unpack('{"hello":1}'), /không phải gói SalesHub/);
-    await assert.rejects(P.unpack('not json'), /không phải gói SalesHub/);
+    await assert.rejects(P.unpack('{"hello":1}'), /không phải gói MeishiDesk/);
+    await assert.rejects(P.unpack('not json'), /không phải gói MeishiDesk/);
   });
   await t('file bị sửa (đếm không khớp) bị từ chối', async () => {
     const env = JSON.parse(await P.pack(sample(), files, null));
@@ -77,4 +77,4 @@ let n = 0; const t = (name, f) => f().then(() => { n++; console.log('ok -', name
   console.log(`\n${n} test đạt`);
 })();
 const N = require('../js/pkg.js').suggestedFileName;
-console.log(N(new Date(2026, 11, 21)) === 'SalesHub_2026-12-21.cardcal' ? 'ok - tên file SalesHub' : 'FAIL - tên file');
+console.log(N(new Date(2026, 11, 21)) === 'MeishiDesk_2026-12-21.cardcal' ? 'ok - tên file MeishiDesk' : 'FAIL - tên file');

@@ -1,4 +1,4 @@
-/* Service worker SalesHub: luôn lấy bản mới nhất từ máy chủ (bỏ qua cache trình duyệt và CDN
+/* Service worker MeishiDesk: luôn lấy bản mới nhất từ máy chủ (bỏ qua cache trình duyệt và CDN
  * của GitHub Pages bằng tham số ngẫu nhiên). Chỉ dùng bản lưu khi mất mạng hoặc mạng quá chậm. */
 var CACHE = 'saleshub-v2';
 // Mô hình nhận diện thẻ (~12 MB) và ảnh chân dung (lib/portrait-1, ~31 MB): tải một lần rồi dùng bản lưu, không xóa khi cập nhật app

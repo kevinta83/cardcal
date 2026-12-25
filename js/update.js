@@ -1,4 +1,4 @@
-/* SalesHub — tự nhận bản mới mỗi khi có lần phát hành lên GitHub Pages.
+/* MeishiDesk — tự nhận bản mới mỗi khi có lần phát hành lên GitHub Pages.
  * Không cần nhớ tăng số phiên bản: so giờ phát hành (Last-Modified của version.json)
  * với giờ phát hành của trang đang chạy (document.lastModified). Số phiên bản chỉ để hiển thị. */
 (function () {
@@ -26,7 +26,7 @@
     var h = typeof window !== 'undefined' && window.SalesHub, ja = h && h.lang && h.lang() === 'ja';
     return (ja ? (d.getMonth() + 1) + '/' + d.getDate() : z(d.getDate()) + '/' + z(d.getMonth() + 1)) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes());
   }
-  // Chữ theo ngôn ngữ app (node test không có SalesHub: tiếng Việt)
+  // Chữ theo ngôn ngữ app (node test không có MeishiDesk: tiếng Việt)
   function X(vi, en, ja) { var h = typeof window !== 'undefined' && window.SalesHub; return h && h.t ? h.t('', vi, en, ja) : vi; }
   function setLine(html) {
     if (typeof document === 'undefined') return;

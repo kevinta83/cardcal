@@ -1,4 +1,4 @@
-/* SalesHub — quét tài liệu ra PDF (Kevin 23/12/2026).
+/* MeishiDesk — quét tài liệu ra PDF (Kevin 23/12/2026).
  * Chụp một hoặc nhiều tờ liên tiếp, app tự tìm 4 góc giấy. Góc bị gập (dập ghim) thì kéo dài hai cạnh giấy
  * còn thẳng cho tới khi gặp nhau để nội suy góc thứ tư, rồi căng phẳng và làm đẹp (cân bằng trắng, khử bóng, tăng tương phản).
  * Chọn trang → đặt tên → A4 / A3 / Theo ảnh → "Kín trang" hoặc "Trên giấy trắng" (xếp, xoay, phóng to ảnh tự do) → PDF → chia sẻ.

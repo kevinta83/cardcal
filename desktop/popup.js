@@ -1,4 +1,4 @@
-/* SalesHub bản máy tính — Popup ở góc màn hình: 5 tab xem nhanh, đồng hồ, luôn nổi, nép cạnh. */
+/* MeishiDesk bản máy tính — Popup ở góc màn hình: 5 tab xem nhanh, đồng hồ, luôn nổi, nép cạnh. */
 (function () {
   'use strict';
   var S = window.DKS, D = window.DK, SH = window.SalesHub, K = SH.calendar.kit, CK = SH.contacts.kit, C = SH.chat, A = D.A, st = D.st, V = D.V, T = D.T, ic = D.ic, esc = SH.esc, $ = D.$, none = D.none, b3 = D.ui.b3, gh = D.ui.gh, nv = D.ui.nv;

@@ -1,4 +1,4 @@
-/* SalesHub - Cong tac (business trips): itinerary timeline, expenses, icon editor.
+/* MeishiDesk - Cong tac (business trips): itinerary timeline, expenses, icon editor.
    Self-contained module. Data is kept on this device (localStorage + IndexedDB for receipt files).
    Optional hooks other modules may provide: SalesHub.ai.extractItinerary(file), SalesHub.gcal.upsertEvent(item, trip),
    SalesHub.contacts.pick(). No keys or customer data live in this file. */
@@ -876,12 +876,12 @@
         row('mom', '📝', T('Kèm MOM', 'Include MOM', '議事録を含める'), nMom ? T(nMom + ' mục có MOM đã lưu', nMom + ' with MOM', '議事録あり ' + nMom + '件') : T('Chưa có MOM nào', 'No MOM yet', '議事録はまだありません'), !nMom) +
         row('note', '🔒', T('Kèm ghi chú cá nhân', 'Include private notes', '自分用メモを含める'), nNote ? T(nNote + ' mục có ghi chú', nNote + ' with notes', 'メモあり ' + nNote + '件') : T('Chưa có ghi chú nào', 'No notes yet', 'メモはまだありません'), !nNote) +
         row('exp', '💳', T('Kèm chi phí', 'Include expenses', '経費を含める'), T('Mặc định tắt', 'Off by default', '初期設定はオフ')) +
-        (risky ? '<div class="tr-note" style="color:#B3261E">' + T('MOM, ghi chú và chi phí có thể chứa thông tin khách hàng hoặc nội bộ. Chỉ gửi cho người cần biết, theo quy định bảo mật của công ty bạn.', 'MOM, notes and expenses may include customer or internal information. Share only with people who need it, in line with your company’s security policy.', '議事録・メモ・経費には顧客情報や社内情報が含まれる場合があります。勤務先の情報セキュリティ方針に従い、必要な人にだけ共有してください。') + '</div>' : '<div class="tr-note">' + T('Chỉ gửi lịch, giờ, địa điểm. Người nhận mở SalesHub vào Công tác → “Tạo công tác” → “Nhận từ file”.', 'Only dates, times and places are sent. The recipient opens SalesHub → Trips → “New trip” → “Import a shared file”.', '送信されるのは日付・時刻・場所のみです。受け取った人は SalesHubの「出張」→「出張を作成」→「共有ファイルを取り込む」で開きます。') + '</div>') +
+        (risky ? '<div class="tr-note" style="color:#B3261E">' + T('MOM, ghi chú và chi phí có thể chứa thông tin khách hàng hoặc nội bộ. Chỉ gửi cho người cần biết, theo quy định bảo mật của công ty bạn.', 'MOM, notes and expenses may include customer or internal information. Share only with people who need it, in line with your company’s security policy.', '議事録・メモ・経費には顧客情報や社内情報が含まれる場合があります。勤務先の情報セキュリティ方針に従い、必要な人にだけ共有してください。') + '</div>' : '<div class="tr-note">' + T('Chỉ gửi lịch, giờ, địa điểm. Người nhận mở MeishiDesk vào Công tác → “Tạo công tác” → “Nhận từ file”.', 'Only dates, times and places are sent. The recipient opens MeishiDesk → Trips → “New trip” → “Import a shared file”.', '送信されるのは日付・時刻・場所のみです。受け取った人は MeishiDeskの「出張」→「出張を作成」→「共有ファイルを取り込む」で開きます。') + '</div>') +
         '<div class="tr-save"><button class="tr-btn" id="shGo">' + T('Chia sẻ (AirDrop, Zalo, Mail...)', 'Share (AirDrop, Zalo, Mail…)', '共有（AirDrop・Zalo・メールなど）') + '</button></div>');
       s.addEventListener('click', function (ev) { var b = ev.target.closest('.sw'); if (!b || b.disabled) return; o[b.dataset.k] = !o[b.dataset.k]; draw(); });
       $('#shGo', s).onclick = function () {
         var blob = new Blob([JSON.stringify(buildPkg(t, o))], { type: 'application/json' });
-        var nm = ('SalesHub-' + t.name).replace(/[^\w\u00C0-\u1EF9 -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + '.json';
+        var nm = ('MeishiDesk-' + t.name).replace(/[^\w\u00C0-\u1EF9 -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + '.json';
         var f = new File([blob], nm, { type: 'application/json' });
         if (navigator.canShare && navigator.canShare({ files: [f] })) {
           navigator.share({ files: [f] }).then(closeSheet).catch(function (err) { if (err && err.name !== 'AbortError') toast(T('Không mở được bảng chia sẻ', 'Couldn’t open the share sheet', '共有画面を開けません')); });
@@ -900,7 +900,7 @@
       r.onload = function () {
         var d; try { d = JSON.parse(r.result); } catch (e) { toast(T('File không đúng định dạng', 'Unsupported file format', 'ファイル形式が正しくありません')); return; }
         var ok = function (x) { return /^\d{4}-\d\d-\d\d$/.test(String(x || '')); };
-        if (!d || d.type !== 'saleshub-trip' || d.v !== 1 || !d.trip || !ok(d.trip.start) || !ok(d.trip.end) || !Array.isArray(d.items) || d.items.length > 500) { toast(T('Đây không phải file lịch trình SalesHub', 'This isn’t a SalesHub itinerary file', 'SalesHubの行程ファイルではありません')); return; }
+        if (!d || d.type !== 'saleshub-trip' || d.v !== 1 || !d.trip || !ok(d.trip.start) || !ok(d.trip.end) || !Array.isArray(d.items) || d.items.length > 500) { toast(T('Đây không phải file lịch trình MeishiDesk', 'This isn’t a MeishiDesk itinerary file', 'MeishiDeskの行程ファイルではありません')); return; }
         var str = function (v, n) { return String(v == null ? '' : v).slice(0, n || 300); };
         var nt = { id: uid(), name: str(d.trip.name, 120) || T('Chuyến công tác nhận được', 'Received trip', '受け取った出張'), start: d.trip.start, end: d.trip.end };
         S.trips.push(nt); var n = 0;
@@ -1106,7 +1106,7 @@
       // Dùng cho bản máy tính: các cửa sổ nhập liệu có sẵn, mở thẳng không qua màn chuyến đi
       kit: { trip: function (id) { return tripSheet(id && trip(id)); }, item: function (id, it, day) { itemSheet(trip(id), it || null, null, null, day); }, exp: function (id, ex, day) { expSheet(trip(id), day || (ex && ex.date) || trip(id).start, ex); }, create: newTrip, manual: function () { tripSheet(); }, share: function (id) { shareSheet(trip(id)); }, remove: function (id) { delTrip(trip(id)); }, icons: iconSheet, receive: recvTrip, excel: function (id) { exportExcel(trip(id)); }, receipts: function (id) { exportReceipts(trip(id)); },
         all: allOf, exps: expsOf, legs: function (id) { return legs(allOf(id)); }, city: cityNm, kind: kindOf, cat: catOf, kindName: nmK, catName: nmC, colors: KC, fmt: fmt, day: dl, file: fget },
-      pack: function (id) { var t = trip(id); return new File([JSON.stringify(buildPkg(t, {}))], ('SalesHub-' + t.name).replace(/[^\w\u00C0-\u1EF9 -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + '.json', { type: 'application/json' }); },
+      pack: function (id) { var t = trip(id); return new File([JSON.stringify(buildPkg(t, {}))], ('MeishiDesk-' + t.name).replace(/[^\w\u00C0-\u1EF9 -]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) + '.json', { type: 'application/json' }); },
       touch: function () { save(); if (active && !sheetEl) render(); },
       open: function (id) { goTrip(id); },
       editItem: function (id) { var i = S.items.filter(function (x) { return x.id === id; })[0]; if (i) { goTrip(i.tripId); itemSheet(trip(i.tripId), i); } },

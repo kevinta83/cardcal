@@ -1,4 +1,4 @@
-/* SalesHub — nối các máy với nhau: ghép bằng QR, đồng bộ hai chiều giữa máy của mình, nhắn tin và gửi file.
+/* MeishiDesk — nối các máy với nhau: ghép bằng QR, đồng bộ hai chiều giữa máy của mình, nhắn tin và gửi file.
  * - Dữ liệu và file đi thẳng giữa hai máy (WebRTC, đã mã hoá). Trạm kết nối chỉ chuyển gói bắt tay, cũng đã mã hoá.
  * - Mỗi NGƯỜI có một cặp khoá dùng chung cho mọi máy của người đó, nên người khác chỉ cần quét một mã QR.
  * - Nhiều cửa sổ cùng mở (Popup và Full): chỉ một cửa sổ giữ kết nối, các cửa sổ khác nhờ qua BroadcastChannel.
@@ -55,7 +55,7 @@
     var d = get(DEV, []).filter(function (x) { return x.did === did; })[0]; if (d) return d.name;
     var u = navigator.userAgent; return /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Android/.test(u) ? 'Android' : T('Máy tính', 'Computer', 'パソコン');
   }
-  function myName() { var a = SH.account && SH.account(); return (me && me.name) || (a && a.name) || T('Người dùng SalesHub', 'SalesHub user', 'SalesHubユーザー'); }
+  function myName() { var a = SH.account && SH.account(); return (me && me.name) || (a && a.name) || T('Người dùng MeishiDesk', 'MeishiDesk user', 'MeishiDeskユーザー'); }
   var EC = { name: 'ECDH', namedCurve: 'P-256' };
   function sha(s) { return crypto.subtle.digest('SHA-256', enc.encode(s)); }
   function aes(raw) { return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']); }
@@ -487,7 +487,7 @@
     mine: function () { return BASE + 'p.' + me.pub + '.' + b64u(enc.encode(myName())); },
     invite: function () { var s = rid(16); return oneTime(s, true).then(function () { return BASE + 'o.' + s; }); },
     accept: function (txt) {
-      var m = /link=([po])\.([\w-]+)(?:\.([\w-]+))?/.exec(String(txt)); if (!m) return Promise.reject(new Error(T('Mã này không phải của SalesHub', 'This isn’t a SalesHub code', 'SalesHubのコードではありません')));
+      var m = /link=([po])\.([\w-]+)(?:\.([\w-]+))?/.exec(String(txt)); if (!m) return Promise.reject(new Error(T('Mã này không phải của MeishiDesk', 'This isn’t a MeishiDesk code', 'MeishiDeskのコードではありません')));
       if (m[1] === 'o') return oneTime(m[2], false).then(function () { return 'device'; });
       if (m[2] === me.pub) return Promise.reject(new Error(T('Đây là mã của chính bạn', 'This is your own code', 'これはご自身のコードです')));
       var n = ''; try { n = dec.decode(unb(m[3] || '')).slice(0, 80); } catch (e) { }

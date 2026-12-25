@@ -4,10 +4,10 @@
   'use strict';
   var SH = window.SalesHub = window.SalesHub || {};
   var STATE = 'saleshub.drive', PW = 'saleshub.drivePw', TOK = 'saleshub.tok';
-  var NAME = 'SalesHub-backup.cardcal', API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
+  var NAME = 'MeishiDesk-backup.cardcal', OLD = 'SalesHub-backup.cardcal', API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
   var EVERY = 3; // cứ 3 lần vào app mới quét thay đổi
   var MANY = 10, AGAIN = 3 * 864e5; // nhắc khi có từ 10 mục thay đổi, hoặc có thay đổi mà đã 3 ngày chưa lưu
-  var busy = false, err = '';
+  var busy = false, err = '', asked = false;
 
   function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function st() { return jget(STATE, {}); }
@@ -71,7 +71,7 @@
     });
   }
   function find(tok) {
-    var q = encodeURIComponent("name='" + NAME + "' and trashed=false");
+    var q = encodeURIComponent("(name='" + NAME + "' or name='" + OLD + "') and trashed=false");
     return req(tok, API + '?q=' + q + '&orderBy=modifiedTime%20desc&pageSize=1&fields=files(id,modifiedTime,size)')
       .then(function (r) { return r.json(); }).then(function (j) { return (j.files || [])[0] || null; });
   }
@@ -90,7 +90,7 @@
     var mark = snap();
     return collect().then(function (g) {
       return find(tok).then(function (file) {
-        if (file && !linked(file)) { set({ blocked: true, dirty: false }); return; }
+        if (file && !linked(file)) { set({ blocked: true, dirty: false }); if (g.empty && !asked) setTimeout(function () { offer(true); }, 0); return; }
         if (!file && g.empty) { set({ blocked: false, dirty: false }); return; }
         if (file && !force && st().hash === g.hash) { set({ blocked: false, dirty: false, snap: mark }); return; }
         return CardCalPkg.pack(g.data, g.files, localStorage.getItem(PW) || null)
@@ -137,13 +137,20 @@
     var run = token() ? Promise.resolve(token()) : SH.signIn(false);
     return run.then(function (tok) {
       return find(tok).then(function (file) {
-        if (!file) { if (!quiet) toast(L('Chưa có bản lưu trên Drive', 'No backup on Drive yet', 'ドライブにバックアップがありません')); return save(); }
+        if (!file) {
+          var none = function () { toast(L('Chưa có bản lưu trên Drive', 'No backup on Drive yet', 'ドライブにバックアップがありません')); };
+          if (!quiet) { none(); return save(); }
+          return collect().then(function (g) { if (g.empty) none(); return save(); });
+        }
         if (quiet && linked(file)) return save();
         if (quiet) set({ blocked: true });
+        if (document.querySelector('.sx-ov[data-restore]')) return;
+        asked = true;
         var o = sheet('<h3>' + L('Tìm thấy bản lưu trên Drive', 'Backup found on Drive', 'ドライブにバックアップがあります') + '</h3><p class="sx-note">' + when(file.modifiedTime) + ' · ' + (file.size / 1048576).toFixed(1) + ' MB<br>' +
           L('Khôi phục sẽ thay toàn bộ dữ liệu trên máy này.', 'Restoring replaces all data on this device.', '復元するとこの端末のデータは置き換わります。') + '</p>' +
           '<input class="sx-inp" type="password" autocomplete="off" placeholder="' + L('Mật khẩu của gói', 'File password', 'ファイルのパスワード') + '" hidden>' +
           '<button class="sx-btn btn3d" data-x="ok">' + L('Khôi phục ngay', 'Restore now', '今すぐ復元') + '</button><button class="sx-btn btn3d ghost" data-close>' + L('Để sau', 'Later', 'あとで') + '</button><div class="sx-msg"></div>');
+        o.setAttribute('data-restore', '1');
         var ok = o.querySelector('[data-x=ok]'), pw = o.querySelector('input'), msg = o.querySelector('.sx-msg'), text = null;
         ok.onclick = function () {
           ok.disabled = true; msg.textContent = L('Đang tải…', 'Downloading…', 'ダウンロード中…');
@@ -160,7 +167,7 @@
           }).catch(function (e) { ok.disabled = false; msg.textContent = e.message; });
         };
       });
-    }).catch(function (e) { if (!quiet) toast(L('Chưa làm được: ', 'Failed: ', '失敗しました：') + e.message); });
+    }).catch(function (e) { toast(L('Chưa kiểm tra được Drive: ', 'Couldn’t check Drive: ', 'ドライブを確認できません：') + e.message); });
   }
 
   /* ---------- biểu tượng nhắc sao lưu ở góc màn Lịch / Công tác ---------- */

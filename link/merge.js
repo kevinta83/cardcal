@@ -1,4 +1,4 @@
-/* SalesHub — ghép dữ liệu hai chiều giữa các máy của cùng một người.
+/* MeishiDesk — ghép dữ liệu hai chiều giữa các máy của cùng một người.
  * Mỗi mục (danh bạ, sự kiện, chuyến đi, ghi chú, tin nhắn…) có một dòng sổ: {h: mã nội dung, u: giờ sửa cuối, s: giờ đã đồng bộ, d: 1 nếu đã xoá}.
  * Bản sửa sau cùng thắng; bản bị thay mà chưa kịp đồng bộ được trả về trong "lost" để cất lại.
  * Chạy được trên trình duyệt (window.SHMerge) và Node (module.exports). */

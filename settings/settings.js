@@ -274,7 +274,7 @@
   function faceEnroll() {
     if (!window.PublicKeyCredential) return Promise.reject(new Error('unsupported'));
     return navigator.credentials.create({ publicKey: {
-      challenge: rnd(32), rp: { name: 'SalesHub' }, user: { id: rnd(16), name: 'SalesHub', displayName: 'SalesHub' },
+      challenge: rnd(32), rp: { name: 'MeishiDesk' }, user: { id: rnd(16), name: 'MeishiDesk', displayName: 'MeishiDesk' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }, timeout: 60000
     } }).then(function (c) { upd(SEC_KEY, function (s) { s.faceCred = b64(c.rawId); }); });
@@ -526,7 +526,7 @@
     return '<div id="sxList">' + items({}, '<span class="sx-check">✓</span>') + '</div>' +
       '<div class="sx-g sx-gap">' + row('sx-blue', 'lock', L('Đặt mật khẩu cho gói', 'Protect with password', 'パスワードで保護'), '<span class="sx-tg"></span>', 'data-a="pw" role="switch" aria-checked="false"') + '</div>' +
       '<input class="sx-inp" id="sxPw" type="password" autocomplete="new-password" placeholder="' + L('Mật khẩu', 'Password', 'パスワード') + '" hidden>' +
-      '<div class="sx-pk"><span class="sx-pkic">' + svg('box') + '</span><span><b>' + esc(window.CardCalPkg ? CardCalPkg.suggestedFileName() : 'SalesHub.cardcal') + '</b><small id="sxSize">…</small></span></div>' +
+      '<div class="sx-pk"><span class="sx-pkic">' + svg('box') + '</span><span><b>' + esc(window.CardCalPkg ? CardCalPkg.suggestedFileName() : 'MeishiDesk.cardcal') + '</b><small id="sxSize">…</small></span></div>' +
       '<button class="sx-btn btn3d" id="sxMake">' + svg('up') + L('Tạo gói & chia sẻ', 'Create & share', '作成して共有') + '</button><div class="sx-msg" id="sxMsg"></div>';
   }
   function share(file, msg) {
@@ -641,6 +641,7 @@
     if (screen === 'cal') return wireLayers();
     if (screen === 'menu') return wireMenu();
     if (screen === 'export') return wireExport();
+    if (screen === 'google' && sh().drive && signedIn()) sh().drive.scan();
     if (screen === 'import') return wireImport();
     if (screen === 'google') return wireClicks(view);
     if (screen === 'main') { docCount(); ptCount(); }

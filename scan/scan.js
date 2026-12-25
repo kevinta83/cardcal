@@ -1,4 +1,4 @@
-/* SalesHub — quét danh thiếp.
+/* MeishiDesk — quét danh thiếp.
  * Camera trong app chụp liên tiếp nhiều ảnh (mặt trước, mặt sau, nhiều thẻ), app tự tìm 4 góc thẻ,
  * nắn thẳng, chỉnh ảnh; Gemini đọc chữ và tự chia ảnh thành từng thẻ. Gemini lỗi thì đọc bằng máy (Tesseract).
  * Ảnh chỉ gửi tới Gemini bằng khóa của người dùng. */

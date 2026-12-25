@@ -1,4 +1,4 @@
-/* SalesHub — phần dùng chung cho mọi tab: thông báo nhỏ, bảng trượt, ngôn ngữ,
+/* MeishiDesk — phần dùng chung cho mọi tab: thông báo nhỏ, bảng trượt, ngôn ngữ,
  * đăng nhập Google (token), gọi Gemini, Google Calendar, sao lưu/khôi phục toàn bộ dữ liệu.
  * Không chứa khóa hay dữ liệu cá nhân. Khóa Gemini và token chỉ nằm trên máy người dùng. */
 (function () {
@@ -233,7 +233,7 @@
     upsertEvent: function (it, trip) {
       return SH.token().then(function (tok) {
         var tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Ho_Chi_Minh';
-        var ev = { summary: it.title || SH.t('', 'Lịch hẹn', 'Appointment', '予定'), location: it.loc || '', description: trip ? SH.t('', 'Công tác: ', 'Trip: ', '出張：') + trip.name + ' (SalesHub)' : 'SalesHub' };
+        var ev = { summary: it.title || SH.t('', 'Lịch hẹn', 'Appointment', '予定'), location: it.loc || '', description: trip ? SH.t('', 'Công tác: ', 'Trip: ', '出張：') + trip.name + ' (MeishiDesk)' : 'MeishiDesk' };
         if (it.start) {
           // date: null / dateTime: null: đổi giữa có giờ và cả ngày thì Google bắt xóa trường cũ, nếu không báo lỗi 400
           ev.start = { dateTime: it.date + 'T' + it.start + ':00', timeZone: tz, date: null };
@@ -298,14 +298,15 @@
     });
   }
   function idbPut(dbName, store, map) {
-    return new Promise(function (res) {
+    return new Promise(function (res, rej) {
       var q = indexedDB.open(dbName, 1);
+      var bad = function () { rej(new Error(SH.t('', 'Không lưu được ảnh, máy có thể hết chỗ', 'Couldn’t save photos. Storage may be full.', '画像を保存できません。空き容量を確認してください。'))); };
       q.onupgradeneeded = function () { if (!q.result.objectStoreNames.contains(store)) q.result.createObjectStore(store); };
-      q.onerror = function () { res(); };
+      q.onerror = bad;
       q.onsuccess = function () {
         var db = q.result, done = function () { db.close(); res(); };
         if (!db.objectStoreNames.contains(store)) return done();
-        var tx = db.transaction(store, 'readwrite'); Object.keys(map).forEach(function (k) { tx.objectStore(store).put(map[k], k); }); tx.oncomplete = done; tx.onerror = done;
+        var tx = db.transaction(store, 'readwrite'); Object.keys(map).forEach(function (k) { tx.objectStore(store).put(map[k], k); }); tx.oncomplete = done; tx.onerror = tx.onabort = function () { db.close(); bad(); };
       };
     });
   }
@@ -326,7 +327,8 @@
         contacts: contacts, cards: [], leaves: cal.leaves || [], events: cal.events || [],
         trips: tr.trips || [], tripItems: tr.items || [], expenses: tr.exps || [],
         settings: {
-          app: set, tripIcons: tr.icons || null, lang: SH.lang(),
+          app: set, tripIcons: tr.icons || null, lang: SH.lang(), notes: jget('saleshub.notes', null),
+          view: { layers: localStorage.getItem('saleshub.cal.layers.v2'), weekStart: localStorage.getItem('saleshub.cal.weekStart'), gcalShow: localStorage.getItem('saleshub.cal.gcalShow') },
           cal: { birthdays: (jget('saleshub.cal.birthdays', null) != null ? jget('saleshub.cal.birthdays', null) : (mirror['saleshub.cal.birthdays'] != null ? mirror['saleshub.cal.birthdays'] : null)), companyDays: (jget('saleshub.cal.companyDays', null) != null ? jget('saleshub.cal.companyDays', null) : (mirror['saleshub.cal.companyDays'] != null ? mirror['saleshub.cal.companyDays'] : null)), bdGroups: (jget('saleshub.cal.bdGroups', null) || mirror['saleshub.cal.bdGroups'] || null), bdRemind: (jget('saleshub.cal.bdRemind', null) != null ? jget('saleshub.cal.bdRemind', null) : (mirror['saleshub.cal.bdRemind'] != null ? mirror['saleshub.cal.bdRemind'] : null)), holidays: (jget('saleshub.cal.holidays', null) != null ? jget('saleshub.cal.holidays', null) : (mirror['saleshub.cal.holidays'] != null ? mirror['saleshub.cal.holidays'] : null)) }
         }
       };
@@ -357,6 +359,9 @@
       if (d.contacts) jset('saleshub.contacts', d.contacts);
       if (st.app) { var cur = jget('salesHub.settings', {}); jset('salesHub.settings', Object.assign(cur, st.app)); }
       if (st.lang) localStorage.setItem(K.lang, st.lang);
+      if (st.notes) jset('saleshub.notes', st.notes);
+      var vw = st.view || {};
+      [['layers', 'saleshub.cal.layers.v2'], ['weekStart', 'saleshub.cal.weekStart'], ['gcalShow', 'saleshub.cal.gcalShow']].forEach(function (p) { if (vw[p[0]] != null) localStorage.setItem(p[1], vw[p[0]]); });
       // Gói cũ chưa có phần này: giữ nguyên sinh nhật đang có trên máy. Gói có danh sách rỗng cũng không xoá.
       var cx = st.cal || {};
       if (Array.isArray(cx.birthdays) && cx.birthdays.length) jset('saleshub.cal.birthdays', cx.birthdays);

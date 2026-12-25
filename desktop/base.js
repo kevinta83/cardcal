@@ -1,4 +1,4 @@
-/* SalesHub bản máy tính — phần dùng chung cho cửa sổ lớn và Popup: ngày giờ, dữ liệu, ghi chú, lưới lịch. */
+/* MeishiDesk bản máy tính — phần dùng chung cho cửa sổ lớn và Popup: ngày giờ, dữ liệu, ghi chú, lưới lịch. */
 (function () {
   'use strict';
   var SH = window.SalesHub, K = SH.calendar.kit, CK = SH.contacts.kit, esc = SH.esc, NOTE = 'saleshub.notes', hush = false;

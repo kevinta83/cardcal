@@ -1,4 +1,4 @@
-/* SalesHub — phần tính toán trên điểm ảnh của tính năng quét tài liệu: tìm 4 góc giấy, căng phẳng, làm đẹp, vá góc gập, lọc đốm.
+/* MeishiDesk — phần tính toán trên điểm ảnh của tính năng quét tài liệu: tìm 4 góc giấy, căng phẳng, làm đẹp, vá góc gập, lọc đốm.
  * Không đụng tới giao diện, nên chạy được ở hai nơi: trong trang (SalesHub.pixels) và trong luồng nền (Worker, cuối file).
  * Chạy nền để lúc app đang xử lý trang thì vuốt, phóng to vẫn mượt. */
 (function (G) {

@@ -1,4 +1,4 @@
-/* SalesHub — sự kiện có gắn khách ("buổi gặp"): ghi chú, MOM, gắn vào chuyến công tác.
+/* MeishiDesk — sự kiện có gắn khách ("buổi gặp"): ghi chú, MOM, gắn vào chuyến công tác.
  * Dữ liệu nằm ở 2 nơi có sẵn: sự kiện của Lịch (calData.events) và mục lịch trình của Công tác (sh.trips.v1 items).
  * Trường dùng chung cho cả hai: contactIds[], firstIds[] (khách gặp lần đầu), note, mom, fuGcalId (nhắc cũ).
  * Sự kiện của Lịch có thêm tripId. MOM và ghi chú KHÔNG được gửi cho Gemini hay Google Calendar. */

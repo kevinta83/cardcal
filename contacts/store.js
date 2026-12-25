@@ -1,4 +1,4 @@
-/* SalesHub — kho danh bạ: thông tin trong localStorage 'saleshub.contacts', ảnh thẻ trong IndexedDB 'sh-cards'.
+/* MeishiDesk — kho danh bạ: thông tin trong localStorage 'saleshub.contacts', ảnh thẻ trong IndexedDB 'sh-cards'.
  * Không chứa khóa hay dữ liệu cá nhân. */
 (function () {
   'use strict';

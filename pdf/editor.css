@@ -1,4 +1,4 @@
-/* SalesHub — trình sửa PDF: Trang (xoay, xoá, chèn, đổi chỗ) · Ký tên (thư viện chữ ký nền trong suốt) · Chữ (sửa / gõ thêm). */
+/* MeishiDesk — trình sửa PDF: Trang (xoay, xoá, chèn, đổi chỗ) · Ký tên (thư viện chữ ký nền trong suốt) · Chữ (sửa / gõ thêm). */
 .pe{position:fixed;inset:0;z-index:40;background:#F4F2F2;display:flex;flex-direction:column;max-width:430px;margin:0 auto;font-family:Inter,"Noto Sans JP",system-ui,sans-serif;color:#1A1212;-webkit-user-select:none;user-select:none}
 .pe *,.pe-new *{box-sizing:border-box}
 .pe-new{font-family:Inter,"Noto Sans JP",system-ui,sans-serif;color:#1A1212;-webkit-user-select:none;user-select:none}

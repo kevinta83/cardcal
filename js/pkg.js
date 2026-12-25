@@ -57,8 +57,8 @@
   // Trả về {data, files, counts, createdAt}. Ném lỗi có thông điệp rõ nếu file sai / hỏng / sai mật khẩu.
   async function unpack(text, password) {
     var env;
-    try { env = JSON.parse(text); } catch (e) { fail(X('File không phải gói SalesHub hợp lệ', 'Not a valid SalesHub file', '有効なSalesHubのデータファイルではありません')); }
-    if (!env || env.format !== FORMAT) fail(X('File không phải gói SalesHub', 'Not a SalesHub file', 'SalesHubのデータファイルではありません'));
+    try { env = JSON.parse(text); } catch (e) { fail(X('File không phải gói MeishiDesk hợp lệ', 'Not a valid MeishiDesk file', '有効なMeishiDeskのデータファイルではありません')); }
+    if (!env || env.format !== FORMAT) fail(X('File không phải gói MeishiDesk', 'Not a MeishiDesk file', 'MeishiDeskのデータファイルではありません'));
     if (typeof env.version !== 'number' || env.version > VERSION) fail(X('Gói tạo bởi phiên bản mới hơn, hãy cập nhật app', 'This file was made by a newer version. Please update the app.', '新しいバージョンで作成されたファイルです。アプリを更新してください。'));
     var obj = env;
     if (env.encrypted) {
@@ -101,11 +101,11 @@
     return { data: data, files: files, counts: counts, missing: missing, createdAt: obj.createdAt || null };
   }
 
-  // Tên file gói khi xuất, ví dụ SalesHub_2026-12-21.cardcal
+  // Tên file gói khi xuất, ví dụ MeishiDesk_2026-12-21.cardcal
   function suggestedFileName(date) {
     var d = date || new Date();
     var z = function (n) { return (n < 10 ? '0' : '') + n; };
-    return 'SalesHub_' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '.cardcal';
+    return 'MeishiDesk_' + d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) + '.cardcal';
   }
 
   var api = { suggestedFileName: suggestedFileName, FORMAT: FORMAT, VERSION: VERSION, pack: pack, unpack: unpack, buildPlain: buildPlain, stripSecrets: stripSecrets };

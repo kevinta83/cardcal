@@ -1,4 +1,4 @@
-/* SalesHub — xem thành quả từng trang tài liệu và bộ công cụ sửa trang (Kevin 24/12/2026).
+/* MeishiDesk — xem thành quả từng trang tài liệu và bộ công cụ sửa trang (Kevin 24/12/2026).
  * Chạm một trang trong lưới → trang đã làm đẹp hiện lớn, vuốt trái phải để xem trang kế, hai ngón để phóng to.
  * Thanh công cụ nổi vuốt ngang, mũi tên nhỏ mở đủ 12 công cụ.
  * Mọi nét sửa nằm trong p.ed (vẽ đè lên nền, xem make() trong doc.js). Toạ độ 0..1 theo trang đang hiển thị,

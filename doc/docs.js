@@ -1,4 +1,4 @@
-/* SalesHub — kho tài liệu PDF trên máy (Kevin 23/12: giữ 10 file; 24/12: đủ 10 thì hỏi trước khi xoá file cũ, file đã ghim không bị xoá).
+/* MeishiDesk — kho tài liệu PDF trên máy (Kevin 23/12: giữ 10 file; 24/12: đủ 10 thì hỏi trước khi xoá file cũ, file đã ghim không bị xoá).
  * IndexedDB "sh-docs" (v1), store "f", khoá "id". Mỗi bản ghi: {id, name, created, pages, size, bytes (Uint8Array)}.
  * Dùng chung với phần Sửa / Ký PDF (SalesHub.pdfEditor): list, get, save, replace, remove, openList, importFile.
  * Mọi thay đổi phát sự kiện document 'sh:docs' để màn danh sách vẽ lại. */

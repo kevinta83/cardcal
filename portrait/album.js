@@ -1,4 +1,4 @@
-/* SalesHub — thư mục "Ảnh chân dung" (Menu Thêm): mọi ảnh đã bấm Lưu ảnh ở phần chân dung.
+/* MeishiDesk — thư mục "Ảnh chân dung" (Menu Thêm): mọi ảnh đã bấm Lưu ảnh ở phần chân dung.
  * IndexedDB "sh-portraits" (v1), chỉ nằm trên máy, không tự xóa ảnh cũ:
  *   p {id, oid, name, created, spec, w, h, size, thumb, set}  thông tin + ảnh nhỏ (đọc nhanh cho lưới)
  *   b {id, bytes}  ảnh đã lưu (JPEG)     o {id, bytes}  ảnh gốc để Chỉnh lại; nhiều ảnh có thể chung một ảnh gốc

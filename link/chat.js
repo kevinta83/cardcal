@@ -1,4 +1,4 @@
-/* SalesHub — màn Chat và file: danh sách hội thoại, khung trò chuyện, mã QR, ghép máy.
+/* MeishiDesk — màn Chat và file: danh sách hội thoại, khung trò chuyện, mã QR, ghép máy.
  * Khung trò chuyện (SH.chat.thread) dùng chung cho điện thoại, bản máy tính và cửa sổ Popup. */
 (function () {
   'use strict';
@@ -21,8 +21,8 @@
     var d = new Date(t), n = new Date(), k = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
     return k === 0 ? T('Hôm nay', 'Today', '今日') : k === 1 ? T('Hôm qua', 'Yesterday', '昨日') : SH.dm ? SH.dm(d) : d.getDate() + '/' + (d.getMonth() + 1);
   }
-  function kind(f) { return /\.cardcal$/i.test(f.name) ? 'card' : /^SalesHub-.*\.json$/i.test(f.name) ? 'plane' : /^image\//.test(f.type) ? 'img' : 'doc'; }
-  function fname(f) { return kind(f) === 'plane' ? f.name.replace(/^SalesHub-/, '').replace(/\.json$/i, '').replace(/-/g, ' ') : f.name; }
+  function kind(f) { return /\.cardcal$/i.test(f.name) ? 'card' : /^(MeishiDesk|SalesHub)-.*\.json$/i.test(f.name) ? 'plane' : /^image\//.test(f.type) ? 'img' : 'doc'; }
+  function fname(f) { return kind(f) === 'plane' ? f.name.replace(/^(MeishiDesk|SalesHub)-/, '').replace(/\.json$/i, '').replace(/-/g, ' ') : f.name; }
 
   /* ---------- danh sách hội thoại ---------- */
   function convs() {
@@ -145,7 +145,7 @@
   function noRelay() { if (L.state().relay) return false; SH.toast(T('Chưa có trạm kết nối', 'The connection relay isn’t set up yet', '中継サーバーが未設定です')); return true; }
   function pair() { // hiện mã dùng một lần để máy khác của mình quét
     if (noRelay()) return;
-    var s = SH.sheet('<h2>' + T('Ghép thiết bị', 'Pair a device', '端末をペアリング') + '</h2><div class="lk-qrb"></div><p class="lk-p">' + T('Trên máy kia mở SalesHub, vào Chat rồi chọn Quét mã.', 'On the other device open SalesHub, go to Chat and tap Scan.', 'もう一方の端末でSalesHubのチャットを開き、「読み取る」を選んでください。') + '</p>', { onClose: function () { document.removeEventListener('sh:paired', done); } });
+    var s = SH.sheet('<h2>' + T('Ghép thiết bị', 'Pair a device', '端末をペアリング') + '</h2><div class="lk-qrb"></div><p class="lk-p">' + T('Trên máy kia mở MeishiDesk, vào Chat rồi chọn Quét mã.', 'On the other device open MeishiDesk, go to Chat and tap Scan.', 'もう一方の端末でMeishiDeskのチャットを開き、「読み取る」を選んでください。') + '</p>', { onClose: function () { document.removeEventListener('sh:paired', done); } });
     function done() { s.close(); SH.toast(T('Đã ghép thiết bị', 'Device paired', 'ペアリングしました')); }
     document.addEventListener('sh:paired', done);
     L.act('invite').then(qrCanvas).then(function (c) { s.querySelector('.lk-qrb').replaceChildren(c); }, fail);
@@ -167,7 +167,7 @@
     document.body.appendChild(o); o.querySelector('.sc-x').onclick = end; var v = o.querySelector('video');
     jsqr().then(function (jq) {
       function hit(x) { if (!live || !/link=[po]\./.test(x || '')) return false; end(); accept(x); return true; }
-      o.querySelector('.sc-ghost').onclick = function () { choose('image/*', false, function (a) { createImageBitmap(a[0]).then(function (b) { if (!hit(readFrom(b, b.width, b.height, jq))) SH.toast(T('Không thấy mã SalesHub trong ảnh', 'No SalesHub code found in this photo', '写真にSalesHubのコードがありません')); }); }); };
+      o.querySelector('.sc-ghost').onclick = function () { choose('image/*', false, function (a) { createImageBitmap(a[0]).then(function (b) { if (!hit(readFrom(b, b.width, b.height, jq))) SH.toast(T('Không thấy mã MeishiDesk trong ảnh', 'No MeishiDesk code found in this photo', '写真にMeishiDeskのコードがありません')); }); }); };
       if (!navigator.mediaDevices) return;
       return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }).then(function (s) {
         stream = s; if (!live) return end(); v.srcObject = s; v.play();
@@ -232,7 +232,7 @@
   });
   L.ready.then(function () { badge(); if (window.SH_LINK && /link=[po]\./.test(window.SH_LINK)) {
     // iPhone mở mã bằng Safari thì dữ liệu nằm ngoài app đã cài: chỉ dẫn vào app để quét
-    if (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone) SH.sheet('<h2>' + T('Mở SalesHub từ màn hình chính', 'Open SalesHub from your Home Screen', 'ホーム画面からSalesHubを開いてください') + '</h2><p class="lk-p">' + T('Vào Chat, chọn Quét mã rồi quét lại mã này.', 'Go to Chat, tap Scan code and scan this code again.', 'チャットの「読み取る」でこのコードをもう一度読み取ってください。') + '</p>');
+    if (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone) SH.sheet('<h2>' + T('Mở MeishiDesk từ màn hình chính', 'Open MeishiDesk from your Home Screen', 'ホーム画面からMeishiDeskを開いてください') + '</h2><p class="lk-p">' + T('Vào Chat, chọn Quét mã rồi quét lại mã này.', 'Go to Chat, tap Scan code and scan this code again.', 'チャットの「読み取る」でこのコードをもう一度読み取ってください。') + '</p>');
     else setTimeout(function () { accept(window.SH_LINK); }, 800);
   } });
 

@@ -1,14 +1,14 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "SalesHub",
-  "version": "1.0.1",
+  "productName": "MeishiDesk",
+  "version": "1.0.2",
   "identifier": "io.github.kevinta83.saleshub",
   "build": { "frontendDist": "https://kevinta83.github.io/cardcal/desktop/index.html" },
   "app": { "withGlobalTauri": true, "windows": [], "security": { "csp": null, "capabilities": ["web"] } },
   "bundle": {
     "active": true,
     "targets": ["nsis"],
-    "publisher": "SalesHub",
+    "publisher": "MeishiDesk",
     "icon": ["icons/icon.ico", "icons/icon.png"],
     "createUpdaterArtifacts": true,
     "windows": {

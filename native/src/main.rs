@@ -1,4 +1,4 @@
-// SalesHub cho Windows: khung cửa sổ, khay hệ thống, phím tắt, nép cạnh màn hình, tự cập nhật.
+// MeishiDesk cho Windows: khung cửa sổ, khay hệ thống, phím tắt, nép cạnh màn hình, tự cập nhật.
 // Giao diện và dữ liệu nằm ở trang web, nên sửa tính năng không cần cài lại bản này.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -83,7 +83,7 @@ fn outside(app: &AppHandle, url: &Url) {
 fn window(app: &AppHandle, label: &str, url: String) -> tauri::Result<WebviewWindow> {
     let (nav, new) = (app.clone(), app.clone());
     let b = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url.parse().expect("url")))
-        .title("SalesHub")
+        .title("MeishiDesk")
         .additional_browser_args(BROWSER_ARGS)
         .disable_drag_drop_handler() // để trang tự nhận file kéo thả
         .on_navigation(move |u| {
@@ -288,7 +288,7 @@ fn tray_menu(app: &AppHandle, l: &str) -> tauri::Result<Menu<tauri::Wry>> {
     Menu::with_items(
         app,
         &[
-            &item("full", say(l, "Mở SalesHub", "Open SalesHub", "SalesHubを開く"))?,
+            &item("full", say(l, "Mở MeishiDesk", "Open MeishiDesk", "MeishiDeskを開く"))?,
             &item("popup", say(l, "Hiện hoặc ẩn Popup", "Show or hide popup", "ポップアップの表示・非表示"))?,
             &item("chat", say(l, "Chat và file", "Chat and files", "チャットとファイル"))?,
             &item("note", say(l, "Ghi nhanh", "Quick note", "クイックメモ"))?,
@@ -315,7 +315,7 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
     let icon = app.default_window_icon().cloned().expect("icon");
     TrayIconBuilder::with_id("main")
         .icon(icon)
-        .tooltip("SalesHub")
+        .tooltip("MeishiDesk")
         .menu(&tray_menu(app, &c.lang)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id.as_ref() {
@@ -365,7 +365,7 @@ fn main() {
         })
         .setup(|app| Ok(setup(app.handle())?))
         .build(tauri::generate_context!())
-        .expect("SalesHub")
+        .expect("MeishiDesk")
         .run(|_, e| {
             // Đóng cửa sổ lớn thì app vẫn chạy nền; chỉ "Thoát" ở khay mới dừng hẳn
             if let RunEvent::ExitRequested { api, code: None, .. } = e {

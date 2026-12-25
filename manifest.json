@@ -1,6 +1,6 @@
 {
-  "name": "SalesHub",
-  "short_name": "SalesHub",
+  "name": "MeishiDesk",
+  "short_name": "MeishiDesk",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#DA251D",

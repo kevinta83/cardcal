@@ -1,4 +1,4 @@
-/* SalesHub bản máy tính — vẽ cửa sổ lớn, việc của các nút, kéo thả, phím, nhắc giờ. */
+/* MeishiDesk bản máy tính — vẽ cửa sổ lớn, việc của các nút, kéo thả, phím, nhắc giờ. */
 (function () {
   'use strict';
   var D = window.DK, S = window.DKS, SH = window.SalesHub, K = SH.calendar.kit, TR = SH.trips.kit, CK = SH.contacts.kit, C = SH.chat, esc = SH.esc;
@@ -9,7 +9,7 @@
     var s = $('#dkSet'), y = [], same = $('#dk').dataset.p === page, f = P[page]; s.hidden = true; if (D.thread) { D.thread.close(); D.thread = null; }
     if (same) document.querySelectorAll('#dk .y,#dk .scr').forEach(function (e) { y.push(e.scrollTop); });
     K.refresh(); D.syncMonth();
-    $('#dk').innerHTML = '<div class="win0 s-' + page + '"><nav class="sb"><div class="br"><img alt="" src="icons/icon-192.png">SalesHub</div>' + nav().map(function (n) { var on = n[0] === page || page === 'pick' && n[0] === 'home'; return '<a href="' + location.pathname + '#' + n[0] + '" data-a="go:' + n[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' title="' + n[2] + '">' + ic(n[1]) + n[2] + (n[0] === 'chat' ? '<span data-unread style="margin-left:auto"></span>' : '') + '</a>'; }).join('') + '<button class="sc" data-a="addcard" style="margin-top:auto">' + ic('img') + T('Thêm danh thiếp', 'Add card', '名刺を追加') + '</button></nav>' + f() + '</div>';
+    $('#dk').innerHTML = '<div class="win0 s-' + page + '"><nav class="sb"><div class="br"><img alt="" src="icons/icon-192.png">MeishiDesk</div>' + nav().map(function (n) { var on = n[0] === page || page === 'pick' && n[0] === 'home'; return '<a href="' + location.pathname + '#' + n[0] + '" data-a="go:' + n[0] + '" class="' + (on ? 'on' : '') + '"' + (on ? ' aria-current="page"' : '') + ' title="' + n[2] + '">' + ic(n[1]) + n[2] + (n[0] === 'chat' ? '<span data-unread style="margin-left:auto"></span>' : '') + '</a>'; }).join('') + '<button class="sc" data-a="addcard" style="margin-top:auto">' + ic('img') + T('Thêm danh thiếp', 'Add card', '名刺を追加') + '</button></nav>' + f() + '</div>';
     $('#dk').dataset.p = page; D.fillCal(); if (f.after) f.after();
     document.querySelectorAll('#dk .y,#dk .scr').forEach(function (e, i) { e.scrollTop = y[i] || 0; }); C.badge();
   }
@@ -131,7 +131,7 @@
   }
   function boss() {
     setInterval(remind, 20000); remind();
-    document.addEventListener('sh:msg', function (e) { var m = e.detail; if (!m || SH.link.mine(m) || document.hasFocus() && page === 'chat' && st.conv === m.p) return; var c = C.convs().filter(function (x) { return x.id === m.p; })[0]; S.notify(c ? c.name : 'SalesHub', m.f ? C.fname(m.f) + ', ' + C.mb(m.f.size) : String(m.x).slice(0, 140), function () { st.conv = m.p; go('chat'); }); });
+    document.addEventListener('sh:msg', function (e) { var m = e.detail; if (!m || SH.link.mine(m) || document.hasFocus() && page === 'chat' && st.conv === m.p) return; var c = C.convs().filter(function (x) { return x.id === m.p; })[0]; S.notify(c ? c.name : 'MeishiDesk', m.f ? C.fname(m.f) + ', ' + C.mb(m.f.size) : String(m.x).slice(0, 140), function () { st.conv = m.p; go('chat'); }); });
   }
   if (navigator.locks) navigator.locks.request('sh-desk-notify', function () { boss(); return new Promise(function () { }); }); else boss();
 

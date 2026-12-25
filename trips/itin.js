@@ -1,4 +1,4 @@
-/* SalesHub — đọc ảnh lịch trình ngay trên máy, không gọi AI (SalesHub.itin).
+/* MeishiDesk — đọc ảnh lịch trình ngay trên máy, không gọi AI (SalesHub.itin).
  * Bảng: tìm hàng ngày -> cột ngày -> cắt từng ô theo đường kẻ và màu nền -> đọc chữ từng ô -> giờ, nội dung, loại.
  * Dạng dòng (email, danh sách): đọc cả ảnh, dòng ngày mở ngày mới, dòng có giờ mở mục mới.
  * read(file) -> { ok, items, why }. ok = false nghĩa là máy không tự dựng được, nơi gọi mới hỏi AI. */

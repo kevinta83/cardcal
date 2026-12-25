@@ -1,4 +1,4 @@
-/* SalesHub — trình sửa PDF (mở từ danh sách "Tài liệu PDF" của phần quét tài liệu).
+/* MeishiDesk — trình sửa PDF (mở từ danh sách "Tài liệu PDF" của phần quét tài liệu).
  *  Trang : chọn nhiều trang → Xoay / Xoá / Chèn sau; giữ rồi kéo để đổi chỗ; chèn trang từ file khác.
  *  Ký tên: thư viện chữ ký / con dấu nền trong suốt (vẽ, chụp tự xoá nền, ảnh có sẵn), đặt lên trang, kéo, kéo góc.
  *  Chữ   : sửa chữ có sẵn (PDF xuất từ Word/Excel) và gõ thêm chữ mới.
@@ -909,7 +909,7 @@
           if (d.getPageCount() !== o.total) return; // file nguồn đã khác lúc mở: không đụng vào
           var keep = d.getPageIndices().filter(function (i) { return o.list.indexOf(i) < 0; });
           if (!keep.length) return SH.docs.remove(id);
-          return L.PDFDocument.create().then(function (n) { return n.copyPages(d, keep).then(function (ps) { ps.forEach(function (p) { n.addPage(p); }); n.setProducer('SalesHub'); return n.save(); }); })
+          return L.PDFDocument.create().then(function (n) { return n.copyPages(d, keep).then(function (ps) { ps.forEach(function (p) { n.addPage(p); }); n.setProducer('MeishiDesk'); return n.save(); }); })
             .then(function (b) { return SH.docs.replace(id, { bytes: b, pages: keep.length }); });
         });
       }).catch(function (e) { console.error(e); toast(T('Chưa bỏ được trang khỏi file nguồn', 'Couldn’t take the pages out of the source file', '元のファイルから移動できませんでした')); });
@@ -1028,7 +1028,7 @@
             });
           });
         }, Promise.resolve());
-      }).then(function () { out.setProducer('SalesHub'); return out.save(); });
+      }).then(function () { out.setProducer('MeishiDesk'); return out.save(); });
     });
   }
   function rgb(L, h) { var c = hex(h || '#1A1A1A'); return L.rgb(c[0] / 255, c[1] / 255, c[2] / 255); }

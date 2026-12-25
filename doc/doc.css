@@ -1,4 +1,4 @@
-/* SalesHub — quét tài liệu + danh sách PDF (dùng chung khung .sc-ov / .sc-hd / .sc-ft của phần quét thẻ) */
+/* MeishiDesk — quét tài liệu + danh sách PDF (dùng chung khung .sc-ov / .sc-hd / .sc-ft của phần quét thẻ) */
 .dc-hr{display:flex;justify-content:flex-end}
 .dc-two{display:flex;gap:10px}.dc-two>*{flex:1;height:50px}
 .dc-busy{position:absolute;inset:0;background:rgba(20,8,8,.35);display:grid;place-items:center;z-index:5}

@@ -1,4 +1,4 @@
-/* SalesHub — tab Danh bạ: danh sách (A–Z hoặc theo công ty), chi tiết, sửa, tìm kiếm, lưu vào iPhone. */
+/* MeishiDesk — tab Danh bạ: danh sách (A–Z hoặc theo công ty), chi tiết, sửa, tìm kiếm, lưu vào iPhone. */
 (function () {
   'use strict';
   var SH = window.SalesHub = window.SalesHub || {};
@@ -587,7 +587,7 @@
   function shareImages(list) {
     var keys = []; list.forEach(function (c) { (c.images || []).forEach(function (k) { keys.push(k); }); });
     if (!keys.length) return SH.toast(T('Không có ảnh danh thiếp để chia sẻ', 'No card photos to share', '共有する名刺画像がありません'), 3000);
-    var base = list.length === 1 ? String(first(list[0].name) || listName(list[0])).replace(/[^\w.-]+/g, '_') || 'SalesHub' : 'SalesHub';
+    var base = list.length === 1 ? String(first(list[0].name) || listName(list[0])).replace(/[^\w.-]+/g, '_') || 'MeishiDesk' : 'MeishiDesk';
     Promise.all(keys.map(function (k) { return SH.cardFiles.get(k); })).then(function (blobs) {
       var files = [];
       blobs.forEach(function (b, i) { if (b) files.push(new File([b], base + '-' + (i + 1) + '.jpg', { type: b.type || 'image/jpeg' })); });
@@ -618,7 +618,7 @@
   // Nhiều liên hệ vào iPhone: một file .vcf gộp qua bảng chia sẻ của iOS (không tải file trong app ở Màn hình chính)
   function manyToPhone(list) {
     if (list.length === 1) return toPhone(list[0]);
-    var file = new File([list.map(vcard).join('\r\n')], 'SalesHub-' + list.length + '.vcf', { type: 'text/vcard' });
+    var file = new File([list.map(vcard).join('\r\n')], 'MeishiDesk-' + list.length + '.vcf', { type: 'text/vcard' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(function (e) { if (e.name !== 'AbortError') SH.toast(e.message || String(e), 4000); });
     if (navigator.standalone) return SH.toast(T('iPhone này chưa mở được bảng chia sẻ cho file danh bạ', 'This iPhone cannot share the contacts file', '連絡先ファイルを共有できません'), 4000);
     dlBlob(file, file.name);
@@ -732,7 +732,7 @@
     ov.querySelector('[data-q=close]').onclick = function () { ov.remove(); };
     ov.querySelector('[data-q=album]').onclick = function () {
       if (!png) return SH.toast(T('Mã QR chưa sẵn sàng', 'QR is not ready yet', 'QRの準備中です'));
-      var f = new File([png], 'SalesHub-QR.png', { type: 'image/png' });
+      var f = new File([png], 'MeishiDesk-QR.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [f] })) navigator.share({ files: [f] }).catch(function (e) { if (e.name !== 'AbortError') dlBlob(png, f.name); });
       else dlBlob(png, f.name);
     };
@@ -747,7 +747,7 @@
       var contacts = list.map(function (c) { return clean(c); });
       return CardCalPkg.pack({ contacts: contacts }, files, null);
     }).then(function (text) {
-      var name = list.length === 1 ? dispName(list[0]).normalize('NFC').replace(/[^\w\u00C0-\u024F\u1E00-\u1EFF\u3040-\u9fff]+/g, '_') + '.cardcal' : 'SalesHub-' + list.length + '-lien-he.cardcal';
+      var name = list.length === 1 ? dispName(list[0]).normalize('NFC').replace(/[^\w\u00C0-\u024F\u1E00-\u1EFF\u3040-\u9fff]+/g, '_') + '.cardcal' : 'MeishiDesk-' + list.length + '-lien-he.cardcal';
       return new File([text], name, { type: 'application/json' });
     });
   }

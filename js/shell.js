@@ -1,4 +1,4 @@
-/* SalesHub — khung app: chuyển tab, đầu trang theo từng tab, tìm kiếm, chọn ngôn ngữ, nút quét.
+/* MeishiDesk — khung app: chuyển tab, đầu trang theo từng tab, tìm kiếm, chọn ngôn ngữ, nút quét.
  * Mỗi tab tự vẽ nội dung của mình: Lịch (calendar.js), Công tác (trips.js), Thêm (settings.js). */
 (function () {
   'use strict';
@@ -44,7 +44,7 @@
     var changed = cur !== view; cur = view;
     document.querySelectorAll('#tabs .tab').forEach(function (b) { b.classList.toggle('on', b.dataset.view === view); });
     $('#title').textContent = view === 'more' ? SH.t('settings') : SH.t(view);
-    document.title = 'SalesHub · ' + $('#title').textContent;
+    document.title = 'MeishiDesk · ' + $('#title').textContent;
     document.body.dataset.view = view;
     var v = $('#view'), cal = $('#calHost');
     v.hidden = view === 'calendar'; cal.hidden = view !== 'calendar';
@@ -233,14 +233,14 @@
     SH.sheet(
       '<h3 style="margin:4px 4px 10px;font-size:18px">' + t('', 'Cần thêm lại icon một lần', 'Re-add the icon once', 'アイコンを一度追加し直してください') + '</h3>' +
       '<p style="margin:0 4px 10px;font-size:14px;line-height:1.5;color:var(--ink2)">' +
-        t('', 'Icon SalesHub trên màn hình chính được thêm từ bản cũ, nên iPhone vẫn giữ dải màu phẳng ở vùng giờ và sóng. iPhone chỉ nhận kiểu hiển thị mới khi thêm lại icon.',
+        t('', 'Icon MeishiDesk trên màn hình chính được thêm từ bản cũ, nên iPhone vẫn giữ dải màu phẳng ở vùng giờ và sóng. iPhone chỉ nhận kiểu hiển thị mới khi thêm lại icon.',
           'The home-screen icon was added from an old version, so iPhone keeps a flat band behind the clock. iPhone only picks up the new style when the icon is added again.',
           'ホーム画面のアイコンは旧版から追加されたため、時計の部分が単色のままです。アイコンを追加し直すと新しい表示になります。') + '</p>' +
       '<p style="margin:0 4px 10px;font-size:13.5px;line-height:1.5;color:#A8150F"><b>' +
         t('', 'Lưu ý: xóa icon sẽ xóa dữ liệu lưu trong app.', 'Note: removing the icon deletes the app data.', '注意：アイコンを削除するとアプリのデータも消えます。') + '</b></p>' +
       '<ol style="margin:0 4px 16px;padding-left:20px;font-size:14px;line-height:1.6">' +
         '<li>' + t('', 'Cài đặt → Sao lưu & Google → <b>Xuất gói dữ liệu</b>, lưu vào app Tệp.', 'Settings → Backup & Google → <b>Export data file</b>, save to Files.', '「設定」→「バックアップとGoogle」→<b>データを書き出す</b>で「ファイル」に保存。') + '</li>' +
-        '<li>' + t('', 'Giữ icon SalesHub → Xóa ứng dụng.', 'Hold the SalesHub icon → Remove app.', 'SalesHubのアイコンを長押し → 削除。') + '</li>' +
+        '<li>' + t('', 'Giữ icon MeishiDesk → Xóa ứng dụng.', 'Hold the MeishiDesk icon → Remove app.', 'MeishiDeskのアイコンを長押し → 削除。') + '</li>' +
         '<li>' + t('', 'Mở Safari, vào kevinta83.github.io/cardcal → nút Chia sẻ → <b>Thêm vào MH chính</b>.', 'Open Safari at kevinta83.github.io/cardcal → Share → <b>Add to Home Screen</b>.', 'Safariで kevinta83.github.io/cardcal を開く → 共有 → <b>ホーム画面に追加</b>。') + '</li>' +
         '<li>' + t('', 'Mở app mới: <b>Nhập gói dữ liệu</b>, đăng nhập Google, dán lại khóa Gemini.', 'Open the new app: <b>Import data file</b>, sign in to Google, paste the Gemini key.', '新しいアプリで<b>データを読み込む</b>を実行し、Googleにログインして、Geminiキーを再入力。') + '</li>' +
       '</ol>' +
