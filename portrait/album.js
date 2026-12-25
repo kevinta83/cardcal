@@ -138,7 +138,7 @@
       e.querySelector('.sc-x').onclick = shut;
       e.querySelector('[data-a=share]').onclick = function () {
         var f = me.file[a[at].id]; if (!f) return;
-        if (!(navigator.canShare && navigator.canShare({ files: [f] }))) return SH.toast(T('Máy này chưa hỗ trợ chia sẻ file từ app', 'This device cannot share files from the app', 'この端末はファイル共有に対応していません'));
+        if (!(navigator.canShare && navigator.canShare({ files: [f] }))) return SH.chat.save(f, f.name);
         navigator.share({ files: [f] }).catch(function () { });
       };
       e.querySelector('[data-a=edit]').onclick = function () {

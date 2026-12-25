@@ -151,8 +151,7 @@
       row('sx-red', 'menu', L('Quản lý menu', 'Edit menu', 'メニューを編集'), undefined, 'data-a="menu"') + offTabs() + '</div>' +
       '<div class="sx-sec">' + L('Kết nối', 'Connections', '接続') + '</div><div class="sx-g">' + row('sx-green', 'chat', L('Chat và file', 'Chat and files', 'チャットとファイル'), '<span data-unread></span>' + CHEV, 'data-a="chat"') + row('sx-blue', 'link', L('Thiết bị của tôi', 'My devices', '自分の端末'), '<span data-devs></span>' + CHEV, 'data-a="link"') + '</div>' +
       '<div class="sx-sec">' + L('Tài liệu', 'Documents', '書類') + '</div><div class="sx-g">' +
-      row('sx-red', 'doc', L('Tài liệu PDF', 'PDF documents', 'PDF書類'), '<span id="sxDocN"></span>' + CHEV, 'data-a="docs"') +
-      row('sx-blue', 'portrait', L('Ảnh chân dung', 'ID photos', '証明写真'), '<span id="sxPtN"></span>' + CHEV, 'data-a="portraits"') + '</div>' +
+      row('sx-red', 'doc', L('Kho file', 'Files', 'ファイル'), '<span id="sxFlN"></span>' + CHEV, 'data-a="files"') + '</div>' +
       '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
       '<div class="sx-g">' + row('sx-red', 'up', L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), '<small id="sxBk">' + bkShort() + '</small>' + CHEV, 'data-a="google-page"') +
       row('sx-purple', 'key', L('Mã API cho AI', 'AI API keys', 'AIのAPIキー'), '<small>' + aiShort() + '</small>' + CHEV, 'data-a="ai" style="border-top:1px solid #F3EFEF"') +
@@ -621,16 +620,11 @@
   }
 
   /* ---------- vẽ ---------- */
-  function docCount() {
-    var d = sh().docs; if (!d) return;
-    d.list().then(function (a) { var e = document.getElementById('sxDocN'); if (e) e.textContent = a.length + L(' file ', a.length === 1 ? ' file ' : ' files ', '件 '); }).catch(function () { });
+  function fileCount() {
+    var d = sh().files; if (!d || !document.getElementById('sxFlN')) return;
+    d.list().then(function (a) { var e = document.getElementById('sxFlN'); if (e) e.textContent = a.length + L(' file ', a.length === 1 ? ' file ' : ' files ', '件 '); }).catch(function () { });
   }
-  document.addEventListener('sh:docs', docCount);
-  function ptCount() {
-    var d = sh().portraits; if (!d) return;
-    d.count().then(function (n) { var e = document.getElementById('sxPtN'); if (e) e.textContent = n + L(' ảnh ', n === 1 ? ' photo ' : ' photos ', '枚 '); }).catch(function () { });
-  }
-  document.addEventListener('sh:portraits', ptCount);
+  document.addEventListener('sh:files', fileCount);
   function render(view) {
     if (!view) return;
     host = view; document.body.classList.add('sx-on'); document.body.classList.toggle('sx-sub', screen !== 'main');
@@ -644,7 +638,7 @@
     if (screen === 'google' && sh().drive && signedIn()) sh().drive.scan();
     if (screen === 'import') return wireImport();
     if (screen === 'google') return wireClicks(view);
-    if (screen === 'main') { docCount(); ptCount(); }
+    if (screen === 'main') { fileCount(); }
     var sel = view.querySelector('#sxLockSel');
     if (sel) sel.addEventListener('change', function () { upd(SET_KEY, function (o) { o.lockSec = Number(sel.value); }); render(host); });
     wireClicks(view);
@@ -660,8 +654,7 @@
       if (a === 'drive-get') return sh().drive.offer(false);
       if (a === 'chat') { if (sh().chat) sh().chat.open(); return; }
       if (a === 'link') { if (sh().chat) sh().chat.devices(); return; }
-      if (a === 'docs') { if (sh().docs) sh().docs.openList(); return; }
-      if (a === 'portraits') { if (sh().portraits) sh().portraits.open(); return; }
+      if (a === 'files') { if (sh().files) sh().files.open(); return; }
       if (a === 'syncnow') { if (sh().sync && sh().sync.resume) sh().sync.resume().catch(function (er) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログインできません：') + er.message); }); return; }
       if (a === 'google') googleTap(); else if (a === 'gemini') keyTap(KEYS.gemini); else if (a === 'groq') keyTap(KEYS.groq); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();
       else go(a);

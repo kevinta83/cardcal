@@ -127,7 +127,7 @@
     if (!o || !o.bytes) return Promise.reject(new Error('no pdf'));
     close(true);
     var bytes = o.bytes instanceof Uint8Array ? o.bytes : new Uint8Array(o.bytes);
-    S = { id: o.id || null, name: (o.name || T('Tai lieu', 'Document', '書類')).replace(/\.pdf$/i, ''), srcs: {}, pages: [], sel: [], tab: 'pages', cols: Math.max(1, Math.min(4, +(localStorage.getItem('sh.pe.cols') || 3))), drag: false, hist: [], signs: [], cur: null, dirty: false };
+    S = { id: o.id || null, name: (o.name || T('Tai lieu', 'Document', '書類')).replace(/\.pdf$/i, ''), srcs: {}, pages: [], sel: [], tab: o.tab || 'pages', cols: Math.max(1, Math.min(4, +(localStorage.getItem('sh.pe.cols') || 3))), drag: false, hist: [], signs: [], cur: null, dirty: false };
     pageCache = {}; textCache = {};
     var root = S.root = el('<div class="pe" role="dialog">' +
       '<div class="pe-hd"><button class="pe-rb" data-a="close" aria-label="' + T('Đóng', 'Close', '閉じる') + '">‹' + '</button>' +
@@ -967,7 +967,7 @@
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       return navigator.share({ files: [file] }).catch(function (e) { if (e && e.name !== 'AbortError') toast(T('Không mở được bảng chia sẻ', 'Couldn’t open sharing', '共有できません')); });
     }
-    toast(T('Máy này không hỗ trợ chia sẻ file', 'File sharing is not supported here', 'この端末はファイル共有に未対応です'));
+    SH.chat.save(file, file.name);
   }
 
   // Ghép file mới bằng pdf-lib: chép trang gốc, đặt góc xoay, phủ chữ đã sửa, vẽ chữ mới và chữ ký.

@@ -199,14 +199,14 @@
   function blobGet(id) {
     var g = id.slice(0, id.indexOf(':')), k = id.slice(g.length + 1);
     if (g === 'card') return SH.cardFiles.get(k); if (g === 'trip') return trips('readonly', function (s) { return s.get(k); });
-    if (g === 'doc') return docs('readonly', function (s) { return s.get(k); }).then(function (d) { return d && new Blob([d.bytes], { type: 'application/pdf' }); });
+    if (g === 'doc') return docs('readonly', function (s) { return s.get(k); }).then(function (d) { return d && (d.blob || new Blob([d.bytes], { type: 'application/pdf' })); });
     return run('f', 'readonly', function (s) { return s.get(k); });
   }
   function blobPut(id, b) {
     var g = id.slice(0, id.indexOf(':')), k = id.slice(g.length + 1), m = {};
     if (g === 'card') { m[k] = b; return SH.cardFiles.put(m); } if (g === 'trip') return trips('readwrite', function (s) { s.put(b, k); });
-    if (g === 'doc') return b.arrayBuffer().then(function (a) {
-      var p = pend[k]; if (!p) return; var d = { id: k, name: p.name, created: p.created, pages: p.pages, size: a.byteLength, bytes: new Uint8Array(a), thumbs: null, pin: !!p.pin };
+    if (g === 'doc') return Promise.resolve().then(function () {
+      var p = pend[k]; if (!p) return; var d = { id: k, name: p.name, created: p.created, pages: p.pages, size: b.size, blob: b, thumbs: null, pin: !!p.pin };
       return docs('readwrite', function (s) { s.put(d); }).then(function () { docMeta[k] = p; delete pend[k]; savePend(); emit('sh:docs'); });
     });
     return run('f', 'readwrite', function (s) { s.put(b, k); });
@@ -228,8 +228,7 @@
       if (own().length) {
         get('saleshub.contacts', []).forEach(function (c) { (c.images || []).forEach(function (k) { if (typeof k === 'string') add('card:' + k, ''); }); });
         trp().exps.forEach(function (e) { (e.att || []).forEach(function (f) { add('trip:' + f.id, ''); }); });
-        var room = isPC ? 1e9 : 10 - Object.keys(docMeta).length;
-        Object.keys(pend).slice(0, Math.max(0, room)).forEach(function (k) { add('doc:' + k, ''); });
+        Object.keys(pend).forEach(function (k) { add('doc:' + k, ''); });
       }
       queue = need.filter(function (x) { return !busyX[x[0]]; }); pump();
     }).catch(function () { });

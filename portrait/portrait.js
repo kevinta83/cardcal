@@ -557,7 +557,7 @@
       });
     }).catch(function (e) { if (window.console) console.warn(e); m.close(); SH.toast(T('Chưa tạo được ảnh, bấm Lưu ảnh lần nữa', 'Couldn’t create the photo, tap Save again', '画像を作成できませんでした。もう一度お試しください')); });
     go.onclick = function () {
-      if (!(navigator.canShare && navigator.canShare({ files: [file] }))) return SH.toast(T('Máy này chưa hỗ trợ chia sẻ file từ app', 'This device cannot share files from the app', 'この端末はファイル共有に対応していません'));
+      if (!(navigator.canShare && navigator.canShare({ files: [file] }))) return SH.chat.save(file, file.name);
       navigator.share({ files: [file] }).then(function () { m.close(); }, function () { });
     };
   }
