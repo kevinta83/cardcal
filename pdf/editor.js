@@ -86,7 +86,7 @@
   var signs = {
     list: function () { return tx('readonly', function (s) { return s.getAll(); }).then(function (a) { return (a || []).sort(function (x, y) { return y.at - x.at; }); }); },
     add: function (it) { it.id = it.id || uid(); it.at = Date.now(); return tx('readwrite', function (s) { s.put(it); }).then(function () { return it; }); },
-    remove: function (id) { return tx('readwrite', function (s) { s.delete(id); }); }
+    remove: function (id) { try { var d = JSON.parse(localStorage.getItem('sh.sign.del') || '[]'); d.push(id); localStorage.setItem('sh.sign.del', JSON.stringify(d)); } catch (e) { } return tx('readwrite', function (s) { s.delete(id); }); }
   };
   SH.signatures = signs;
 
