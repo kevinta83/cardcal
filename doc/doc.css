@@ -389,3 +389,10 @@ body .dc-mk .dc-pl span{display:flex;align-items:center;justify-content:center;m
 /* Chế độ chụp tắt trong Quản lý menu thì ẩn khỏi thanh chọn (chế độ đang mở luôn hiện) */
 body.nm-card .dc-modes [data-a=card]:not(.on),body.nm-card .dc-modes [data-m=card]:not(.on),body.nm-doc .dc-modes [data-a=doc]:not(.on),body.nm-doc .dc-modes [data-m=doc]:not(.on),body.nm-pt .dc-modes [data-a=pt]:not(.on),body.nm-pt .dc-modes [data-m=pt]:not(.on){display:none}
 .sc-camrow [data-a=lib]{white-space:nowrap;font-size:14px;padding-left:6px;padding-right:6px}
+/* danh sách: vuốt trái hiện nút Xoá */
+.dc-sw{position:relative;overflow:hidden}
+.dc-sw .dc-row{margin:0 16px;background:#F4F1F2;position:relative;touch-action:pan-y;transition:transform .2s ease;border-bottom:1px solid #E8E1E3}
+.dc-sw.open .dc-row{transform:translateX(-96px)}
+.dc-sw{background:#F4F1F2}.dc-swdel{visibility:hidden;position:absolute;top:0;right:0;bottom:0;width:96px;border:0;background:#DA251D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:700 13px Inter,system-ui,sans-serif;padding:0}
+.dc-swdel svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dc-sw.sw .dc-swdel,.dc-sw.open .dc-swdel{visibility:visible}
