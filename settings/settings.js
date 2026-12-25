@@ -319,9 +319,11 @@
   function wrong() { return L('Sai mã PIN', 'Wrong PIN', 'PINが違います'); }
   // Sau lần lưu thẻ đầu tiên: gợi ý đặt mã PIN, chỉ hỏi một lần
   function offerPin() {
-    if (jget(SEC_KEY).pin || localStorage.getItem('saleshub.pinAsk') || document.querySelector('.sc-ov,.dc-ov,.sx-lock') || document.querySelectorAll('.sh-ov').length > 1 || document.activeElement.matches('input,textarea')) return;
+    if (jget(SEC_KEY).pin || localStorage.getItem('saleshub.pinAsk')) return;
+    // Đang mở cửa sổ khác hoặc đang gõ thì chờ, không che lên việc đang làm
+    if (document.querySelector('.sc-ov,.dc-ov,.sx-lock,.sh-ov,.tr-ov,.sx-ov,.pe,.lk-ov') || document.activeElement.matches('input,textarea')) { setTimeout(offerPin, 5000); return; }
     localStorage.setItem('saleshub.pinAsk', '1');
-    var s = sh().sheet('<h2>' + L('Đặt mã PIN cho app?', 'Set a PIN for the app?', 'アプリにPINを設定しますか？') + '</h2><p class="dc-full">' + L('Danh bạ đã có thông tin khách hàng.', 'Your contacts now hold customer information.', '連絡先に顧客情報が保存されています。') + '</p><div class="dc-ask"><button class="btnp btn3d" data-y>' + L('Đặt mã PIN', 'Set PIN', 'PINを設定') + '</button><button class="sc-ghost" data-close>' + L('Để sau', 'Not now', 'あとで') + '</button></div>');
+    var s = sh().sheet('<h2>' + L('Đặt mã PIN cho app?', 'Set a PIN for the app?', 'アプリにPINを設定しますか？') + '</h2><p style="margin:0 0 16px;text-align:center;font-size:15px;color:#5F6675">' + L('Danh bạ đã có thông tin khách hàng.', 'Your contacts now hold customer information.', '連絡先に顧客情報が保存されています。') + '</p><div style="display:flex;gap:10px"><button class="btnp btn3d" style="order:1;flex:1;height:48px;border-radius:14px;font-weight:700;font-size:16px;font-family:inherit" data-y>' + L('Đặt mã PIN', 'Set PIN', 'PINを設定') + '</button><button class="sc-ghost" style="flex:1;height:48px;margin:0;border-radius:14px;font-family:inherit;font-size:16px" data-close>' + L('Để sau', 'Not now', 'あとで') + '</button></div>');
     s.querySelector('[data-y]').onclick = function () { s.close(); setPin(); };
   }
   window.SalesHub = window.SalesHub || {}; window.SalesHub.offerPin = offerPin;

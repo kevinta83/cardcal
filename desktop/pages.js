@@ -28,7 +28,12 @@
     w = $('.wsc', g); if (w) w.scrollTop = top;
   };
   // Số ngày cần khai chấm công: app điện thoại đã tính sẵn cho tháng đang xem
-  D.syncMonth = function () { var s = SH.calendar.state, d = D.dt(V.d); if (s.y !== d.getFullYear() || s.m !== d.getMonth()) { s.y = d.getFullYear(); s.m = d.getMonth(); SH.calendar.render(); } };
+  // Số ngày khai chấm công do lịch điện thoại (ẩn) tính: đổi tháng hoặc đổi dữ liệu thì tính lại
+  var workSig = '';
+  D.syncMonth = function () {
+    var s = SH.calendar.state, d = D.dt(V.d), k = [d.getFullYear(), d.getMonth()].concat(['calData', 'sh.trips.v1', 'saleshub.cal.companyDays', 'saleshub.cal.holidays'].map(function (x) { return localStorage.getItem(x); })).join('|') + SH.lang();
+    if (k === workSig) return; workSig = k; s.y = d.getFullYear(); s.m = d.getMonth(); SH.calendar.render();
+  };
   function work() { var t = $('#missingTotal'); return { total: t ? t.textContent.replace(/[^\d,.]/g, '') || '0' : '0', rows: [].map.call(document.querySelectorAll('#missingRows .sr:not(.sub)'), function (r) { return [r.children[1].textContent, r.children[2].textContent.trim()]; }) }; }
 
   /* ---------- các khối chọn được cho 3 ô ---------- */

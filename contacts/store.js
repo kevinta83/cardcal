@@ -28,7 +28,7 @@
   };
   SH.contactStore = {
     all: function () { return SH.jget(KEY, []); },
-    byId: function (id) { return this.all().filter(function (c) { return c.id === id; })[0]; },
+    byId: function (id) { return SH.contactStore.all().filter(function (c) { return c.id === id; })[0]; },
     save: function (c) {
       var list = this.all(), i = list.findIndex(function (x) { return x.id === c.id; });
       if (i >= 0) list[i] = c; else list.push(c);

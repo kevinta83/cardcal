@@ -22,8 +22,9 @@
     }).then(function (l) {
       X.scan(); if (l) X.take(l);
       if (l) last = ver(l); var mine = ver(X.pack()); if (file && mine === last) { seen = file.id + file.version; return; }
-      var all = X.pack();
-      return X.key().then(function (k) { return X.seal(k, { v: 1, l: all.filter(function (x) { return x.k.slice(0, 2) !== 'g:'; }), g: all.filter(function (x) { return x.k.slice(0, 2) === 'g:'; }) }); }) // chữ ký để riêng: máy còn bản cũ đọc l sẽ không hiểu nhầm là đã xoá.then(function (c) { return put(t, file && file.id, NAME, new Blob([c])); }).then(function (j) { last = ver(all); seen = j.id + j.version; X.saved(all); });
+      var all = X.pack(); // chữ ký để riêng ở g: máy còn bản cũ chỉ đọc l nên không hiểu nhầm là đã xoá
+      return X.key().then(function (k) { return X.seal(k, { v: 1, l: all.filter(function (x) { return x.k.slice(0, 2) !== 'g:'; }), g: all.filter(function (x) { return x.k.slice(0, 2) === 'g:'; }) }); })
+        .then(function (c) { return put(t, file && file.id, NAME, new Blob([c])); }).then(function (j) { last = ver(all); seen = j.id + j.version; X.saved(all); });
     });
   }
   var last = '';

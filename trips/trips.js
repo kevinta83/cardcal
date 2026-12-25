@@ -863,13 +863,13 @@
   /* ---------- share a trip as a file (AirDrop, Zalo, Mail via the iOS share sheet) ---------- */
   function buildPkg(t, o) {
     var its = allOf(t.id).map(function (i) {
-      var x = { kind: i.kind, title: i.title, date: i.date, start: i.start || '', end: i.end || '', loc: i.loc || '' };
+      var x = { ref: i.src || i.id, kind: i.kind, title: i.title, date: i.date, start: i.start || '', end: i.end || '', loc: i.loc || '' };
       if (o.mom && i.mom) x.mom = i.mom;
       if (o.note && i.note) x.note = i.note;
       return x;
     });
-    var pkg = { type: 'saleshub-trip', v: 1, exportedAt: new Date().toISOString(), trip: { name: t.name, start: t.start, end: t.end }, items: its };
-    if (o.exp) pkg.exps = expsOf(t.id).map(function (e) { return { date: e.date, amount: e.amount, cur: e.cur, payer: e.payer, cat: e.cat, note: e.note || '' }; });
+    var pkg = { type: 'saleshub-trip', v: 1, exportedAt: new Date().toISOString(), trip: { ref: t.src || t.id, name: t.name, start: t.start, end: t.end }, items: its };
+    if (o.exp) pkg.exps = expsOf(t.id).map(function (e) { return { ref: e.src || e.id, date: e.date, amount: e.amount, cur: e.cur, payer: e.payer, cat: e.cat, note: e.note || '' }; });
     return pkg;
   }
   // Tên file giữ chữ Nhật, chữ Việt; chỉ bỏ ký tự máy không cho đặt tên. Số mục đi kèm để màn chat hiện "6 mục" thay cho dung lượng
@@ -914,18 +914,25 @@
         if (!d || d.type !== 'saleshub-trip' || d.v !== 1 || !d.trip || !ok(d.trip.start) || !ok(d.trip.end) || !Array.isArray(d.items) || d.items.length > 500) { toast(T('Đây không phải file lịch trình MeishiDesk', 'This isn’t a MeishiDesk itinerary file', 'MeishiDeskの行程ファイルではありません')); return; }
         var str = function (v, n) { return String(v == null ? '' : v).slice(0, n || 300); };
         var nt = { id: uid(), name: str(d.trip.name, 120) || T('Chuyến công tác nhận được', 'Received trip', '受け取った出張'), start: d.trip.start, end: d.trip.end };
-        S.trips.push(nt); var n = 0;
+        // Nhận lại chuyến đã có (người gửi vừa sửa, hoặc bấm nhầm hai lần): cập nhật chuyến cũ, không tạo thêm chuyến trùng
+        var from = function (l, ref) { return ref && l.filter(function (x) { return x.src === ref || x.id === ref; })[0]; };
+        var ref = str(d.trip.ref, 40), old = from(S.trips, ref);
+        if (old) { old.name = nt.name; old.start = nt.start; old.end = nt.end; nt = old; } else { if (ref) nt.src = ref; S.trips.push(nt); }
+        var n = 0;
         d.items.forEach(function (i) {
           if (!ok(i.date)) return;
           var it = { id: uid(), tripId: nt.id, kind: str(i.kind, 20) || 'other', title: str(i.title, 200) || T('Lịch trình', 'Itinerary item', '行程'), date: i.date, start: str(i.start, 5), end: str(i.end, 5), loc: str(i.loc, 300), gcal: false };
           if (i.mom) it.mom = str(i.mom, 5000); if (i.note) it.note = str(i.note, 2000);
-          S.items.push(it); n++;
+          var r = str(i.ref, 40), had = old && from(S.items.filter(function (x) { return x.tripId === nt.id; }), r); n++;
+          if (had) { ['kind', 'title', 'date', 'start', 'end', 'loc', 'mom', 'note'].forEach(function (k) { if (it[k] !== undefined) had[k] = it[k]; }); return; }
+          if (r) it.src = r; S.items.push(it);
         });
         if (Array.isArray(d.exps)) d.exps.slice(0, 500).forEach(function (e, k) {
           if (!ok(e.date) || !(+e.amount > 0)) return;
-          S.exps.push({ id: uid(), tripId: nt.id, date: e.date, amount: +e.amount, cur: ['VND', 'JPY', 'USD'].indexOf(e.cur) >= 0 ? e.cur : 'VND', payer: e.payer === 'me' ? 'me' : 'co', cat: str(e.cat, 20) || 'other', note: str(e.note, 300), att: [], ts: Date.now() + k });
+          var r = str(e.ref, 40); if (old && from(S.exps.filter(function (x) { return x.tripId === nt.id; }), r)) return;
+          S.exps.push({ id: uid(), src: r || undefined, tripId: nt.id, date: e.date, amount: +e.amount, cur: ['VND', 'JPY', 'USD'].indexOf(e.cur) >= 0 ? e.cur : 'VND', payer: e.payer === 'me' ? 'me' : 'co', cat: str(e.cat, 20) || 'other', note: str(e.note, 300), att: [], ts: Date.now() + k });
         });
-        save(); made(nt.id); R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render(); toast(T('Đã nhận ' + n + ' mục lịch trình', 'Imported ' + nItems(n), n + '件の行程を取り込みました'));
+        save(); made(nt.id); R.trip = nt.id; R.mode = 'sch'; R.near = false; R.first = 0; render(); toast(old ? T('Đã cập nhật chuyến ' + nt.name, 'Updated ' + nt.name, nt.name + 'を更新しました') : T('Đã nhận ' + n + ' mục lịch trình', 'Imported ' + nItems(n), n + '件の行程を取り込みました'));
       };
       r.readAsText(f);
   }
@@ -1105,7 +1112,7 @@
     window.SalesHub = window.SalesHub || {};
     window.SalesHub.search = window.SalesHub.search || {};
     // Màn khác tự mở tab (quét thẻ xong, mở khách từ lịch trình) không qua nút tab: cũng phải dọn phần đầu trang của Công tác
-    var show0 = window.SalesHub.show; if (show0) window.SalesHub.show = function (v, o) { if (v !== 'trips') leave(); return show0(v, o); };
+    var show0 = window.SalesHub.show; if (show0) window.SalesHub.show = function (v, o) { if (v !== 'trips') leave(); show0(v, o); if (v === 'trips' && !window.DK) enter(); };
     window.SalesHub.search.trips = function (q) { var r = search(q); return r.map(function (x) { var g = x.go; x.go = function () { if (!active) { var b = $('#tabs .tab[data-view=trips]'); if (b) b.click(); } g(); }; return x; }); };
     window.SalesHub.trips = {
       list: function () { return S.trips.slice(); },

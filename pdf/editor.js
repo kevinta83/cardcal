@@ -954,7 +954,7 @@
           var file = new File([bytes], name + '.pdf', { type: 'application/pdf' });
           var store = !SH.docs ? Promise.resolve(null) : mode === 'over' ? SH.docs.replace(S.id, { name: name, bytes: bytes, pages: S.pages.length }).then(function () { return S.id; }) : SH.docs.save({ name: name, bytes: bytes, pages: S.pages.length });
           return store.then(function (id) { return dropMoved(mvs).then(function () { return id; }); }).then(function (id) {
-            document.dispatchEvent(new CustomEvent('sh:docs'));
+            document.dispatchEvent(new CustomEvent('sh:docs', { detail: id }));
             if (SH.pdfEditor.onSave) try { SH.pdfEditor.onSave({ id: id, name: name, bytes: bytes }); } catch (e) { }
             sh.close(); S.dirty = false; close(true);
             toast(T('Đã lưu ', 'Saved ', '保存しました ') + name + '.pdf');
