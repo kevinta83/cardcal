@@ -70,7 +70,7 @@
 
   /* ---------- thanh menu đáy: Camera giữa, Cài đặt cuối, 4 mục tùy chọn (tối đa 3 bật) ---------- */
   var MENU_OPT = ['contacts', 'calendar', 'trips', 'notes', 'pdf', 'chat'], MENU_DEF = { contacts: true, calendar: true, trips: true, notes: false, pdf: false, chat: false }, OWN = { notes: 1, pdf: 1, chat: 1 }; // OWN: mở màn riêng, không phải một tab
-  SH.MENU_MAX = 3;
+  SH.MENU_MAX = 5; // 5 mục tùy chọn = thanh 7 ô (kèm Camera, Cài đặt); 3 mục = thanh 5 ô
   SH.menuTabs = function () {
     var saved = []; try { saved = (JSON.parse(localStorage.getItem('salesHub.settings')) || {}).menuTabs || []; } catch (e) { }
     var out = [];
@@ -92,7 +92,9 @@
     var btn = function (id) { return tb.querySelector('.tab[data-view="' + id + '"]'); };
     var gap = function () { var g = document.createElement('span'); g.className = 'tabgap'; return g; };
     Array.prototype.slice.call(tb.querySelectorAll('.tabgap')).forEach(function (g) { g.remove(); });
-    var seq = [on[0], on[1], 'cam', on[2], 'more'];
+    // Thanh 7 ô khi có từ 4 mục trở lên (4 mục = còn thiếu 1, ô trống); thanh 5 ô khi 3 mục trở xuống
+    var seven = on.length > 3, seq = seven ? [on[0], on[1], on[2], 'cam', on[3], on[4], 'more'] : [on[0], on[1], 'cam', on[2], 'more'];
+    tb.classList.toggle('m7', seven);
     seq.forEach(function (id) { tb.appendChild(id === 'cam' ? $('#camBtn') : id ? btn(id) : gap()); });
     MENU_OPT.forEach(function (id) { var b = btn(id); if (!b) return; b.hidden = on.indexOf(id) < 0; if (b.hidden) tb.appendChild(b); });
     document.dispatchEvent(new CustomEvent('sh:menu'));

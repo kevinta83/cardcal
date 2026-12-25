@@ -76,3 +76,8 @@ button.sx-sync{width:100%;background:none;border:0;border-top:1px solid #F3EFEF;
 .sx-fix{grid-template-columns:32px 1fr auto;cursor:default}
 .sx-lk svg{width:20px;height:20px;stroke:#B9AEAE;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin-right:4px}
 .sx-layer.off>span:nth-child(2){color:#9C9090}
+/* Đếm mục trên thanh menu (Quản lý menu) */
+.sx-warn,.sx-ok-tag{margin-left:auto;font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;text-transform:none;letter-spacing:0}
+.sx-warn{background:#FDE9E7;color:#C4161C}
+.sx-ok-tag{background:#E4F5EA;color:#157A3A}
+.sx-sec:has(+ #sxMenu){display:flex;align-items:center;gap:8px}
