@@ -1,0 +1,12 @@
+/* Thanh menu 7 ô (Kevin 25/12): icon to hơn 20%, 3 ô trái + Camera + 3 ô phải */
+.tabbar.m7{grid-template-columns:repeat(7,1fr);padding-left:4px;padding-right:4px}
+.tabbar.m7 .tab{font-size:11px;letter-spacing:-.2px;min-width:0;padding:0;white-space:nowrap}
+.tabbar.m7 .tab svg{width:28px;height:28px}
+.tabbar.m7 .camb{width:60px;height:60px;top:-18px;margin:0 2px;box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -4px 6px rgba(90,0,0,.35),0 6px 12px rgba(160,20,15,.4),0 0 0 4px #fff}
+.tabbar.m7 .camb svg{width:28px;height:28px}
+@media (orientation:landscape) and (max-height:520px){
+ body .tabbar.m7{grid-template-columns:1fr;grid-template-rows:1fr 1fr 1fr auto 1fr 1fr 1fr;padding-top:4px;padding-bottom:4px}
+ body .tabbar.m7 .tab{min-height:0;font-size:10px}
+ body .tabbar.m7 .tab svg{width:24px;height:24px}
+ body .tabbar.m7 .camb{top:0;width:48px;height:48px;margin:2px 0}
+}

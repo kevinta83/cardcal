@@ -475,10 +475,18 @@
     box.addEventListener('click', function (e) {
       var sw = e.target.closest('.sx-sw'); if (!sw) return;
       var on = sw.getAttribute('aria-checked') !== 'true';
-      if (on && read().filter(function (m) { return m.on; }).length >= sh().MENU_MAX) return toast(L('Chỉ bật được tối đa 3 mục', 'Up to 3 items', '最大3つまで'));
+      if (on && read().filter(function (m) { return m.on; }).length >= sh().MENU_MAX) return toast(L('Tối đa 5 mục trên thanh menu', 'Up to 5 items on the tab bar', 'タブバーは最大5つまで'));
       sw.setAttribute('aria-checked', on); sw.closest('.sx-layer').classList.toggle('off', !on);
-      sh().saveMenuTabs(read());
+      sh().saveMenuTabs(read()); countBadge();
     });
+    // Thanh 7 ô cần đủ 5 mục; đang 4 mục thì báo chọn thêm 1 (Kevin 25/12)
+    function countBadge() {
+      var n = read().filter(function (m) { return m.on; }).length, h = host.querySelector('#sxMenu').previousElementSibling, b = h.querySelector('[data-cnt]');
+      if (!b) { b = document.createElement('b'); b.setAttribute('data-cnt', '1'); h.appendChild(b); }
+      b.textContent = n === 4 ? L('4 mục · chọn thêm 1', '4 items · pick 1 more', '4つ · あと1つ選択') : L(n + '/5 trên thanh menu', n + '/5 on the tab bar', n + '/5 タブバー');
+      b.className = n === 4 ? 'sx-warn' : 'sx-ok-tag';
+    }
+    countBadge();
     box.addEventListener('pointerdown', function (e) {
       var g = e.target.closest('.sx-grip'); if (!g) return;
       var r = g.closest('.sx-layer'); e.preventDefault(); r.classList.add('drag');
