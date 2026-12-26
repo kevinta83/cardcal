@@ -197,12 +197,16 @@
     draw();
   }
   function row(r) { return '<div class="kf-r" data-k="' + esc(r.k) + '"><button data-a="file">' + pic(r) + '<span><b>' + esc(title(r)) + '</b><small>' + sub(r) + '</small></span></button><button class="kf-s" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + svg('share') + '</button></div>'; }
+  function trips() {
+    if (!SH.receipts || !SH.trips) return ''; var n = SH.receipts.count();
+    return '<button class="kf-sub kf-rc" data-a="rc"><span><i class="rc-fd"><i></i></i></span><b>' + T('Chứng từ công tác', 'Trip receipts', '出張の領収書') + '</b><small>' + n + '</small>' + svg('go') + '</button>';
+  }
   function none(t) { return '<div class="empty"><b>' + t + '</b></div>'; }
   function draw() {
     if (!ov) return; var me = ++turn;
     list().then(function (a) {
       if (!ov || me !== turn) return; now = a; var b = ov.querySelector('.sc-bd'), y = b.scrollTop, l = a.filter(function (r) { return r.kind === at; });
-      if (!at) b.innerHTML = folders(a, function (k) { return 'data-a="open" data-f="' + k + '"'; }) + (a.length ? '<h3 class="kf-h">' + T('Mới nhất', 'Recent', '最近') + '</h3>' + a.slice(0, 10).map(row).join('') : '');
+      if (!at) b.innerHTML = folders(a, function (k) { return 'data-a="open" data-f="' + k + '"'; }) + trips() + (a.length ? '<h3 class="kf-h">' + T('Mới nhất', 'Recent', '最近') + '</h3>' + a.slice(0, 10).map(row).join('') : '');
       else if (at === 'oth') b.innerHTML = l.map(row).join('') || none(T('Chưa có file', 'No files yet', 'ファイルはありません'));
       else {
         var p = l.filter(function (r) { return r.por; }); l = l.filter(function (r) { return !r.por; });
@@ -217,6 +221,7 @@
     if (a === 'back') return at ? show('') : close();
     if (a === 'open') return b.dataset.f === 'pdf' ? SH.docs.openList() : show(b.dataset.f);
     if (a === 'por') return SH.portraits.open();
+    if (a === 'rc') return SH.receipts.open();
     if (a === 'add') return take({ img: 'image/*', vid: 'video/*' }[at] || '');
     if (a === 'album') return SH.docscan.fromAlbum(function () { });
     if (a === 'new') { close(); return SH.docscan.open(); }
