@@ -416,7 +416,8 @@
   }
 
   /* ---------- chụp giấy tờ: nút máy ảnh 3D ở màn chính ---------- */
-  var CAM = '<svg viewBox="0 0 120 120"><defs><linearGradient id="wcam1" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#FF7A66"/><stop offset=".55" stop-color="#E5281D"/><stop offset="1" stop-color="#A3101A"/></linearGradient><linearGradient id="wcam2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5C6E8F"/><stop offset="1" stop-color="#1C2538"/></linearGradient><radialGradient id="wcam3" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#9FD0FF"/><stop offset=".5" stop-color="#2D5FE0"/><stop offset="1" stop-color="#0E1B3D"/></radialGradient><radialGradient id="wcam4"><stop offset="0" stop-color="#1B3A88" stop-opacity=".4"/><stop offset="1" stop-color="#1B3A88" stop-opacity="0"/></radialGradient></defs>' +
+  // nút chụp giấy tờ: icon đơn sắc (trắng) + chữ, nền đỏ thương hiệu (Kevin 27/12)
+  var CAM = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.7l1.3-2h6l1.3 2h1.7A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/><circle cx="12" cy="12.5" r="3.8" fill="none" stroke="#fff" stroke-width="1.8"/></svg><span>' + 'CHUP' + '</span>';
     '<ellipse cx="60" cy="110" rx="42" ry="7" fill="url(#wcam4)"/>' +
     '<path d="M40 38l6-12a6 6 0 0 1 5-3h18a6 6 0 0 1 5 3l6 12z" fill="#7A1010"/><path d="M40 38l6-12a6 6 0 0 1 5-3h18a6 6 0 0 1 5 3l6 12z" fill="url(#wcam2)" opacity=".85"/>' +
     '<rect x="10" y="36" width="100" height="70" rx="16" fill="#8E0F15"/><rect x="10" y="30" width="100" height="70" rx="16" fill="url(#wcam1)"/>' +
@@ -424,7 +425,7 @@
     '<circle cx="60" cy="66" r="24" fill="#5A0A0F"/><circle cx="60" cy="64" r="22" fill="#2A0508"/><circle cx="60" cy="64" r="18" fill="url(#wcam3)"/><circle cx="54" cy="58" r="5" fill="#fff" opacity=".8"/></svg>';
   function camBtn() {
     var b = document.createElement('button'); b.className = 'wl-cam'; b.setAttribute('aria-label', T('Chụp giấy tờ', 'Scan a document', '書類を撮影'));
-    b.innerHTML = CAM; b.onclick = shoot; return b;
+    b.innerHTML = CAM.replace('CHUP', T('Chụp giấy tờ', 'Scan document', '書類を撮影')); b.onclick = shoot; return b;
   }
   function encode(src, w, h) { // thu gọn, JPEG 0,9, kèm ảnh nhỏ 640 px
     var s = Math.min(1, MAX / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
