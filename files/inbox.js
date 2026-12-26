@@ -90,10 +90,10 @@
   }
   function quiet() { if (document.visibilityState === 'visible') check(); }
   document.addEventListener('visibilitychange', quiet);
-  window.addEventListener('load', function () { setTimeout(quiet, 1200); });
+  window.addEventListener('load', function () { setTimeout(quiet, 1200); setTimeout(badges, 2600); });
   // Đang ở trong Kho file thì hỏi lại đều đặn để thông báo tự hiện
   setInterval(function () { if (document.visibilityState === 'visible' && document.querySelector('.kf-ov')) check(); }, 15000);
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#tabs')) setTimeout(badges, 300); });
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#tabs, #sxList, .sx-ft, [data-a=menu]')) setTimeout(badges, 300); });
 
   function row() {
     return '<button class="kf-sub" data-a="inbox"><span><svg viewBox="0 0 24 24"><path d="M12 3v11m-4-4 4 4 4-4M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg></span><b>' + T('Nhận file từ iPhone', 'Receive from iPhone', 'iPhoneから受信') + '</b><small>' + (secret() ? T('Đã bật', 'On', 'オン') : '') + '</small><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>';
