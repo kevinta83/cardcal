@@ -172,6 +172,7 @@
     }, function () { });
   }
   function closeAll() {
+    open_ok = false; // đóng Ví là khoá lại: mỗi lần vào từ menu hay từ Cài đặt đều hỏi PIN (Kevin 27/12)
     [].slice.call(document.querySelectorAll('.wl-ov')).forEach(function (o) { o.remove(); });
     home = null; document.removeEventListener('sh:wallet', redraw);
   }
@@ -226,7 +227,7 @@
       var b = e.target.closest('[data-o]'); if (!b || !K) return; var o = b.getAttribute('data-o');
       if (o === 'pin') {
         if (K.has()) K.off().then(function () { paint(); }, function () { });
-        else K.set().then(function () { open_ok = true; paint(); }, function () { });
+        else K.set().then(function () { paint(); }, function () { }); // đặt PIN xong không tự mở khoá: lần vào Ví sau vẫn hỏi
       } else if (o === 'chg') K.set().then(function () { paint(); }, function () { });
       else if (o === 'face') {
         if (K.face()) { K.setFace(false).then(paint); return; }
