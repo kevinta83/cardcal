@@ -48,9 +48,11 @@
     ['.sh-ov', '.sh-sheet', null], ['.tr-ov', '.tr-sh', null], ['.sx-ov', '.sx-sheet', null], ['.ct-qrov', '.ct-qrsheet', null],
     ['.sc-ov', null, ['.dc-ft-back', '.dc-back', '[data-a="back"]', '.sc-x']],
     ['.pe-new', null, ['[data-x="back"]']], ['.pe', null, ['.pe-split [data-q="no"]', '[data-a="close"]']],
-    ['.vw', null, ['[data-v="x"]']], ['.xv-full', null, ['button']]
+    ['.vw', null, ['[data-v="x"]']], ['.xv-full', null, ['button']],
+    ['.sc-lightbox', null, ['.sc-prev-x']], ['.mt-wh', '.mt-whbox', ['[data-no]']]
   ];
   function backTarget() {
+    if (document.querySelector('.sx-lock')) return null; // đang hỏi PIN: không cho vuốt điều khiển màn bên dưới
     var best = null, bz = -1;
     Array.prototype.forEach.call(document.body.children, function (n) {
       if (!n.classList) return;
