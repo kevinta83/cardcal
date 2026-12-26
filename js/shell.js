@@ -141,7 +141,12 @@
     }, 400);
   });
   // Chiều cao thanh menu, để các màn mở trên thanh chừa chỗ cho nó
-  function tabHeight() { var tb = $('#tabs'); if (tb) document.documentElement.style.setProperty('--tbh', tb.offsetHeight + 'px'); }
+  // --tbh: cao thanh menu; --camup: phần nút Chụp nhô lên trên thanh (kèm viền trắng), màn nằm trên thanh phải chừa ra
+  function tabHeight() {
+    var tb = $('#tabs'), c = $('#camBtn'), st = document.documentElement.style; if (!tb) return;
+    st.setProperty('--tbh', tb.offsetHeight + 'px');
+    st.setProperty('--camup', (c && c.offsetHeight ? Math.max(0, Math.round(tb.getBoundingClientRect().top - c.getBoundingClientRect().top) + 5) : 0) + 'px');
+  }
   window.addEventListener('resize', tabHeight); document.addEventListener('sh:menu', tabHeight); setTimeout(tabHeight, 0);
   layoutTabs();
 
