@@ -18,3 +18,10 @@ body .sc-ov.dc-list .sc-ft{padding-bottom:12px}
 @media (orientation:landscape) and (max-height:520px){
  body .sc-ov.dc-list, body .wl-ov.wl-home{bottom:0;left:calc(var(--rail,72px) + var(--il,0px));max-width:none;margin:0}
 }
+
+/* Chat (mở từ Cài đặt / icon nổi) và Ghi chú: chừa thanh menu dưới, nút trong màn không đè lên nút Camera (Kevin 27/12) */
+body .sc-ov.lk-ov{bottom:var(--tbh,72px)}
+body .sc-ov.nt-ov,body .sc-ov.nt-ed{bottom:var(--tbh,72px)}
+@media (orientation:landscape) and (max-height:520px){
+ body .sc-ov.lk-ov,body .sc-ov.nt-ov,body .sc-ov.nt-ed{bottom:0;left:calc(var(--rail,72px) + var(--il,0px));max-width:none;margin:0}
+}
