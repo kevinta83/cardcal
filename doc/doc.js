@@ -45,7 +45,7 @@
     st.onclick = function (e) { var b = e.target.closest('button.ok'); if (b) { if (b.dataset.n === '1') order(pages.length); else grid(); } };
     return s;
   }
-  function backBtn(label) { return '<button class="dc-sq" data-a="ord" aria-label="' + label + '"><svg viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></svg></button>'; }
+  function backBtn(label) { return '<button class="dc-sq dc-back" data-a="ord" aria-label="' + label + '"><svg viewBox="0 0 24 24"><path d="m14.500 5-7 7 7 7"/></svg></button>'; }
   // Đóng khi còn trang chưa xuất: hỏi trước
   function ask() {
     if (!pages.length || cap) return close();

@@ -37,20 +37,95 @@
     var s = o.querySelector('.sh-sheet'); s.close = close; return s;
   };
 
-  /* Vuốt từ mép trái (dưới 24 px) sang phải quá 60 px = quay lại: đóng lớp phủ trên cùng */
-  var edgeAt = null;
-  document.addEventListener('pointerdown', function (e) { edgeAt = e.clientX < 24 ? { x: e.clientX, y: e.clientY } : null; }, true);
-  document.addEventListener('pointerup', function (e) {
-    var st = edgeAt; edgeAt = null;
-    if (!st || e.clientX - st.x < 60 || Math.abs(e.clientY - st.y) > 40) return;
-    var top = Array.prototype.slice.call(document.body.children).filter(function (n) {
-      return n.classList && (n.classList.contains('sh-ov') || n.classList.contains('sc-ov') || n.classList.contains('pe'));
-    }).pop();
-    if (!top) return;
-    if (top.classList.contains('sh-ov')) { var sh = top.querySelector('.sh-sheet'); if (sh && sh.close) sh.close(); else top.remove(); }
-    else if (top.classList.contains('sc-ov')) { var x = top.querySelector('.sc-x'); if (x) x.click(); }
-    else { var b = top.querySelector('[data-a=close]'); if (b) b.click(); }
-  }, true);
+  /* ---------- vuốt từ mép trái để quay lại ----------
+   * Một bộ xử lý duy nhất cho cả app. Màn đang mở trượt theo ngón tay; thả ra khi đã kéo quá 1/3 màn
+   * hoặc hất nhanh thì quay lại, nếu không thì trượt về chỗ cũ.
+   * Màn không phải lớp phủ (chi tiết công tác, trang con Cài đặt) đăng ký bằng SH.backPage(fn). */
+  var backPages = [];
+  SH.backPage = function (fn) { backPages.push(fn); };
+  // [lớp phủ, phần được kéo, nút quay lại (thử lần lượt)]
+  var LAYERS = [
+    ['.sh-ov', '.sh-sheet', null], ['.tr-ov', '.tr-sh', null], ['.sx-ov', '.sx-sheet', null], ['.ct-qrov', '.ct-qrsheet', null],
+    ['.sc-ov', null, ['.dc-ft-back', '.dc-back', '[data-a="back"]', '.sc-x']],
+    ['.pe-new', null, ['[data-x="back"]']], ['.pe', null, ['.pe-split [data-q="no"]', '[data-a="close"]']],
+    ['.vw', null, ['[data-v="x"]']], ['.xv-full', null, ['button']]
+  ];
+  function backTarget() {
+    var best = null, bz = -1;
+    Array.prototype.forEach.call(document.body.children, function (n) {
+      if (!n.classList) return;
+      for (var i = 0; i < LAYERS.length; i++) if (n.matches(LAYERS[i][0])) {
+        var z = +getComputedStyle(n).zIndex || 0;
+        if (z >= bz && n.offsetHeight) { bz = z; best = { layer: n, def: LAYERS[i] }; }
+        break;
+      }
+    });
+    if (best) {
+      var layer = best.layer, part = best.def[1], btns = best.def[2];
+      return {
+        el: (part && layer.querySelector(part)) || layer,
+        dim: part ? layer : null,
+        back: function () {
+          if (btns) { for (var i = 0; i < btns.length; i++) { var b = layer.querySelector(btns[i]); if (b) { b.click(); return; } } return; }
+          var sh = layer.querySelector('.sh-sheet'); if (sh && sh.close) sh.close(); else layer.click(); // bảng đáy: chạm ra ngoài = đóng
+        }
+      };
+    }
+    for (var k = 0; k < backPages.length; k++) { var t = backPages[k](); if (t) return t; }
+    return null;
+  }
+  var drag = null;
+  function paint(d, x, ms) {
+    var tr = ms ? 'transform ' + ms + 'ms cubic-bezier(.2,.8,.3,1)' : 'none';
+    d.t.el.style.transition = tr; d.t.el.style.transform = x ? 'translate3d(' + x + 'px,0,0)' : (ms ? 'translate3d(0,0,0)' : '');
+    if (d.t.dim) { d.t.dim.style.transition = ms ? 'background-color ' + ms + 'ms' : 'none'; d.t.dim.style.backgroundColor = 'rgba(20,8,8,' + (0.45 * Math.max(0, 1 - x / d.w)).toFixed(3) + ')'; }
+  }
+  function clean(d) {
+    d.t.el.style.transition = ''; d.t.el.style.transform = ''; d.t.el.style.boxShadow = '';
+    if (d.t.dim) { d.t.dim.style.transition = ''; d.t.dim.style.backgroundColor = ''; }
+  }
+  function finish(d, go) {
+    d.done = true;
+    paint(d, go ? d.w : 0, go ? 180 : 200);
+    setTimeout(function () { if (go) d.t.back(); clean(d); drag = null; }, go ? 180 : 200);
+  }
+  window.addEventListener('touchstart', function (e) {
+    if (drag && drag.done) return;
+    if (drag) { if (drag.on) finish(drag, false); else drag = null; return; }
+    var p = e.touches[0];
+    if (e.touches.length !== 1 || p.clientX > 28) return;
+    // đang viết tay, ký tên, kéo góc ảnh: nét vẽ sát mép không được hiểu là quay lại
+    if (e.target.closest && e.target.closest('.ne.pen,.pe-pad,.pe-photo,.sc-h,input[type=range]')) return;
+    var t = backTarget(); if (!t) return;
+    drag = { t: t, x: p.clientX, y: p.clientY, dx: 0, on: false, v: 0, at: e.timeStamp, w: innerWidth };
+  }, { capture: true, passive: true });
+  window.addEventListener('touchmove', function (e) {
+    var d = drag; if (!d || d.done) return;
+    var p = e.touches[0], dx = p.clientX - d.x, dy = p.clientY - d.y;
+    if (!d.on) {
+      // Chặn cuộn ngay từ nhịp đầu nếu đang đi ngang, nếu không iOS giành mất cử chỉ
+      if (dx > 0 && dx >= Math.abs(dy) && e.cancelable) e.preventDefault();
+      if (Math.abs(dy) > 10 && Math.abs(dy) > dx) { drag = null; return; }
+      if (dx < 8) return;
+      d.on = true; d.t.el.style.animation = 'none'; d.t.el.style.boxShadow = '-12px 0 30px rgba(0,0,0,.22)';
+    }
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    var x = Math.max(0, dx), dt = e.timeStamp - d.at;
+    if (dt > 0) d.v = (x - d.dx) / dt;
+    d.dx = x; d.at = e.timeStamp;
+    paint(d, x, 0);
+  }, { capture: true, passive: false });
+  function release(e, cancel) {
+    var d = drag; if (!d || d.done) return;
+    if (!d.on) { drag = null; return; }
+    e.stopPropagation(); if (!cancel && e.cancelable) e.preventDefault();
+    var quick = d.v > 0.35 && d.dx > 30 && e.timeStamp - d.at < 90;
+    var turnedBack = d.v < -0.2;
+    finish(d, !cancel && !turnedBack && (quick || d.dx > Math.min(d.w * 0.33, 200)));
+  }
+  window.addEventListener('touchend', function (e) { release(e, false); }, { capture: true, passive: false });
+  window.addEventListener('touchcancel', function (e) { release(e, true); }, { capture: true, passive: false });
 
   /* ---------- ngôn ngữ (VI / EN / JA) ---------- */
   var DICT = {
