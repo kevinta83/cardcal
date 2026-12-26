@@ -147,17 +147,24 @@
       '<label class="sx-row"><span class="sx-ib sx-orange">' + svg('clock') + '</span><span>' + L('Tự khóa sau', 'Auto-lock', '自動ロック') + '</span><span class="sx-v">' + lockLabel(lockSec()) + CHEV + '</span><select id="sxLockSel">' +
       [0, 60, 300, 900].map(function (s) { return '<option value="' + s + '"' + (s === lockSec() ? ' selected' : '') + '>' + lockLabel(s) + '</option>'; }).join('') + '</select></label></div>';
   }
+  // Tính năng không nằm trên thanh menu dưới hiện thành icon to; đã bật xuống thanh thì icon tự ẩn
+  function features() {
+    var on = {}; sh().menuTabs().forEach(function (m) { if (m.on) on[m.id] = 1; });
+    var f = [['chat', 'data-a="chat"', 'Chat', 'Chat', 'チャット'], ['files', 'data-a="files"', 'Kho file', 'Files', 'ファイル'], ['wallet', 'data-a="wallet"', 'Ví giấy tờ', 'Wallet', '書類ウォレット'], ['pdf', 'data-a="pdf"', 'Tài liệu PDF', 'PDF', 'PDF書類'], ['notes', 'data-a="notes"', 'Ghi chú', 'Notes', 'メモ']];
+    return f.filter(function (x) { return !on[x[0]] && (x[0] !== 'wallet' || sh().wallet); }).map(function (x) {
+      return '<button class="sx-ft" ' + x[1] + '>' + (window.SXI || {})[x[0]] + '<span>' + L(x[2], x[3], x[4]) + '</span>' + (x[0] === 'chat' ? '<i data-unread></i>' : '') + '</button>';
+    }).join('');
+  }
   function mainHTML() {
-    return '<div class="sx-sec">' + L('Giao diện', 'Appearance', '表示') + '</div><div class="sx-g">' +
-      row('sx-red', 'menu', L('Quản lý menu', 'Edit menu', 'メニューを編集'), undefined, 'data-a="menu"') + offTabs() + '</div>' +
-      '<div class="sx-sec">' + L('Kết nối', 'Connections', '接続') + '</div><div class="sx-g">' + row('sx-green', 'chat', L('Chat và file', 'Chat and files', 'チャットとファイル'), '<span data-unread></span>' + CHEV, 'data-a="chat"') + row('sx-blue', 'link', L('Thiết bị của tôi', 'My devices', '自分の端末'), '<span data-devs></span>' + CHEV, 'data-a="link"') + '</div>' +
-      (window.DKS ? '' : '<div class="sx-sec">' + L('Ghi chú và file', 'Notes and files', 'メモとファイル') + '</div><div class="sx-g">' + row('sx-orange', 'note', L('Ghi chú', 'Notes', 'メモ'), undefined, 'data-a="notes"') + // máy tính có menu riêng cho hai mục này
-      row('sx-red', 'doc', L('Kho file', 'Files', 'ファイル'), '<span id="sxFlN"></span>' + CHEV, 'data-a="files"') +
-      row('sx-blue', 'card', L('Ví giấy tờ', 'Wallet', '書類ウォレット'), undefined, 'data-a="wallet"') + '</div>') +
-      '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
-      '<div class="sx-g">' + row('sx-red', 'up', L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), '<small id="sxBk">' + bkShort() + '</small>' + CHEV, 'data-a="google-page"') +
-      row('sx-purple', 'key', L('Mã API cho AI', 'AI API keys', 'AIのAPIキー'), '<small>' + aiShort() + '</small>' + CHEV, 'data-a="ai" style="border-top:1px solid #F3EFEF"') +
-      '</div><div class="sx-sec">' + L('Bảo mật', 'Security', 'セキュリティ') + '</div><div class="sx-g">' +
+    var f = window.DKS ? '' : features(), line = ' style="border-top:1px solid #F3EFEF"'; // máy tính có menu riêng cho các tính năng này
+    return (f ? '<div class="sx-sec">' + L('Tính năng', 'Features', '機能') + '</div><div class="sx-g sx-fts">' + f + '</div>' : '') +
+      '<div class="sx-sec">' + L('Tài khoản và dữ liệu', 'Account & data', 'アカウントとデータ') + '</div><div class="sx-g">' +
+      row('sx-red', 'up', L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), '<small id="sxBk">' + bkShort() + '</small>' + CHEV, 'data-a="google-page"') +
+      row('sx-blue', 'link', L('Thiết bị của tôi', 'My devices', '自分の端末'), '<span data-devs></span>' + CHEV, 'data-a="link"') +
+      (window.DKS ? row('sx-green', 'chat', L('Chat và file', 'Chat and files', 'チャットとファイル'), '<span data-unread></span>' + CHEV, 'data-a="chat"') : '') +
+      row('sx-purple', 'key', L('Mã API cho AI', 'AI API keys', 'AIのAPIキー'), '<small>' + aiShort() + '</small>' + CHEV, 'data-a="ai"' + line) +
+      '</div><div class="sx-sec">' + L('Tuỳ chỉnh', 'Preferences', '設定') + '</div><div class="sx-g">' +
+      row('sx-red', 'menu', L('Quản lý menu', 'Edit menu', 'メニューを編集'), undefined, 'data-a="menu"') + offTabs() +
       row('sx-blue', 'lock', L('Khóa app', 'App lock', 'アプリロック'), '<small>' + lockShort() + '</small>' + CHEV, 'data-a="lock"') +
       '</div>';
   }
@@ -682,8 +689,9 @@
       if (a === 'chat') { if (sh().chat) sh().chat.open(); return; }
       if (a === 'link') { if (sh().chat) sh().chat.devices(); return; }
       if (a === 'notes') { sh().notes.open(); return; }
+      if (a === 'pdf') { sh().docs.openList(); return; }
+      if (a === 'wallet') { sh().wallet.open(); return; }
       if (a === 'files') { if (sh().files) sh().files.open(); return; }
-      if (a === 'wallet') { if (sh().wallet) sh().wallet.open(); return; }
       if (a === 'syncnow') { if (sh().sync && sh().sync.resume) sh().sync.resume().catch(function (er) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログインできません：') + er.message); }); return; }
       if (a === 'google') googleTap(); else if (a === 'gemini') keyTap(KEYS.gemini); else if (a === 'groq') keyTap(KEYS.groq); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();
       else go(a);
