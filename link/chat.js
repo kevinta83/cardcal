@@ -266,7 +266,8 @@
       fb.onpointermove = function (v) { var dx = v.clientX - d.clientX, dy = v.clientY - d.clientY; if (!moved && Math.hypot(dx, dy) < 8) return; moved = true; fb.classList.add('dg'); fb.style.transform = 'translate(' + dx + 'px,' + dy + 'px)'; };
       fb.onpointerup = fb.onpointercancel = function (v) {
         fb.onpointermove = fb.onpointerup = fb.onpointercancel = null; if (!moved) return; fb.style.transform = ''; fb.classList.remove('dg');
-        var base = innerHeight - parseFloat(getComputedStyle(fb).getPropertyValue('--b0')) - r.height, y = r.top + v.clientY - d.clientY, room = base - 90; fabSet({ side: v.clientX < a.left + a.width / 2 ? 'left' : 'right', y: Math.max(0, Math.min(1, (base - y) / Math.max(1, room))) }); setTimeout(function () { moved = false; }, 0);
+        // room giống công thức trong chat.css; base = mép trên của icon khi ở vị trí thấp nhất (tính cả vùng an toàn của iPhone)
+        var room = innerHeight - parseFloat(getComputedStyle(fb).getPropertyValue('--b0')) - 156, base = r.top + fabGet().y * room, y = r.top + v.clientY - d.clientY; fabSet({ side: v.clientX < a.left + a.width / 2 ? 'left' : 'right', y: Math.max(0, Math.min(1, (base - y) / Math.max(1, room))) }); setTimeout(function () { moved = false; }, 0);
       };
     };
   }
