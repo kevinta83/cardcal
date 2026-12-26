@@ -38,7 +38,7 @@
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
     return tx('readwrite', function (k, b) { k.put(r); (add || []).forEach(function (p) { b.put(p); }); (drop || []).forEach(function (id) { b.delete(id); }); }).then(changed);
   }
-  function removeK(r) { return tx('readwrite', function (k, b) { k.delete(r.id); r.photos.forEach(function (p) { b.delete(p.id); }); }).then(changed); }
+  function removeK(r) { if (r.calEv && SH.gcal) SH.gcal.drop([r.calEv]); return tx('readwrite', function (k, b) { k.delete(r.id); r.photos.forEach(function (p) { b.delete(p.id); }); }).then(changed); }
   function touch(r) { r.used = Date.now(); return tx('readwrite', function (k) { k.put(r); }); }
 
   /* Ảnh: thu về tối đa 2560 px, JPEG 0,9 (ảnh từ iPhone đã xoay đúng chiều; vẽ lại thì mất EXIF và vị trí) */
@@ -103,6 +103,7 @@
     img: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', more: '<circle cx="5" cy="12" r="1.600"/><circle cx="12" cy="12" r="1.600"/><circle cx="19" cy="12" r="1.600"/>',
     move: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 13h6M13 10l3 3-3 3"/>',
+    copy: '<rect x="9" y="9" width="11" height="11" rx="2.500"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
     person: '<circle cx="12" cy="9" r="3.600"/><path d="M5 20c.6-3.800 3.300-6 7-6s6.400 2.200 7 6"/>'
   };
   function svg(k) { return '<svg class="wl-i" viewBox="0 0 24 24">' + IC[k] + '</svg>'; }
@@ -128,8 +129,93 @@
   function files(r, only) {
     var ps = only ? [only] : r.photos, base = (r.name || 'anh').replace(/[\\/:*?"<>|]+/g, ' ').trim();
     return Promise.all(ps.map(function (p) {
-      return blob(p.id).then(function (b) { var n = ps.length > 1 ? '-' + (r.photos.indexOf(p) + 1) : ''; return b && new File([b], base + n + '.jpg', { type: 'image/jpeg' }); });
+      return blob(p.id).then(function (b) {
+        if (!b) return null;
+        if (isFile(p)) return new File([b], p.name, { type: p.type || b.type || 'application/octet-stream' });
+        var n = ps.length > 1 ? '-' + (r.photos.indexOf(p) + 1) : ''; return new File([b], base + n + '.jpg', { type: 'image/jpeg' });
+      });
     })).then(function (a) { return a.filter(Boolean); });
+  }
+
+  /* ---------- file khác ảnh (PDF, Word, Excel, PowerPoint, video...), ngày hết hạn, thông tin có số ---------- */
+  // Mỗi mục trong k.photos: ảnh {id,w,h,thumb} hoặc file {id,name,type,size,kind}. Khung không có ảnh thì hiện icon định dạng của file đầu tiên.
+  function isFile(p) { return !!p && !!p.kind && p.kind !== 'img'; }
+  function badge(p) { return SH.files ? SH.files.pic({ k: '', name: p.name, kind: 'oth' }) : '<span class="kf-x"><b>FILE</b></span>'; }
+  function mbs(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function isoOf(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+  function fmtD(iso) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; }
+  function daysTo(iso) { var d = new Date(iso + 'T00:00:00'), t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((d - t) / 864e5); }
+  function hasExp(f) { return f === 'id' || f === 'oth'; }   // Kevin 27/12: chỉ Giấy tờ cá nhân và Giấy tờ khác có ngày hết hạn
+  var BEFORE = [['1m', 'Báo trước 1 tháng', '1 month before', '1か月前'], ['2w', 'Báo trước 2 tuần', '2 weeks before', '2週間前'], ['1w', 'Báo trước 1 tuần', '1 week before', '1週間前'],
+    ['3d', 'Báo trước 3 ngày', '3 days before', '3日前'], ['0', 'Đúng ngày', 'On the day', '当日'], ['c', 'Tùy chọn', 'Custom', 'カスタム']];
+  function remindDate(x) {
+    var d = new Date(x.date + 'T00:00:00'), b = x.before || '1w';
+    if (b === '1m') d.setMonth(d.getMonth() - 1); else if (b === '2w') d.setDate(d.getDate() - 14); else if (b === '1w') d.setDate(d.getDate() - 7);
+    else if (b === '3d') d.setDate(d.getDate() - 3); else if (b === 'c') d.setDate(d.getDate() - Math.max(0, Math.min(365, +x.days || 0)));
+    return isoOf(d);
+  }
+  function expChip(r) {
+    var x = r.exp; if (!x || !x.on || !x.date) return '';
+    var n = daysTo(x.date), cls = n < 0 ? ' bad' : n <= 30 ? ' soon' : '';
+    return '<div class="wl-ex' + cls + '">' + (n < 0 ? T('Đã hết hạn ', 'Expired ', '期限切れ ') : T('Hết hạn ', 'Expires ', '期限 ')) + fmtD(x.date) + '</div>';
+  }
+  // lưu ý riêng tư: đọc bằng AI nghĩa là ảnh/PDF của khung được gửi tới Gemini (Google); hỏi một lần
+  function aiOk() {
+    if (localStorage.getItem('saleshub.wallet.ai') === '1') return Promise.resolve();
+    return new Promise(function (res, rej) {
+      var ok = false;
+      var s = SH.sheet('<h2>' + T('AI đọc giấy tờ?', 'Let AI read the document?', 'AIで読み取りますか？') + '</h2><p class="wl-note" style="text-align:center">' +
+        T('Ảnh hoặc PDF trong khung này sẽ được gửi tới Gemini (Google) để đọc ngày và số. Không gửi nếu anh không muốn. Anh vẫn nhập tay được.', 'The photos or PDFs in this item are sent to Gemini (Google) to read dates and numbers. You can always type them in instead.', 'この枠の写真やPDFは、日付や番号を読み取るためGemini（Google）に送信されます。手入力もできます。') + '</p>' +
+        '<div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Không', 'No', 'しない') + '</button><button class="btnp btn3d" data-a="ok">' + T('Đồng ý', 'Allow', '許可') + '</button></div>', { onClose: function () { if (!ok) rej(new Error('cancel')); } });
+      s.querySelector('[data-a=ok]').onclick = function () { ok = true; localStorage.setItem('saleshub.wallet.ai', '1'); s.close(); res(); };
+    });
+  }
+  function aiFiles(k, add) {
+    var ps = k.photos.filter(function (p) { return !isFile(p) || p.kind === 'pdf'; }).slice(0, 6);
+    return Promise.all(ps.map(function (p) {
+      var a = add.filter(function (x) { return x.id === p.id; })[0];
+      return (a ? Promise.resolve(a.blob) : blob(p.id)).then(function (b) { return b && new File([b], p.name || 'a.jpg', { type: isFile(p) ? 'application/pdf' : 'image/jpeg' }); });
+    })).then(function (a) { return a.filter(Boolean); });
+  }
+  function askAI(k, add, prompt) {
+    return aiOk().then(function () { return aiFiles(k, add); }).then(function (fs) {
+      if (!fs.length) throw new Error('nofile');
+      return SH.gemini(prompt, fs, { fast: true });
+    });
+  }
+  var P_EXP = 'These files are an identity or registration document (ID card, driver licence, insurance, vehicle registration, certificate, licence). ' +
+    'Find the date when the document EXPIRES (Vietnamese: "Có giá trị đến", "Ngày hết hạn"; Japanese: "有効期限", "有効期間"; English: "valid until", "expiry"). ' +
+    'Do not use the date of birth or the issue date. If it says it never expires, or you cannot see an expiry date, return null. Do not guess. ' +
+    'Return only JSON: {"expiry":"YYYY-MM-DD" or null}';
+  function tpl(f, name) {
+    var list = SUG[f] || [], n = plain(name);
+    for (var i = 0; i < list.length; i++) if ([list[i][1], list[i][2], list[i][3]].some(function (x) { return plain(x) === n; })) return (TPL[f] || [])[i] || null;
+    return null;
+  }
+  // nhãn gợi ý cho "thông tin có số" theo từng loại khung (cùng thứ tự với SUG)
+  var TPL = {
+    id: [['Số CCCD', 'Họ tên', 'Ngày sinh', 'Ngày cấp', 'Nơi cấp', 'Nơi thường trú'], ['Số GPLX', 'Hạng', 'Ngày cấp', 'Có giá trị đến', 'Nơi cấp'], ['Số thẻ BHYT', 'Họ tên', 'Nơi đăng ký khám chữa bệnh', 'Có giá trị đến'],
+      ['Số hợp đồng', 'Biển số xe', 'Công ty bảo hiểm', 'Hotline', 'Có giá trị đến'], ['Số hộ chiếu', 'Họ tên', 'Ngày cấp', 'Có giá trị đến', 'Nơi cấp'], ['Mã nhân viên', 'Họ tên', 'Phòng ban']],
+    qr: [['Ngân hàng', 'Số tài khoản', 'Chủ tài khoản', 'Chi nhánh'], ['Mã số thuế', 'Tên công ty', 'Địa chỉ'], ['Tên Wi-Fi', 'Mật khẩu'], ['ID Zalo', 'Số điện thoại']],
+    oth: [['Số giấy phép', 'Tên công ty', 'Ngày cấp', 'Nơi cấp'], ['Số hợp đồng', 'Bên ký', 'Ngày ký'], ['Số sổ', 'Chủ hộ'], ['Số bằng', 'Trường', 'Ngày cấp']]
+  };
+  function secretLabel(l) { return /m[aậ]t kh[aẩ]u|password|pin|cvv|パスワード/i.test(l || ''); }
+  function copyText(t) {
+    var done = function () { SH.toast(T('Đã sao chép', 'Copied', 'コピーしました')); };
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t).then(done, function () { legacyCopy(t); done(); });
+    legacyCopy(t); done();
+  }
+  function legacyCopy(t) { var a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0;top:0'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) { } a.remove(); }
+  // Lịch nhắc: một sự kiện 9:00 sáng vào ngày nhắc, chuông báo ngay lúc đó (Google giới hạn báo trước tối đa 4 tuần nên không dùng "báo trước" của Google)
+  function syncCal(k) {
+    var x = k.exp, want = !!(x && x.on && x.remind && x.date);
+    if (!want) { if (k.calEv && SH.gcal) { SH.gcal.drop([k.calEv]); k.calEv = ''; return Promise.resolve('off'); } return Promise.resolve(''); }
+    var rd = remindDate(x);
+    if (rd < isoOf(new Date())) return Promise.resolve('past');
+    if (!SH.gcal) return Promise.resolve('');
+    return SH.gcal.upsertEvent({ title: '⏰ ' + k.name + (k.emo ? ' ' + k.emo : '') + ' · ' + T('hết hạn ', 'expires ', '期限 ') + fmtD(x.date), date: rd, start: '09:00', end: '09:30', alarm: 0, gcalId: k.calEv || undefined })
+      .then(function (id) { k.calEv = id; return 'ok'; });
   }
 
   /* ---------- khoá Ví ---------- */
@@ -180,12 +266,13 @@
   function count(n) { return n ? n + ' ' + T('mục', n > 1 ? 'items' : 'item', '件') : T('Chưa có', 'Empty', 'まだありません'); }
   // khung = thẻ: emoji + tên ở cạnh trên, dưới là ảnh đầu tiên hiện đủ theo chiều rộng
   function card(r) {
-    var n = r.photos.length, p = r.photos[0];
+    var n = r.photos.length, im = r.photos.filter(function (p) { return !isFile(p); })[0], fl = r.photos.filter(isFile)[0];
+    var cov = im ? '<img alt="" src="' + esc(im.thumb) + '"' + (im.w && im.h ? ' style="aspect-ratio:' + im.w + '/' + im.h + '"' : '') + '>' : fl ? '<div class="wl-fi">' + badge(fl) + '<span>' + esc(fl.name) + '</span></div>' : '';
     return '<button class="wl-c" data-k="' + esc(r.id) + '"><div class="wl-ct">' + (r.emo ? '<span>' + esc(r.emo) + '</span>' : '') + '<b>' + esc(r.name) + '</b>' + (n > 1 ? '<em>' + n + '</em>' : '') + '</div>' +
-      '<div class="wl-cp">' + (p ? '<img alt="" src="' + esc(p.thumb) + '"' + (p.w && p.h ? ' style="aspect-ratio:' + p.w + '/' + p.h + '"' : '') + '>' : '') + '</div></button>';
+      '<div class="wl-cp">' + cov + '</div>' + expChip(r) + '</button>';
   }
   // Xếp kiểu masonry: hai cột, khung kế tiếp rơi vào cột đang ngắn hơn, nên không để khoảng trống. Chiều cao ước tính từ tỉ lệ ảnh đầu tiên.
-  function hOf(r) { var p = r && r.photos[0]; return 38 + (p && p.w && p.h ? p.h / p.w : 0.7) * 160; }
+  function hOf(r) { var p = r && r.photos.filter(function (x) { return !isFile(x); })[0]; return 38 + (p && p.w && p.h ? p.h / p.w : 0.6) * 160 + (r && r.exp && r.exp.on ? 24 : 0); }
   function cards(a, extra) {
     var col = [[], []], h = [0, 0];
     a.forEach(function (r) { var i = h[1] < h[0] ? 1 : 0; col[i].push(card(r)); h[i] += hOf(r) + 12; });
@@ -307,24 +394,65 @@
     s.querySelector('[data-a=ok]').onclick = function () { s.close(); removeK(r).then(then).catch(fail); };
   }
 
-  /* ---------- tạo / sửa khung: emoji, tên, ảnh ---------- */
+  /* ---------- tạo / sửa khung: emoji, tên, ảnh và file, ngày hết hạn, thông tin có số ---------- */
   function edit(r, fid, pre) {
     var isNew = !r, k = r ? JSON.parse(JSON.stringify(r)) : { id: 'k' + uid(), f: fid, name: (pre && pre.name) || '', emo: (pre && pre.emo) || '', ord: Date.now(), created: Date.now(), used: 0, photos: [] };
-    var add = [], drop = [], busy = 0;
+    k.exp = k.exp || { on: false, date: '', remind: false, before: '1w', days: 7 }; k.fields = k.fields || [];
+    var add = [], drop = [], busy = 0, reading = 0;
+    var xp = hasExp(k.f);
     var s = SH.sheet('<h2>' + (isNew ? T('Khung mới', 'New item', '新規') : T('Sửa khung', 'Edit item', '編集')) + '</h2>' +
       '<div class="wl-ed"><label class="wl-emo" aria-label="Emoji"><span></span><input inputmode="text" enterkeyhint="done" autocomplete="off" autocorrect="off"></label>' +
       '<input class="sh-in wl-nm" maxlength="40" enterkeyhint="done" placeholder="' + T('Tên, ví dụ CCCD', 'Name, e.g. ID card', '名前（例：運転免許証）') + '"></div>' +
       '<div class="wl-emos">' + EMO.map(function (e) { return '<button data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
-      '<div class="wl-ph"></div><input type="file" accept="image/*" multiple hidden>' +
-      '<div class="wl-act">' + (isNew ? '' : '<button class="pa-sq" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + svg('del') + '</button>') + '<button class="btnp btn3d" data-a="save">' + T('Lưu', 'Save', '保存') + '</button></div>');
-    var emo = s.querySelector('.wl-emo input'), show = s.querySelector('.wl-emo span'), nm = s.querySelector('.wl-nm'), fi = s.querySelector('input[type=file]'), ph = s.querySelector('.wl-ph'), sv = s.querySelector('[data-a=save]');
+      '<div class="wl-ph"></div><input type="file" accept="image/*" multiple hidden><input type="file" multiple hidden data-any>' +
+      (xp ? '<div class="wl-sec2"><div class="wl-xr"><span>' + T('Ngày hết hạn', 'Expiry date', '有効期限') + '</span><button class="sx-sw" role="switch" data-x="on"><span class="sx-tg"></span></button></div>' +
+        '<div class="wl-xb" hidden><div class="wl-xd"><input type="date" class="sh-in wl-date"><div class="wl-xs"><span>' + T('Nhắc trước hết hạn', 'Remind me', '期限前に通知') + '</span><button class="sx-sw" role="switch" data-x="rm"><span class="sx-tg"></span></button></div></div>' +
+        '<div class="wl-xst"></div><div class="wl-chips" hidden>' + BEFORE.map(function (b) { return '<button data-b="' + b[0] + '">' + T(b[1], b[2], b[3]) + '</button>'; }).join('') + '</div>' +
+        '<label class="wl-xc" hidden>' + T('Số ngày báo trước', 'Days before', '何日前') + '<input type="number" inputmode="numeric" min="0" max="365" class="sh-in"></label></div></div>' : '') +
+      '<div class="wl-sec2"><div class="wl-xr"><span>' + T('Thông tin và số', 'Info and numbers', '情報・番号') + '</span><button class="wl-ai" data-i="ai">' + T('AI điền', 'AI fill', 'AIで入力') + '</button></div>' +
+      '<div class="wl-fl"></div><button class="wl-addrow" data-i="add">' + svg('plus') + T('Thêm dòng', 'Add a line', '行を追加') + '</button></div>' +
+      '<div class="wl-act">' + (isNew ? '' : '<button class="pa-sq" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + svg('del') + '</button>') + '<button class="btnp btn3d" data-a="save">' + T('Lưu', 'Save', '保存') + '</button></div>', { full: true });
+    var emo = s.querySelector('.wl-emo input'), show = s.querySelector('.wl-emo span'), nm = s.querySelector('.wl-nm'), fi = s.querySelector('input[type=file]:not([data-any])'), fa = s.querySelector('[data-any]'), ph = s.querySelector('.wl-ph'), sv = s.querySelector('[data-a=save]');
+    var dt = s.querySelector('.wl-date'), xb = s.querySelector('.wl-xb'), xst = s.querySelector('.wl-xst'), chips = s.querySelector('.wl-chips'), xc = s.querySelector('.wl-xc'), fl = s.querySelector('.wl-fl');
+    function swset(b, on) { if (b) b.setAttribute('aria-checked', on ? 'true' : 'false'); }
     function paintEmo() { show.textContent = k.emo || '＋'; show.classList.toggle('off', !k.emo); [].forEach.call(s.querySelectorAll('[data-e]'), function (b) { b.classList.toggle('on', b.getAttribute('data-e') === k.emo); }); }
     function paintPh() {
-      ph.innerHTML = k.photos.map(function (p, i) { return '<div class="wl-p"><img alt="" src="' + esc(p.thumb) + '"><button data-rm="' + i + '" aria-label="' + T('Bỏ ảnh', 'Remove', '削除') + '">' + svg('x') + '</button></div>'; }).join('') +
-        (busy ? '<div class="wl-p wl-busy"><i></i></div>' : '') + '<button class="wl-p wl-addp" data-a="pick">' + svg('img') + '<b>' + T('Thêm ảnh', 'Add photos', '写真を追加') + '</b></button>';
+      ph.innerHTML = k.photos.map(function (p, i) {
+        return '<div class="wl-p' + (isFile(p) ? ' wl-pf' : '') + '">' + (isFile(p) ? badge(p) + '<small>' + esc(p.name) + '</small>' : '<img alt="" src="' + esc(p.thumb) + '">') + '<button data-rm="' + i + '" aria-label="' + T('Bỏ', 'Remove', '削除') + '">' + svg('x') + '</button></div>';
+      }).join('') + (busy ? '<div class="wl-p wl-busy"><i></i></div>' : '') + '<button class="wl-p wl-addp" data-a="pick">' + svg('img') + '<b>' + T('Thêm ảnh, file', 'Add photos, files', '写真・ファイルを追加') + '</b></button>';
       sv.disabled = !!busy;
     }
-    nm.value = k.name; paintEmo(); paintPh();
+    function paintExp() {
+      if (!xp) return;
+      var x = k.exp; swset(s.querySelector('[data-x=on]'), x.on); swset(s.querySelector('[data-x=rm]'), x.remind);
+      xb.hidden = !x.on; chips.hidden = !(x.on && x.remind); xc.hidden = !(x.on && x.remind && x.before === 'c');
+      if (dt.value !== (x.date || '')) dt.value = x.date || '';
+      [].forEach.call(chips.querySelectorAll('[data-b]'), function (b) { b.classList.toggle('on', b.getAttribute('data-b') === x.before); });
+      xc.querySelector('input').value = x.days == null ? '' : x.days;
+      xst.textContent = reading ? T('AI đang đọc ngày hết hạn…', 'AI is reading the expiry date…', 'AIが有効期限を読み取り中…') : x.remind && x.date ? T('Nhắc lúc 9:00 ngày ', 'Reminder at 9:00 on ', '通知：') + fmtD(remindDate(x)) + (remindDate(x) < isoOf(new Date()) ? T(' (đã qua)', ' (already past)', '（過去）') : '') : '';
+    }
+    function readExp() {
+      if (!xp || !k.exp.on) return;
+      reading++; paintExp();
+      askAI(k, add, P_EXP).then(function (r) {
+        var d = r && r.expiry; if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) { k.exp.date = d; SH.toast(T('AI đã điền ngày hết hạn, anh kiểm tra lại nhé', 'AI filled in the expiry date. Please check it.', 'AIが有効期限を入力しました。ご確認ください')); }
+        else SH.toast(T('AI không thấy ngày hết hạn, nhập tay nhé', 'AI couldn’t find an expiry date. Type it in.', '有効期限が見つかりません。手入力してください'));
+      }).catch(function (e) {
+        if (e && e.message === 'cancel') { k.exp.on = false; return; }
+        if (e && e.message === 'nofile') SH.toast(T('Thêm ảnh hoặc PDF để AI đọc', 'Add a photo or PDF for AI to read', 'AIが読み取る写真かPDFを追加してください'));
+        else SH.toast(T('Chưa đọc được: ', 'Couldn’t read: ', '読み取れません：') + (e && e.message || ''), 0, true);
+      }).then(function () { reading--; paintExp(); });
+    }
+    function paintFields() {
+      fl.innerHTML = k.fields.map(function (f, i) {
+        return '<div class="wl-fr" data-r="' + i + '"><input class="sh-in wl-lb" maxlength="40" value="' + esc(f.label) + '" placeholder="' + T('Tên mục', 'Label', '項目') + '"><input class="sh-in wl-vl" maxlength="200" value="' + esc(f.value) + '" placeholder="' + T('Nội dung', 'Value', '内容') + '"' + (f.secret ? ' type="password"' : '') + '>' +
+          '<button data-i="sec" aria-label="' + T('Ẩn nội dung', 'Hide value', '値を隠す') + '" class="' + (f.secret ? 'on' : '') + '">' + svg('lock') + '</button><button data-i="rm" aria-label="' + T('Xóa dòng', 'Remove line', '行を削除') + '">' + svg('x') + '</button></div>';
+      }).join('');
+    }
+    function readFields() { // đồng bộ ô nhập vào k.fields
+      [].forEach.call(fl.querySelectorAll('.wl-fr'), function (row) { var f = k.fields[+row.getAttribute('data-r')]; if (f) { f.label = row.querySelector('.wl-lb').value.trim(); f.value = row.querySelector('.wl-vl').value; } });
+    }
+    nm.value = k.name; paintEmo(); paintPh(); paintExp(); paintFields();
     emo.oninput = function () { var e = firstEmo(emo.value); emo.value = ''; if (e && !/^[\w\s.,\-]$/.test(e)) { k.emo = e; paintEmo(); } };
     emo.onkeydown = function (e) { if (e.key === 'Enter') emo.blur(); };
     nm.onkeydown = function (e) { if (e.key === 'Enter') nm.blur(); };
@@ -332,46 +460,97 @@
     ph.onclick = function (e) {
       var rm = e.target.closest('[data-rm]');
       if (rm) { var p = k.photos.splice(+rm.getAttribute('data-rm'), 1)[0]; var j = add.map(function (x) { return x.id; }).indexOf(p.id); if (j >= 0) add.splice(j, 1); else drop.push(p.id); paintPh(); return; }
-      if (e.target.closest('[data-a=pick]')) pickFrom(fi, got);
+      if (e.target.closest('[data-a=pick]')) pickFrom(fi, fa, got);
     };
     fi.onchange = function () { var fs = [].slice.call(fi.files); fi.value = ''; got(fs); };
+    fa.onchange = function () { var fs = [].slice.call(fa.files); fa.value = ''; got(fs); };
     function got(fs) {
       if (!fs.length) return;
       busy += fs.length; paintPh();
       fs.reduce(function (p, f) {
-        return p.then(function () { return shrink(f); }).then(function (x) {
-          k.photos.push({ id: x.id, w: x.w, h: x.h, thumb: x.thumb }); add.push({ id: x.id, blob: x.blob });
-        }, function (e) { if (window.console) console.warn(e); SH.toast(T('Không đọc được một ảnh', 'Couldn’t read a photo', '読み込めない写真があります'), 0, true); }).then(function () { busy--; paintPh(); });
-      }, Promise.resolve());
+        var kind = SH.files ? SH.files.kindOf(f.name, f.type) : (/^image\//.test(f.type) ? 'img' : 'oth');
+        return p.then(function () {
+          if (kind === 'img') return shrink(f).then(function (x) { k.photos.push({ id: x.id, w: x.w, h: x.h, thumb: x.thumb }); add.push({ id: x.id, blob: x.blob }); });
+          if (f.size > 200 * 1048576) { SH.toast(T('File quá lớn (trên 200 MB): ' + f.name, 'File too large (over 200 MB): ' + f.name, 'ファイルが大きすぎます（200 MB超）：' + f.name), 0, true); return; }
+          var id = 'w' + uid(); k.photos.push({ id: id, name: f.name, type: f.type || '', size: f.size, kind: kind }); add.push({ id: id, blob: f });
+        }).catch(function (e) { if (window.console) console.warn(e); SH.toast(T('Không đọc được một ảnh hoặc file', 'Couldn’t read a photo or file', '読み込めないファイルがあります'), 0, true); }).then(function () { busy--; paintPh(); });
+      }, Promise.resolve()).then(function () {
+        if (xp && k.exp.on && !k.exp.date && !reading && k.photos.length) readExp();
+      });
     }
+    s.addEventListener('click', function (e) {
+      var x = e.target.closest('[data-x]'), b = e.target.closest('[data-b]'), i = e.target.closest('[data-i]');
+      if (x) {
+        var w = x.getAttribute('data-x');
+        if (w === 'on') { k.exp.on = !k.exp.on; paintExp(); if (k.exp.on && !k.exp.date) { if (k.photos.length) readExp(); } }
+        else if (w === 'rm') { k.exp.remind = !k.exp.remind; paintExp(); }
+      } else if (b) { k.exp.before = b.getAttribute('data-b'); paintExp(); }
+      else if (i) {
+        var w2 = i.getAttribute('data-i'); readFields();
+        if (w2 === 'add') {
+          if (!k.fields.length) { var t = tpl(k.f, nm.value.trim()); if (t) { t.forEach(function (l) { k.fields.push({ label: l, value: '', secret: secretLabel(l) }); }); paintFields(); return; } }
+          k.fields.push({ label: '', value: '', secret: false }); paintFields(); var ls = fl.querySelectorAll('.wl-lb'); ls[ls.length - 1].focus();
+        } else if (w2 === 'rm') { k.fields.splice(+i.closest('.wl-fr').getAttribute('data-r'), 1); paintFields(); }
+        else if (w2 === 'sec') { var f = k.fields[+i.closest('.wl-fr').getAttribute('data-r')]; f.secret = !f.secret; paintFields(); }
+        else if (w2 === 'ai') {
+          var labels = k.fields.map(function (f) { return f.label; }).filter(Boolean); if (!labels.length) labels = tpl(k.f, nm.value.trim()) || [];
+          var pr = 'These files are an identity document, card, or a QR code with printed text. Read the printed information and return only JSON: {"fields":[{"label":"...","value":"..."}]}. ' +
+            (labels.length ? 'Use exactly these labels when the information is visible: ' + labels.join('; ') + '. ' : '') +
+            'Also add other clearly printed numbers (document number, tax code, account number) with a short Vietnamese label. Copy values exactly as printed. Do not guess. Skip anything not visible. Never output passwords.';
+          i.disabled = true; i.textContent = T('Đang đọc…', 'Reading…', '読み取り中…');
+          askAI(k, add, pr).then(function (r) {
+            readFields(); var got2 = (r && r.fields) || [];
+            got2.forEach(function (g) {
+              if (!g || !g.label || g.value == null || String(g.value) === '') return;
+              var ex = k.fields.filter(function (f) { return plain(f.label) === plain(g.label); })[0];
+              if (ex) { if (!ex.value) ex.value = String(g.value); } else k.fields.push({ label: String(g.label), value: String(g.value), secret: secretLabel(g.label) });
+            });
+            paintFields(); SH.toast(got2.length ? T('AI đã điền, anh kiểm tra lại nhé', 'AI filled it in. Please check.', 'AIが入力しました。ご確認ください') : T('AI không đọc được thông tin', 'AI couldn’t read any info', '情報を読み取れません'));
+          }).catch(function (er) {
+            if (er && er.message === 'cancel') return;
+            if (er && er.message === 'nofile') SH.toast(T('Thêm ảnh hoặc PDF để AI đọc', 'Add a photo or PDF for AI to read', 'AIが読み取る写真かPDFを追加してください'));
+            else SH.toast(T('Chưa đọc được: ', 'Couldn’t read: ', '読み取れません：') + (er && er.message || ''), 0, true);
+          }).then(function () { i.disabled = false; i.textContent = T('AI điền', 'AI fill', 'AIで入力'); });
+        }
+      }
+    });
+    if (dt) dt.onchange = function () { k.exp.date = dt.value; paintExp(); };
+    if (xc) xc.querySelector('input').oninput = function () { k.exp.days = this.value === '' ? 0 : +this.value; paintExp(); };
     sv.onclick = function () {
-      k.name = nm.value.trim();
+      k.name = nm.value.trim(); readFields();
       if (!k.name) { nm.focus(); nm.classList.add('wl-bad'); setTimeout(function () { nm.classList.remove('wl-bad'); }, 900); return; }
-      if (!k.photos.length) { SH.toast(T('Thêm ít nhất một ảnh', 'Add at least one photo', '写真を1枚以上追加してください')); return; }
-      put(k, add, drop).then(function () { s.close(); if (vv && vv.id === k.id) view(k.id); }).catch(fail);
+      if (!k.photos.length) { SH.toast(T('Thêm ít nhất một ảnh hoặc file', 'Add at least one photo or file', '写真かファイルを1つ以上追加してください')); return; }
+      if (xp && k.exp.on && !k.exp.date) { SH.toast(T('Nhập ngày hết hạn hoặc tắt mục này', 'Enter the expiry date or turn it off', '有効期限を入力するかオフにしてください')); return; }
+      k.fields = k.fields.filter(function (f) { return f.label || f.value; });
+      if (!xp) k.exp = { on: false };
+      sv.disabled = true;
+      put(k, add, drop).then(function () { return syncCal(k).catch(function (er) { SH.toast(T('Chưa gắn được vào Google Calendar: ', 'Couldn’t add to Google Calendar: ', 'Googleカレンダーに追加できません：') + (er && er.message || ''), 0, true); return 'err'; }); }).then(function (st) {
+        if (st === 'ok' || st === 'off') return put(k, [], []).then(function () { if (st === 'ok') SH.toast(T('Đã gắn nhắc vào Google Calendar', 'Reminder added to Google Calendar', 'Googleカレンダーに通知を追加しました')); });
+        if (st === 'past') SH.toast(T('Ngày nhắc đã qua nên chưa tạo lịch nhắc', 'The reminder date is past, so no reminder was created', '通知日が過ぎているため、通知は作成されません'));
+      }).then(function () { s.close(); if (vv && vv.id === k.id) view(k.id); }).catch(function (e2) { sv.disabled = false; fail(e2); });
     };
     var del = s.querySelector('[data-a=del]');
     if (del) del.onclick = function () { s.close(); askDel(r, function () { if (vv && vv.id === r.id) shutView(); }); };
   }
 
-  /* Thêm ảnh: Album/Camera của máy, hoặc chọn ảnh đã có trong Kho file (ảnh chân dung, ảnh nhận qua chat...) */
-  function pickFrom(fi, got) {
-    if (!SH.files) return fi.click();
-    var s = SH.sheet('<h2>' + T('Thêm ảnh', 'Add photos', '写真を追加') + '</h2><div class="wl-menu"><button data-p="dev">' + svg('img') + T('Từ Album hoặc Camera', 'Photo library or camera', 'ライブラリまたはカメラ') + '</button>' +
-      '<button data-p="store">' + svg('move') + T('Từ Kho file', 'From Files', 'ファイルから') + '</button></div>');
+  /* Thêm ảnh, file: Album/Camera, Tệp của máy (PDF, Word, Excel, video...), hoặc chọn từ Kho file của app */
+  function pickFrom(fi, fa, got) {
+    var s = SH.sheet('<h2>' + T('Thêm vào khung', 'Add to this item', '枠に追加') + '</h2><div class="wl-menu"><button data-p="dev">' + svg('img') + T('Từ Album hoặc Camera', 'Photo library or camera', 'ライブラリまたはカメラ') + '</button>' +
+      '<button data-p="any">' + svg('move') + T('Từ Tệp: PDF, Word, Excel, video...', 'From Files: PDF, Word, Excel, video...', 'ファイルから：PDF・Word・Excel・動画など') + '</button>' +
+      (SH.files ? '<button data-p="store">' + svg('move') + T('Từ Kho file của app', 'From the app’s Files', 'アプリのファイルから') + '</button>' : '') + '</div>');
     s.onclick = function (e) {
-      var b = e.target.closest('[data-p]'); if (!b) return; s.close();
-      if (b.getAttribute('data-p') === 'dev') fi.click(); else store(got);
+      var b = e.target.closest('[data-p]'); if (!b) return; s.close(); var w = b.getAttribute('data-p');
+      if (w === 'dev') fi.click(); else if (w === 'any') fa.click(); else store(got);
     };
   }
   function store(got) {
     SH.files.list().then(function (a) {
-      a = a.filter(function (r) { return r.kind === 'img'; });
+      a = a.filter(function (r) { return !(SH.files.own && SH.files.own(r)); });
       var map = {}, sel = [];
       a.forEach(function (r) { map[r.k] = r; });
-      var s = SH.sheet('<h2>' + T('Chọn ảnh từ Kho file', 'Pick from Files', 'ファイルから選択') + '</h2>' +
-        (a.length ? '<div class="wl-pick">' + a.map(function (r) { return '<button data-pk="' + esc(r.k) + '">' + (r.thumb ? '<span class="kf-p img"><img alt="" src="' + esc(r.thumb) + '"></span>' : SH.files.pic(r)) + '<i></i></button>'; }).join('') + '</div>' +
-          '<button class="btnp btn3d wl-wide" data-a="ok" disabled>' + T('Thêm', 'Add', '追加') + '</button>' : '<div class="empty"><b>' + T('Kho file chưa có ảnh', 'No photos in Files', '写真がありません') + '</b></div>'), { full: true });
+      var s = SH.sheet('<h2>' + T('Chọn từ Kho file', 'Pick from Files', 'ファイルから選択') + '</h2>' +
+        (a.length ? '<div class="wl-pick">' + a.map(function (r) { return '<button data-pk="' + esc(r.k) + '">' + (r.kind === 'img' && r.thumb ? '<span class="kf-p img"><img alt="" src="' + esc(r.thumb) + '"></span>' : SH.files.pic(r)) + '<i></i></button>'; }).join('') + '</div>' +
+          '<button class="btnp btn3d wl-wide" data-a="ok" disabled>' + T('Thêm', 'Add', '追加') + '</button>' : '<div class="empty"><b>' + T('Kho file chưa có gì', 'Nothing in Files yet', 'ファイルはありません') + '</b></div>'), { full: true });
       SH.files.fill(s, map);
       var ok = s.querySelector('[data-a=ok]');
       s.onclick = function (e) {
@@ -380,27 +559,45 @@
           var k = b.getAttribute('data-pk'), i = sel.indexOf(k);
           if (i >= 0) sel.splice(i, 1); else sel.push(k);
           [].forEach.call(s.querySelectorAll('[data-pk]'), function (x) { var j = sel.indexOf(x.getAttribute('data-pk')); x.classList.toggle('on', j >= 0); x.querySelector('i').textContent = j >= 0 ? j + 1 : ''; });
-          ok.disabled = !sel.length; ok.textContent = sel.length ? T('Thêm ' + sel.length + ' ảnh', 'Add ' + sel.length, sel.length + '枚追加') : T('Thêm', 'Add', '追加');
+          ok.disabled = !sel.length; ok.textContent = sel.length ? T('Thêm ' + sel.length, 'Add ' + sel.length, sel.length + '件追加') : T('Thêm', 'Add', '追加');
         } else if (e.target === ok) { s.close(); Promise.all(sel.map(function (k) { return SH.files.file(map[k]); })).then(got).catch(fail); }
       };
     }).catch(fail);
   }
 
-  /* ---------- xem khung: vuốt ảnh, chia sẻ ảnh này / tất cả ---------- */
+  /* ---------- xem khung: vuốt ảnh và file, chia sẻ mục này / tất cả, thông tin có nút sao chép ---------- */
   var vv = null;
   function shutView() { if (!vv) return; Object.keys(vv.url).forEach(function (k) { URL.revokeObjectURL(vv.url[k]); }); vv.el.remove(); vv = null; }
+  function infoSheet(r) {
+    var s = SH.sheet('<h2>' + esc((r.emo ? r.emo + ' ' : '') + r.name) + '</h2><div class="wl-info">' + r.fields.map(function (f, i) {
+      return '<div class="wl-ir" data-r="' + i + '"><span><small>' + esc(f.label) + '</small><b class="' + (f.secret ? 'sec' : '') + '">' + (f.secret ? '••••••••' : esc(f.value)) + '</b></span>' +
+        (f.secret ? '<button data-n="eye" aria-label="' + T('Hiện', 'Show', '表示') + '">' + svg('lock') + '</button>' : '') + '<button data-n="copy" aria-label="' + T('Sao chép', 'Copy', 'コピー') + '">' + svg('copy') + '</button></div>';
+    }).join('') + '</div>');
+    s.onclick = function (e) {
+      var b = e.target.closest('[data-n]'); if (!b) return; var row = b.closest('.wl-ir'), f = r.fields[+row.getAttribute('data-r')];
+      if (b.getAttribute('data-n') === 'copy') copyText(f.value);
+      else { var v = row.querySelector('b'); v.textContent = v.textContent === '••••••••' ? f.value : '••••••••'; }
+    };
+  }
   function view(id) {
     getK(id).then(function (r) {
       if (!r) return;
+      r.fields = r.fields || [];
       shutView(); touch(r).catch(function () { });
       var o = overlay('wl-view', esc((r.emo ? r.emo + ' ' : '') + r.name), '<button class="sc-x" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + svg('edit') + '</button>');
-      var me = vv = { el: o, id: r.id, url: {} }, at = 0, n = r.photos.length;
-      o.querySelector('.sc-bd').outerHTML = '<div class="wl-st">' + r.photos.map(function (p) { return '<div><img alt="" src="' + esc(p.thumb) + '"></div>'; }).join('') + '</div>' +
+      var me = vv = { el: o, id: r.id, url: {} }, at = 0, n = r.photos.length, nf = r.photos.filter(isFile).length;
+      var pills = (r.fields.length ? '<button class="wl-pill" data-a="info">' + svg('copy') + T('Thông tin', 'Info', '情報') + ' · ' + r.fields.length + '</button>' : '') +
+        (r.exp && r.exp.on && r.exp.date ? '<span class="wl-pill ' + (daysTo(r.exp.date) < 0 ? 'bad' : daysTo(r.exp.date) <= 30 ? 'soon' : '') + '">' + (daysTo(r.exp.date) < 0 ? T('Đã hết hạn ', 'Expired ', '期限切れ ') : T('Hết hạn ', 'Expires ', '期限 ')) + fmtD(r.exp.date) + '</span>' : '');
+      o.querySelector('.sc-bd').outerHTML = '<div class="wl-st">' + r.photos.map(function (p) {
+        return isFile(p) ? '<div class="wl-fs"><div class="wl-fb">' + badge(p) + '</div><b>' + esc(p.name) + '</b><small>' + mbs(p.size || 0) + '</small><button class="pa-sq" data-a="open">' + T('Mở xem', 'Open', '開く') + '</button></div>' : '<div><img alt="" src="' + esc(p.thumb) + '"></div>';
+      }).join('') + '</div>' +
         (n > 1 ? '<div class="wl-dots">' + r.photos.map(function () { return '<i></i>'; }).join('') + '</div>' : '') +
-        '<div class="sc-ft"><div class="pa-bt">' + (n > 1 ? '<button class="pa-sq wl-one" data-a="one">' + svg('share') + T('Ảnh này', 'This one', 'この写真') + '</button>' : '') +
-        '<button class="btn3d pt-go" data-a="all">' + svg('share') + (n > 1 ? T('Chia sẻ cả ' + n + ' ảnh', 'Share all ' + n, n + '枚とも共有') : T('Chia sẻ', 'Share', '共有')) + '</button></div></div>';
+        (pills ? '<div class="wl-pills">' + pills + '</div>' : '') +
+        '<div class="sc-ft"><div class="pa-bt">' + (n > 1 ? '<button class="pa-sq wl-one" data-a="one">' + svg('share') + T('Mục này', 'This one', 'これだけ') + '</button>' : '') +
+        '<button class="btn3d pt-go" data-a="all">' + svg('share') + (n > 1 ? T('Chia sẻ cả ' + n, 'Share all ' + n, n + '件とも共有') : T('Chia sẻ', 'Share', '共有')) + '</button></div></div>';
       var st = o.querySelector('.wl-st'), dots = o.querySelectorAll('.wl-dots i');
       r.photos.forEach(function (p, i) {
+        if (isFile(p)) return;
         blob(p.id).then(function (b) { if (vv !== me || !b) return; st.children[i].firstChild.src = me.url[p.id] = URL.createObjectURL(b); });
       });
       function mark() { [].forEach.call(dots, function (d, i) { d.className = i === at ? 'on' : ''; }); }
@@ -408,10 +605,12 @@
       var W = st.clientWidth;
       st.onscroll = function () { W = st.clientWidth || W; var i = Math.max(0, Math.min(n - 1, Math.round(st.scrollLeft / W))); if (i !== at) { at = i; mark(); } };
       if (window.ResizeObserver) new ResizeObserver(function () { if (vv === me && st.clientWidth !== W) { W = st.clientWidth; st.scrollLeft = at * W; } }).observe(st);
+      st.onclick = function (e) { if (e.target.closest('[data-a=open]')) files(r, r.photos[at]).then(function (a) { if (a[0]) SH.view.open(a[0]); }).catch(fail); };
       o.querySelector('.sc-x').onclick = shutView;
       o.querySelector('[data-a=edit]').onclick = function () { getK(r.id).then(function (x) { if (x) edit(x); }); };
       o.querySelector('[data-a=all]').onclick = function () { files(r).then(shareFiles).catch(fail); };
       var one = o.querySelector('[data-a=one]'); if (one) one.onclick = function () { files(r, r.photos[at]).then(shareFiles).catch(fail); };
+      var inf = o.querySelector('[data-a=info]'); if (inf) inf.onclick = function () { infoSheet(r); };
     }).catch(fail);
   }
 
