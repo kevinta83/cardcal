@@ -1,0 +1,34 @@
+/* Công tác chung: nút "Chung", đồng hồ lịch sử, cửa sổ chọn người, lời mời, danh sách lịch sử */
+.shp{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px 0 10px;border:0;border-radius:18px;background:#fff;box-shadow:0 1px 4px rgba(40,12,12,.14);font:700 13px Inter,system-ui,sans-serif;color:var(--ink,#2B1A1A);cursor:pointer}
+.shp svg{width:18px;height:18px;color:var(--brand,#DA251D)}
+.shp.on{padding:0 8px}.shp.on i{font-style:normal;margin-left:-8px}.shp.on i.w .shav{opacity:.55}
+.shav{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font:700 11px Inter,system-ui,sans-serif;border:2px solid #fff;flex:none;box-sizing:border-box}
+.shav.l{width:40px;height:40px;font-size:14px;border:0}
+.shc{position:absolute;right:6px;bottom:4px;width:34px;height:34px;display:grid;place-items:center;border:0;background:transparent;padding:0;color:#C4BBBB;cursor:pointer;z-index:6}
+.shc svg{width:21px;height:21px}.shc.new{color:#1E88E5}
+.shh-t{text-align:center;margin:6px 0 12px}
+.shh-s{font:700 12.5px Inter,system-ui,sans-serif;color:#8a7d7d;text-transform:uppercase;letter-spacing:.04em;margin:14px 2px 6px}
+.shh-e{color:#8a7d7d;text-align:center;padding:14px 8px;font-size:14px}
+.shh{display:grid;gap:0;background:#fff;border-radius:14px}
+.shh-r{display:flex;gap:11px;padding:11px 12px;border-top:1px solid #F3EFEF}.shh-r:first-child{border-top:0}
+.shh-r b{font-size:14.5px}.shh-r div span{display:block;font-size:14px;color:#2B1A1A;margin-top:1px;overflow-wrap:anywhere}.shh-r small{display:block;color:#8a7d7d;font-size:12.5px;margin-top:2px}
+.shh-r s{color:#A99D9D}.shh-r em{font-style:normal;color:#C01D16;font-weight:700}
+.shr{display:flex;gap:12px;align-items:center;background:#fff;padding:11px 12px;border-radius:14px;margin-bottom:8px;width:100%;box-sizing:border-box;border:0;font:inherit;text-align:left}
+.shr.pick{cursor:pointer}.shr .nm{flex:1;min-width:0}.shr b{display:block;font-size:16px}.shr small{display:block;font-size:13px;color:#7A6E6E;margin-top:1px}
+.shlist .shr{border-radius:0;margin:0;border-top:1px solid #F3EFEF}.shlist .shr:first-child{border-radius:14px 14px 0 0;border-top:0}.shlist .shr:last-child{border-radius:0 0 14px 14px}.shlist .shr:only-child{border-radius:14px}
+.shck{width:26px;height:26px;border-radius:50%;border:2px solid #D9CFCF;flex:none;display:grid;place-items:center;box-sizing:border-box}
+.shck.on{background:#DA251D;border-color:#DA251D}.shck.on:after{content:'';width:10px;height:6px;border:solid #fff;border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translate(1px,-1px)}
+.shsw{width:46px;height:28px;border-radius:14px;background:#D9D1D1;position:relative;flex:none;border:0;padding:0;cursor:pointer}
+.shsw:after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}
+.shsw.on{background:#1E9E50}.shsw.on:after{left:21px}
+.shlock{color:#9A8E8E;font-size:13px;font-weight:600}
+.shgo{width:100%;margin-top:14px;min-height:52px;border-radius:12px;font:700 15px Inter,system-ui,sans-serif;text-transform:uppercase}
+.shgo:disabled{opacity:.45}
+.shleave,.shopen{width:100%;margin-top:6px;min-height:48px;border-radius:12px;background:#fff;border:1px solid #E6DEDE;color:#C01D16;font:700 14px Inter,system-ui,sans-serif;text-transform:uppercase;cursor:pointer}
+.shi-who{display:flex;gap:12px;align-items:center;margin:4px 0 10px}.shi-who b{font-size:17px;display:block}.shi-who small{display:block;color:#7A6E6E;font-size:13px}
+.shi-card{background:#fff;border-radius:16px;padding:14px;margin:8px 0}.shi-card b{font-size:17px;display:block}.shi-card small{display:block;color:#7A6E6E;font-size:13.5px;margin-top:3px}
+.shi-ch{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.shi-ch span{background:#F3EFEF;color:#A99D9D;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13.5px;text-decoration:line-through}.shi-ch span.on{background:#E6F5EC;color:#1E7A43;text-decoration:none}
+.shi-two{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px}
+.shi-no{min-height:48px;border-radius:12px;background:#fff;border:1px solid #E6DEDE;color:#C01D16;font:700 14px Inter,system-ui,sans-serif;text-transform:uppercase;cursor:pointer}
+.shi-two .btn3d{min-height:48px;border-radius:12px;font:700 14px Inter,system-ui,sans-serif;text-transform:uppercase}
+.tr-hd .shp{margin-left:auto}

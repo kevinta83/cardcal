@@ -87,7 +87,7 @@
   function state(t) { var d = today(); return d < t.start ? 'future' : d > t.end ? 'past' : 'live'; }
   function endOf(i) { return new Date(i.date + 'T' + (i.end || i.start || '23:59') + ':00'); }
   function isDone(i, now) { return endOf(i) < now; }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } document.dispatchEvent(new Event('sh:tripsave')); }
   function load() {
     try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
     S = S || { trips: [], items: [], exps: [], icons: null, rt: false };
@@ -299,7 +299,7 @@
   function looseEv(t) { return window.SalesHub.meet.loose(t).filter(function (e) { return (t.skipEv || []).indexOf(e.id) < 0; }); }
   function detailHTML(t) {
     var head = '<div class="tr-hd"><button class="tr-back" data-a="back" aria-label="' + T('Về List công tác', 'Back to trips', '出張一覧に戻る') + '"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' +
-      '<button class="tr-nm" data-a="edittrip" aria-label="' + T('Sửa tên và ngày', 'Edit name and dates', '名前と日付を編集') + '"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button>' + (R.mode === 'sch' ? '' : '') + '</div>';
+      '<button class="tr-nm" data-a="edittrip" aria-label="' + T('Sửa tên và ngày', 'Edit name and dates', '名前と日付を編集') + '"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button>' + (window.SalesHub.share && !DEMO ? window.SalesHub.share.pill(t) : '') + '</div>';
     return head + (R.mode === 'sch' ? schHTML(t) : expHTML(t));
   }
 
@@ -345,7 +345,7 @@
     var mini = '';
     if (near ? n > nearN(n) : tot > W + 1) mini = '<div class="tl-mini" id="trMini">' + ds.map(function (d) { return '<i>' + dm(d) + '</i>'; }).join('') + '<div class="win"></div></div>';
     return '<div class="tl' + (rt ? ' glow' : '') + (near ? ' near' : tot > W + 1 ? ' snap' : '') + '" id="trTl" data-cw="' + cw + '" data-tot="' + tot + '" data-w="' + W + '"><div class="tl-sc"><div class="tl-in" style="width:' + tot + 'px;height:' + H + 'px">' +
-      cols + lbl + '<div class="axis" style="top:' + (ax - 1.5) + 'px"></div>' + stems + bars + nowX + tags + '</div></div>' + mini + '</div>';
+      cols + lbl + '<div class="axis" style="top:' + (ax - 1.5) + 'px"></div>' + stems + bars + nowX + tags + '</div></div>' + mini + (window.SalesHub.share ? window.SalesHub.share.clock(t) : '') + '</div>';
   }
   // Tag dài hơn ô: chạm để chữ chạy ngang đến hết rồi trở về
   function runTag(tag) {
@@ -556,6 +556,8 @@
     else if (a === 'newtrip') newTrip();
     else if (a === 'opentrip') { R.trip = el.dataset.id; R.mode = 'sch'; R.near = false; R.first = 0; R.selDay = null; R.open = {}; R.pos = null; render(); }
     else if (a === 'edittrip') tripSheet(t);
+    else if (a === 'tshare') window.SalesHub.share.open(t.id);
+    else if (a === 'thist') window.SalesHub.share.history(t.id);
     else if (a === 'addit') itemSheet(t, null, 'man', null, el.dataset.d);
     else if (a === 'addphoto') { if (t.aiPending) itemSheet(t, null, 'ai'); else pickPhotoFor(t); }
     else if (a === 'skipev') { t.skipEv = (t.skipEv || []).concat(looseEv(t).map(function (x) { return x.id; })); save(); render(); }
@@ -1143,6 +1145,7 @@
       }
     };
     setInterval(function () { if (active && !sheetEl && R.trip && S.rt) render(); }, 60000);
+    document.addEventListener('sh:share', function () { if (active && !sheetEl) render(); });
     var on = $('#tabs .tab.on'); if ((on && on.dataset.view === 'trips') || DEMO) { var tb = $('#tabs .tab[data-view=trips]'); if (tb) tb.click(); }
     if (DEMO) { R.trip = 'demo'; render(); }
   }

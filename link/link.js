@@ -7,7 +7,7 @@
   'use strict';
   var SH = window.SalesHub = window.SalesHub || {}, M = window.SHMerge;
   var LED = 'saleshub.link.led', DEV = 'saleshub.link.devs', PEER = 'saleshub.link.peers', DID = 'saleshub.link.did', READ = 'saleshub.link.read',
-    LOST = 'saleshub.link.lost', SKIP = 'saleshub.link.docskip', NOTE = 'saleshub.notes', BASE = 'https://kevinta83.github.io/cardcal/#link=';
+    LOST = 'saleshub.link.lost', OUT = 'saleshub.link.out', SKIP = 'saleshub.link.docskip', NOTE = 'saleshub.notes', BASE = 'https://kevinta83.github.io/cardcal/#link=';
   var NAME = 'saleshub.link.name'; // tên trong Chat: một người một tên, đổi ở máy nào thì các máy kia đổi theo
   var SINGLES = { birthdays: 'saleshub.cal.birthdays', companyDays: 'saleshub.cal.companyDays', bdGroups: 'saleshub.cal.bdGroups', holidays: 'saleshub.cal.holidays', bdRemind: 'saleshub.cal.bdRemind', geminiKey: 'saleshub.geminiKey', groqKey: 'saleshub.groqKey', gcalShow: 'saleshub.cal.gcalShow', myName: NAME, read: READ };
   // Khoá AI lưu dạng chuỗi thường (không phải JSON); chỉ đi giữa các máy của chính mình, đã mã hoá. '' = đã xoá khoá
@@ -88,7 +88,7 @@
     var ws, dead = false, wait = 1000, ping, self = { id: id, on: {}, up: false };
     function connect() {
       if (dead || !relay()) return;
-      try { ws = new WebSocket(relay().replace(/\/$/, '') + '/r/' + id + '?d=' + did); } catch (e) { return; }
+      try { ws = new WebSocket(relay().replace(/\/$/, '') + '/r/' + id + '?d=' + did + (h.owner ? '&o=1' : '')); } catch (e) { return; }
       ws.onopen = function () { wait = 1000; self.up = true; ping = setInterval(function () { if (ws.readyState === 1) ws.send('ping'); }, 45000); if (h.up) h.up(); state(); };
       ws.onmessage = function (e) {
         if (e.data === 'pong') return; var o; try { o = JSON.parse(e.data); } catch (x) { return; }
@@ -96,9 +96,13 @@
         else if (o.t === 'join') { self.on[o.d] = 1; if (h.join) h.join(o.d); }
         else if (o.t === 'leave') { delete self.on[o.d]; state(); }
         else if (o.t === 'msg') h.msg(o.d, o.m);
+        else if (o.t === 'box') { if (h.box) h.box(o.l); } else if (o.t === 'ok') { if (h.ok) h.ok(o.i); }
       };
       ws.onclose = function (e) { clearInterval(ping); self.up = false; self.on = {}; state(); if (dead || e.code === 4001) return; setTimeout(connect, wait); wait = Math.min(wait * 2, 60000); };
     }
+    // Hộp thư tạm của trạm: gói đã mã hoá nằm lại đến khi chủ phòng mở app và báo đã nhận
+    self.box = function (i, m) { if (!ws || ws.readyState !== 1) return false; ws.send(JSON.stringify({ q: 1, i: i, m: m })); return true; };
+    self.ack = function (a) { if (ws && ws.readyState === 1 && a.length) ws.send(JSON.stringify({ a: a })); };
     self.send = function (m, to) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ m: m, to: to || '' })); };
     self.close = function () { dead = true; if (ws) ws.close(); };
     self.wake = function () { if (!dead && (!ws || ws.readyState > 1)) { wait = 1000; connect(); } };
@@ -443,19 +447,48 @@
   function ownRoom() {
     if (own$ || !paired()) return;
     own$ = 'wait'; roomOf(me.pub).then(function (id) {
-      var r = own$ = Room(id, { peers: function (l) { l.forEach(function (d) { if (knows(d)) call(r, d, me.pub); }); }, join: function (d) { fresh(r, d); }, msg: function (d, m) { incoming(r, d, m); } });
+      var r = own$ = Room(id, { owner: true, box: function (l) { boxIn(r, l); }, up: function () { flushOut(); }, peers: function (l) { l.forEach(function (d) { if (knows(d)) call(r, d, me.pub); }); }, join: function (d) { fresh(r, d); }, msg: function (d, m) { incoming(r, d, m); } });
     });
   }
   function join(pub) { // vào phòng của người khác để tìm máy đang mở của họ
     var p = peer(pub); if (!p || rooms[pub]) return; rooms[pub] = 'wait';
     roomOf(pub).then(function (id) {
       function knock(d) { var q = peer(pub); if (!q || knows(d)) return; /* máy của chính mình cũng đang tìm người này: hai máy gặp nhau ở phòng riêng */ if (q.st === 'ok') return call(r, d, pub); keyFor(pub).then(function (k) { return seal(k, { k: 'hi', n: myName() }); }).then(function (c) { r.send(JSON.stringify({ f: me.pub, c: c }), d); }); }
-      var r = rooms[pub] = Room(id, { peers: function (l) { l.forEach(knock); }, join: function (d) { fresh(r, d); knock(d); }, msg: function (d, m) { incoming(r, d, m); } });
+      var r = rooms[pub] = Room(id, { up: function () { flushOut(); }, ok: function (i) { outDone(i); }, peers: function (l) { l.forEach(knock); }, join: function (d) { fresh(r, d); knock(d); }, msg: function (d, m) { incoming(r, d, m); } });
     });
   }
   function knows(d) { return get(DEV, []).some(function (x) { return x.did === d; }); }
   setInterval(function () { if (!leader || !me) return; joinAll(); if (own$ && own$.on) Object.keys(own$.on).forEach(function (d) { if (did < d && !ses[d] && knows(d)) call(own$, d, me.pub, 1); }); }, 12000);
-  function joinAll() { peers().forEach(function (p) { join(p.pub); }); }
+  function joinAll() { peers().forEach(function (p) { join(p.pub); }); flushOut(); }
+
+  /* ---------- hộp thư tạm cho Công tác chung ---------- */
+  // Gói gửi người khác đã mã hoá bằng khoá chung của hai người; nằm trong outbox đến khi trạm báo đã lưu
+  function outList() { return get(OUT, []).filter(function (x) { return x && Date.now() - x.t < 14 * 864e5; }); }
+  function flushOut() {
+    if (!leader || !me) return; var l = outList();
+    l.forEach(function (x) { var r = rooms[x.pub]; if (!peer(x.pub)) return; if (!r) join(x.pub); else if (r !== 'wait' && r.up) r.box(x.i, x.m); });
+  }
+  function outDone(i) { var l = outList(), n = l.filter(function (x) { return x.i !== i; }); if (n.length !== l.length) set(OUT, n); }
+  function shareSend(pub, obj) {
+    if (!peer(pub)) return Promise.reject(new Error(T('Chưa kết nối với người này', 'Not connected with this person', 'この人とは未接続です')));
+    return keyFor(pub).then(function (k) { return seal(k, obj); }).then(function (c) {
+      var m = JSON.stringify({ f: me.pub, c: c }); if (m.length > 30000) throw new Error('too big');
+      set(OUT, outList().concat({ i: rid(12), pub: pub, m: m, t: Date.now() })); flushOut(); return true;
+    });
+  }
+  // Gói từ hộp thư của mình: giải mã, chuyển cho Công tác chung, xong mới báo trạm xoá
+  function boxIn(room, l) {
+    if (!leader || !me || !Array.isArray(l)) return;
+    l.forEach(function (x) {
+      if (!x || typeof x.i !== 'string' || typeof x.m !== 'string') return; var o; try { o = JSON.parse(x.m); } catch (e) { return room.ack([x.i]); }
+      if (!o || typeof o.f !== 'string' || o.f.length > 100 || typeof o.c !== 'string') return room.ack([x.i]);
+      var p = peer(o.f); if (!p || p.st !== 'ok') return; // chưa kết nối với người gửi: giữ lại trong hộp thư
+      keyFor(o.f).then(function (k) { return open(k, o.c); }).then(function (y) { return { y: y }; }, function () { return { bad: 1 }; }).then(function (r) {
+        if (r.bad) return room.ack([x.i]);
+        return Promise.resolve(SH.share && SH.share.recv ? SH.share.recv(o.f, r.y) : Promise.reject(new Error('no share'))).then(function () { room.ack([x.i]); });
+      }).catch(function (e) { console.warn('link: chưa nhận được gói', e); });
+    });
+  }
 
   /* ---------- ghép máy ---------- */
   var once = null;
@@ -517,6 +550,7 @@
     removeDev: function (d) { set(DEV, get(DEV, []).filter(function (x) { return x.did !== d; })); push(scan()); setTimeout(function () { if (ses[d]) hang(ses[d]); }, 1500); emit('sh:chat'); },
     removePeer: function (p) { set(PEER, peers().filter(function (x) { return x.pub !== p; })); push(scan()); if (rooms[p] && rooms[p].close) rooms[p].close(); delete rooms[p]; each(function (s) { if (s.pub === p) hang(s); }); emit('sh:chat'); },
     removeMsg: function (i) { var m = msgs[i]; if (!m) return; delete msgs[i]; msgRev++; if (led && led['m:' + i]) { led['m:' + i] = { h: '', u: Date.now(), s: 0, d: 1 }; set(LED, led); push(['m:' + i]); } if (m.f) run('f', 'readwrite', function (s) { s.delete(m.f.id); }); return run('m', 'readwrite', function (s) { s.delete(i); }).then(function () { emit('sh:chat'); tell({ t: 'chat' }); }); },
+    shareSend: shareSend,
     sync: function () { wake(); push(scan(true)); each(function (s) { if (s.own) sendDig(s); }); missing(); }
   };
   function act(n) {
@@ -572,7 +606,7 @@
       pack: function () { return M.pack(led, current(), Object.keys(led)); },
       take: function (l) { push(scan()); var r = M.merge(led, current(), l); apply(r); if (!me) return; var ks = Object.keys(r.put).concat(r.del); if (ks.length) push(ks); lastSync = Date.now(); state(); },
       saved: function (l) { l.forEach(function (x) { var q = led[x.k]; if (q && q.u === x.u) q.s = q.u; }); set(LED, led); lastSync = Date.now(); state(); },
-      key: function () { return keyFor(me.pub); }, seal: seal, open: open, pub: function () { return me.pub; }, up: function () { return Object.keys(ses).some(function (d) { return ses[d].up && ses[d].own; }); },
+      leader: function () { return leader && !!me; }, key: function () { return keyFor(me.pub); }, seal: seal, open: open, pub: function () { return me.pub; }, up: function () { return Object.keys(ses).some(function (d) { return ses[d].up && ses[d].own; }); },
       msgs: function () { return msgs; }, blobGet: blobGet, blobPut: function (id, b) { return blobPut(id, b).then(function () { emit('sh:blob', id); emit('sh:chat'); tell({ t: 'blob', id: id }); }); }
     }
   };
