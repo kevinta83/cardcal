@@ -69,6 +69,8 @@
     qr: [['🏦', 'QR ngân hàng', 'Bank QR', '銀行QR'], ['🧾', 'QR mã số thuế công ty', 'Company tax code QR', '会社の税コードQR'], ['📶', 'QR Wi-Fi', 'Wi-Fi QR', 'Wi-Fi QR'], ['👤', 'QR Zalo', 'Zalo QR', 'Zalo QR']],
     oth: [['🏢', 'Giấy phép kinh doanh', 'Business license', '営業許可証'], ['📄', 'Hợp đồng lao động', 'Work contract', '雇用契約書'], ['🏠', 'Sổ hộ khẩu', 'Household book', '世帯登録'], ['🎓', 'Bằng cấp', 'Diploma', '卒業証書']]
   };
+  SUG.id.push(['🏧', 'Thẻ ngân hàng', 'Bank card', '銀行カード'], ['🚙', 'Giấy đăng ký xe', 'Vehicle registration', '車検証'], ['🩺', 'Giấy khám sức khỏe', 'Health check', '健康診断書'], ['🎫', 'Thẻ thành viên', 'Membership card', '会員証']);
+  SUG.oth.push(['🧾', 'Mã số thuế cá nhân', 'Personal tax code', '個人納税番号'], ['📘', 'Sổ bảo hiểm xã hội', 'Social insurance book', '社会保険手帳'], ['🏡', 'Giấy tờ nhà đất', 'Property papers', '不動産書類'], ['💍', 'Giấy đăng ký kết hôn', 'Marriage certificate', '結婚証明書']);
   var EMO = ['🪪', '🚗', '🏍️', '🏥', '🛡️', '🛂', '💳', '🏦', '🧾', '📶', '🏢', '📄', '🎓', '✈️', '🔑', '⭐'];
   // icon 3D: mặt trên có ánh sáng, cạnh dưới đậm hơn (độ dày), bóng đổ dưới chân
   var ART = {
@@ -188,8 +190,13 @@
     'Find the date when the document EXPIRES (Vietnamese: "Có giá trị đến", "Ngày hết hạn"; Japanese: "有効期限", "有効期間"; English: "valid until", "expiry"). ' +
     'Do not use the date of birth or the issue date. If it says it never expires, or you cannot see an expiry date, return null. Do not guess. ' +
     'Return only JSON: {"expiry":"YYYY-MM-DD" or null}';
+  function tplMore() {
+    TPL.id.push(['Số thẻ (4 số cuối)', 'Tên chủ thẻ', 'Ngân hàng', 'Hạn thẻ'], ['Biển số xe', 'Số khung', 'Số máy', 'Chủ xe', 'Ngày cấp'], ['Nơi khám', 'Ngày khám', 'Có giá trị đến'], ['Số thẻ', 'Hạng', 'Có giá trị đến']);
+    TPL.oth.push(['Mã số thuế', 'Họ tên', 'Nơi cấp'], ['Số sổ BHXH', 'Họ tên', 'Ngày cấp'], ['Số giấy chứng nhận', 'Địa chỉ', 'Chủ sở hữu', 'Ngày cấp'], ['Số giấy', 'Họ tên', 'Ngày đăng ký', 'Nơi cấp']);
+    tplMore = function () { };
+  }
   function tpl(f, name) {
-    var list = SUG[f] || [], n = plain(name);
+    tplMore(); var list = SUG[f] || [], n = plain(name);
     for (var i = 0; i < list.length; i++) if ([list[i][1], list[i][2], list[i][3]].some(function (x) { return plain(x) === n; })) return (TPL[f] || [])[i] || null;
     return null;
   }
@@ -285,13 +292,16 @@
       if (!home) return;
       var body = home.querySelector('.wl-body'), h = '';
       if (q.trim()) {
-        var w = plain(q).trim(), hit = a.filter(function (x) { return plain(x.name + ' ' + fname(fold(x.f))).indexOf(w) >= 0; });
+        var w = plain(q).trim(), hit = a.filter(function (x) { return plain(x.name + ' ' + fname(fold(x.f)) + ' ' + (x.fields || []).map(function (f) { return f.label + ' ' + (f.secret ? '' : f.value); }).join(' ')).indexOf(w) >= 0; });
         h = hit.length ? cards(hit) : '<div class="empty"><b>' + T('Không tìm thấy', 'No results', '見つかりません') + '</b></div>';
       } else {
         h = '<div class="wl-folds">' + FOLD.map(function (f) {
           var n = a.filter(function (x) { return x.f === f.id; }).length;
           return '<button class="wl-fold" data-f="' + f.id + '"><i>' + ART[f.id] + '</i><b>' + fname(f) + '</b><small>' + count(n) + '</small></button>';
         }).join('') + '</div>';
+        var soon = a.filter(function (x) { return x.exp && x.exp.on && x.exp.date && daysTo(x.exp.date) <= 60; }).sort(function (x, y) { return x.exp.date < y.exp.date ? -1 : 1; }).slice(0, 8);
+        if (soon.length) h += '<div class="wl-sec wl-secx">' + T('Sắp hết hạn', 'Expiring soon', 'まもなく期限') + '</div><div class="wl-strip">' + soon.map(card).join('') + '</div>';
+        if (!a.length) h += '<div class="wl-hint"><b>' + T('Ví đang trống', 'Your wallet is empty', 'ウォレットは空です') + '</b><span>' + T('Chọn một thư mục phía trên, hoặc bấm Chụp giấy tờ để lưu ngay.', 'Pick a folder above, or tap Capture to save one now.', '上のフォルダを選ぶか、撮影してすぐ保存できます。') + '</span></div>';
         var used = a.filter(function (x) { return x.used; }).sort(function (x, y) { return y.used - x.used; }).slice(0, 6);
         if (used.length) h += '<div class="wl-sec">' + T('Mở gần đây', 'Recent', '最近') + '</div>' + '<div class="wl-strip">' + used.map(card).join('') + '</div>';
       }
@@ -349,7 +359,7 @@
       var a = all.filter(function (x) { return x.f === me.f; }), names = a.map(function (x) { return plain(x.name); });
       var sug = SUG[me.f].map(function (g, i) { return [g, i]; }).filter(function (x) { return names.indexOf(plain(T(x[0][1], x[0][2], x[0][3]))) < 0; });
       me.el.querySelector('.sc-bd').innerHTML = cards(a, '<button class="wl-c wl-new" data-new="1">' + svg('plus') + '<b>' + T('Thêm khung', 'Add', '追加') + '</b></button>') +
-        (sug.length ? '<div class="wl-sug">' + sug.map(function (x) { return '<button data-s="' + x[1] + '"><span>' + x[0][0] + '</span>' + esc(T(x[0][1], x[0][2], x[0][3])) + '</button>'; }).join('') + '</div>' : '');
+        (sug.length ? '<div class="wl-sec">' + T('Gợi ý nhanh', 'Quick start', 'クイック追加') + '</div><div class="wl-sug">' + sug.map(function (x) { return '<button data-s="' + x[1] + '"><span>' + x[0][0] + '</span>' + esc(T(x[0][1], x[0][2], x[0][3])) + '</button>'; }).join('') + '</div>' : '');
     }).catch(fail);
   }
 
