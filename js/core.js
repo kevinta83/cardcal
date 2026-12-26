@@ -37,6 +37,21 @@
     var s = o.querySelector('.sh-sheet'); s.close = close; return s;
   };
 
+  /* Vuốt từ mép trái (dưới 24 px) sang phải quá 60 px = quay lại: đóng lớp phủ trên cùng */
+  var edgeAt = null;
+  document.addEventListener('pointerdown', function (e) { edgeAt = e.clientX < 24 ? { x: e.clientX, y: e.clientY } : null; }, true);
+  document.addEventListener('pointerup', function (e) {
+    var st = edgeAt; edgeAt = null;
+    if (!st || e.clientX - st.x < 60 || Math.abs(e.clientY - st.y) > 40) return;
+    var top = Array.prototype.slice.call(document.body.children).filter(function (n) {
+      return n.classList && (n.classList.contains('sh-ov') || n.classList.contains('sc-ov') || n.classList.contains('pe'));
+    }).pop();
+    if (!top) return;
+    if (top.classList.contains('sh-ov')) { var sh = top.querySelector('.sh-sheet'); if (sh && sh.close) sh.close(); else top.remove(); }
+    else if (top.classList.contains('sc-ov')) { var x = top.querySelector('.sc-x'); if (x) x.click(); }
+    else { var b = top.querySelector('[data-a=close]'); if (b) b.click(); }
+  }, true);
+
   /* ---------- ngôn ngữ (VI / EN / JA) ---------- */
   var DICT = {
     vi: { contacts: 'Danh bạ', calendar: 'Lịch', trips: 'Công tác', more: 'Thêm', settings: 'Cài đặt', pdf: 'PDF', notes: 'Ghi chú', chat: 'Chat', scan: 'Quét thẻ', search: 'Tìm kiếm' },
