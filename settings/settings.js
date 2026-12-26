@@ -51,6 +51,7 @@
   function jget(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
   function jset(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
   function upd(k, fn) { var o = jget(k); fn(o); jset(k, o); }
+  function lockApp() { return jget(SET_KEY).lockApp !== false; } // false = mở app không hỏi PIN, chỉ các việc riêng (Ví giấy tờ) hỏi
   function lockSec() { var v = jget(SET_KEY).lockSec; return v === undefined ? 60 : v; }
   function layers() {
     var saved = jget(SET_KEY).calLayers, out = [];
@@ -123,7 +124,7 @@
   }
   // Mục đã tắt khỏi thanh dưới vẫn mở được từ đây (Ghi chú, PDF và Chat có dòng riêng)
   function offTabs() {
-    return sh().menuTabs().filter(function (m) { return !m.on && ['notes', 'pdf', 'chat'].indexOf(m.id) < 0; }).map(function (m) {
+    return sh().menuTabs().filter(function (m) { return !m.on && ['notes', 'pdf', 'chat'].concat(window.DKS ? [] : ['trips']).indexOf(m.id) < 0; }).map(function (m) {
       var d = MENU[m.id]; return row(d[0], d[1], L(d[2], d[3], d[4]), undefined, 'data-a="tab:' + m.id + '"');
     }).join('');
   }
@@ -133,6 +134,7 @@
   }
   function lockShort() {
     var sec = jget(SEC_KEY); if (!sec.pin) return L('Đang tắt', 'Off', 'オフ');
+    if (!lockApp()) return L('Chỉ khóa Ví', 'Wallet only', 'ウォレットのみ');
     return (sec.faceCred ? 'Face ID · ' : '') + 'PIN · ' + lockLabel(lockSec());
   }
   /* ---------- trang con Mã API cho AI, Khóa app ---------- */
@@ -144,13 +146,14 @@
     var sec = jget(SEC_KEY);
     return '<div class="sx-g">' + row('sx-green', 'face', 'Face ID', '<span class="sx-tg' + (sec.faceCred ? ' on' : '') + '"></span>', 'data-a="face" role="switch" aria-checked="' + !!sec.faceCred + '"') +
       row('sx-blue', 'lock', L('Mã PIN', 'PIN code', 'PINコード'), (sec.pin ? '••••' : L('Chưa đặt', 'Not set', '未設定')) + CHEV, 'data-a="pin"') +
+      row('sx-red', 'lock', L('Hỏi khi mở app', 'Ask when opening the app', 'アプリを開くとき確認'), '<span class="sx-tg' + (lockApp() ? ' on' : '') + '"></span>', 'data-a="lockapp" role="switch" aria-checked="' + lockApp() + '"') +
       '<label class="sx-row"><span class="sx-ib sx-orange">' + svg('clock') + '</span><span>' + L('Tự khóa sau', 'Auto-lock', '自動ロック') + '</span><span class="sx-v">' + lockLabel(lockSec()) + CHEV + '</span><select id="sxLockSel">' +
       [0, 60, 300, 900].map(function (s) { return '<option value="' + s + '"' + (s === lockSec() ? ' selected' : '') + '>' + lockLabel(s) + '</option>'; }).join('') + '</select></label></div>';
   }
   // Tính năng không nằm trên thanh menu dưới hiện thành icon to; đã bật xuống thanh thì icon tự ẩn
   function features() {
     var on = {}; sh().menuTabs().forEach(function (m) { if (m.on) on[m.id] = 1; });
-    var f = [['chat', 'data-a="chat"', 'Chat', 'Chat', 'チャット'], ['files', 'data-a="files"', 'Kho file', 'Files', 'ファイル'], ['wallet', 'data-a="wallet"', 'Ví giấy tờ', 'Wallet', '書類ウォレット'], ['pdf', 'data-a="pdf"', 'Tài liệu PDF', 'PDF', 'PDF書類'], ['notes', 'data-a="notes"', 'Ghi chú', 'Notes', 'メモ']];
+    var f = [['chat', 'data-a="chat"', 'Chat', 'Chat', 'チャット'], ['files', 'data-a="files"', 'Kho file', 'Files', 'ファイル'], ['wallet', 'data-a="wallet"', 'Ví giấy tờ', 'Wallet', '書類ウォレット'], ['trips', 'data-a="tab:trips"', 'Công tác', 'Trips', '出張'], ['pdf', 'data-a="pdf"', 'Tài liệu PDF', 'PDF', 'PDF書類'], ['notes', 'data-a="notes"', 'Ghi chú', 'Notes', 'メモ']];
     return f.filter(function (x) { return !on[x[0]] && (x[0] !== 'wallet' || sh().wallet); }).map(function (x) {
       return '<button class="sx-ft" ' + x[1] + '>' + (window.SXI || {})[x[0]] + '<span>' + L(x[2], x[3], x[4]) + '</span>' + (x[0] === 'chat' ? '<i data-unread></i>' : '') + '</button>';
     }).join('');
@@ -359,6 +362,11 @@
       o.remove(); verifyThen(function () { upd(SEC_KEY, function (s) { delete s.pin; delete s.faceCred; }); render(host); });
     };
   }
+  function lockAppTap() {
+    if (!lockApp()) { upd(SET_KEY, function (o) { o.lockApp = true; }); return render(host); }
+    if (!jget(SEC_KEY).pin) { toast(L('Đặt PIN trước', 'Set a PIN first', '先にPINを設定してください')); return setPin(); }
+    verifyThen(function () { upd(SET_KEY, function (o) { o.lockApp = false; }); render(host); });
+  }
   function faceTap() {
     var s = jget(SEC_KEY);
     if (s.faceCred) { upd(SEC_KEY, function (x) { delete x.faceCred; }); return render(host); }
@@ -404,7 +412,7 @@
 
   /* ---------- khóa app ---------- */
   function lock() {
-    var s = jget(SEC_KEY); if (!s.pin || lockEl) return;
+    var s = jget(SEC_KEY); if (!s.pin || lockEl || !lockApp()) return;
     function open() { if (lockEl) { lockEl.close(); lockEl = null; } }
     lockEl = keypad({ title: L('Nhập mã PIN', 'Enter PIN', 'PINを入力'), face: !!s.faceCred, throttle: true, onPin: function (v) {
       return checkPin(v).then(function (ok) { if (!ok) return wrong(); open(); return null; });
@@ -731,7 +739,7 @@
       if (a === 'files') { if (sh().files) sh().files.open(); return; }
       if (a === 'wallet') { if (sh().wallet) sh().wallet.open(); return; }
       if (a === 'syncnow') { if (sh().sync && sh().sync.resume) sh().sync.resume().catch(function (er) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログインできません：') + er.message); }); return; }
-      if (a === 'google') googleTap(); else if (a === 'gemini') keyTap(KEYS.gemini); else if (a === 'groq') keyTap(KEYS.groq); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();
+      if (a === 'google') googleTap(); else if (a === 'gemini') keyTap(KEYS.gemini); else if (a === 'groq') keyTap(KEYS.groq); else if (a === 'face') faceTap(); else if (a === 'lockapp') lockAppTap(); else if (a === 'pin') pinTap();
       else go(a);
     });
   }
