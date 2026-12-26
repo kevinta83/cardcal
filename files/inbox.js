@@ -109,7 +109,10 @@
     s.querySelector('.lk-menu').onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return; var x = b.dataset.x;
       if (x === 'copy') navigator.clipboard.writeText(url).then(function () { SH.toast(T('Đã sao chép', 'Copied', 'コピーしました')); }, function () { window.prompt('', url); });
-      if (x === 'add') window.open(link, '_blank');
+      if (x === 'add') { // chép sẵn địa chỉ để người dùng chỉ việc Dán ở câu hỏi của Phím tắt
+        var go = function () { window.open(link, '_blank'); };
+        navigator.clipboard.writeText(url).then(function () { SH.toast(T('Đã sao chép địa chỉ. Ở màn Thêm phím tắt, chạm ô trống rồi chọn Dán', 'Address copied. On the Add Shortcut screen, tap the empty field and choose Paste', 'アドレスをコピーしました。ショートカット追加画面で空欄をタップし、ペーストしてください'), 4000); setTimeout(go, 900); }, go);
+      }
     };
   }
 
