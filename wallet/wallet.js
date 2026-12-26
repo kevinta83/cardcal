@@ -435,7 +435,7 @@
     return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.9); }).then(function (b) { c.width = c.height = 0; return { id: 'w' + uid(), w: Math.round(w * s), h: Math.round(h * s), thumb: t.toDataURL('image/jpeg', 0.8), blob: b }; });
   }
   function shoot() {
-    var cap = SH.docscan && SH.docscan.capture ? SH.docscan.capture() : pickImages();
+    var cap = SH.docscan && SH.docscan.capture && !SH.noCam ? SH.docscan.capture() : pickImages(); // máy tính không chụp, chọn ảnh từ máy
     cap.then(function (cs) {
       if (!cs || !cs.length) return;
       return Promise.all(cs.map(function (c) { return encode(c, c.width, c.height); })).then(choose);
