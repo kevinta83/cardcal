@@ -1,7 +1,8 @@
 /* MeishiDesk — Kho file: gom mọi file trong app về bốn thư mục PDF, Ảnh (có Ảnh chân dung), Video, File khác.
  * Không chép thêm bản thứ hai: PDF nằm ở SH.docs, ảnh chân dung ở SH.portraits, file nhận qua chat ở SH.link.
- * Chỉ file thêm thẳng vào kho mới nằm ở IndexedDB "sh-files" (v1):
+ * Chỉ file thêm thẳng vào kho mới nằm ở IndexedDB "sh-files" (v2):
  *   f {id, name, type, created, size, blob}   t {id, u}  ảnh nhỏ đã vẽ, đọc lại cho nhanh
+ *   d thư mục tự tạo và chỗ để file (xem files/folders.js)
  * PDF nhận qua chat tự vào SH.docs để ký và sửa được. Mọi thay đổi phát sự kiện document 'sh:files'. */
 (function () {
   'use strict';
@@ -11,8 +12,8 @@
 
   function db() {
     return new Promise(function (res, rej) {
-      var r = indexedDB.open('sh-files', 1);
-      r.onupgradeneeded = function () { ['f', 't'].forEach(function (n) { r.result.createObjectStore(n, { keyPath: 'id' }); }); };
+      var r = indexedDB.open('sh-files', 2);
+      r.onupgradeneeded = function () { ['f', 't', 'd'].forEach(function (n) { if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); }); };
       r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); };
     });
   }
@@ -67,20 +68,21 @@
   }
   function remove(r) {
     tx('t', 'readwrite', function (s) { s.delete(r.bid || r.k); }).catch(function () { });
+    if (SH.folders) SH.folders.forget(r.k);
     if (r.k[0] === 'd') return SH.docs.remove(id(r)); if (r.k[0] === 'p') return SH.portraits.remove(id(r));
     if (r.k[0] === 'm') return SH.link.act('removeMsg', id(r)).then(changed);
     return tx('f', 'readwrite', function (s) { s.delete(id(r)); }).then(changed);
   }
   function add(fs) { // PDF vào kho PDF để ký và sửa được, còn lại giữ nguyên file
-    var last = '';
+    var last = '', keys = [];
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
     return [].slice.call(fs).reduce(function (p, f) {
       return p.then(function () {
-        if (isPdf(f)) return f.arrayBuffer().then(function (b) { return SH.docs.save({ name: f.name, bytes: new Uint8Array(b) }); }).then(function (i) { last = 'd:' + i; });
-        var r = { id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name, type: f.type, created: Date.now(), size: f.size, blob: new Blob([f], { type: f.type }) }; last = 'f:' + r.id;
+        if (isPdf(f)) return f.arrayBuffer().then(function (b) { return SH.docs.save({ name: f.name, bytes: new Uint8Array(b) }); }).then(function (i) { last = 'd:' + i; keys.push(last); });
+        var r = { id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name, type: f.type, created: Date.now(), size: f.size, blob: new Blob([f], { type: f.type }) }; last = 'f:' + r.id; keys.push(last);
         return tx('f', 'readwrite', function (s) { s.put(r); });
       });
-    }, Promise.resolve()).then(function () { changed(); return last; });
+    }, Promise.resolve()).then(function () { SH.files.lastAdded = keys; changed(); return last; });
   }
 
   // PDF nhận qua chat: chép vào SH.docs một lần. Mã cố định nên hai máy của cùng một người không tạo hai bản.
@@ -153,11 +155,11 @@
   function share(r, f) { return f ? SH.chat.save(f, r.name) : file(r).then(function (x) { return SH.chat.save(x, r.name); }); }
   function edit(r, tab) { return SH.docs.get(id(r)).then(function (d) { return SH.pdfEditor.open({ id: d.id, name: d.name, bytes: d.bytes, tab: tab }); }); }
   function img(r) { return file(r).then(function (f) { return new Promise(function (res, rej) { var i = new Image(), u = URL.createObjectURL(f); i.onload = function () { res(i); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }; i.onerror = rej; i.src = u; }); }); }
-  function acts(r, f) {
+  function acts(r, f, ctx) {
     var o = own(r), a = [], touch = matchMedia('(pointer:coarse)').matches;
     if (o === 'card') a.push(['use', 'card', T('Thêm vào Danh bạ', 'Add to Contacts', '連絡先に追加'), function () { file(r).then(function (x) { SH.contacts.importFile(x); }); }]);
-    if (o === 'trip') a.push(['use', 'plane', T('Thêm vào Công tác', 'Add to Trips', '出張に追加'), function () { file(r).then(function (x) { close(); SH.show('trips'); SH.trips.importFile(x); }); }]);
-    if (o === 'memo') a.push(['use', 'note', T('Thêm vào Ghi chú', 'Add to Notes', 'メモに追加'), function () { file(r).then(function (x) { close(); SH.notes.importFile(x); }); }]);
+    if (o === 'trip') a.push(['use', 'plane', T('Thêm vào Công tác', 'Add to Trips', '出張に追加'), function () { file(r).then(function (x) { SH.files.close(); SH.show('trips'); SH.trips.importFile(x); }); }]);
+    if (o === 'memo') a.push(['use', 'note', T('Thêm vào Ghi chú', 'Add to Notes', 'メモに追加'), function () { file(r).then(function (x) { SH.files.close(); SH.notes.importFile(x); }); }]);
     if (r.kind === 'oth' && !o && SH.view.can(r.name)) a.push(['view', 'eye', T('Mở xem', 'Open', '開く'), function () { file(r).then(SH.view.open).catch(gone); }]);
     if (r.kind === 'pdf') a.push(['edit', 'pen', T('Chỉnh sửa', 'Edit', '編集'), function () { edit(r); }], ['sign', 'sign', T('Gắn chữ ký', 'Add signature', '署名を追加'), function () { edit(r, 'sign'); }]);
     if (r.kind === 'img') a.push(['pdf', 'doc', T('Tạo PDF', 'Create PDF', 'PDFを作成'), function () { file(r).then(function (x) { SH.docscan.fromFiles([x]); }); }]);
@@ -165,7 +167,7 @@
     a.push(['chat', 'chat', T('Gửi qua chat', 'Send in chat', 'チャットで送る'), function () { send(r); }]);
     a.push(['save', 'save', touch ? T('Lưu hoặc chia sẻ', 'Save or share', '保存・共有') : T('Tải về máy', 'Download', 'ダウンロード'), function () { share(r, f); }]);
     if (r.k[0] === 'd') a.push(['pin', 'pin', r.pin ? T('Bỏ ghim', 'Unpin', '固定解除') : T('Ghim', 'Pin', '固定'), function () { SH.docs.pin(id(r), !r.pin); }]);
-    a.push(['del', 'bin', T('Xóa', 'Delete', '削除'), function () { ask(r); }]);
+    a.push(['del', 'bin', T('Xóa', 'Delete', '削除'), function () { if (ctx && SH.folders) SH.folders.delOne(r, ctx); else ask(r); }]);
     return a;
   }
   function ask(r, done) {
@@ -174,71 +176,5 @@
   }
   function gone() { SH.toast(T('Không mở được file này', 'Couldn’t open this file', 'ファイルを開けません')); }
 
-  /* ---------- màn trên điện thoại ---------- */
-  var IC = {
-    add: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M12 18v-7m-3 4 3 3 3-3"/>', pics: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.500-3.500L6 21"/>',
-    share: '<path d="M12 15V4M7.500 8.500 12 4l4.500 4.500M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>', go: '<path d="m9 5 7 7-7 7"/>'
-  };
-  function svg(k) { return '<svg viewBox="0 0 24 24">' + IC[k] + '</svg>'; }
-  var ov = null, at = '', now = [], turn = 0;
-  function close() { if (!ov) return; ov.remove(); ov = null; at = ''; document.removeEventListener('sh:files', draw); }
-  function choose(accept, cb) { var i = document.createElement('input'); i.type = 'file'; i.multiple = true; if (accept) i.accept = accept; i.style.display = 'none'; document.body.appendChild(i); i.onchange = function () { var a = [].slice.call(i.files); i.remove(); if (a.length) cb(a); }; i.click(); }
-  function take(accept) { choose(accept, function (a) { add(a).then(function () { SH.toast(T('Đã thêm vào Kho file', 'Added to Files', 'ファイルに追加しました')); }, function () { SH.toast(T('Máy hết chỗ, chưa thêm được file', 'Not enough storage to add the file', '空き容量が不足しています')); }); }); }
-  function open(k) {
-    if (window.DK) return window.DK.go('files');
-    close(); ov = document.createElement('div'); ov.className = 'sc-ov dc-list kf-ov'; document.body.appendChild(ov);
-    ov.onclick = tap; document.addEventListener('sh:files', draw); show(k || '');
-  }
-  function show(k) {
-    at = k;
-    ov.innerHTML = '<div class="sc-hd"><button class="sc-x" data-a="back" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button><b>' + (k ? kname(k) : T('Kho file', 'Files', 'ファイル')) + '</b><span></span></div><div class="sc-bd"></div><div class="sc-ft">' +
-      (k ? '<button class="btnp btn3d" data-a="add">' + (k === 'img' ? T('Thêm ảnh', 'Add photos', '写真を追加') : k === 'vid' ? T('Thêm video', 'Add videos', '動画を追加') : T('Thêm file', 'Add files', 'ファイルを追加')) + '</button>' :
-        '<div class="dc-row2"><button class="dc-sq" data-a="add" aria-label="' + T('Thêm file', 'Add files', 'ファイルを追加') + '">' + svg('add') + '</button><button class="dc-sq" data-a="album" aria-label="' + T('Tạo PDF từ ảnh', 'PDF from photos', '写真からPDF作成') + '">' + svg('pics') + '</button><button class="btnp btn3d" data-a="new">' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div>') + '</div>';
-    draw();
-  }
-  function row(r) { return '<div class="kf-r" data-k="' + esc(r.k) + '"><button data-a="file">' + pic(r) + '<span><b>' + esc(title(r)) + '</b><small>' + sub(r) + '</small></span></button><button class="kf-s" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + svg('share') + '</button></div>'; }
-  function trips() {
-    if (!SH.receipts || !SH.trips) return ''; var n = SH.receipts.count();
-    return '<button class="kf-sub kf-rc" data-a="rc"><span><i class="rc-fd"><i></i></i></span><b>' + T('Chứng từ công tác', 'Trip receipts', '出張の領収書') + '</b><small>' + n + '</small>' + svg('go') + '</button>';
-  }
-  function none(t) { return '<div class="empty"><b>' + t + '</b></div>'; }
-  function draw() {
-    if (!ov) return; var me = ++turn;
-    list().then(function (a) {
-      if (!ov || me !== turn) return; now = a; var b = ov.querySelector('.sc-bd'), y = b.scrollTop, l = a.filter(function (r) { return r.kind === at; });
-      if (!at) b.innerHTML = folders(a, function (k) { return 'data-a="open" data-f="' + k + '"'; }) + trips() + (SH.inbox ? SH.inbox.row() : '') + (a.length ? '<h3 class="kf-h">' + T('Mới nhất', 'Recent', '最近') + '</h3>' + a.slice(0, 10).map(row).join('') : '');
-      else if (at === 'oth') b.innerHTML = l.map(row).join('') || none(T('Chưa có file', 'No files yet', 'ファイルはありません'));
-      else {
-        var p = l.filter(function (r) { return r.por; }); l = l.filter(function (r) { return !r.por; });
-        b.innerHTML = (at === 'img' ? '<button class="kf-sub" data-a="por"><span>' + (p.slice(0, 3).map(function (r) { return '<img alt="" src="' + esc(r.thumb) + '">'; }).join('') || svg('pics')) + '</span><b>' + T('Ảnh chân dung', 'ID photos', '証明写真') + '</b><small>' + p.length + '</small>' + svg('go') + '</button>' : '') +
-          (l.length ? '<div class="kf-g">' + l.map(function (r) { return '<button data-a="file" data-k="' + esc(r.k) + '" aria-label="' + esc(r.name) + '">' + pic(r) + '</button>'; }).join('') + '</div>' : none(at === 'img' ? T('Chưa có ảnh', 'No photos yet', '写真はまだありません') : T('Chưa có video', 'No videos yet', '動画はありません')));
-      }
-      b.scrollTop = y; var m = {}; a.forEach(function (r) { m[r.k] = r; }); fill(b, m);
-    }).catch(function (e) { console.warn('files', e); });
-  }
-  function tap(e) {
-    var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a, k = (b.closest('[data-k]') || { dataset: {} }).dataset.k, r = k && now.filter(function (x) { return x.k === k; })[0];
-    if (a === 'back') return at ? show('') : close();
-    if (a === 'open') return b.dataset.f === 'pdf' ? SH.docs.openList() : show(b.dataset.f);
-    if (a === 'por') return SH.portraits.open();
-    if (a === 'rc') return SH.receipts.open();
-    if (a === 'inbox') return SH.inbox.open();
-    if (a === 'add') return take({ img: 'image/*', vid: 'video/*' }[at] || '');
-    if (a === 'album') return SH.docscan.fromAlbum(function () { });
-    if (a === 'new') { close(); return SH.docscan.open(); }
-    if (!r) return; if (a === 'share') return share(r).catch(gone);
-    if (r.kind === 'pdf') return edit(r).catch(gone);
-    if (r.por) return SH.portraits.open();
-    sheet(r);
-  }
-  // File mở sẵn trước khi hiện bảng, để bấm Chia sẻ là iPhone mở được ngay
-  function sheet(r) {
-    file(r).then(function (f) {
-      var l = acts(r, f), u = r.kind === 'oth' ? '' : URL.createObjectURL(f);
-      var s = SH.sheet((r.kind === 'img' ? '<img class="lk-big" alt="" src="' + u + '">' : r.kind === 'vid' ? '<video class="lk-big" controls playsinline src="' + u + '"></video>' : '') + '<h2>' + esc(title(r)) + '</h2><p class="kf-q">' + sub(r) + (r.from ? '<br>' + T('Nhận từ ', 'From ', '送信元：') + esc(r.from) : '') + '</p><div class="lk-menu">' + l.map(function (x, i) { return '<button data-i="' + i + '"' + (x[0] === 'del' ? ' class="del"' : '') + '>' + SH.chat.ic(x[1]) + '<span>' + x[2] + '</span></button>'; }).join('') + '</div>', { onClose: function () { if (u) setTimeout(function () { URL.revokeObjectURL(u); }, 1000); } });
-      s.querySelector('.lk-menu').onclick = function (e) { var b = e.target.closest('button'); if (b) { s.close(); l[+b.dataset.i][3](); } };
-    }).catch(gone);
-  }
-
-  SH.files = { list: list, file: file, add: add, remove: remove, ask: ask, acts: acts, kindOf: kindOf, kname: kname, KINDS: KINDS, count: count, folders: folders, pic: pic, fill: fill, title: title, sub: sub, own: own, open: open, close: close, intake: intake };
+  SH.files = { tx: tx, gone: gone, changed: changed, remove: remove, list: list, file: file, add: add, ask: ask, acts: acts, kindOf: kindOf, kname: kname, KINDS: KINDS, count: count, folders: folders, pic: pic, fill: fill, title: title, sub: sub, own: own, intake: intake, close: function () { }, open: function () { }, extOf: extOf, mb: mb, lastAdded: [] };
 })();

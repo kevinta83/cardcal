@@ -84,7 +84,7 @@
     if (im.length) SH.docscan.fromFiles(im);
     return fs.filter(isPdf).reduce(function (p, f) { return p.then(function () { return f.arrayBuffer(); }).then(function (b) { return SH.docs.save({ name: f.name, bytes: new Uint8Array(b) }); }).then(function (id) { st.doc = id; }); }, Promise.resolve()).catch(function (e) { if (!e || !e.cancel) SH.toast(T('Không lưu được file này', 'Couldn’t save this file', 'ファイルを保存できません')); });
   }
-  function addFiles(fs) { SH.files.add(fs).then(function (k) { st.file = k; st.fk = ''; SH.toast(T('Đã thêm vào Kho file', 'Added to Files', 'ファイルに追加しました')); }, function () { SH.toast(T('Không lưu được file này', 'Couldn’t save this file', 'ファイルを保存できません')); }); }
+  function addFiles(fs) { SH.files.add(fs).then(function (k) { st.file = k; st.fk = ''; if (D.fPlace) D.fPlace(); SH.toast(T('Đã thêm vào Kho file', 'Added to Files', 'ファイルに追加しました')); }, function () { SH.toast(T('Không lưu được file này', 'Couldn’t save this file', 'ファイルを保存できません')); }); }
   function takePor(fs) { var f = fs.filter(isImg)[0], i = new Image(); if (!f) return; var u = URL.createObjectURL(f); i.onload = function () { SH.portrait.preload(); SH.portrait.prep(i); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }; i.onerror = function () { SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません')); }; i.src = u; }
   function addMemo(id, fs) { return SH.notes.add(id, fs).then(function () { st.note = id; draw(); }, function () { }); }
   function newMemo(fs) { var n; D.quietly(function () { n = D.putNote(D.newNote({ t: fs[0].name.replace(/\.[^.]+$/, '').slice(0, 120) })); }); st.note = n.id; st.noteF = 'all'; st.noteQ = ''; return addMemo(n.id, fs); }
