@@ -134,7 +134,7 @@
   }
   function lockShort() {
     var sec = jget(SEC_KEY); if (!sec.pin) return L('Đang tắt', 'Off', 'オフ');
-    if (!lockApp()) return L('Chỉ khóa Ví', 'Wallet only', 'ウォレットのみ');
+    if (!lockApp()) return L('Không hỏi khi mở', 'Not asked at open', '起動時は確認なし');
     return (sec.faceCred ? 'Face ID · ' : '') + 'PIN · ' + lockLabel(lockSec());
   }
   /* ---------- trang con Mã API cho AI, Khóa app ---------- */
