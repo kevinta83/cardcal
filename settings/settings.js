@@ -124,6 +124,7 @@
   }
   // Mục đã tắt khỏi thanh dưới vẫn mở được từ đây (Ghi chú, PDF và Chat có dòng riêng)
   function offTabs() {
+    if (!window.DKS) return ''; // điện thoại: mọi tính năng tắt khỏi thanh đã có icon ở mục Tính năng
     return sh().menuTabs().filter(function (m) { return !m.on && ['notes', 'pdf', 'chat'].concat(window.DKS ? [] : ['trips']).indexOf(m.id) < 0; }).map(function (m) {
       var d = MENU[m.id]; return row(d[0], d[1], L(d[2], d[3], d[4]), undefined, 'data-a="tab:' + m.id + '"');
     }).join('');
@@ -153,7 +154,7 @@
   // Tính năng không nằm trên thanh menu dưới hiện thành icon to; đã bật xuống thanh thì icon tự ẩn
   function features() {
     var on = {}; sh().menuTabs().forEach(function (m) { if (m.on) on[m.id] = 1; });
-    var f = [['chat', 'data-a="chat"', 'Chat', 'Chat', 'チャット'], ['files', 'data-a="files"', 'Kho file', 'Files', 'ファイル'], ['wallet', 'data-a="wallet"', 'Ví giấy tờ', 'Wallet', '書類ウォレット'], ['trips', 'data-a="tab:trips"', 'Công tác', 'Trips', '出張'], ['pdf', 'data-a="pdf"', 'Tài liệu PDF', 'PDF', 'PDF書類'], ['notes', 'data-a="notes"', 'Ghi chú', 'Notes', 'メモ']];
+    var f = [['contacts', 'data-a="tab:contacts"', 'Danh bạ', 'Contacts', '連絡先'], ['calendar', 'data-a="tab:calendar"', 'Lịch', 'Calendar', 'カレンダー'], ['chat', 'data-a="chat"', 'Chat', 'Chat', 'チャット'], ['files', 'data-a="files"', 'Kho file', 'Files', 'ファイル'], ['wallet', 'data-a="wallet"', 'Ví giấy tờ', 'Wallet', '書類ウォレット'], ['trips', 'data-a="tab:trips"', 'Công tác', 'Trips', '出張'], ['pdf', 'data-a="pdf"', 'Tài liệu PDF', 'PDF', 'PDF書類'], ['notes', 'data-a="notes"', 'Ghi chú', 'Notes', 'メモ']];
     return f.filter(function (x) { return !on[x[0]] && (x[0] !== 'wallet' || sh().wallet); }).map(function (x) {
       return '<button class="sx-ft" ' + x[1] + '>' + (window.SXI || {})[x[0]] + '<span>' + L(x[2], x[3], x[4]) + '</span>' + (x[0] === 'chat' ? '<i data-unread></i>' : '') + '</button>';
     }).join('');
