@@ -151,7 +151,7 @@
   function open() {
     return guard().then(function () {
       closeAll(); q = '';
-      home = overlay('wl-home wl-v' + look(), T('Ví giấy tờ', 'Wallet', '書類ウォレット'), '<span class="wl-hb"><button class="sc-x wl-sbtn" aria-label="' + T('Tìm', 'Search', '検索') + '">' + svg('find') + '</button><button class="sc-x wl-more" aria-label="' + T('Tùy chọn', 'Options', 'オプション') + '">' + svg('more') + '</button></span>');
+      home = overlay('wl-home wl-vB', T('Ví giấy tờ', 'Wallet', '書類ウォレット'), '<span class="wl-hb"><button class="sc-x wl-sbtn" aria-label="' + T('Tìm', 'Search', '検索') + '">' + svg('find') + '</button><button class="sc-x wl-more" aria-label="' + T('Tùy chọn', 'Options', 'オプション') + '">' + svg('more') + '</button></span>');
       var hd = home.querySelector('.sc-hd');
       hd.insertAdjacentHTML('beforeend', '<label class="wl-sbar" hidden>' + svg('find') + '<input type="search" placeholder="' + T('Tìm giấy tờ', 'Search', '検索') + '"><button aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + svg('x') + '</button></label>');
       var sb = hd.querySelector('.wl-sbar'), si = sb.querySelector('input');
@@ -175,7 +175,6 @@
     home = null; document.removeEventListener('sh:wallet', redraw);
   }
   function redraw() { drawHome(); drawFolder(); }
-  function look() { return SH.wallet && SH.wallet._look || opt().look || 'A'; }
   function count(n) { return n ? n + ' ' + T('mục', n > 1 ? 'items' : 'item', '件') : T('Chưa có', 'Empty', 'まだありません'); }
   // khung = thẻ: emoji + tên ở cạnh trên, dưới là ảnh đầu tiên hiện đủ theo chiều rộng
   function card(r) {
@@ -183,16 +182,12 @@
     return '<button class="wl-c" data-k="' + esc(r.id) + '"><div class="wl-ct">' + (r.emo ? '<span>' + esc(r.emo) + '</span>' : '') + '<b>' + esc(r.name) + '</b>' + (n > 1 ? '<em>' + n + '</em>' : '') + '</div>' +
       '<div class="wl-cp">' + (p ? '<img alt="" src="' + esc(p.thumb) + '"' + (p.w && p.h ? ' style="aspect-ratio:' + p.w + '/' + p.h + '"' : '') + '>' : '') + '</div></button>';
   }
-  function row(r) {
-    var p = r.photos[0];
-    return '<button class="wl-r" data-k="' + esc(r.id) + '"><i>' + (p ? '<img alt="" src="' + esc(p.thumb) + '">' : '') + '</i><span><b>' + (r.emo ? esc(r.emo) + ' ' : '') + esc(r.name) + '</b><small>' + fname(fold(r.f)) + ' · ' + r.photos.length + ' ' + T('ảnh', 'photo' + (r.photos.length > 1 ? 's' : ''), '枚') + '</small></span><svg class="wl-i wl-ch" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>';
-  }
   function cards(a) { return '<div class="wl-cards">' + a.map(card).join('') + '</div>'; }
   function drawHome() {
     if (!home) return;
     list().then(function (a) {
       if (!home) return;
-      var body = home.querySelector('.wl-body'), h = '', v = look();
+      var body = home.querySelector('.wl-body'), h = '';
       if (q.trim()) {
         var w = plain(q).trim(), hit = a.filter(function (x) { return plain(x.name + ' ' + fname(fold(x.f))).indexOf(w) >= 0; });
         h = hit.length ? cards(hit) : '<div class="empty"><b>' + T('Không tìm thấy', 'No results', '見つかりません') + '</b></div>';
@@ -201,8 +196,8 @@
           var n = a.filter(function (x) { return x.f === f.id; }).length;
           return '<button class="wl-fold" data-f="' + f.id + '"><i>' + ART[f.id] + '</i><b>' + fname(f) + '</b><small>' + count(n) + '</small></button>';
         }).join('') + '</div>';
-        var used = a.filter(function (x) { return x.used; }).sort(function (x, y) { return y.used - x.used; }).slice(0, v === 'C' ? 6 : 4);
-        if (used.length) h += '<div class="wl-sec">' + T('Mở gần đây', 'Recent', '最近') + '</div>' + (v === 'C' ? '<div class="wl-rows">' + used.map(row).join('') + '</div>' : v === 'B' ? '<div class="wl-strip">' + used.map(card).join('') + '</div>' : cards(used));
+        var used = a.filter(function (x) { return x.used; }).sort(function (x, y) { return y.used - x.used; }).slice(0, 6);
+        if (used.length) h += '<div class="wl-sec">' + T('Mở gần đây', 'Recent', '最近') + '</div>' + '<div class="wl-strip">' + used.map(card).join('') + '</div>';
       }
       body.innerHTML = h;
     }).catch(fail);
