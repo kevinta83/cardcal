@@ -1,4 +1,4 @@
-/* MeishiDesk — Nhận file từ Zalo, Mail: Phím tắt iPhone gửi file lên trạm (relay/worker.js, /in/),
+/* MeishiDesk — Nhận file từ iPhone: Phím tắt iPhone gửi file lên trạm (relay/worker.js, /in/),
  * app lấy về Kho file khi đang mở rồi xoá trên trạm. Khoá bí mật nằm trên máy này (saleshub.inbox);
  * địa chỉ dán vào Phím tắt chỉ chứa mã băm của khoá, nên chỉ gửi vào được, không đọc được. */
 (function () {
@@ -47,11 +47,11 @@
   window.addEventListener('load', function () { setTimeout(quiet, 1200); });
 
   function row() {
-    return '<button class="kf-sub" data-a="inbox"><span><svg viewBox="0 0 24 24"><path d="M12 3v11m-4-4 4 4 4-4M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg></span><b>' + T('Nhận file từ Zalo, Mail', 'Receive from Zalo, Mail', 'Zalo・メールから受信') + '</b><small>' + (secret() ? T('Đã bật', 'On', 'オン') : '') + '</small><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>';
+    return '<button class="kf-sub" data-a="inbox"><span><svg viewBox="0 0 24 24"><path d="M12 3v11m-4-4 4 4 4-4M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg></span><b>' + T('Nhận file từ iPhone', 'Receive from iPhone', 'iPhoneから受信') + '</b><small>' + (secret() ? T('Đã bật', 'On', 'オン') : '') + '</small><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>';
   }
   function open() {
     var link = window.SH_SHORTCUT || '', url = '';
-    var s = SH.sheet('<h2>' + T('Nhận file từ Zalo, Mail', 'Receive from Zalo, Mail', 'Zalo・メールから受信') + '</h2><p class="kf-q">' + T('Tối đa 25 MB. Không gửi tài liệu mật.', 'Up to 25 MB. No confidential documents.', '最大25MB。機密文書は送らないでください。') + '</p><div class="lk-menu">' +
+    var s = SH.sheet('<h2>' + T('Nhận file từ iPhone', 'Receive from iPhone', 'iPhoneから受信') + '</h2><p class="kf-q">' + T('Tối đa 25 MB. Không gửi tài liệu mật.', 'Up to 25 MB. No confidential documents.', '最大25MB。機密文書は送らないでください。') + '</p><div class="lk-menu">' +
       '<button data-x="copy" disabled>' + SH.chat.ic('save') + '<span>' + T('Sao chép địa chỉ nhận', 'Copy my address', '受信アドレスをコピー') + '</span></button>' +
       (link ? '<button data-x="add">' + SH.chat.ic('pin') + '<span>' + T('Thêm phím tắt', 'Add shortcut', 'ショートカットを追加') + '</span></button>' : '') +
       '<button data-x="pull">' + SH.chat.ic('eye') + '<span>' + T('Kiểm tra file mới', 'Check for new files', '新着を確認') + '</span></button></div>');
