@@ -86,6 +86,10 @@
   function leave() { document.body.classList.remove('sx-on', 'sx-sub'); var b = document.getElementById('sxBack'); if (b) b.remove(); screen = 'main'; }
 
   function go(s) { screen = s; render(host); window.scrollTo(0, 0); }
+  if (window.SalesHub && window.SalesHub.backPage) window.SalesHub.backPage(function () {
+    var b = document.getElementById('sxBack');
+    return b && b.offsetHeight && host && host.offsetHeight ? { el: host, back: function () { b.click(); } } : null;
+  });
 
   /* ---------- màn chính ---------- */
   function accountHTML() {

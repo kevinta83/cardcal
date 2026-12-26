@@ -1078,7 +1078,7 @@
     function start(p, target) {
       if (target.closest('.tr-act')) { st = null; return; } // đang bấm Chia sẻ hoặc Xoá, giữ hàng mở
       var row = target.closest('.tr-sw .tr-trip,.tr-sw .tr-row'), wrap = row && row.parentElement;
-      st = { x: p.clientX, y: p.clientY, row: row, w: wrap ? wrap.querySelector('.tr-act').offsetWidth : 0, open: !!wrap && wrap.classList.contains('open'), edge: p.clientX < 28 && !!R.trip };
+      st = { x: p.clientX, y: p.clientY, row: row, w: wrap ? wrap.querySelector('.tr-act').offsetWidth : 0, open: !!wrap && wrap.classList.contains('open'), edge: p.clientX < 28 && !!R.trip && p.identifier === undefined }; // cảm ứng: SH.backPage lo
       root.querySelectorAll('.tr-sw.open').forEach(function (w) { if (w !== wrap) w.classList.remove('open'); });
     }
     function move(p) {
@@ -1110,6 +1110,7 @@
     var tabs = $('#tabs'); if (!tabs || !view) return;
     view.addEventListener('click', function (e) { if (Date.now() - swipe.at < 450) return; if (active) onClick(e); });
     bindSwipe(view);
+    if (window.SalesHub && window.SalesHub.backPage) window.SalesHub.backPage(function () { return active && R.trip && view.offsetHeight ? { el: view, back: function () { R.trip = null; render(); } } : null; });
     tabs.addEventListener('click', function (e) {
       var b = e.target.closest('.tab'); if (!b) return;
       if (b.dataset.view === 'trips') { enter(); } else leave();

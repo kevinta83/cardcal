@@ -11,10 +11,17 @@
  body .tabbar.m7 .camb{top:0;width:48px;height:48px;margin:2px 0}
 }
 
-/* Kho file, Ví giấy tờ, Tài liệu PDF mở ngay trên thanh menu: chừa chỗ cho thanh (Kevin 27/12) */
-body .sc-ov.dc-list, body .wl-ov.wl-home{bottom:var(--tbh,72px)}
+/* Màn mở ngay trên thanh menu (Kho file, Ví, PDF, Ghi chú, Chat...): dừng ở mép trên thanh.
+   Thanh và nút Chụp phải nằm TRÊN các màn này, nếu không phần nút nhô lên bị cắt (Kevin 27/12).
+   z: màn 22 < thanh 23 < màn toàn màn hình (.sc-ov 25) < bảng đáy (30) */
+body .sc-ov.dc-list, body .wl-ov.wl-home, body .sc-ov.lk-ov{bottom:var(--tbh,72px);z-index:22;box-shadow:0 24px 0 var(--bg,#F4F2F2)} /* bóng đặc: lấp 2 góc bo của thanh menu */
+body:has(> .sc-ov.dc-list, > .wl-ov.wl-home, > .sc-ov.lk-ov) .tabbar{z-index:23}
+/* phần cuối màn không nằm khuất sau nút Chụp */
+body .sc-ov.dc-list .sc-ft, body .sc-ov.lk-ov .sc-ft{padding-bottom:calc(var(--camup,24px) + 6px)}
+body .sc-ov.dc-list .sc-bd, body .sc-ov.lk-ov .sc-bd, body .wl-ov.wl-home .sc-bd{scroll-padding-bottom:var(--camup,24px)}
+body .sc-ov.dc-list .sc-bd:last-child, body .sc-ov.lk-ov .sc-bd:last-child, body .wl-ov.wl-home .sc-bd{padding-bottom:calc(var(--camup,24px) + 20px)}
 body .wl-ov.wl-home .wl-cam{bottom:16px}
-body .sc-ov.dc-list .sc-ft{padding-bottom:12px}
+body .sc-ov.lk-ov .lk-in{padding-bottom:calc(var(--camup,24px) + 6px)}
 @media (orientation:landscape) and (max-height:520px){
- body .sc-ov.dc-list, body .wl-ov.wl-home{bottom:0;left:calc(var(--rail,72px) + var(--il,0px));max-width:none;margin:0}
+ body .sc-ov.dc-list, body .wl-ov.wl-home, body .sc-ov.lk-ov{bottom:0;left:calc(var(--rail,72px) + var(--il,0px));max-width:none;margin:0}
 }
