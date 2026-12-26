@@ -47,6 +47,8 @@
   function sh() { return window.SalesHub || {}; }
   function L(vi, en, ja) { var l = sh().lang ? sh().lang() : 'vi'; return l === 'en' ? en : l === 'ja' ? ja : vi; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  P.fold = '<path d="M3 7a2 2 0 0 1 2-2h4l2 2.500h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 11h18"/>';
+  P.wallet = '<path d="M4 7a2 2 0 0 1 2-2h11v3"/><path d="M4 7v11a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1H6a2 2 0 0 1-2-1z"/><circle cx="16" cy="14" r="1.2"/>';
   function svg(n) { return '<svg viewBox="0 0 24 24">' + P[n] + '</svg>'; }
   function jget(k) { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }
   function jset(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
@@ -125,7 +127,7 @@
   // Mục đã tắt khỏi thanh dưới vẫn mở được từ đây (Ghi chú, PDF và Chat có dòng riêng)
   function offTabs() {
     if (!window.DKS) return ''; // điện thoại: mọi tính năng tắt khỏi thanh đã có icon ở mục Tính năng
-    return sh().menuTabs().filter(function (m) { return !m.on && ['notes', 'pdf', 'chat'].concat(window.DKS ? [] : ['trips']).indexOf(m.id) < 0; }).map(function (m) {
+    return sh().menuTabs().filter(function (m) { return !m.on && ['notes', 'pdf', 'chat', 'files', 'wallet'].concat(window.DKS ? [] : ['trips']).indexOf(m.id) < 0; }).map(function (m) {
       var d = MENU[m.id]; return row(d[0], d[1], L(d[2], d[3], d[4]), undefined, 'data-a="tab:' + m.id + '"');
     }).join('');
   }
@@ -154,21 +156,21 @@
   // Tính năng không nằm trên thanh menu dưới hiện thành icon to; đã bật xuống thanh thì icon tự ẩn
   function features() {
     var on = {}; sh().menuTabs().forEach(function (m) { if (m.on) on[m.id] = 1; });
-    var f = [['contacts', 'data-a="tab:contacts"', 'Danh bạ', 'Contacts', '連絡先'], ['calendar', 'data-a="tab:calendar"', 'Lịch', 'Calendar', 'カレンダー'], ['chat', 'data-a="chat"', 'Chat', 'Chat', 'チャット'], ['files', 'data-a="files"', 'Kho file', 'Files', 'ファイル'], ['wallet', 'data-a="wallet"', 'Ví giấy tờ', 'Wallet', '書類ウォレット'], ['trips', 'data-a="tab:trips"', 'Công tác', 'Trips', '出張'], ['pdf', 'data-a="pdf"', 'Tài liệu PDF', 'PDF', 'PDF書類'], ['notes', 'data-a="notes"', 'Ghi chú', 'Notes', 'メモ']];
+    var f = [['contacts', 'data-a="tab:contacts"', 'Danh bạ', 'Contacts', '連絡先'], ['calendar', 'data-a="tab:calendar"', 'Lịch', 'Calendar', 'カレンダー'], ['files', 'data-a="files"', 'Kho file', 'Files', 'ファイル'], ['wallet', 'data-a="wallet"', 'Ví giấy tờ', 'Wallet', '書類ウォレット'], ['trips', 'data-a="tab:trips"', 'Công tác', 'Trips', '出張'], ['pdf', 'data-a="pdf"', 'Tài liệu PDF', 'PDF', 'PDF書類'], ['notes', 'data-a="notes"', 'Ghi chú', 'Notes', 'メモ']];
     return f.filter(function (x) { return !on[x[0]] && (x[0] !== 'wallet' || sh().wallet); }).map(function (x) {
-      return '<button class="sx-ft" ' + x[1] + '>' + (window.SXI || {})[x[0]] + '<span>' + L(x[2], x[3], x[4]) + '</span>' + (x[0] === 'chat' ? '<i data-unread></i>' : '') + '</button>';
+      return '<button class="sx-ft" ' + x[1] + '>' + (window.SXI || {})[x[0]] + '<span>' + L(x[2], x[3], x[4]) + '</span>' + '</button>';
     }).join('');
   }
   function mainHTML() {
     var f = window.DKS ? '' : features(), line = ' style="border-top:1px solid #F3EFEF"'; // máy tính có menu riêng cho các tính năng này
-    return (f ? '<div class="sx-sec">' + L('Tính năng', 'Features', '機能') + '</div><div class="sx-g sx-fts">' + f + '</div>' : '') +
+    return (!window.DKS ? '<div class="sx-sec">' + L('Tính năng', 'Features', '機能') + '</div><div class="sx-g sx-fts' + (f ? '' : ' sx-fts0') + '">' + f + '<button class="sx-gear" data-a="menu" aria-label="' + L('Quản lý menu', 'Edit menu', 'メニューを編集') + '">' + svg('gear2') + '</button></div>' : '') +
       '<div class="sx-sec">' + L('Tài khoản và dữ liệu', 'Account & data', 'アカウントとデータ') + '</div><div class="sx-g">' +
       row('sx-red', 'up', L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), '<small id="sxBk">' + bkShort() + '</small>' + CHEV, 'data-a="google-page"') +
       row('sx-blue', 'link', L('Thiết bị của tôi', 'My devices', '自分の端末'), '<span data-devs></span>' + CHEV, 'data-a="link"') +
       (window.DKS ? row('sx-green', 'chat', L('Chat và file', 'Chat and files', 'チャットとファイル'), '<span data-unread></span>' + CHEV, 'data-a="chat"') : '') +
       row('sx-purple', 'key', L('Mã API cho AI', 'AI API keys', 'AIのAPIキー'), '<small>' + aiShort() + '</small>' + CHEV, 'data-a="ai"' + line) +
       '</div><div class="sx-sec">' + L('Tuỳ chỉnh', 'Preferences', '設定') + '</div><div class="sx-g">' +
-      row('sx-red', 'menu', L('Quản lý menu', 'Edit menu', 'メニューを編集'), undefined, 'data-a="menu"') + offTabs() +
+      (window.DKS ? row('sx-red', 'menu', L('Quản lý menu', 'Edit menu', 'メニューを編集'), undefined, 'data-a="menu"') : '') + offTabs() +
       row('sx-blue', 'lock', L('Khóa app', 'App lock', 'アプリロック'), '<small>' + lockShort() + '</small>' + CHEV, 'data-a="lock"') +
       '</div>';
   }
@@ -518,7 +520,7 @@
 
 
   /* ---------- quản lý menu đáy: Camera + Cài đặt cố định, 4 mục bật/tắt + kéo ≡ đổi thứ tự ---------- */
-  var MENU = { contacts: ['sx-blue', 'card', 'Danh bạ', 'Contacts', '連絡先'], calendar: ['sx-orange', 'cal', 'Lịch', 'Calendar', 'カレンダー'], trips: ['sx-green', 'plane2', 'Công tác', 'Trips', '出張'], notes: ['sx-orange', 'note', 'Ghi chú', 'Notes', 'メモ'], pdf: ['sx-red', 'doc', 'Tài liệu PDF', 'PDF documents', 'PDF書類'], chat: ['sx-green', 'chat', 'Chat và file', 'Chat and files', 'チャットとファイル'] };
+  var MENU = { contacts: ['sx-blue', 'card', 'Danh bạ', 'Contacts', '連絡先'], calendar: ['sx-orange', 'cal', 'Lịch', 'Calendar', 'カレンダー'], trips: ['sx-green', 'plane2', 'Công tác', 'Trips', '出張'], notes: ['sx-orange', 'note', 'Ghi chú', 'Notes', 'メモ'], pdf: ['sx-red', 'doc', 'Tài liệu PDF', 'PDF documents', 'PDF書類'], files: ['sx-orange', 'fold', 'Kho file', 'Files', 'ファイル'], wallet: ['sx-blue', 'wallet', 'Ví giấy tờ', 'Wallet', '書類ウォレット'] };
   function menuHTML() {
     var fix = function (c, i, t) { return '<div class="sx-row sx-fix"><span class="sx-ib ' + c + '">' + svg(i) + '</span><span>' + t + '</span><span class="sx-lk">' + svg('lock') + '</span></div>'; };
     return '<div class="sx-sec">' + L('Cố định', 'Fixed', '固定') + '</div><div class="sx-g">' + fix('sx-red', 'cam', L('Camera', 'Camera', 'カメラ')) + fix('sx-grey', 'gear2', L('Cài đặt', 'Settings', '設定')) + '</div>' +

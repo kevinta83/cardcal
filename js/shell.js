@@ -69,7 +69,7 @@
 
 
   /* ---------- thanh menu đáy: Camera giữa, Cài đặt cuối, 4 mục tùy chọn (tối đa 3 bật) ---------- */
-  var MENU_OPT = ['contacts', 'calendar', 'trips', 'notes', 'pdf', 'chat'], MENU_DEF = { contacts: true, calendar: true, trips: true, notes: false, pdf: false, chat: false }, OWN = { notes: 1, pdf: 1, chat: 1 }; // OWN: mở màn riêng, không phải một tab
+  var MENU_OPT = ['contacts', 'calendar', 'trips', 'notes', 'pdf', 'files', 'wallet'], MENU_DEF = { contacts: true, calendar: true, trips: true, notes: false, pdf: false, files: false, wallet: false }, OWN = { notes: 1, pdf: 1, files: 1, wallet: 1 }; // OWN: mở màn riêng, không phải một tab
   SH.MENU_MAX = 5; // 5 mục tùy chọn = thanh 7 ô (kèm Camera, Cài đặt); 3 mục = thanh 5 ô
   SH.menuTabs = function () {
     var saved = []; try { saved = (JSON.parse(localStorage.getItem('salesHub.settings')) || {}).menuTabs || []; } catch (e) { }
@@ -115,13 +115,34 @@
   markModes();
   SH.firstTab = function () { var m = SH.menuTabs().filter(function (x) { return x.on && !OWN[x.id]; })[0]; return m ? m.id : 'more'; };
   // Nút Ghi chú, PDF và Chat mở màn riêng, không phải một tab: chặn trước mọi bộ nghe khác trên thanh menu
+  // Kho file, Ví giấy tờ, Tài liệu PDF mở ngay trên thanh menu (không che thanh): bấm mục khác trên thanh thì đóng màn đang mở
+  var KEPT = '.sc-ov.dc-list, .wl-ov.wl-home';
+  function closeKept() { for (var i = 0; i < 8; i++) { var o = document.querySelector(KEPT), x = o && o.querySelector('.sc-x'); if (!x) return; x.click(); if (o.isConnected && i > 6) o.remove(); } }
   window.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('#tabs .tab, #camBtn');
+    if (t && document.querySelector(KEPT) && !(t.dataset && OWN[t.dataset.view])) closeKept();
     var b = e.target.closest && e.target.closest('#tabs .tab'); if (!b || !OWN[b.dataset.view]) return;
     e.stopPropagation(); e.preventDefault();
     if (b.dataset.view === 'notes') { if (SH.notes) SH.notes.open(); return; }
-    if (b.dataset.view === 'chat') { if (SH.chat) SH.chat.open(); return; }
-    if (SH.docs && SH.docs.openList) SH.docs.openList();
+    if (b.dataset.view === 'files') { closeKept(); if (SH.files) SH.files.open(); return; }
+    if (b.dataset.view === 'wallet') { closeKept(); if (SH.wallet) SH.wallet.open(); return; }
+    closeKept(); if (SH.docs && SH.docs.openList) SH.docs.openList();
   }, true);
+  // Mục mở trên thanh menu thì sáng đỏ trong lúc màn đang mở; đóng màn thì trả về tab đang xem
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#tabs .tab'); if (!b || !OWN[b.dataset.view] || b.dataset.view === 'notes') return;
+    setTimeout(function () {
+      if (!document.querySelector(KEPT)) return;
+      document.querySelectorAll('#tabs .tab.on').forEach(function (t) { t.classList.remove('on'); }); b.classList.add('on');
+      var iv = setInterval(function () {
+        if (document.querySelector(KEPT)) return; clearInterval(iv); b.classList.remove('on');
+        var cur = document.body.dataset.view, c = cur && document.querySelector('#tabs .tab[data-view="' + cur + '"]'); if (c) c.classList.add('on');
+      }, 250);
+    }, 400);
+  });
+  // Chiều cao thanh menu, để các màn mở trên thanh chừa chỗ cho nó
+  function tabHeight() { var tb = $('#tabs'); if (tb) document.documentElement.style.setProperty('--tbh', tb.offsetHeight + 'px'); }
+  window.addEventListener('resize', tabHeight); document.addEventListener('sh:menu', tabHeight); setTimeout(tabHeight, 0);
   layoutTabs();
 
   /* ---------- nút quét danh thiếp ---------- */

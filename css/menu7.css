@@ -10,3 +10,11 @@
  body .tabbar.m7 .tab svg{width:24px;height:24px}
  body .tabbar.m7 .camb{top:0;width:48px;height:48px;margin:2px 0}
 }
+
+/* Kho file, Ví giấy tờ, Tài liệu PDF mở ngay trên thanh menu: chừa chỗ cho thanh (Kevin 27/12) */
+body .sc-ov.dc-list, body .wl-ov.wl-home{bottom:var(--tbh,72px)}
+body .wl-ov.wl-home .wl-cam{bottom:16px}
+body .sc-ov.dc-list .sc-ft{padding-bottom:12px}
+@media (orientation:landscape) and (max-height:520px){
+ body .sc-ov.dc-list, body .wl-ov.wl-home{bottom:0;left:calc(var(--rail,72px) + var(--il,0px));max-width:none;margin:0}
+}

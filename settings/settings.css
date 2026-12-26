@@ -88,3 +88,9 @@ button.sx-sync{width:100%;background:none;border:0;border-top:1px solid #F3EFEF;
 .sx-ft svg{width:78px;height:78px;overflow:visible;transition:transform .12s}
 .sx-ft:active svg{transform:scale(.93)}
 .sx-ft [data-unread]{position:absolute;top:0;left:calc(50% + 24px);font-style:normal}
+/* Bánh răng Quản lý menu: góc dưới phải thẻ Tính năng, không chữ, không ô nền */
+.sx-fts{position:relative}
+.sx-gear{position:absolute;right:12px;bottom:10px;width:38px;height:38px;border:0;background:none;padding:0;display:grid;place-items:center;color:#8A7E82;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sx-gear svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sx-gear:active{color:#C4161C}
+.sx-fts0{min-height:56px}
