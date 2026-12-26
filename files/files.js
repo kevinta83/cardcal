@@ -144,7 +144,8 @@
   function folders(a, attr, on) {
     return '<div class="kf-fs">' + KINDS.map(function (k) {
       var l = a.filter(function (r) { return r.kind === k; }).slice(0, 2);
-      return '<button class="kf-f ' + k + (on === k ? ' on' : '') + '" ' + attr(k) + '><span class="kf-o"><i class="bk"></i><span class="pk">' + l.map(pic).join('') + '</span><i class="ft"></i></span><b>' + kname(k) + '</b><small>' + count(a, k) + '</small></button>';
+      var nw = SH.inbox && SH.inbox.fresh()[k];
+      return '<button class="kf-f ' + k + (on === k ? ' on' : '') + (nw ? ' fresh' : '') + '" ' + attr(k) + '><span class="kf-o"><i class="bk"></i><span class="pk">' + l.map(pic).join('') + '</span><i class="ft"></i></span><b>' + kname(k) + '</b><small>' + count(a, k) + '</small></button>';
     }).join('') + '</div>';
   }
 
@@ -177,24 +178,33 @@
   /* ---------- màn trên điện thoại ---------- */
   var IC = {
     add: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M12 18v-7m-3 4 3 3 3-3"/>', pics: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.500-3.500L6 21"/>',
-    share: '<path d="M12 15V4M7.500 8.500 12 4l4.500 4.500M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>', go: '<path d="m9 5 7 7-7 7"/>'
+    down: '<path d="M12 4v11m-4.500-4.500L12 15l4.500-4.500M5 19h14"/>', share: '<path d="M12 15V4M7.500 8.500 12 4l4.500 4.500M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>', go: '<path d="m9 5 7 7-7 7"/>'
   };
   function svg(k) { return '<svg viewBox="0 0 24 24">' + IC[k] + '</svg>'; }
   var ov = null, at = '', now = [], turn = 0;
-  function close() { if (!ov) return; ov.remove(); ov = null; at = ''; document.removeEventListener('sh:files', draw); }
+  function close() { if (!ov) return; ov.remove(); ov = null; at = ''; document.removeEventListener('sh:files', draw); document.removeEventListener('sh:inbox', onInbox); }
   function choose(accept, cb) { var i = document.createElement('input'); i.type = 'file'; i.multiple = true; if (accept) i.accept = accept; i.style.display = 'none'; document.body.appendChild(i); i.onchange = function () { var a = [].slice.call(i.files); i.remove(); if (a.length) cb(a); }; i.click(); }
   function take(accept) { choose(accept, function (a) { add(a).then(function () { SH.toast(T('Đã thêm vào Kho file', 'Added to Files', 'ファイルに追加しました')); }, function () { SH.toast(T('Máy hết chỗ, chưa thêm được file', 'Not enough storage to add the file', '空き容量が不足しています')); }); }); }
   function open(k) {
     if (window.DK) return window.DK.go('files');
     close(); ov = document.createElement('div'); ov.className = 'sc-ov dc-list kf-ov'; document.body.appendChild(ov);
-    ov.onclick = tap; document.addEventListener('sh:files', draw); show(k || '');
+    ov.onclick = tap; document.addEventListener('sh:files', draw); document.addEventListener('sh:inbox', onInbox); show(k || '');
+    if (SH.inbox) SH.inbox.check();
   }
   function show(k) {
     at = k;
     ov.innerHTML = '<div class="sc-hd"><button class="sc-x" data-a="back" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button><b>' + (k ? kname(k) : T('Kho file', 'Files', 'ファイル')) + '</b><span></span></div><div class="sc-bd"></div><div class="sc-ft">' +
       (k ? '<button class="btnp btn3d" data-a="add">' + (k === 'img' ? T('Thêm ảnh', 'Add photos', '写真を追加') : k === 'vid' ? T('Thêm video', 'Add videos', '動画を追加') : T('Thêm file', 'Add files', 'ファイルを追加')) + '</button>' :
         '<div class="dc-row2"><button class="dc-sq" data-a="add" aria-label="' + T('Thêm file', 'Add files', 'ファイルを追加') + '">' + svg('add') + '</button><button class="dc-sq" data-a="album" aria-label="' + T('Tạo PDF từ ảnh', 'PDF from photos', '写真からPDF作成') + '">' + svg('pics') + '</button><button class="btnp btn3d" data-a="new">' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div>') + '</div>';
-    draw();
+    draw(); notice();
+  }
+  function onInbox() { notice(); draw(); }
+  // Thông báo file đang chờ ở mép dưới; chạm là tải về máy
+  function notice() {
+    if (!ov) return; var o = ov.querySelector('.kf-in'), n = SH.inbox ? SH.inbox.pending() : 0;
+    if (!n) { if (o) o.remove(); return; }
+    if (!o) { o = document.createElement('button'); o.className = 'kf-in'; o.dataset.a = 'recv'; ov.appendChild(o); }
+    o.disabled = false; o.innerHTML = svg('down') + '<b>' + T(n + ' file mới', n + (n === 1 ? ' new file' : ' new files'), '新着' + n + '件') + '</b><small>' + T('Chạm để tải về', 'Tap to download', 'タップして保存') + '</small>';
   }
   function row(r) { return '<div class="kf-r" data-k="' + esc(r.k) + '"><button data-a="file">' + pic(r) + '<span><b>' + esc(title(r)) + '</b><small>' + sub(r) + '</small></span></button><button class="kf-s" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + svg('share') + '</button></div>'; }
   function trips() {
@@ -219,7 +229,8 @@
   function tap(e) {
     var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a, k = (b.closest('[data-k]') || { dataset: {} }).dataset.k, r = k && now.filter(function (x) { return x.k === k; })[0];
     if (a === 'back') return at ? show('') : close();
-    if (a === 'open') return b.dataset.f === 'pdf' ? SH.docs.openList() : show(b.dataset.f);
+    if (a === 'recv') { b.disabled = true; b.querySelector('small').textContent = T('Đang tải…', 'Downloading…', 'ダウンロード中…'); return SH.inbox.receive().catch(function () { SH.toast(T('Chưa kết nối được trạm nhận, thử lại sau', 'Can’t reach the inbox, try again later', '接続できません。後でもう一度お試しください'), 3000, true); notice(); }); }
+    if (a === 'open') { if (SH.inbox) SH.inbox.seen(b.dataset.f); return b.dataset.f === 'pdf' ? SH.docs.openList() : show(b.dataset.f); }
     if (a === 'por') return SH.portraits.open();
     if (a === 'rc') return SH.receipts.open();
     if (a === 'inbox') return SH.inbox.open();

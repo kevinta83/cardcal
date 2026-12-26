@@ -35,3 +35,15 @@
 .kf-sub span{display:flex;min-width:38px;justify-content:center}.kf-sub img{width:36px;height:46px;object-fit:cover;border-radius:7px;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(20,32,60,.25)}.kf-sub img+img{margin-left:-20px}
 .kf-sub b{font:650 16px Inter,"Noto Sans JP",system-ui,sans-serif}.kf-sub small{font-size:15px;color:#5B6478}
 .kf-q{text-align:center;color:#5B6478;font-size:14.5px;line-height:1.45;margin:4px 0 12px;overflow-wrap:anywhere}
+
+/* File mới từ iPhone: số đỏ trên icon, thư mục rung đến khi mở xem, thông báo mép dưới */
+.tab,.sx-ft{position:relative}
+.kf-nb{position:absolute;top:2px;right:calc(50% - 26px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#E5322D;color:#fff;font:700 11px/18px Inter,system-ui,sans-serif;text-align:center;box-sizing:border-box;font-style:normal;pointer-events:none;box-shadow:0 0 0 2px #fff}
+@keyframes kfsh{0%,60%,100%{transform:rotate(0)}10%{transform:rotate(-4deg)}20%{transform:rotate(4deg)}30%{transform:rotate(-3.5deg)}40%{transform:rotate(3.5deg)}50%{transform:rotate(-2deg)}}
+.kf-f.fresh .kf-o{animation:kfsh 1.8s ease-in-out infinite;transform-origin:50% 92%}
+.kf-f.fresh>b::after{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#E5322D;margin-left:7px;vertical-align:middle}
+@media (prefers-reduced-motion:reduce){.kf-f.fresh .kf-o{animation:none}}
+.kf-in{position:absolute;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:5;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;text-align:left;border:0;border-radius:18px;padding:11px 16px;background:#152038;color:#fff;font:inherit;box-shadow:0 8px 22px rgba(10,20,45,.35);cursor:pointer}
+.kf-in svg{grid-row:span 2;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.kf-in b{font:650 16px/1.2 Inter,"Noto Sans JP",system-ui,sans-serif}.kf-in small{font:400 13.5px/1.3 Inter,"Noto Sans JP",system-ui,sans-serif;color:#C9D2E4}
+.kf-in:disabled{opacity:.8}

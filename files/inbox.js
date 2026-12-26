@@ -20,11 +20,32 @@
     return box().then(function (u) { return call(u).then(function () { return u; }); });
   }
 
-  // Trả về số file vừa nhận. File chỉ bị xoá trên trạm sau khi đã lưu xong vào máy.
-  function pull() {
+  /* Chỉ hỏi trạm có file mới hay không (không tải ngay). Người dùng chạm thông báo trong Kho file mới tải về.
+   * pend = file đang chờ trên trạm; FRESH = số file mới nhận của từng thư mục, hết khi người dùng mở thư mục đó. */
+  var FRESH = 'saleshub.files.fresh', pend = [], checking = null;
+  function emit() { badges(); document.dispatchEvent(new CustomEvent('sh:inbox')); }
+  function pending() { return pend.length; }
+  function fresh() { return SH.jget(FRESH, {}); }
+  function seen(k) { var f = fresh(); if (!f[k]) return; delete f[k]; SH.jset(FRESH, f); emit(); }
+  function check() {
+    if (!secret() || !SH.files) return Promise.resolve(0);
+    if (checking) return checking;
+    checking = box().then(function (u) { return call(u).then(function (r) { return r.json(); }); }).then(function (list) {
+      var done = SH.jget(SEEN, []);
+      var was = pend.map(function (m) { return m.id; }).join();
+      pend = list.filter(function (m) { return done.indexOf(m.id) < 0; });
+      if (pend.map(function (m) { return m.id; }).join() !== was) emit();
+      return pend.length;
+    }, function (e) { console.warn('inbox', e); return pend.length; }).then(function (n) { checking = null; return n; });
+    return checking;
+  }
+
+  // Tải các file đang chờ về Kho file. File chỉ bị xoá trên trạm sau khi đã lưu xong vào máy.
+  var busy = null;
+  function receive() {
     if (!secret() || !SH.files) return Promise.resolve(0);
     if (busy) return busy;
-    var n = 0;
+    var n = 0, got = {};
     busy = box().then(function (u) {
       return call(u).then(function (r) { return r.json(); }).then(function (list) {
         return list.reduce(function (p, m) {
@@ -33,18 +54,35 @@
             if (SH.jget(SEEN, []).indexOf(m.id) >= 0) return call(one, 'DELETE');
             return call(one).then(function (r) { return r.blob(); }).then(function (b) {
               return SH.files.add([new File([b], m.name, { type: m.type || 'application/octet-stream' })]);
-            }).then(function () { n++; SH.jset(SEEN, SH.jget(SEEN, []).concat(m.id).slice(-60)); return call(one, 'DELETE'); });
+            }).then(function () {
+              var k = SH.files.kindOf(m.name, m.type); got[k] = (got[k] || 0) + 1; n++;
+              SH.jset(SEEN, SH.jget(SEEN, []).concat(m.id).slice(-60)); return call(one, 'DELETE');
+            });
           });
         }, Promise.resolve());
       });
     }).then(function () { return n; }, function (e) { console.warn('inbox', e); if (!n) throw e; return n; }).then(function (k) {
-      busy = null; if (k) SH.toast(T('Đã nhận ' + k + ' file vào Kho file', 'Received ' + k + (k === 1 ? ' file' : ' files'), k + '件のファイルを受信しました')); return k;
+      busy = null;
+      if (k) { var f = fresh(); Object.keys(got).forEach(function (x) { f[x] = (f[x] || 0) + got[x]; }); SH.jset(FRESH, f); SH.toast(T('Đã nhận ' + k + ' file vào Kho file', 'Received ' + k + (k === 1 ? ' file' : ' files'), k + '件のファイルを受信しました')); }
+      return check().then(function () { emit(); return k; });
     }, function (e) { busy = null; throw e; });
     return busy;
   }
-  function quiet() { if (document.visibilityState === 'visible') pull().catch(function () { }); }
+
+  // Số đỏ báo file đang chờ: trên Kho file (thanh menu hoặc icon to) và trên tab Cài đặt khi Kho file nằm trong đó
+  function badges() {
+    var n = pend.length, tab = document.querySelector('#tabs .tab[data-view=files]'), onBar = tab && !tab.hidden;
+    var t = [tab && onBar ? tab : null, onBar ? null : document.querySelector('#tabs .tab[data-view=more]'), document.querySelector('.sx-ft[data-a=files]')];
+    document.querySelectorAll('.kf-nb').forEach(function (e) { e.remove(); });
+    if (!n) return;
+    t.forEach(function (e) { if (e) { var i = document.createElement('i'); i.className = 'kf-nb'; i.textContent = n > 9 ? '9+' : n; e.appendChild(i); } });
+  }
+  function quiet() { if (document.visibilityState === 'visible') check(); }
   document.addEventListener('visibilitychange', quiet);
   window.addEventListener('load', function () { setTimeout(quiet, 1200); });
+  // Đang ở trong Kho file thì hỏi lại đều đặn để thông báo tự hiện
+  setInterval(function () { if (document.visibilityState === 'visible' && document.querySelector('.kf-ov')) check(); }, 15000);
+  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#tabs')) setTimeout(badges, 300); });
 
   function row() {
     return '<button class="kf-sub" data-a="inbox"><span><svg viewBox="0 0 24 24"><path d="M12 3v11m-4-4 4 4 4-4M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg></span><b>' + T('Nhận file từ iPhone', 'Receive from iPhone', 'iPhoneから受信') + '</b><small>' + (secret() ? T('Đã bật', 'On', 'オン') : '') + '</small><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>';
@@ -54,16 +92,15 @@
     var s = SH.sheet('<h2>' + T('Nhận file từ iPhone', 'Receive from iPhone', 'iPhoneから受信') + '</h2><p class="kf-q">' + T('Tối đa 25 MB. Không gửi tài liệu mật.', 'Up to 25 MB. No confidential documents.', '最大25MB。機密文書は送らないでください。') + '</p><div class="lk-menu">' +
       '<button data-x="copy" disabled>' + SH.chat.ic('save') + '<span>' + T('Sao chép địa chỉ nhận', 'Copy my address', '受信アドレスをコピー') + '</span></button>' +
       (link ? '<button data-x="add">' + SH.chat.ic('pin') + '<span>' + T('Thêm phím tắt', 'Add shortcut', 'ショートカットを追加') + '</span></button>' : '') +
-      '<button data-x="pull">' + SH.chat.ic('eye') + '<span>' + T('Kiểm tra file mới', 'Check for new files', '新着を確認') + '</span></button></div>');
+      '</div>');
     var copy = s.querySelector('[data-x=copy]'), fail = function () { SH.toast(T('Chưa kết nối được trạm nhận, thử lại sau', 'Can’t reach the inbox, try again later', '接続できません。後でもう一度お試しください'), 3000, true); };
     address().then(function (u) { url = u; copy.disabled = false; }, fail);
     s.querySelector('.lk-menu').onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return; var x = b.dataset.x;
       if (x === 'copy') navigator.clipboard.writeText(url).then(function () { SH.toast(T('Đã sao chép', 'Copied', 'コピーしました')); }, function () { window.prompt('', url); });
       if (x === 'add') window.open(link, '_blank');
-      if (x === 'pull') pull().then(function (k) { if (!k) SH.toast(T('Chưa có file mới', 'No new files', '新しいファイルはありません')); }, fail);
     };
   }
 
-  SH.inbox = { pull: pull, row: row, open: open, address: address };
+  SH.inbox = { check: check, receive: receive, pull: receive, pending: pending, fresh: fresh, seen: seen, row: row, open: open, address: address, badges: badges };
 })();
