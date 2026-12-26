@@ -284,18 +284,18 @@
     return L;
   }
   // q: { smooth, spot, shine, even, light, bag, eye, teeth } 0..1
-  function applyFix(J, L, q) {
-    var n = J.R.w * J.R.h, o = new Uint8ClampedArray(n * 4), att = new Float32Array(n), i, j;
+  function applyFix(J, L, q, pm) {
+    var pS = pm && pm.shine, pB = pm && pm.bag, n = J.R.w * J.R.h, o = new Uint8ClampedArray(n * 4), att = new Float32Array(n), i, j;
     for (i = 0, j = 0; i < n; i++, j += 4) {
       var y0 = L.y[i], y = y0, u = L.u[i], v = L.v[i], m = J.m[i], t, k;
       if (m > 0.003) {
         if (q.smooth) { t = q.smooth * m; y -= (y0 - L.low[i] - L.fine[i] * 0.8) * 0.95 * t; u += (L.uS[i] - u) * 0.6 * t; v += (L.vS[i] - v) * 0.6 * t; }
         if (q.shine) {
-          var ex = y - L.wide[i] - 0.035;
-          if (ex > 0) { y -= ex * 0.82 * q.shine * m; k = Math.min(1, ex / 0.12) * 0.85 * q.shine * m; u += (L.uW[i] - u) * k; v += (L.vW[i] - v) * k; }
+          var pw = pS ? pS[i] : 1, ex = y - L.wide[i] - (pS ? 0.012 : 0.035);      // đã tô vùng: chỉ xử lý chỗ đã tô, nhạy hơn
+          if (ex > 0 && pw > 0) { y -= ex * 0.82 * q.shine * m * pw; k = Math.min(1, ex / 0.12) * 0.85 * q.shine * m * pw; u += (L.uW[i] - u) * k; v += (L.vW[i] - v) * k; }
         }
         if (q.even) { t = q.even * m; u += (L.avg[1] - L.uS[i]) * 0.7 * t; v += (L.avg[2] - L.vS[i]) * 0.7 * t; y += clamp(L.avg[0] - L.wide[i], -0.12, 0.12) * 0.35 * t; }
-        if (q.bag) { t = J.bag[i] * q.bag * m; y += clamp(L.wide[i] + 0.015 - L.near[i], 0, 0.2) * 0.9 * t; u += (L.uW[i] - L.uS[i]) * 0.7 * t; v += (L.vW[i] - L.vS[i]) * 0.7 * t; }
+        if (q.bag) { t = (pB ? pB[i] : J.bag[i]) * q.bag * m; y += clamp(L.wide[i] + 0.015 - L.near[i], 0, 0.2) * 0.9 * t; u += (L.uW[i] - L.uS[i]) * 0.7 * t; v += (L.vW[i] - L.vS[i]) * 0.7 * t; }
         if (q.light) { var y1 = 1 - Math.pow(1 - clamp(y, 0, 1), 1 + 0.55 * q.light); y += (y1 - y) * m; }
       }
       if (q.eye && J.eyes[i] > 0.01) {
@@ -316,17 +316,18 @@
    * Phần chỉnh sửa làm trên ảnh 1600 px. Khi lưu: lấy kết quả đó phóng lên và cộng lại chi tiết chỉ có trong ảnh gốc
    * (ảnh gốc trừ ảnh thu nhỏ), nên lông mày, sợi tóc, vải áo nét đúng như ảnh chụp. Viền tóc giải lại theo màu trên ảnh gốc. */
   function full(J, q) {
-    var W = q.ow, H = q.oh, hi = new Uint8ClampedArray(q.hi), o = new Uint8ClampedArray(W * H * 4), w = J.w, h = J.h, c = Math.cos(q.ang), s = Math.sin(q.ang), k = q.hp / H, R = J.fx && J.fx.R, col = q.col;
-    var ed = J.ed, src = J.src, S = J.S8, B = J.B8, al = J.a, e = [0, 0, 0], l = [0, 0, 0], f = [0, 0, 0], b = [0, 0, 0];
+    var W = q.ow, H = q.oh, hi = new Uint8ClampedArray(q.hi), o = new Uint8ClampedArray(W * H * 4), w = J.w, h = J.h, c = Math.cos(q.ang), s = Math.sin(q.ang), k = q.hp / H, R = J.fx && J.fx.R, col = q.col, keep = !!q.keep, bz = [0, 0, 0], sh = 1 + 1.2 * (q.sharp || 0);
+    var ed = J.gd || J.ed, src = J.src, S = J.S8, B = J.B8, al = J.a, e = [0, 0, 0], l = [0, 0, 0], f = [0, 0, 0], b = [0, 0, 0];
     function smp(A, st, i00, i10, i01, i11, a, bb, cc, d, out) { for (var z = 0; z < 3; z++) out[z] = A[i00 * st + z] * a + A[i10 * st + z] * bb + A[i01 * st + z] * cc + A[i11 * st + z] * d; }
     for (var Y = 0, j = 0; Y < H; Y++) for (var X = 0; X < W; X++, j += 4) {
       var px = (X + 0.5 - W / 2) * k, py = (Y + 0.5 - H / 2) * k, x = q.cx + px * c - py * s - 0.5, y = q.cy + px * s + py * c - 0.5;
       o[j + 3] = 255;
-      if (x < -0.5 || y < -0.5 || x > w - 0.5 || y > h - 0.5) { o[j] = col[0]; o[j + 1] = col[1]; o[j + 2] = col[2]; continue; }
+      if (keep) { bz[0] = hi[j]; bz[1] = hi[j + 1]; bz[2] = hi[j + 2]; } else { bz[0] = col[0]; bz[1] = col[1]; bz[2] = col[2]; }   // phông gốc: lấy đúng điểm ảnh gốc
+      if (x < -0.5 || y < -0.5 || x > w - 0.5 || y > h - 0.5) { o[j] = bz[0]; o[j + 1] = bz[1]; o[j + 2] = bz[2]; continue; }
       x = clamp(x, 0, w - 1.001); y = clamp(y, 0, h - 1.001);
       var xi = x | 0, yi = y | 0, dx = x - xi, dy = y - yi, i00 = yi * w + xi, i10 = i00 + 1, i01 = i00 + w, i11 = i01 + 1, wa = (1 - dx) * (1 - dy), wb = dx * (1 - dy), wc = (1 - dx) * dy, wd = dx * dy;
       var a = al[i00] * wa + al[i10] * wb + al[i01] * wc + al[i11] * wd;
-      if (a < 0.004) { o[j] = col[0]; o[j + 1] = col[1]; o[j + 2] = col[2]; continue; }
+      if (a < 0.004) { o[j] = bz[0]; o[j + 1] = bz[1]; o[j + 2] = bz[2]; continue; }
       smp(ed, 4, i00, i10, i01, i11, wa, wb, wc, wd, e); smp(src, 4, i00, i10, i01, i11, wa, wb, wc, wd, l);
       var z, at = 1;
       if (a < 0.985) {
@@ -336,8 +337,8 @@
       }
       if (R && x >= R.x && y >= R.y && x < R.x + R.w && y < R.y + R.h && J.att) at = 1 - J.att[(yi - R.y) * R.w + xi - R.x];
       at *= step(0.8, 0.98, a);
-      var yl = l[0] * 0.3 + l[1] * 0.59 + l[2] * 0.11, ye = e[0] * 0.3 + e[1] * 0.59 + e[2] * 0.11, gn = at * clamp((ye + 4) / (yl + 4), 0.6, 1.6);
-      for (z = 0; z < 3; z++) o[j + z] = clamp(e[z] + (hi[j + z] - l[z]) * gn, 0, 255) * a + col[z] * (1 - a) + 0.5;
+      var yl = l[0] * 0.3 + l[1] * 0.59 + l[2] * 0.11, ye = e[0] * 0.3 + e[1] * 0.59 + e[2] * 0.11, gn = at * sh * clamp((ye + 4) / (yl + 4), 0.6, 1.6);
+      for (z = 0; z < 3; z++) o[j + z] = clamp(e[z] + (hi[j + z] - l[z]) * gn, 0, 255) * a + bz[z] * (1 - a) + 0.5;
     }
     return o;
   }
@@ -349,14 +350,99 @@
   }
   function pack(P, n) { var o = new Uint8ClampedArray(n * 3); for (var i = 0, j = 0; i < n; i++, j += 3) { o[j] = P[0][i] * 255 + 0.5; o[j + 1] = P[1][i] * 255 + 0.5; o[j + 2] = P[2][i] * 255 + 0.5; } return o; }
 
+  /* ---------- 4b. bút tô vùng, tẩy, chỉnh màu ----------
+   * Nét vẽ: {r (bán kính, điểm ảnh ảnh làm việc), soft 0..1, str 0..1, m: 'e' tẩy | 'r' khôi phục, p: [[x, y], ...]}. */
+  function strokeCover(st, R, out) {                 // độ phủ lớn nhất của nét trong khung R (R.x, R.y, R.w, R.h)
+    var r = st.r, hard = 1 - (st.soft == null ? 0.5 : st.soft), p = st.p, sp = Math.max(0.8, r * 0.22), i, t, n;
+    function stamp(cx, cy) {
+      var x0 = Math.max(R.x, Math.floor(cx - r)), x1 = Math.min(R.x + R.w - 1, Math.ceil(cx + r)), y0 = Math.max(R.y, Math.floor(cy - r)), y1 = Math.min(R.y + R.h - 1, Math.ceil(cy + r));
+      for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) {
+        var d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy) / r; if (d >= 1) continue;
+        var f = d <= hard ? 1 : step(0, 1, (1 - d) / Math.max(1e-3, 1 - hard)), k = (y - R.y) * R.w + x - R.x;
+        if (f > out[k]) out[k] = f;
+      }
+    }
+    stamp(p[0][0], p[0][1]);
+    for (i = 1; i < p.length; i++) {
+      var dx = p[i][0] - p[i - 1][0], dy = p[i][1] - p[i - 1][1], L = Math.hypot(dx, dy); n = Math.ceil(L / sp);
+      for (t = 1; t <= n; t++) stamp(p[i - 1][0] + dx * t / n, p[i - 1][1] + dy * t / n);
+    }
+  }
+  function sBox(s, w, h) {
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    s.p.forEach(function (q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); });
+    x0 = Math.max(0, Math.floor(x0 - s.r - 1)); y0 = Math.max(0, Math.floor(y0 - s.r - 1)); x1 = Math.min(w, Math.ceil(x1 + s.r + 1)); y1 = Math.min(h, Math.ceil(y1 + s.r + 1));
+    return x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
+  }
+  function rectU(a, b) { if (!a) return b; if (!b) return a; var x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y), x1 = Math.max(a.x + a.w, b.x + b.w), y1 = Math.max(a.y + a.h, b.y + b.h); return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }
+  // Tẩy / khôi phục: tính lại độ trong suốt từ kết quả tách nền ban đầu (a0) theo danh sách nét; trả về vùng đã đổi
+  function applyErase(J, strokes) {
+    var w = J.w, h = J.h, bb = null, a = J.a, a0 = J.a0, x, y, i;
+    strokes.forEach(function (s) { bb = rectU(bb, sBox(s, w, h)); });
+    var ub = rectU(bb, J.eb); J.eb = bb;
+    if (!ub) return null;
+    for (y = ub.y; y < ub.y + ub.h; y++) for (x = ub.x; x < ub.x + ub.w; x++) a[y * w + x] = a0[y * w + x];
+    strokes.forEach(function (s) {
+      var R = sBox(s, w, h); if (!R) return;
+      var cov = new Float32Array(R.w * R.h), str = s.str == null ? 1 : s.str; strokeCover(s, R, cov);
+      for (y = 0; y < R.h; y++) for (x = 0; x < R.w; x++) {
+        var c = cov[y * R.w + x] * str; if (!c) continue;
+        i = (R.y + y) * w + R.x + x; a[i] = s.m === 'r' ? a[i] + (a0[i] - a[i]) * c : a[i] * (1 - c);
+      }
+    });
+    var ed = J.ed, gd = J.gd, F = J.fx && J.fx.R;
+    if (ed) for (y = ub.y; y < ub.y + ub.h; y++) for (x = ub.x; x < ub.x + ub.w; x++) {
+      i = y * w + x; ed[i * 4 + 3] = a[i] * 255 + 0.5; if (gd) gd[i * 4 + 3] = ed[i * 4 + 3];
+      if (F && x >= F.x && y >= F.y && x < F.x + F.w && y < F.y + F.h) J.fx.al[(y - F.y) * F.w + x - F.x] = a[i];
+    }
+    return ub;
+  }
+  // Chỉnh màu g = {t: nhiệt độ -1..1, v: rực rỡ -1..1, s: độ nét 0..1}: ghi vào J.gd (bản đã chỉnh màu của J.ed) trong khung đã đổi
+  function gradeOn(g) { return !!(g && (g.t || g.v || g.s)); }
+  function gradeInto(J, g, X, Y, W, H) {
+    var w = J.w, h = J.h, ed = J.ed, gd = J.gd, t = g.t || 0, v = g.v || 0, sh = g.s || 0, x, y, i, D = null, EW = 0, X0 = 0, Y0 = 0;
+    if (sh > 0) {
+      var m = 3; X0 = Math.max(0, X - m); Y0 = Math.max(0, Y - m); var X1 = Math.min(w, X + W + m), Y1 = Math.min(h, Y + H + m), EH = Y1 - Y0; EW = X1 - X0;
+      var Yl = new Float32Array(EW * EH);
+      for (y = 0; y < EH; y++) for (x = 0; x < EW; x++) { i = ((Y0 + y) * w + X0 + x) * 4; Yl[y * EW + x] = (0.299 * ed[i] + 0.587 * ed[i + 1] + 0.114 * ed[i + 2]) / 255; }
+      var Bl = box(Yl, EW, EH, 2); D = new Float32Array(Yl.length); for (i = 0; i < D.length; i++) D[i] = Yl[i] - Bl[i];
+    }
+    var rg = 1 + 0.16 * t, bg = 1 - 0.16 * t, gg = 1 + 0.03 * t, amt = sh * 1.4 * 255;
+    for (y = Y; y < Y + H; y++) for (x = X; x < X + W; x++) {
+      i = (y * w + x) * 4; var r = ed[i], gr = ed[i + 1], b = ed[i + 2], al = ed[i + 3] / 255;
+      if (t) { r *= rg; gr *= gg; b *= bg; }
+      if (v) {
+        var l = 0.299 * r + 0.587 * gr + 0.114 * b, mx = Math.max(r, gr, b), mn = Math.min(r, gr, b), sat = mx > 0 ? (mx - mn) / mx : 0, k = v > 0 ? 1 + v * 0.9 * (1 - sat) : 1 + v * 0.9;
+        r = l + (r - l) * k; gr = l + (gr - l) * k; b = l + (b - l) * k;
+      }
+      if (D) { var d = clamp(D[(y - Y0) * EW + x - X0], -0.12, 0.12) * amt * step(0.5, 0.95, al); r += d; gr += d; b += d; }
+      gd[i] = r; gd[i + 1] = gr; gd[i + 2] = b; gd[i + 3] = ed[i + 3];
+    }
+  }
+  // ảnh ra (đã chỉnh màu) của một khung; không chỉnh màu thì là bản gốc của J.ed
+  function outRect(J, g, X, Y, W, H) {
+    var w = J.w, o = new Uint8ClampedArray(W * H * 4), ed = J.ed, y;
+    if (!gradeOn(g)) { J.gd = null; for (y = 0; y < H; y++) o.set(ed.subarray(((Y + y) * w + X) * 4, ((Y + y) * w + X + W) * 4), y * W * 4); return o; }
+    if (!J.gd) { J.gd = new Uint8ClampedArray(ed.length); gradeInto(J, g, 0, 0, w, J.h); } else gradeInto(J, g, X, Y, W, H);
+    var gd = J.gd; for (y = 0; y < H; y++) o.set(gd.subarray(((Y + y) * w + X) * 4, ((Y + y) * w + X + W) * 4), y * W * 4);
+    return o;
+  }
+
   var PX = { box: box, gauss: gauss, guided: guided, refine: refine, beautify: beautify, planes: planes, rgbaOf: rgbaOf };
 
   /* ---------- Worker: giữ kết quả tách nền của ảnh đang sửa để đổi mức làm đẹp cho nhanh ---------- */
   var jobs = {};
-  function fix(J, f, taps) {
-    var key = f.spot + '|' + JSON.stringify(taps);
+  function fix(J, f, taps, paint) {
+    var key = f.spot + '|' + JSON.stringify(taps), R = J.fx.R;
     if (!J.lay || J.key !== key) { J.lay = layers(J.fx, taps, f.spot); J.key = key; }
-    var r = applyFix(J.fx, J.lay, f), R = J.fx.R; J.att = r.att;
+    var pk = JSON.stringify(paint || null);                                    // mặt nạ vùng đã tô: tính lại khi nét vẽ đổi
+    if (J.pk !== pk) {
+      J.pk = pk; J.pm = null;
+      if (paint) ['shine', 'bag'].forEach(function (k) {
+        if (paint[k]) { var m = new Float32Array(R.w * R.h); paint[k].forEach(function (s) { strokeCover(s, R, m); }); (J.pm = J.pm || {})[k] = m; }
+      });
+    }
+    var r = applyFix(J.fx, J.lay, f, J.pm); J.att = r.att;
     for (var y = 0; y < R.h; y++) J.ed.set(r.rgba.subarray(y * R.w * 4, (y + 1) * R.w * 4), ((y + R.y) * J.w + R.x) * 4);
     return r;
   }
@@ -365,7 +451,7 @@
       var n = q.w * q.h, I = planes(new Uint8ClampedArray(q.rgba), n), r = refine(I, new Float32Array(q.a0), q.w, q.h);
       var bm = [0, 0, 0], c = 0;
       for (var i = 0; i < n; i += 5) if (r.a[i] < 0.01) { bm[0] += r.B[0][i]; bm[1] += r.B[1][i]; bm[2] += r.B[2][i]; c++; }
-      jobs = {}; jobs[q.job] = { w: q.w, h: q.h, F: r.F, a: r.a, B: r.B, src: new Uint8ClampedArray(q.rgba), S8: pack(r.S, n), B8: pack(r.B, n) };
+      jobs = {}; jobs[q.job] = { w: q.w, h: q.h, F: r.F, a: r.a, a0: r.a.slice(), B: r.B, src: new Uint8ClampedArray(q.rgba), S8: pack(r.S, n), B8: pack(r.B, n) };
       var al = new Uint8ClampedArray(n); for (i = 0; i < n; i++) al[i] = r.a[i] * 255 + 0.5;
       return { alpha: al.buffer, wall: c ? bm.map(function (v) { return Math.round(v / c * 255); }) : [235, 235, 235] };
     }
@@ -373,12 +459,19 @@
     var nn = J.w * J.h;
     if (q.op === 'beauty') {                      // đũa thần, rồi áp lại các thanh chỉnh da
       if (q.masks) { J.mk = {}; for (var mn in q.masks) J.mk[mn] = new Uint8Array(q.masks[mn]); }
+      if (q.erase) applyErase(J, q.erase);                                    // nét tẩy đã có (mở lại ảnh, đổi mức làm đẹp)
       var Fb = q.s > 0 ? beautify(J.F, J.a, J.B, J.mk.oval, J.mk.eyes, J.w, J.h, q.fs, q.s) : J.F;
-      J.ed = rgbaOf(Fb, J.a, nn); J.fx = faceBase(Fb, J.a, J.mk, J.w, J.h, q.fs, q.roi); J.lay = null; J.att = null;
-      if (q.fix) fix(J, q.fix, q.taps);
-      return { rgba: J.ed.slice().buffer };
+      J.ed = rgbaOf(Fb, J.a, nn); J.fx = faceBase(Fb, J.a, J.mk, J.w, J.h, q.fs, q.roi); J.lay = null; J.att = null; J.pk = null; J.gd = null;
+      if (q.fix) fix(J, q.fix, q.taps, q.paint);
+      return { rgba: outRect(J, q.grade, 0, 0, J.w, J.h).buffer };
     }
-    if (q.op === 'fix') { var p = fix(J, q.fix, q.taps); return { rgba: p.rgba.buffer, used: J.lay.used }; }
+    if (q.op === 'fix') { var p = fix(J, q.fix, q.taps, q.paint), R = J.fx.R; return { rgba: outRect(J, q.grade, R.x, R.y, R.w, R.h).buffer, used: J.lay.used }; }
+    if (q.op === 'grade') return { rgba: outRect(J, q.grade, 0, 0, J.w, J.h).buffer };
+    if (q.op === 'erase') {
+      var ub = applyErase(J, q.erase || []);
+      if (!ub) return { x: 0, y: 0, w: 0, h: 0, rgba: new ArrayBuffer(0) };
+      return { x: ub.x, y: ub.y, w: ub.w, h: ub.h, rgba: outRect(J, q.grade, ub.x, ub.y, ub.w, ub.h).buffer };
+    }
     if (q.op === 'full') return { rgba: full(J, q).buffer };
     throw new Error('op');
   }
