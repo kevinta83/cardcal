@@ -396,3 +396,21 @@ body.nm-card .dc-modes [data-a=card]:not(.on),body.nm-card .dc-modes [data-m=car
 .dc-sw{background:#F4F1F2}.dc-swdel{visibility:hidden;position:absolute;top:0;right:0;bottom:0;width:96px;border:0;background:#DA251D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:700 13px Inter,system-ui,sans-serif;padding:0}
 .dc-swdel svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dc-sw.sw .dc-swdel,.dc-sw.open .dc-swdel{visibility:visible}
+/* chân màn Tài liệu PDF: 2 nút to ngang nhau */
+.dc-duo{display:flex;gap:12px;padding:4px 0 2px}
+.dc-wb{flex:1;height:64px;border:0;border-radius:20px;display:flex;align-items:center;justify-content:center;gap:10px;font:800 16px Inter,system-ui,sans-serif;padding:0 12px;min-width:0}
+.dc-wb:not(.btnp){background:#fff;color:#2F3446;box-shadow:0 3px 0 #D6D3D3,0 0 0 1px #E6E3E3 inset}
+.dc-wb svg{width:26px;height:26px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.dc-wb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 2 nút bằng nhau: cùng cỡ, chữ không bị cắt; màn ngang thì xếp dọc */
+.dc-duo .dc-wb{flex:1 1 0 !important;width:0 !important;height:60px !important;min-height:0 !important;min-width:0 !important;margin:0 !important;box-sizing:border-box !important}
+@media (orientation:landscape) and (max-height:500px){
+.dc-duo{flex-direction:column}
+.dc-duo .dc-wb{flex:none !important;width:100% !important;height:54px !important}
+}
+/* chia đều 2 cột bằng lưới, để hai nút luôn bằng nhau dù khác padding */
+.dc-duo{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;gap:12px !important}
+.dc-duo .dc-wb{width:100% !important;flex:none !important}
+@media (orientation:landscape) and (max-height:500px){
+.dc-duo{grid-template-columns:minmax(0,1fr) !important}
+}

@@ -98,6 +98,7 @@
     pen: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></svg>',
     share: '<svg viewBox="0 0 24 24"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/></svg>',
     del: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+    cam: '<svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
     imp: '<svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M12 18v-7m-3 4 3 3 3-3"/></svg>',
     img: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.500-3.500L6 21"/></svg>'
   };
@@ -114,11 +115,10 @@
     ov = document.createElement('div'); ov.className = 'sc-ov dc-list';
     ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button><b>' + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</b><span></span></div>' +
       '<div class="sc-bd"><div class="dc-rows"></div></div>' +
-      '<div class="sc-ft"><div class="dc-row2"><button class="dc-sq" data-a="imp" aria-label="' + T('Nhập PDF', 'Import PDF', 'PDFを読み込む') + '">' + IC.imp + '</button><button class="dc-sq" data-a="album" aria-label="' + T('Từ Thư viện ảnh', 'From Photos', '写真から') + '">' + IC.img + '</button><button class="btnp btn3d" data-a="new">' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div></div>';
+      '<div class="sc-ft"><div class="dc-duo"><button class="dc-wb" data-a="imp">' + IC.imp + '<span>' + T('Tải PDF lên', 'Upload PDF', 'PDFをアップロード') + '</span></button>' + '<button class="btnp btn3d dc-wb" data-a="new">' + IC.cam + '<span>' + T('Chụp tạo file', 'Scan to file', 'スキャンして作成') + '</span></button></div></div>';
     document.body.appendChild(ov);
     ov.querySelector('.sc-x').onclick = closeList;
     ov.querySelector('[data-a=imp]').onclick = importFile;
-    ov.querySelector('[data-a=album]').onclick = function () { SH.docscan.fromAlbum(closeList); };
     ov.querySelector('[data-a=new]').onclick = function () { closeList(); SH.docscan.open(); };
     ov.querySelector('.dc-rows').addEventListener('click', tapAll);
     swipeOn(ov.querySelector('.dc-rows'));
