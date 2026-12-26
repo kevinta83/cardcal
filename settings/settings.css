@@ -81,3 +81,10 @@ button.sx-sync{width:100%;background:none;border:0;border-top:1px solid #F3EFEF;
 .sx-warn{background:#FDE9E7;color:#C4161C}
 .sx-ok-tag{background:#E4F5EA;color:#157A3A}
 .sx-sec:has(+ #sxMenu){display:flex;align-items:center;gap:8px}
+
+/* icon to của các tính năng */
+.sx-fts{display:grid;grid-template-columns:repeat(3,1fr);row-gap:16px;padding:16px 6px}
+.sx-ft{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:0;cursor:pointer;font:600 14px Inter,"Noto Sans JP",system-ui,sans-serif;color:#1A1212}
+.sx-ft svg{width:78px;height:78px;overflow:visible;transition:transform .12s}
+.sx-ft:active svg{transform:scale(.93)}
+.sx-ft [data-unread]{position:absolute;top:0;left:calc(50% + 24px);font-style:normal}
