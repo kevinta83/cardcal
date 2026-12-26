@@ -27,7 +27,7 @@
   function pending() { return pend.length; }
   function fresh() { return SH.jget(FRESH, {}); }
   function seen(k) { var f = fresh(); if (!f[k]) return; delete f[k]; SH.jset(FRESH, f); emit(); }
-  function check() {
+  function check(noAuto) {
     if (!secret() || !SH.files) return Promise.resolve(0);
     if (checking) return checking;
     checking = box().then(function (u) { return call(u).then(function (r) { return r.json(); }); }).then(function (list) {
@@ -35,6 +35,7 @@
       var was = pend.map(function (m) { return m.id; }).join();
       pend = list.filter(function (m) { return done.indexOf(m.id) < 0; });
       if (pend.map(function (m) { return m.id; }).join() !== was) emit();
+      if (pend.length && !noAuto && !busy) receive().catch(function () { }); // có file đến thì tự tải về, không cần chạm
       return pend.length;
     }, function (e) { console.warn('inbox', e); return pend.length; }).then(function (n) { checking = null; return n; });
     return checking;
@@ -42,12 +43,22 @@
 
   // Tải các file đang chờ về Kho file. File chỉ bị xoá trên trạm sau khi đã lưu xong vào máy.
   var busy = null;
+  function bar(i, total) {
+    var b = document.getElementById('kfRb');
+    if (i < 0) { if (b) { b.classList.remove('on'); setTimeout(function () { if (b.parentNode && !b.classList.contains('on')) b.remove(); }, 400); } return; }
+    if (!b) { b = document.createElement('div'); b.id = 'kfRb'; b.innerHTML = '<b></b><i><u></u></i>'; document.body.appendChild(b); void b.offsetWidth; }
+    b.classList.add('on');
+    b.firstChild.textContent = T('Đang nhận file từ iPhone… ' + i + '/' + total, 'Receiving from iPhone… ' + i + '/' + total, 'iPhoneから受信中… ' + i + '/' + total);
+    b.querySelector('u').style.width = Math.round(100 * i / total) + '%';
+  }
   function receive() {
     if (!secret() || !SH.files) return Promise.resolve(0);
     if (busy) return busy;
     var n = 0, got = {};
     busy = box().then(function (u) {
       return call(u).then(function (r) { return r.json(); }).then(function (list) {
+        var total = list.filter(function (m) { return SH.jget(SEEN, []).indexOf(m.id) < 0; }).length, at = 0;
+        if (total) bar(0, total);
         return list.reduce(function (p, m) {
           return p.then(function () {
             var one = u + '/' + m.id;
@@ -55,23 +66,23 @@
             return call(one).then(function (r) { return r.blob(); }).then(function (b) {
               return SH.files.add([new File([b], m.name, { type: m.type || 'application/octet-stream' })]);
             }).then(function () {
-              var k = SH.files.kindOf(m.name, m.type); got[k] = (got[k] || 0) + 1; n++;
+              var k = SH.files.kindOf(m.name, m.type); got[k] = (got[k] || 0) + 1; n++; bar(++at, total);
               SH.jset(SEEN, SH.jget(SEEN, []).concat(m.id).slice(-60)); return call(one, 'DELETE');
             });
           });
         }, Promise.resolve());
       });
     }).then(function () { return n; }, function (e) { console.warn('inbox', e); if (!n) throw e; return n; }).then(function (k) {
-      busy = null;
-      if (k) { var f = fresh(); Object.keys(got).forEach(function (x) { f[x] = (f[x] || 0) + got[x]; }); SH.jset(FRESH, f); SH.toast(T('Đã nhận ' + k + ' file vào Kho file', 'Received ' + k + (k === 1 ? ' file' : ' files'), k + '件のファイルを受信しました')); }
-      return check().then(function () { emit(); return k; });
-    }, function (e) { busy = null; throw e; });
+      busy = null; bar(-1);
+      if (k) { var f = fresh(); Object.keys(got).forEach(function (x) { f[x] = (f[x] || 0) + got[x]; }); SH.jset(FRESH, f); }
+      return check(true).then(function () { emit(); return k; });
+    }, function (e) { busy = null; bar(-1); throw e; });
     return busy;
   }
 
-  // Số đỏ báo file đang chờ: trên Kho file (thanh menu hoặc icon to) và trên tab Cài đặt khi Kho file nằm trong đó
+  // Số đỏ báo file mới (đang nhận + chưa xem): trên Kho file (thanh menu hoặc icon to) và trên tab Cài đặt khi Kho file nằm trong đó
   function badges() {
-    var n = pend.length, tab = document.querySelector('#tabs .tab[data-view=files]'), onBar = tab && !tab.hidden;
+    var n = pend.length + Object.keys(fresh()).reduce(function (a, k) { return a + fresh()[k]; }, 0), tab = document.querySelector('#tabs .tab[data-view=files]'), onBar = tab && !tab.hidden;
     var t = [tab && onBar ? tab : null, onBar ? null : document.querySelector('#tabs .tab[data-view=more]'), document.querySelector('.sx-ft[data-a=files]')];
     document.querySelectorAll('.kf-nb').forEach(function (e) { e.remove(); });
     if (!n) return;
