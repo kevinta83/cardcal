@@ -31,6 +31,7 @@ a{color:#b3231b}
 <ul>
 <li><b>AI reading (optional):</b> if you add your own API key, photos or text you ask the app to read, such as a business card or a trip schedule, are sent to Google Gemini or Groq under their terms.</li>
 <li><b>Device pairing and chat:</b> a small relay on Cloudflare helps your devices find each other. It passes encrypted connection messages and does not store them. Messages and files then go directly between devices, or through your own Google Drive.</li>
+<li><b>Receiving files with the iPhone shortcut (optional):</b> a file you send with the shortcut is stored on the relay, not end-to-end encrypted, until your app fetches it (then deleted) or for up to 7 days.</li>
 <li><b>Sharing:</b> data goes to another person only when you choose to send it.</li>
 </ul>
 
@@ -45,7 +46,7 @@ a{color:#b3231b}
 <div lang="vi">
 <p>Dữ liệu của bạn được lưu trên máy của bạn. Người phát triển không có máy chủ thu thập dữ liệu, app không có quảng cáo hay theo dõi.</p>
 <p>Khi đăng nhập Google (không bắt buộc), app chỉ dùng quyền cho tính năng bạn bật: xem email đăng nhập, ghi sự kiện vào Google Calendar, ghi bản sao dạng chữ vào Google Sheet của bạn, và lưu file sao lưu, đồng bộ trên Google Drive của bạn (app chỉ thấy file do chính app tạo).</p>
-<p>Nếu bạn tự nhập mã API của AI, ảnh hoặc chữ bạn yêu cầu đọc sẽ được gửi tới Google Gemini hoặc Groq. Trạm Cloudflare chỉ giúp hai máy tìm nhau, không lưu nội dung.</p>
+<p>Nếu bạn tự nhập mã API của AI, ảnh hoặc chữ bạn yêu cầu đọc sẽ được gửi tới Google Gemini hoặc Groq. Trạm Cloudflare giúp hai máy tìm nhau, không lưu nội dung. Riêng file bạn gửi bằng Phím tắt iPhone được giữ tạm trên trạm (không mã hoá đầu cuối) đến khi app lấy về, tối đa 7 ngày.</p>
 </div>
 </body>
 </html>
