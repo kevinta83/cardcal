@@ -166,7 +166,7 @@
         if (f) folder(f.getAttribute('data-f')); else if (k) view(k.getAttribute('data-k'));
       };
       hold(home.querySelector('.wl-body'));
-      home.appendChild(camBtn());
+      if (!SH.noCam) home.appendChild(camBtn()); // máy tính không có nút chụp
       document.addEventListener('sh:wallet', redraw);
       drawHome();
     }, function () { });
@@ -484,5 +484,5 @@
     };
   }
 
-  SH.wallet = { open: open, list: list, count: function () { return tx('readonly', function (k) { return k.count(); }); }, FOLDERS: FOLD, art: function (id) { return ART[id]; } };
+  SH.wallet = { open: open, list: list, blob: blob, fname: fname, fold: fold, count: function () { return tx('readonly', function (k) { return k.count(); }); }, FOLDERS: FOLD, art: function (id) { return ART[id]; } };
 })();

@@ -327,6 +327,37 @@
   function fileSide(r) {
     return '<div class="fpv ' + r.kind + '">' + F.pic(r) + '</div><h3 class="el2">' + esc(F.title(r)) + '</h3><p class="fin">' + F.sub(r) + (r.from ? '<br>' + T('Nhận từ ', 'From ', '送信元：') + esc(r.from) : '') + '</p><div class="tls">' + F.acts(r).map(function (a) { return '<button class="' + (a[0] === 'del' ? 'del' : '') + '" data-a="fact:' + a[0] + '">' + SH.chat.ic(a[1]) + a[2] + '</button>'; }).join('') + '</div>';
   }
+  /* ---------- ví giấy tờ ---------- */
+  // Cùng dữ liệu với Ví trên điện thoại (wallet/wallet.js): ba thư mục cố định, mỗi khung có tên, emoji và các ảnh; máy tính không có nút chụp
+  P.wallet = function () {
+    var W = SH.wallet, a = st.wallet || [], f = st.walF || '', l = f ? a.filter(function (r) { return r.f === f; }) : a;
+    var hd = head(T('Ví giấy tờ', 'Wallet', '書類ウォレット'), b3('plus', T('Thêm khung', 'Add frame', '枠を追加'), 'wadd'));
+    var rows = '<button class="kf-sub' + (!f ? ' on' : '') + '" data-a="wf:"><span>' + ic('wlt') + '</span><b>' + T('Tất cả', 'All', 'すべて') + '</b><small>' + a.length + '</small></button>' +
+      (W ? W.FOLDERS.map(function (x) { var n = a.filter(function (r) { return r.f === x.id; }).length; return '<button class="kf-sub' + (f === x.id ? ' on' : '') + '" data-a="wf:' + x.id + '"><span>' + W.art(x.id) + '</span><b>' + esc(W.fname(x)) + '</b><small>' + n + '</small></button>'; }).join('') : '');
+    var cards = l.map(function (r) {
+      var p = r.photos[0];
+      return '<button class="fl1" data-a="wview:' + esc(r.id) + '"><div class="kf-p">' + (p ? '<img alt="" src="' + esc(p.thumb) + '" style="width:100%;height:100%;object-fit:cover">' : '') + '</div><b>' + esc((r.emo ? r.emo + ' ' : '') + r.name) + '</b><small>' + r.photos.length + ' ' + T('ảnh', 'photos', '枚') + '</small></button>';
+    }).join('');
+    return '<div class="main pwlw">' + hd + '<div class="pwl"><section class="p pwl-f">' + rows + '</section><section class="p pwl-g">' +
+      (cards ? '<div class="fgr">' + cards + '</div>' : '<div class="empty"><b>' + T('Chưa có khung nào', 'No frames yet', '枠はまだありません') + '</b></div>') + '</section></div></div>';
+  };
+  // Xem khung: mọi ảnh của khung xếp dọc, đọc từ IndexedDB khi mở
+  D.walView = function (id) {
+    var W = SH.wallet, r = (st.wallet || []).filter(function (x) { return x.id === id; })[0]; if (!r || !W) return;
+    var ov = document.createElement('div'), urls = [];
+    ov.className = 'pwv-ov';
+    ov.innerHTML = '<div class="pwv-box"><header><b>' + esc((r.emo ? r.emo + ' ' : '') + r.name) + '</b><button class="pwv-x" aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + ic('x') + '</button></header><div class="pwv-st"></div></div>';
+    var st2 = ov.querySelector('.pwv-st');
+    r.photos.forEach(function (p) {
+      var im = document.createElement('img'); im.alt = ''; im.src = p.thumb; st2.appendChild(im);
+      W.blob(p.id).then(function (b) { if (!b || !ov.isConnected) return; var u = URL.createObjectURL(b); urls.push(u); im.src = u; }, function () { });
+    });
+    function close() { document.removeEventListener('keydown', key); urls.forEach(function (u) { URL.revokeObjectURL(u); }); ov.remove(); }
+    function key(e) { if (e.key === 'Escape') close(); }
+    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.closest('.pwv-x')) close(); });
+    document.addEventListener('keydown', key);
+    document.body.appendChild(ov);
+  };
   P.files = function () {
     var a = st.files, r = D.fileOf(st.file), pn = a.filter(function (x) { return x.por; }).length;
     var hd = '<div class="main h">' + head(T('Kho file', 'Files', 'ファイル'), gh('down', T('Thêm file', 'Add files', 'ファイルを追加'), 'fadd') + (st.fk === 'img' ? gh('photo', T('Tạo ảnh chân dung', 'Create ID photo', '証明写真を作成'), 'porin') : '') + b3('img', T('Tạo PDF từ ảnh', 'PDF from photos', '写真からPDF作成'), 'docimg'));

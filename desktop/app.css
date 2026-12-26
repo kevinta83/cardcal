@@ -695,3 +695,21 @@ body.dk #calHost{display:block!important}
 #dk .d3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:auto;width:min(860px,100%);padding:20px 0}#dk .d3 button{display:grid;justify-items:center;gap:14px;padding:34px 16px;border-radius:22px;font-weight:700;font-size:16px;background:linear-gradient(#fff,#F1F5FA);box-shadow:inset 0 0 0 1px #D3DAE6,0 8px 20px rgba(25,40,75,.09)}#dk .d3 button:hover{box-shadow:inset 0 0 0 2px var(--red),0 10px 24px rgba(25,40,75,.14)}#dk .d3 i{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;color:#fff;background:var(--rg);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5),0 6px 12px rgba(25,40,75,.24)}#dk .d3 i svg{width:30px;height:30px}#dk .d3 .dk2 i{background:linear-gradient(180deg,#4B9CDB,#1D5F9E)}#dk .d3 .dk3 i{background:linear-gradient(180deg,#FFB65C,#E6761B)}
 #dk .de{display:flex;flex-direction:column;height:100%}
 #dk .trp>section:first-child{position:relative}#dk .shc{right:18px;bottom:18px}
+
+/* Ví giấy tờ trên máy tính: xem khung */
+.pwv-ov{position:fixed;inset:0;z-index:90;background:rgba(30,10,14,.55);display:grid;place-items:center;padding:24px}
+.pwv-box{background:#fff;border-radius:20px;width:min(900px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(40,0,6,.35)}
+.pwv-box>header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid #EEF0F4}
+.pwv-box>header b{font-size:18px}
+.pwv-x{width:40px;height:40px;border-radius:50%;border:0;background:#F2F4F8;display:grid;place-items:center;cursor:pointer}
+.pwv-x svg{width:20px;height:20px;fill:none;stroke:#16213a;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pwv-st{overflow:auto;padding:16px;display:grid;gap:14px;justify-items:center}
+.pwv-st img{max-width:100%;max-height:70vh;object-fit:contain;border-radius:12px;display:block}
+#dk .pwl{display:grid;grid-template-columns:260px minmax(0,1fr);gap:18px;align-items:start}
+#dk .pwl-f{display:grid;gap:8px;padding:12px;align-content:start}
+#dk .pwl-g{padding:14px;min-height:260px}
+#dk .pwl-f .kf-sub{width:100%}
+#dk .pwlh{grid-column:2;grid-row:1}#dk .pwl{grid-column:2;grid-row:2;min-height:0}
+#dk .pwlw{grid-column:2;grid-row:1 / -1;display:grid;grid-template-rows:auto minmax(0,1fr);gap:16px;min-height:0;min-width:0}
+#dk .pwl{grid-column:auto;grid-row:auto;min-height:0;align-self:start}
+#dk .pwlh{}
