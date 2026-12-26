@@ -81,7 +81,7 @@
       '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div><div class="sc-chips"></div>' +
       '<p class="sc-tip">' + T('Chụp liên tiếp: mặt trước, mặt sau, thẻ khác… App tự chia thành từng thẻ.', 'Shoot one after another: front, back, other cards… The app sorts them into cards.', '表・裏・別の名刺を続けて撮影できます。自動で名刺ごとに分けます。') + '</p></div>',
       (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('PDF tài liệu', 'Documents', '書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'ID photo', '証明写真') + '</button>' : '') + '</div>' : '') +
-      '<div class="sc-camrow"><button class="sc-ghost" data-a="lib">🖼 ' + T('Thư viện ảnh', 'Photos', '写真') + '</button>' +
+      '<div class="sc-camrow"><button class="sc-ghost" data-a="lib"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5L6 21"/></svg>' + T('Thư viện ảnh', 'Photos', '写真') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="' + T('Chụp', 'Take photo', '撮影') + '"><i></i></button>' +
       '<button class="sc-ghost sc-done" data-a="done" disabled><span class="sc-stack"></span>' + T('Xong', 'Done', '完了') + ' <b>0</b></button></div>',
       function () { if (shots.length) review(); else close(); }, 'dark');
@@ -155,7 +155,7 @@
         : noCam ? T('Máy này không tìm thấy camera. Anh/chị dùng các nút dưới.', 'No camera found on this device. Use the buttons below.', 'この端末でカメラが見つかりません。下のボタンを使ってください。')
         : denied ? T('Camera đang bị app khác giữ. Đóng hẳn app rồi mở lại, hoặc bấm Mở lại camera.', 'The camera is held by another app. Close this app fully and reopen it, or tap Reopen camera.', 'カメラが他のアプリで使われています。アプリを完全に閉じて開き直すか、「カメラを再開」を押してください。')
         : T('Đặt thẻ trên nền tối, chụp đủ 4 góc.', 'Put the card on a dark surface and capture all 4 corners.', '暗い面に名刺を置いて四隅を撮影してください。')) + '</p></div>',
-      '<button class="btnp" data-a="cam">📷 ' + T('Chụp danh thiếp', 'Take photo', '撮影する') + '</button>' + (retry ? '<button class="sc-ghost" data-a="retry">' + T('Mở lại camera', 'Reopen camera', 'カメラを再開') + '</button>' : '') + '<button class="sc-ghost" data-a="lib">🖼 ' + T('Chọn nhiều ảnh có sẵn', 'Choose photos', '写真を選ぶ') + '</button><button class="sc-ghost" data-a="manual">⌨️ ' + T('Nhập tay', 'Type manually', '手入力') + '</button>',
+      '<button class="btnp" data-a="cam">📷 ' + T('Chụp danh thiếp', 'Take photo', '撮影する') + '</button>' + (retry ? '<button class="sc-ghost" data-a="retry">' + T('Mở lại camera', 'Reopen camera', 'カメラを再開') + '</button>' : '') + '<button class="sc-ghost" data-a="lib"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5L6 21"/></svg>' + T('Chọn nhiều ảnh có sẵn', 'Choose photos', '写真を選ぶ') + '</button><button class="sc-ghost" data-a="manual">⌨️ ' + T('Nhập tay', 'Type manually', '手入力') + '</button>',
       function () { if (shots.length) review(); else close(); });
     var toPt2 = root.querySelector('[data-a=pt]');
     if (toPt2) toPt2.onclick = function () { if (shots.length) return SH.toast(T('Duyệt xong các thẻ đã chụp trước', 'Finish the cards you shot first', '撮影済みの名刺を先に確認してください')); close(); SH.portrait.open(); };

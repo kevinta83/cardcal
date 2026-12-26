@@ -59,6 +59,7 @@ textarea.sc-in{padding:10px}
 @keyframes scf{0%{opacity:.85}100%{opacity:0}}
 .sc-camrow{display:grid;grid-template-columns:1fr 84px 1fr;align-items:center;gap:10px}
 .sc-camrow .sc-ghost{height:52px;display:flex;align-items:center;justify-content:center;gap:6px}
+.sc-camrow .sc-ghost svg,.sc-start .sc-ghost svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .sc-done:disabled{opacity:.5}
 .sc-stack canvas{display:block;width:30px;border-radius:3px;box-shadow:0 0 0 2px #fff}
 .sc-shut{width:78px;height:78px;border-radius:50%;border:4px solid #fff;background:none;padding:5px;justify-self:center;cursor:pointer}
