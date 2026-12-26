@@ -110,8 +110,8 @@ body:has(.pt-pre) .sh-toast{bottom:calc(190px + env(safe-area-inset-bottom))}
   body .pt-ed .pt-stage{grid-column:1;grid-row:2}
   body .pt-ed .pt-bot{grid-column:2;grid-row:2;overflow-y:auto;padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px))}
   body .pt-ov .pt-dock{display:block;position:static}
-  body .pt-dock .dv-tools{display:flex;padding:8px 4px}
-  body .pt-dock .dv-tools button{width:auto;font-size:10.5px}
+  body .pt-dock .dv-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 0;padding:8px 2px}
+  body .pt-dock .dv-tools button{width:auto;font-size:10px}
   body .pt-dock .dv-tools i{width:42px;height:42px}
   body .pt-sw i{width:32px;height:32px}
   body .pt-sizes small{display:none}

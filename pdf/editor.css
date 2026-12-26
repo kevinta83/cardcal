@@ -11,10 +11,6 @@
 .pe-hd>.pe-rb:first-child{width:40px;height:40px;flex-basis:40px;background:rgba(255,255,255,.18);font:20px Inter,system-ui,sans-serif;padding:0}
 .pe-hd .pe-t{font-size:17px}
 .pe-save{height:36px;padding:0 16px;border-radius:999px;border:0;background:#fff;color:#C21A1F;font:800 14px Inter,system-ui,sans-serif;box-shadow:0 2px 0 rgba(90,0,6,.45);cursor:pointer}
-.pe-tabs{flex:0 0 auto;height:52px;background:#fff;display:flex;align-items:center;gap:6px;padding:0 12px;border-bottom:1px solid #EEE6E5}
-.pe-tabs button{flex:1;height:38px;border:0;border-radius:10px;background:none;display:flex;align-items:center;justify-content:center;gap:6px;font:700 14px Inter,system-ui,sans-serif;color:#8A7F7F;cursor:pointer}
-.pe-tabs button svg{width:18px;height:18px}
-.pe-tabs button.on{background:#FDE9E7;color:#DA251D}
 .pe-body{flex:1;min-height:0;position:relative;overflow:hidden}
 .pe-busy{position:absolute;inset:0;display:grid;place-items:center;color:#8A7F7F;font-size:14px}
 /* Trang */
@@ -152,7 +148,6 @@
 @media (orientation:landscape) and (max-height:520px){
   .pe,.pe-new{max-width:none}
   .pe-hd{padding-top:6px;padding-bottom:6px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
-  .pe-tabs{height:44px}
   .pe-grid{padding-bottom:120px}
   .pe-act{left:auto;width:420px;right:max(12px,env(safe-area-inset-right));border-radius:20px 20px 0 0}
   .pe-lib{left:auto;width:440px;right:max(12px,env(safe-area-inset-right))}
@@ -213,14 +208,15 @@ body.pe-open .sh-ov{z-index:50}
 .pe-tp canvas{pointer-events:none} /* canvas được thay khi đổi lưới: ngón tay phải bám vào ô, không bám vào canvas */
 .pe-photo.alpha,.pe-photo.alpha canvas{background:#fff} /* chữ ký đen trên ảnh trong suốt vẫn nhìn thấy */
 
-/* màn xem tài liệu: ẩn dải tab trên, các nút chỉnh sửa nằm ở mép dưới */
-.pe-mode-view .pe-tabs{display:none}
-.pe-dock{position:absolute;left:0;right:0;bottom:0;z-index:8;display:flex;gap:2px;padding:12px 6px calc(14px + env(safe-area-inset-bottom,0px));background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -6px 22px rgba(40,10,10,.14)}
-.pe-dock button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;border:0;background:none;padding:0;font:700 12.5px Inter,system-ui,sans-serif;color:#2F3446}
-.pe-dock i{width:52px;height:46px;border-radius:15px;background:#FBECEB;color:#C21A1F;display:flex;align-items:center;justify-content:center}
-.pe-dock svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.pe-dock span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* thanh công cụ kiểu B (cùng kiểu với màn sửa trang scan, doc/doc.css) */
+.pe-dock{flex:none;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -4px 18px rgba(40,10,10,.12);padding-bottom:env(safe-area-inset-bottom,0px);position:relative;z-index:9}
+.pe-dock[hidden]{display:none}
+.pe-dock .dv-tools{padding:9px 4px 8px}
+.pe-dock .dv-tools .dim{opacity:.34}
+.pe-dock .dv-tools svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 @media (orientation:landscape) and (max-height:500px){
-  .pe-dock{left:auto;width:440px;right:max(12px,env(safe-area-inset-right));padding:8px 6px 8px;border-radius:18px 18px 0 0}
-  .pe-dock i{width:40px;height:34px;border-radius:12px}.pe-dock svg{width:20px;height:20px}.pe-dock button{gap:3px;font-size:11.5px}
+  .pe-dock{display:flex;align-items:center;justify-content:center;gap:12px;border-radius:16px 16px 0 0}
+  .pe-dock .dv-tabs{flex:none;padding:0}.pe-dock .dv-tabs button{flex:none;padding:0 9px;height:52px;font-size:12px}
+  .pe-dock .dv-tools{padding:4px 0;gap:2px}.pe-dock .dv-tools button{flex:none;width:58px;font-size:10.5px;gap:2px}
+  .pe-dock .dv-tools i{width:36px;height:32px;border-radius:11px}.pe-dock .dv-tools svg{width:19px;height:19px}
 }

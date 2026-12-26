@@ -651,7 +651,7 @@
     });
   }
   function mend(c, inf, off) {
-    var F = foldsOf(c, inf).map(function (f, k) { return off && off[k] ? null : f; }); if (!F.some(Boolean)) return c;
+    var all = foldsOf(c, inf); c.found = all.map(Boolean); var F = all.map(function (f, k) { return off && off[k] ? null : f; }); if (!F.some(Boolean)) return c;
     var W = c.width, H = c.height, M = Math.min(W, H), g = c.getContext('2d');
     F.forEach(function (f, k) {
       if (!f) return;
@@ -688,9 +688,9 @@
   }
   // Ảnh gốc + 4 góc + tuỳ chọn → trang nền hoàn chỉnh
   function base(src, a) {
-    var pts = a.pts || fullPts(src), w = warp(src, pts, 0, a.fit) || src, m = a.raw || w === src ? w : mend(w, a.inf, a.nofold);
-    var o = a.raw ? w : beautify(m, a.look, a.clean, { sharp: a.sharp, vivid: a.vivid, keep: a.keep });
-    return { c: rotC(o, a.rot || 0), spk: o.boxes || [], folds: (m.mended || [0, 0, 0, 0]).map(Boolean) };
+    var pts = a.pts || fullPts(src), w = warp(src, pts, 0, a.fit) || src, m = a.raw || (w === src && !a.plain) ? w : mend(w, a.inf, a.nofold);
+    var o = a.raw || (a.plain && !a.vivid) ? m : beautify(m, a.look, a.clean, { sharp: a.sharp, vivid: a.vivid, keep: a.keep });
+    return { c: rotC(o, a.rot || 0), spk: o.boxes || [], folds: (m.mended || [0, 0, 0, 0]).map(Boolean), found: m.found || [false, false, false, false] };
   }
   var API = { detectDoc: detectDoc, fullPts: fullPts, shape: shape, warp: warp, rotC: rotC, beautify: beautify, mend: mend, foldsOf: foldsOf, base: base };
   if (typeof document !== 'undefined') { (G.SalesHub = G.SalesHub || {}).pixels = API; return; }
@@ -702,7 +702,7 @@
     canvasOf(q.blob).then(function (c) {
       if (q.op === 'find') return { r: detectDoc(c, 420, false, q.extra) };
       var o = base(c, q), t = o.c, k = Math.min(1, 360 / Math.max(t.width, t.height)), s = cv(t.width * k, t.height * k); s.getContext('2d').drawImage(t, 0, 0, s.width, s.height);
-      return t.convertToBlob({ type: 'image/jpeg', quality: 0.92 }).then(function (b) { return { r: { blob: b, w: t.width, h: t.height, spk: o.spk, folds: o.folds, thumb: s.transferToImageBitmap() } }; });
+      return t.convertToBlob({ type: 'image/jpeg', quality: 0.92 }).then(function (b) { return { r: { blob: b, w: t.width, h: t.height, spk: o.spk, folds: o.folds, found: o.found, thumb: s.transferToImageBitmap() } }; });
     }).then(function (m) { m.id = q.id; G.postMessage(m, m.r && m.r.thumb ? [m.r.thumb] : []); }, function (x) { G.postMessage({ id: q.id, err: String(x && x.message || x) }); });
   };
 })(typeof self !== 'undefined' ? self : this);

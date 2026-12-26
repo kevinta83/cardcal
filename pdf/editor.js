@@ -138,11 +138,7 @@
       '<div class="pe-hd"><button class="pe-rb" data-a="close" aria-label="' + T('Đóng', 'Close', '閉じる') + '">‹' + '</button>' +
       '<div class="pe-t"></div><button class="pe-rb" data-a="undo" disabled aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + IC.undo + '</button>' +
       '<button class="pe-save" data-a="save">' + T('Lưu', 'Save', '保存') + '</button></div>' +
-      '<div class="pe-tabs">' +
-      '<button data-tab="pages">' + IC.pages + T('Trang', 'Pages', 'ページ') + '</button>' +
-      '<button data-tab="sign">' + IC.pen + T('Ký tên', 'Sign', '署名') + '</button>' +
-      '<button data-tab="text">' + IC.text + T('Chữ', 'Text', '文字') + '</button></div>' +
-      '<div class="pe-body"><div class="pe-busy">' + T('Đang mở…', 'Opening…', '開いています…') + '</div></div></div>');
+      '<div class="pe-body"><div class="pe-busy">' + T('Đang mở…', 'Opening…', '開いています…') + '</div></div><div class="pe-dock" hidden></div></div>');
     root.querySelector('.pe-t').textContent = S.name;
     document.body.appendChild(root); document.body.classList.add('pe-open');
     root.addEventListener('click', onClick);
@@ -168,8 +164,9 @@
   function onRotate() { if (S) draw(); }
 
   function onClick(e) {
-    var a = e.target.closest('[data-a],[data-tab]'); if (!a || !S) return;
-    if (a.dataset.tab) { if (S.tab !== a.dataset.tab) { S.tab = a.dataset.tab; S.cur = null; draw(); } return; }
+    var a = e.target.closest('[data-a],[data-g],[data-k]'); if (!a || !S) return;
+    if (a.dataset.g) { S.grp = +a.dataset.g; return dock(); }
+    if (a.dataset.k) return tool(a.dataset.k);
     var act = a.dataset.a;
     if (act === 'close') { if (S.viewable && S.tab !== 'view') { S.tab = 'view'; S.cur = null; draw(); } else close(); }
     else if (act === 'ins') insertSheet();
@@ -180,12 +177,12 @@
 
   function draw() {
     if (!S) return;
-    S.root.querySelectorAll('.pe-tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === S.tab); });
     S.root.classList.toggle('pe-mode-text', S.tab === 'text');
     S.root.classList.toggle('pe-mode-view', S.tab === 'view');
     var body = S.root.querySelector('.pe-body'); body.innerHTML = '';
-    if (S.tab === 'pages') drawPages(body); else { drawView(body); if (S.tab === 'view') body.appendChild(dock()); }
-    updUndo();
+    if (S.tab === 'pages') drawPages(body); else drawView(body);
+    if (S.tab !== 'view') S.grp = S.tab === 'pages' ? 2 : 1;
+    dock(); updUndo();
   }
 
   /* ---------- vẽ một trang ra canvas ---------- */
@@ -484,13 +481,78 @@
   }
 
   /* ---------- tab Ký tên / Chữ: xem các trang ---------- */
-  /* Màn xem tài liệu: các nút chỉnh sửa nằm ở mép dưới, mỗi nút mở một việc */
+  /* Thanh công cụ kiểu B (Kevin 26/12): cùng 3 nhóm với màn sửa trang scan, hiện ở mọi màn của trình sửa PDF.
+   * Cắt góc, Màu sắc, Góc đen, Tẩy, So sánh chỉ dùng cho trang là ảnh quét (trang không có chữ số). */
+  var IMG_ONLY = { crop: 1, col: 1, corner: 1, er: 1, cmp: 1 };
   function dock() {
-    var items = [['sign', IC.pen, T('Ký tên', 'Sign', '署名')], ['text', IC.text, T('Thêm chữ', 'Add text', '文字追加')], ['pages', IC.pages, T('Sắp trang', 'Pages', 'ページ')], ['ins', IC.ins, T('Chèn trang', 'Insert', '挿入')], ['share', IC.share, T('Chia sẻ', 'Share', '共有')]];
-    return el('<div class="pe-dock">' + items.map(function (x) {
-      var at = x[0] === 'ins' || x[0] === 'share' ? 'data-a="' + x[0] + '"' : 'data-tab="' + x[0] + '"';
-      return '<button ' + at + '><i>' + x[1] + '</i><span>' + x[2] + '</span></button>';
-    }).join('') + '</div>');
+    var el_ = S.root.querySelector('.pe-dock'), G = SH.docscan.toolGroups(), g = S.grp || 0;
+    var onK = S.tab === 'text' ? 'txt' : S.tab === 'sign' ? 'sg' : S.tab === 'pages' ? 'grid' : '';
+    el_.hidden = false;
+    el_.innerHTML = '<div class="dv-tabs">' + G.map(function (x, i) { return '<button data-g="' + i + '"' + (i === g ? ' class="on"' : '') + '>' + x[0] + '</button>'; }).join('') + '</div><div class="dv-tools">' +
+      G[g][1].map(function (t) {
+        var k = t[0], name = k === 'pdf' ? T('Chia sẻ', 'Share', '共有') : t[1], icon = k === 'pdf' ? IC.share : SH.docscan.icon(k);
+        return '<button data-k="' + k + '"' + (k === onK ? ' class="on"' : '') + '><i>' + icon + '</i><span>' + name + '</span></button>';
+      }).join('') + '</div>';
+    dim();
+  }
+  // trang đang làm việc: đang sắp trang thì là trang được chọn, còn lại là trang đang nhìn thấy
+  function targets() {
+    if (S.tab === 'pages') return S.sel.slice().sort(function (a, b) { return a - b; });
+    var v = S.root.querySelector('.pe-view'); return v ? [curPage(v)] : [0];
+  }
+  function dim() {
+    var list = targets(), btns = S.root.querySelectorAll('.pe-dock [data-k]');
+    if (list.length !== 1) return;
+    var p = S.pages[list[0]];
+    getText(p.k, p.i).then(function (items) { btns.forEach(function (b) { if (IMG_ONLY[b.dataset.k]) b.classList.toggle('dim', items.length > 0); }); });
+  }
+  function tool(k) {
+    if (k === 'grid' || k === 'txt' || k === 'sg') {
+      var tab = k === 'grid' ? 'pages' : k === 'txt' ? 'text' : 'sign';
+      if (S.tab !== tab) { S.tab = tab; S.cur = null; draw(); }
+      return;
+    }
+    if (k === 'add') return insertSheet();
+    if (k === 'pdf') return shareNow();
+    var list = targets();
+    if (!list.length || (list.length > 1 && k !== 'rot' && k !== 'del')) return toast(T('Chọn 1 trang trước', 'Select one page first', '先に1ページ選択してください'));
+    if (k === 'rot') { push(); list.forEach(function (i) { var p = S.pages[i]; p.rot = (p.rot + 90) % 360; rotOv(p); }); return draw(); }
+    if (k === 'del') {
+      if (list.length >= S.pages.length) return toast(T('Phải giữ lại ít nhất 1 trang', 'Keep at least one page', '1ページ以上残してください'));
+      if (!window.confirm(T('Xoá trang này?', 'Delete this page?', 'このページを削除しますか？'))) return;
+      push(); S.pages = S.pages.filter(function (p, i) { return list.indexOf(i) < 0; }); S.sel = []; S.at = Math.max(0, list[0] - 1); return draw();
+    }
+    imageTool(k, S.pages[list[0]]);
+  }
+  // mượn công cụ của màn sửa trang scan: vẽ trang thành ảnh, sửa, rồi đưa kết quả trở lại
+  function imageTool(k, p) {
+    var doc = S;
+    Promise.all([getPage(p.k, p.i), getText(p.k, p.i)]).then(function (r) {
+      if (IMG_ONLY[k] && r[1].length) return toast(T('Công cụ này chỉ dùng cho trang ảnh quét', 'This tool is for scanned pages only', 'スキャンしたページ専用のツールです'));
+      var pg = r[0], R = rotOf(p, pg), v1 = pg.getViewport({ scale: 1, rotation: R }), vp = pg.getViewport({ scale: 2200 / Math.max(v1.width, v1.height), rotation: R });
+      var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      return pg.render({ canvasContext: g, viewport: vp }).promise.then(function () { return SH.docscan.editImage(c, k); }).then(function (out) {
+        if (!out || S !== doc) return;
+        if (out.overlay) { push(); p.ov.push({ t: 'img', data: out.overlay.toDataURL('image/png'), x: 0, y: 0, w: 1, h: 1, r: 0, lock: 1 }); return draw(); }
+        return newImagePage(out.page, v1.width).then(function (src) {
+          if (S !== doc) return;
+          push(); var key = 'e' + (S.nedit = (S.nedit || 0) + 1); S.srcs[key] = src;
+          var at = S.pages.indexOf(p); if (at < 0) return;
+          S.pages[at] = { k: key, i: 0, rot: 0, ov: p.ov, ed: {}, was: p.k === 'a' ? p.i : p.was }; draw();
+        });
+      });
+    }).catch(function (e) { console.error(e); toast(T('Không sửa được trang này', 'Couldn’t edit this page', 'このページは編集できません')); });
+  }
+  // ảnh đã sửa → PDF 1 trang, giữ bề rộng của trang cũ
+  function newImagePage(c, W) {
+    return loadEdit().then(function (L) {
+      return L.PDFDocument.create().then(function (d) {
+        return d.embedJpg(c.toDataURL('image/jpeg', 0.9)).then(function (img) {
+          var H = W * c.height / c.width; d.addPage([W, H]).drawImage(img, { x: 0, y: 0, width: W, height: H }); return d.save();
+        });
+      });
+    }).then(function (bytes) { return pdfjsOpen(bytes).then(function (doc) { return { bytes: bytes, doc: doc }; }); });
   }
   // Chia sẻ: có thay đổi chưa lưu thì mở bảng Lưu (có nút Lưu và chia sẻ), không thì chia sẻ bản đang lưu
   function shareNow() {
@@ -511,7 +573,9 @@
         w._r = r; layer(w, p, n);
       }).catch(function () { });
     });
-    v.addEventListener('scroll', function () { lbl.textContent = (curPage(v) + 1) + ' / ' + S.pages.length; }, { passive: true });
+    var at = Math.min(S.at || 0, S.pages.length - 1);
+    if (at) requestAnimationFrame(function () { var w = v.querySelector('.pe-pg[data-n="' + at + '"]'); if (w) v.scrollTop = w.offsetTop - 40; });
+    v.addEventListener('scroll', function () { var n = curPage(v); lbl.textContent = (n + 1) + ' / ' + S.pages.length; if (n !== S.at) { S.at = n; dim(); } }, { passive: true });
     v.addEventListener('pointerdown', function (e) { if (!e.target.closest('.pe-ov,.pe-ti,.pe-fmt,.pe-lib')) { if (S.cur) { S.cur = null; refreshLayers(); toolbar(); } } });
     toolbar();
   }
@@ -552,7 +616,7 @@
     var sel = S.cur && S.cur.n === n && S.cur.ov === k;
     var d;
     if (o.t === 'img') {
-      var sg = sigById(o.sig); if (!sg) return;
+      var sg = o.data ? o : sigById(o.sig); if (!sg) return;
       d = el('<div class="pe-ov' + (sel ? ' sel' : '') + '"><img alt=""><button class="pe-del">×</button><div class="pe-hdl"></div></div>');
       d.querySelector('img').src = sg.data;
       if (o.r) d.querySelector('img').style.transform = 'rotate(' + o.r + 'deg)';
@@ -568,6 +632,7 @@
     }
     if ((o.t === 'img' && S.tab !== 'sign') || (o.t === 'txt' && S.tab !== 'text')) d.style.pointerEvents = 'none';
     ly.appendChild(d);
+    if (o.lock) { d.style.pointerEvents = 'none'; d.classList.add('pe-lock'); return; }
     d.querySelector('.pe-del').addEventListener('pointerdown', function (e) { e.stopPropagation(); });
     d.querySelector('.pe-del').addEventListener('click', function (e) {
       e.stopPropagation(); push(); p.ov.splice(k, 1); S.cur = null; refreshLayers(); toolbar();
@@ -909,8 +974,8 @@
   function changes() {
     var c = { rot: 0, ins: 0, sig: 0, ed: 0, txt: 0, del: 0 }, orig = S.srcs.a.doc.numPages, seen = {};
     S.pages.forEach(function (p) {
-      if (p.rot) c.rot++; if (p.k !== 'a') c.ins++; else seen[p.i] = 1;
-      p.ov.forEach(function (o) { if (o.t === 'img') c.sig++; else if (o.s) c.txt++; });
+      if (p.rot) c.rot++; if (p.was !== undefined) { c.ed++; seen[p.was] = 1; } else if (p.k !== 'a') c.ins++; else seen[p.i] = 1;
+      p.ov.forEach(function (o) { if (o.lock) c.ed++; else if (o.t === 'img') c.sig++; else if (o.s) c.txt++; });
       c.ed += Object.keys(p.ed).length;
     });
     c.del = orig - Object.keys(seen).length;
@@ -1033,8 +1098,8 @@
                       pg.drawText(o.s, { x: P[0], y: P[1], size: o.size, font: f, color: rgb(L, o.c), rotate: L.degrees(R - (o.r || 0)) });
                       return;
                     }
-                    var sg = sigById(o.sig); if (!sg) return;
-                    var em = imgs[o.sig] ? Promise.resolve(imgs[o.sig]) : out.embedPng(sg.data).then(function (e) { imgs[o.sig] = e; return e; });
+                    var sg = o.data ? o : sigById(o.sig); if (!sg) return;
+                    var em = !o.data && imgs[o.sig] ? Promise.resolve(imgs[o.sig]) : out.embedPng(sg.data).then(function (e) { if (!o.data) imgs[o.sig] = e; return e; });
                     return em.then(function (e) {
                       var x = o.x * vp.width, y = o.y * vp.height, w = o.w * vp.width, h = o.h * vp.height, r0 = o.r || 0;
                       // góc dưới-trái của ảnh khi nhìn thẳng ảnh (đã tính ảnh xoay theo trang)

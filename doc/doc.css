@@ -105,19 +105,16 @@
 .dv-strip button{flex:none;width:34px;height:48px;border:0;padding:0;border-radius:4px;background:#fff;overflow:hidden;opacity:.65;box-shadow:0 2px 6px rgba(80,20,20,.2)}
 .dv-strip button.on{width:42px;height:58px;opacity:1;outline:3px solid #DA251D}
 .dv-strip canvas{width:100%;height:100%;display:block;object-fit:cover}
-.dc-vw .sc-ft{position:relative;height:calc(126px + env(safe-area-inset-bottom,0px));padding:0;background:none;overflow:visible}
-.dv-dock{position:absolute;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));border-radius:28px;background:linear-gradient(#3A4468,#232B45);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.22),0 14px 28px rgba(35,20,40,.32);overflow:hidden}
-.dv-tools{display:flex;overflow-x:auto;padding:12px 8px 0;scrollbar-width:none;touch-action:pan-x!important}
-.dv-tools button{flex:none;width:65px;border:0;background:none;padding:0;color:#D5DAEA;font:600 12.5px Inter,system-ui,sans-serif;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:pan-x!important}
-.dv-tools i{width:52px;height:52px;border-radius:17px;background:rgba(255,255,255,.1);display:grid;place-items:center}
-.dv-dock .dv-tools svg{width:26px;height:26px}.dv-tools .hol{fill:#4A5474}
-.dv-tools .on{color:#fff}.dv-tools .on i{background:linear-gradient(#FF6A58,#E2261C 48%,#B5160F);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5),0 6px 12px rgba(0,0,0,.3)}.dv-tools .on .hol{fill:#D5241B}
-.dv-more{width:100%;height:30px;border:0;background:none;color:#fff;display:grid;place-items:center;padding:0;position:relative}
-.dv-more::before{content:"";position:absolute;inset:-6px 30% 0}
-.dv-more svg{transition:transform .2s}
-.dv-dock.open .dv-tools{display:grid;grid-template-columns:repeat(6,1fr);gap:12px 0;padding:14px 4px 0}
-.dv-dock.open .dv-tools button{width:auto;font-size:11.8px}.dv-dock.open .dv-tools i{width:48px;height:48px}
-.dv-dock.open .dv-more svg{transform:rotate(180deg)}
+.dc-vw .sc-ft{position:relative;height:calc(146px + env(safe-area-inset-bottom,0px));padding:0;background:none;overflow:visible}
+.dv-dock{position:absolute;left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom,0px));border-radius:24px;background:#fff;box-shadow:0 8px 24px rgba(40,10,10,.16);overflow:hidden}
+.dv-tabs{display:flex;padding:2px 6px 0}
+.dv-tabs button{flex:1;min-width:0;height:38px;border:0;background:none;padding:0;position:relative;color:#8A7F7F;font:700 14.5px Inter,system-ui,sans-serif;white-space:nowrap}
+.dv-tabs button.on{color:#DA251D}.dv-tabs button.on::after{content:"";position:absolute;left:22%;right:22%;bottom:0;height:3px;border-radius:3px;background:#DA251D}
+.dv-tools{display:flex;justify-content:space-around;padding:10px 4px 10px}
+.dv-tools button{flex:1;min-width:0;max-width:88px;border:0;background:none;padding:0;color:#3A3030;font:600 11.5px Inter,system-ui,sans-serif;white-space:nowrap;display:flex;flex-direction:column;align-items:center;gap:5px}
+.dv-tools i{width:48px;height:48px;border-radius:16px;background:#FDEBE9;color:#C81F18;display:grid;place-items:center}
+.dv-dock .dv-tools svg{width:25px;height:25px}.dv-tools .hol{fill:#FDEBE9}
+.dv-tools .on{color:#C81F18}.dv-tools .on i{color:#fff;background:linear-gradient(#FF6A58,#E2261C 48%,#B5160F);box-shadow:0 3px 0 #8F120C}.dv-tools .on .hol{fill:#D5241B}
 .dv-panel{display:flex;flex-direction:column;gap:12px}
 .dc-tl .dv-st{margin-bottom:8px}
 .dv-top{position:absolute;inset:0}
@@ -230,11 +227,11 @@
   body .dc-tl>.sc-ft,body .dc-mk>.sc-ft{width:calc(300px + var(--ir))!important}
   body .dc-mk>.sc-ft{justify-content:flex-start;padding-top:12px!important;padding-bottom:8px!important}body .dc-mk .dc-fld .sh-in{height:42px}body .dc-mk .dc-seg button{height:36px}body .dc-ed .dc-seg{flex-direction:column}body .dc-ed .dc-seg button{flex:none;height:36px}body .dc-mk   body .dv-panel{gap:9px}
   body .dc-vw>.sc-ft{height:auto;width:calc(226px + var(--ir))!important;padding:0!important}
-  body .dv-dock,body .dv-dock.open{left:6px;right:calc(12px + var(--ir));top:6px;bottom:calc(10px + var(--ib));display:flex;align-items:center}
-  body .dv-dock .dv-tools,body .dv-dock.open .dv-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 0;padding:6px 4px;width:100%;max-height:100%;overflow-y:auto;touch-action:pan-y!important}
-  body .dv-dock .dv-tools button{width:auto;gap:4px;font-size:11.5px;touch-action:pan-y!important}
-  body .dv-dock .dv-tools i{width:42px;height:42px;border-radius:14px}
-  body .dv-more{display:none}
+  body .dv-dock{left:6px;right:calc(12px + var(--ir));top:6px;bottom:calc(10px + var(--ib));display:flex;flex-direction:column}
+  body .dv-tabs{padding:0 2px}body .dv-tabs button{height:32px;font-size:11.5px}
+  body .dv-dock .dv-tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 0;padding:8px 4px;width:100%;flex:1;min-height:0;overflow-y:auto;align-content:center;touch-action:pan-y}
+  body .dv-dock .dv-tools button{width:auto;max-width:none;gap:4px;font-size:11px}
+  body .dv-dock .dv-tools i{width:40px;height:40px;border-radius:13px}
   body .dc-vw>.sc-bd{flex-direction:row}
   body .dv-strip{flex-direction:column;height:auto;width:66px;padding:8px 0;overflow-y:auto;overflow-x:hidden}
   body .dv-sg{flex-wrap:wrap;overflow:visible}body .dv-sg button{width:calc(50% - 5px);height:60px}
@@ -414,3 +411,13 @@ body.nm-card .dc-modes [data-a=card]:not(.on),body.nm-card .dc-modes [data-m=car
 @media (orientation:landscape) and (max-height:500px){
 .dc-duo{grid-template-columns:minmax(0,1fr) !important}
 }
+/* hỏi xoá góc đen */
+.dc-folds{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:4px 0 14px;max-height:50vh;overflow-y:auto}
+.dc-folds button{position:relative;border:2px solid #E6DEDE;border-radius:14px;background:#F4F1F2;padding:6px;font:600 13px Inter,system-ui,sans-serif;color:#2F3446}
+.dc-folds button.on{border-color:#DA251D}.dc-folds canvas{width:100%;max-width:max(96px,28vh);margin:0 auto;aspect-ratio:1;display:block;border-radius:8px;background:#fff}
+.dc-folds i{position:absolute;right:10px;top:10px;width:26px;height:26px;border-radius:50%;background:#fff;border:2px solid #C9BDBD;color:transparent;font:800 14px/22px Inter,sans-serif;font-style:normal}
+.dc-folds button.on i{background:#DA251D;border-color:#DA251D;color:#fff}
+.dv-cn.found{border-style:dashed;border-color:#DA251D;color:#DA251D}
+/* thanh kéo cắt mép trên cạnh (kiểu B: đỏ, nằm song song cạnh) */
+.dc-eh{position:absolute;width:44px;height:30px;margin:0;transform-origin:50% 50%;z-index:4;display:grid;place-items:center;touch-action:none}
+.dc-eh i{display:block;width:30px;height:6px;border-radius:4px;background:#DA251D;box-shadow:0 0 0 2px #fff,0 2px 4px rgba(0,0,0,.3)}

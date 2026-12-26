@@ -15,7 +15,7 @@
   function cv(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
   function stopCam() { if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; } }
   function close() {
-    stopCam(); if (root) { root.remove(); root = null; } pages.forEach(function (p) { p.gone = true; }); pages = []; comp = null; relay = null; document.body.style.overflow = '';
+    session = null; stopCam(); if (root) { root.remove(); root = null; } pages.forEach(function (p) { p.gone = true; }); pages = []; comp = null; relay = null; document.body.style.overflow = '';
     var c = cap; cap = null; if (c && c.resolve) c.resolve([]);
   }
   document.addEventListener('sh:rotate', function () { if (root && relay) relay(); });
@@ -103,7 +103,7 @@
   function srcOf(p) { return p.src ? Promise.resolve(p.src) : p.srcB ? unpack(p.srcB) : p.wait.then(function () { return p.srcB ? unpack(p.srcB) : p.src || Promise.reject(new Error('image')); }); }
   /* Mỗi trang có hai lớp: nền đã căng phẳng + làm đẹp (p.baseB), và các nét sửa tay vẽ đè lên (p.ed, xem doc/view.js).
    * Sửa tay không phải tính lại nền. Kết quả cuối ở p.outB, ảnh nhỏ ở p.thumb. */
-  function argsOf(p) { return { pts: p.pts, inf: p.inf, nofold: p.nofold, look: p.look, clean: p.clean, sharp: p.sharp, vivid: p.vivid, keep: p.keep, rot: p.rot, fit: p.fit }; }
+  function argsOf(p) { return { pts: p.pts, inf: p.inf, nofold: p.nofold, look: p.look, clean: p.clean, sharp: p.sharp, vivid: p.vivid, keep: p.keep, rot: p.rot, fit: p.fit, plain: p.plain }; }
   function ensure(p) { // có sẵn p.baseB
     if (p.baseB) return Promise.resolve();
     if (p.bjob && p.bjob.v === p.bver) return p.bjob.j;
@@ -112,11 +112,11 @@
       return run(Object.assign({ op: 'base', blob: p.srcB }, a));
     }).catch(function () { // không có luồng nền
       return srcOf(p).then(function (src) { return later(function () { var o = PX.base(src, a || argsOf(p)); if (src !== p.src && src !== o.c) free(src); return o; }); })
-        .then(function (o) { return pack(o.c).then(function (b) { var r = { blob: b, w: o.c.width, h: o.c.height, spk: o.spk, folds: o.folds, thumb: scaled(o.c, o.c.width, o.c.height, 360) }; if (o.c !== p.src) free(o.c); return r; }); });
+        .then(function (o) { return pack(o.c).then(function (b) { var r = { blob: b, w: o.c.width, h: o.c.height, spk: o.spk, folds: o.folds, found: o.found, thumb: scaled(o.c, o.c.width, o.c.height, 360) }; if (o.c !== p.src) free(o.c); return r; }); });
     }).then(function (r) {
       if (p.bver !== v) return ensure(p);
       var t = cv(r.thumb.width, r.thumb.height); t.getContext('2d').drawImage(r.thumb, 0, 0); if (r.thumb.close) r.thumb.close();
-      p.baseB = r.blob; p.bthumb = t; p.w = r.w; p.h = r.h; p.spk = r.spk; p.folds = r.folds;
+      p.baseB = r.blob; p.bthumb = t; p.w = r.w; p.h = r.h; p.spk = r.spk; p.folds = r.folds; p.found = r.found;
     });
     p.bjob = { v: v, j: j }; j.catch(function () { if (p.bjob && p.bjob.j === j) p.bjob = null; });
     return j;
@@ -145,7 +145,7 @@
     var a = argsOf(p); a.raw = true;
     return p.wait.then(function () { return run(Object.assign({ op: 'base', blob: p.srcB }, a)); }).then(function (r) { return unpack(r.blob); }, function () { return srcOf(p).then(function (s) { var o = PX.base(s, a); return scaled(o.c, o.c.width, o.c.height); }); });
   }
-  function newPage() { return { src: null, srcB: null, pts: null, inf: [false, false, false, false], look: 'auto', rot: 0, clean: 1, sharp: 0.5, vivid: 0, keep: [], nofold: [], ed: [], outB: null, baseB: null, fit: '', ver: 0, bver: 0, ready: false }; }
+  function newPage() { return { src: null, srcB: null, pts: null, inf: [false, false, false, false], look: 'auto', rot: 0, clean: 1, sharp: 0.5, vivid: 0, keep: [], nofold: [true, true, true, true], ed: [], outB: null, baseB: null, fit: '', ver: 0, bver: 0, ready: false }; }
   function locate(p) {
     return pack(p.src).then(function (b) { p.srcB = b; return find(p.src, b); }).then(function (r) {
       if (r) { p.pts = r.pts; p.inf = r.inf; }
@@ -470,13 +470,14 @@
       while (lanes < 2 && q.length && root && root.contains(gEl)) {
         (function (p) {
           p.queued = false; lanes++;
-          make(p).then(function () { show(p); }).catch(function () { if (p.bad && root && root.contains(gEl)) grid(); }).then(function () { lanes--; pump(); });
+          make(p).then(function () { show(p); }).catch(function () { if (p.bad && root && root.contains(gEl)) grid(); }).then(function () { lanes--; pump(); if (!lanes && !q.length && root && root.contains(gEl)) askFolds(grid); });
         })(q.shift());
       }
     }
     function fill() {
       pages.forEach(function (p) { if (p.sel && !p.outB && !p.bad && !p.queued) { p.queued = true; q.push(p); } });
       progress(); pump();
+      if (!lanes && !q.length) setTimeout(function () { if (root && root.contains(gEl)) askFolds(grid); }, 0);
     }
     draw();
     var ob = root.querySelector('[data-a=ord]'); if (ob) ob.onclick = function () { order(pages.length); };
@@ -583,7 +584,7 @@
     function out() { p.hold = false; if (S !== p.src) free(S); SH.docscan.view(p); }
     page(T('Cắt góc', 'Corners', '四隅の調整'),
       '<div class="dc-edit"><div class="sc-stage"><canvas class="sc-src"></canvas><canvas class="sc-ovl"></canvas>' +
-      [0, 1, 2, 3].map(function (i) { return '<div class="sc-h dc-h' + (inf[i] ? ' inf' : '') + '" data-i="' + i + '"></div>'; }).join('') + '<canvas class="sc-loupe" hidden></canvas></div></div>',
+      [0, 1, 2, 3].map(function (i) { return '<div class="sc-h dc-h' + (inf[i] ? ' inf' : '') + '" data-i="' + i + '"></div>'; }).join('') + [0, 1, 2, 3].map(function (i) { return '<div class="dc-eh" data-e="' + i + '"><i></i></div>'; }).join('') + '<canvas class="sc-loupe" hidden></canvas></div></div>',
       '<div class="dc-seg" data-n="fit"><button data-f="A">A4 / A3</button><button data-f="free">' + T('Theo ảnh', 'As photo', '写真のまま') + '</button></div><div class="dc-two"><button class="dc-soft" data-a="no">' + T('Huỷ', 'Cancel', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">' + T('Cắt trang', 'Crop page', '切り抜く') + '</button></div>',
       out, 'dc-ed', '<button class="dc-rb" data-a="auto" aria-label="' + T('Tự tìm góc', 'Find corners', '自動検出') + '"><svg viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg></button>');
     var st = root.querySelector('.sc-stage'), sc = root.querySelector('.sc-src'), ov = root.querySelector('.sc-ovl'), lp = root.querySelector('.sc-loupe');
@@ -613,6 +614,7 @@
       for (var i = 0; i < 4; i++) { var a = sp[i], b = sp[(i + 1) % 4], d = inf[i] || inf[(i + 1) % 4]; g.setLineDash(d ? [7, 6] : []); g.strokeStyle = d ? '#FFB020' : '#FFC93C'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke(); }
       g.setLineDash([]);
       hs.forEach(function (h, i) { h.style.left = sp[i][0] + 'px'; h.style.top = sp[i][1] + 'px'; h.classList.toggle('inf', !!inf[i]); });
+      ehs.forEach(function (h, i) { var a = sp[i], b = sp[(i + 1) % 4]; h.style.left = (a[0] + b[0]) / 2 + 'px'; h.style.top = (a[1] + b[1]) / 2 + 'px'; h.style.transform = 'translate(-50%,-50%) rotate(' + Math.atan2(b[1] - a[1], b[0] - a[0]) + 'rad)'; });
     }
     function loupe(i) {
       var dpr = window.devicePixelRatio || 1, Z = 110; // phóng 3 lần so với màn hình
@@ -632,6 +634,23 @@
         }
         function up() { h.onpointermove = h.onpointerup = h.onpointercancel = null; lp.hidden = true; }
         h.onpointermove = mv; h.onpointerup = h.onpointercancel = up;
+      };
+    });
+    // Cắt mép: kéo thanh giữa mỗi cạnh để vào/ra theo phương vuông góc với cạnh (cắt ngắn chiều dài hoặc rộng)
+    var ehs = root.querySelectorAll('.dc-eh');
+    ehs.forEach(function (h) {
+      h.onpointerdown = function (e) {
+        e.preventDefault(); h.setPointerCapture(e.pointerId);
+        var i = +h.dataset.e, j = (i + 1) % 4, r = st.getBoundingClientRect(), prev = null;
+        function cur(ev) { return [(ev.clientX - r.left - B.x) / B.k, (ev.clientY - r.top - B.y) / B.k]; }
+        h.onpointermove = function (ev) {
+          var c = cur(ev); if (!prev) { prev = c; return; }
+          var a = pts[i], b = pts[j], ex = b[0] - a[0], ey = b[1] - a[1], L = Math.hypot(ex, ey) || 1;
+          var nx = -ey / L, ny = ex / L, dd = (c[0] - prev[0]) * nx + (c[1] - prev[1]) * ny;
+          pts[i] = [a[0] + nx * dd, a[1] + ny * dd]; pts[j] = [b[0] + nx * dd, b[1] + ny * dd];
+          inf[i] = inf[j] = false; touched = true; prev = c; paint();
+        };
+        h.onpointerup = h.onpointercancel = function () { h.onpointermove = h.onpointerup = h.onpointercancel = null; };
       };
     });
     root.querySelector('[data-a=no]').onclick = out;
@@ -1029,13 +1048,66 @@
   function openCam() { camera(); }
   function finishDirect() {
     busy(true);
-    ready().then(function () { dropBad(); return finals(pages, true); }).then(function (cs) { var c = cap; cap = null; c.resolve(cs); restore(c); });
+    ready().then(function () { dropBad(); pages.forEach(function (p) { p.sel = true; }); return pages.reduce(function (pr, p) { return pr.then(function () { return make(p); }).catch(function () { }); }, Promise.resolve()); }).then(function () { busy(false); return new Promise(function (ok) { if (!askFolds(function () { }, ok)) ok(); }); }).then(function () { busy(true); return finals(pages, true); }).then(function (cs) { var c = cap; cap = null; c.resolve(cs); restore(c); });
   }
   function back() { var c = cap; cap = null; if (c) { c.resolve([]); restore(c); } }
   function restore(c) {
     stopCam();
     if (c.comp) { pages = c.keep; comp = c.comp; busy(false); return drawComp(); }
     if (c.external) { pages = []; if (root) { root.remove(); root = null; } document.body.style.overflow = ''; }
+  }
+  /* Góc đen (dập ghim, gập góc): phát hiện thì hỏi, kèm ảnh từng góc; người dùng đồng ý mới xoá. */
+  var asking = false;
+  function askFolds(after, closed) {
+    if (asking) return;
+    var list = [];
+    pages.forEach(function (p) {
+      if (!p.sel || p.asked || !p.found || !p.baseB) return;
+      p.found.forEach(function (f, k) { if (f && p.nofold[k]) list.push({ p: p, k: k, on: true }); });
+    });
+    if (!list.length) return;
+    asking = true; list.forEach(function (x) { x.p.asked = true; });
+    var sh = SH.sheet('<h2>' + T('Phát hiện góc đen. Xoá đi không?', 'Dark corners found. Remove them?', '角の影があります。消しますか？') + '</h2><div class="dc-folds">' +
+      list.map(function (x, i) { return '<button data-i="' + i + '" class="on"><canvas width="240" height="240"></canvas><i>✓</i><span>' + T('Trang', 'Page', 'ページ') + ' ' + (pages.indexOf(x.p) + 1) + '</span></button>'; }).join('') +
+      '</div><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ nguyên', 'Keep', 'そのまま') + '</button><button class="btnp btn3d" data-a="x">' + T('Xoá góc đen', 'Remove', '消す') + '</button></div>', { onClose: function () { asking = false; if (closed) setTimeout(closed, 0); } });
+    var go = sh.querySelector('[data-a=x]');
+    list.forEach(function (x, i) {
+      unpack(x.p.baseB, 1400).then(function (c) {
+        var v = (x.k + x.p.rot) % 4, s = Math.round(Math.min(c.width, c.height) * 0.34), o = sh.querySelectorAll('.dc-folds canvas')[i];
+        o.getContext('2d').drawImage(c, v === 1 || v === 2 ? c.width - s : 0, v > 1 ? c.height - s : 0, s, s, 0, 0, 240, 240); free(c);
+      }).catch(function () { });
+    });
+    sh.querySelector('.dc-folds').onclick = function (e) {
+      var b = e.target.closest('[data-i]'); if (!b) return; var x = list[+b.dataset.i]; x.on = !x.on; b.classList.toggle('on', x.on);
+      go.disabled = !list.some(function (y) { return y.on; });
+    };
+    go.onclick = function () {
+      var done = [];
+      list.forEach(function (x) { if (!x.on) return; x.p.nofold = x.p.nofold.slice(); x.p.nofold[x.k] = false; if (done.indexOf(x.p) < 0) done.push(x.p); });
+      done.forEach(dirty); sh.close(); after();
+    };
+    return true;
+  }
+
+  /* Trình sửa PDF mượn công cụ sửa ảnh cho một trang: trả về null (không đổi), {overlay} (chỉ thêm nét vẽ) hoặc {page} (ảnh trang mới) */
+  var session = null;
+  function editImage(canvas, tool) {
+    return new Promise(function (res) {
+      close(); pages = [];
+      var p = newPage(); p.plain = true; p.clean = 0; p.sharp = 0; p.sel = true; p.asked = true; p.ready = true;
+      p.mini = scaled(canvas, canvas.width, canvas.height, 360); pages.push(p);
+      p.wait = pack(canvas).then(function (b) { p.srcB = b; });
+      session = { p: p, done: function () {
+        session = null; busy(true);
+        var moved = !!(p.pts || p.rot || p.vivid || p.nofold.indexOf(false) >= 0);
+        var out = !moved && !p.ed.length ? Promise.resolve(null) : !moved ? p.wait.then(function () {
+          var o = cv(canvas.width, canvas.height); SH.docscan.drawEdits(o.getContext('2d'), o.width, o.height, p.ed.map(function (e) { return e.t === 'hl' ? Object.assign({}, e, { a: e.a * 0.5 }) : e; }));
+          return { overlay: o };
+        }) : make(p).then(function () { return unpack(p.outB); }).then(function (c) { return { page: c }; });
+        out.catch(function () { return null; }).then(function (r) { close(); res(r); });
+      } };
+      p.wait.then(function () { if (!session || session.p !== p) return; if (tool === 'crop') edit(p); else SH.docscan.tool(p, tool); });
+    });
   }
   function makeComp() {
     var C = comp, W = C.P[0] * PT, H = C.P[1] * PT;
@@ -1102,10 +1174,10 @@
     capture: function () {
       return new Promise(function (res) { close(); pages = []; cap = { external: true, resolve: res }; if (SH.vision) SH.vision.preload(); camera(); });
     },
-    makePdf: makePdf,
+    makePdf: makePdf, editImage: editImage,
     // phần dùng chung cho màn xem thành quả và các công cụ (doc/view.js)
     _in: {
-      page: page, grid: function () { grid(); }, crop: edit, busy: busy, later: later, lift: lift, make: make, base: base, dirty: dirty, dirtyEd: dirtyEd, unpack: unpack, scaled: scaled, cv: cv, el: el, free: free,
+      session: function () { return session; }, page: page, grid: function () { grid(); }, crop: edit, busy: busy, later: later, lift: lift, make: make, base: base, dirty: dirty, dirtyEd: dirtyEd, unpack: unpack, scaled: scaled, cv: cv, el: el, free: free,
       srcOf: srcOf, rawOf: rawOf, MAXPX: MAXPX, warp: warp, fullPts: fullPts, mend: mend, beautify: beautify, rotC: rotC, LOOKS: LOOKS, lookName: lookName,
       pages: function () { return pages; }, root: function () { return root; }, relay: function (f) { relay = f; },
       drop: function (p) { var i = pages.indexOf(p); if (i >= 0) pages.splice(i, 1); }

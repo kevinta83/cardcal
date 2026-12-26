@@ -133,13 +133,27 @@
   /* =====================================================================
    * Màn xem thành quả
    * ===================================================================== */
-  var last = 'crop', open = false, carry = null; // carry: mức phóng mang từ màn xem sang công cụ và ngược lại
+  var last = 'crop', tab = 0, carry = null;
+  // 3 nhóm công cụ (kiểu B, Kevin duyệt 26/12): dùng chung cho trang quét và trang PDF
+  function groups() {
+    var all = tools(), by = function (ks) { return ks.map(function (k) { return all.filter(function (t) { return t[0] === k; })[0]; }); };
+    return [[T('Chỉnh trang', 'Adjust', '補正'), by(['crop', 'rot', 'col', 'corner', 'er', 'cmp'])],
+      [T('Ghi chú', 'Annotate', '書き込み'), by(['pen', 'hl', 'txt', 'sg', 'box'])],
+      [T('Tài liệu', 'Document', '書類'), [['grid', T('Sắp trang', 'Pages', 'ページ')], ['add', T('Chèn trang', 'Insert', '挿入')], ['pdf', T('Tạo PDF', 'Create PDF', 'PDF作成')], ['del', T('Xoá trang', 'Delete', '削除')]]]];
+  }
+  var EXTRA = { grid: '<rect x="7" y="3" width="12" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/>', add: '<rect x="4" y="3" width="11" height="15" rx="2"/><path d="M18 12v8M14 16h8"/>', pdf: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/>' };
+  Object.assign(P, EXTRA);
+  D.icon = I; D.toolGroups = groups;
+  D.tool = function (p, k) { carry = null; TOOL[k](p); }; // carry: mức phóng mang từ màn xem sang công cụ và ngược lại
   function view(p) {
+    var ses = X.session(); if (ses && ses.p === p) return ses.done();
     var all = X.pages(); if (all.indexOf(p) < 0) return X.grid();
     var list = all.filter(function (q) { return q.sel || q === p; }), n = list.indexOf(p), slides = {};
-    var root = X.page(' ', '<div class="dv-st"></div><div class="dv-strip"></div>', '<div class="dv-dock' + (open ? ' open' : '') + '"><div class="dv-tools">' +
-      tools().map(function (t) { return '<button data-t="' + t[0] + '"' + (t[0] === last ? ' class="on"' : '') + '><i>' + I(t[0]) + '</i><span>' + t[1] + '</span></button>'; }).join('') +
-      '</div><button class="dv-more" aria-label="' + T('Tất cả công cụ', 'All tools', 'すべてのツール') + '">' + I('up') + '</button></div>',
+    var G = groups();
+    function row() { return G[tab][1].map(function (t) { return '<button data-t="' + t[0] + '"' + (t[0] === last ? ' class="on"' : '') + '><i>' + I(t[0]) + '</i><span>' + t[1] + '</span></button>'; }).join(''); }
+    var root = X.page(' ', '<div class="dv-st"></div><div class="dv-strip"></div>', '<div class="dv-dock"><div class="dv-tabs">' +
+      G.map(function (g, i) { return '<button data-g="' + i + '"' + (i === tab ? ' class="on"' : '') + '>' + g[0] + '</button>'; }).join('') +
+      '</div><div class="dv-tools">' + row() + '</div></div>',
       function () { X.grid(); }, 'dc-v dc-vw', '<button class="dv-done" data-a="done">' + T('Done', 'Done', '完了') + '</button>');
     var st = root.querySelector('.dv-st');
     root.querySelector('[data-a=done]').onclick = function () { X.grid(); };
@@ -185,12 +199,18 @@
     });
     strip.innerHTML = list.map(function () { return '<button></button>'; }).join(''); list.forEach(function (q, i) { thumb(i); });
     strip.onclick = function (e) { if (e.target.closest('[data-a=del]')) return askDel(); var b = e.target.closest('button'); if (b) go(Array.prototype.indexOf.call(strip.children, b)); };
-    dock.querySelector('.dv-more').onclick = function () { open = !open; dock.classList.toggle('open', open); };
+    dock.querySelector('.dv-tabs').onclick = function (e) {
+      var b = e.target.closest('[data-g]'); if (!b) return; tab = +b.dataset.g;
+      dock.querySelectorAll('[data-g]').forEach(function (o) { o.classList.toggle('on', o === b); }); dock.querySelector('.dv-tools').innerHTML = row();
+    };
     dock.querySelector('.dv-tools').onclick = function (e) {
-      var b = e.target.closest('[data-t]'); if (!b) return; var k = b.dataset.t, q = list[n]; last = k; open = false;
+      var b = e.target.closest('[data-t]'); if (!b) return; var k = b.dataset.t, q = list[n];
+      if (k === 'del') return askDel();
+      if (k === 'grid' || k === 'add' || k === 'pdf') { X.grid(); if (k !== 'grid') { var x = X.root().querySelector('[data-a=' + k + ']'); if (x && !x.disabled) x.click(); } return; }
+      last = k;
       if (k === 'crop') return X.crop(q);
       if (k === 'rot') {
-        dock.querySelectorAll('[data-t]').forEach(function (o) { o.classList.toggle('on', o === b); }); dock.classList.remove('open');
+        dock.querySelectorAll('[data-t]').forEach(function (o) { o.classList.toggle('on', o === b); });
         q.rot = (q.rot + 1) % 4; q.ed = q.ed.map(turn); X.dirty(q); X.busy(true);
         var fin = function () { X.busy(false); if (alive()) view(q); }; return X.make(q).then(fin, fin);
       }
@@ -202,7 +222,6 @@
     }
     var cz = carry && carry.p === p ? carry.v : null; carry = null;
     show(); if (cz) z.setView(cz);
-    var on = dock.querySelector('.on'); if (on) dock.querySelector('.dv-tools').scrollLeft = Math.max(0, on.offsetLeft - 120);
     X.relay(function () { Object.keys(slides).forEach(function (k) { fit(slides[k]); }); z.reset(); place(); });
   }
   D.view = view;
@@ -366,13 +385,14 @@
       function manual(k) { return t.ed().filter(function (e) { return e.t === 'cor' && e.k === k; })[0]; }
       function s() { return 0.03 + size / 100 * 0.32; }
       function dots4() {
-        t.top.innerHTML = [0, 1, 2, 3].map(function (k) { var e = manual(k), on = e || p.folds && p.folds[un(k)]; return '<button class="dv-hit dv-cn c' + k + (on ? ' on' : '') + '" data-k="' + k + '" aria-label="' + T('Góc', 'Corner', '角') + ' ' + (k + 1) + '">' + I(on ? 'ok' : 'plus') + '</button>'; }).join('');
+        t.top.innerHTML = [0, 1, 2, 3].map(function (k) { var e = manual(k), on = e || p.folds && p.folds[un(k)]; return '<button class="dv-hit dv-cn c' + k + (on ? ' on' : p.found && p.found[un(k)] ? ' found' : '') + '" data-k="' + k + '" aria-label="' + T('Góc', 'Corner', '角') + ' ' + (k + 1) + '">' + I(on ? 'ok' : 'plus') + '</button>'; }).join('');
       }
       t = stage(p, 'corner', slider('w', T('Độ rộng', 'Width', '幅'), size, '#6240D0'), { ready: dots4, undo: dots4, cancel: function () { if (JSON.stringify(was) !== JSON.stringify(p.nofold)) { p.nofold = was; X.dirty(p); } } });
       t.top.onclick = function (ev) {
         var b = ev.target.closest('[data-k]'); if (!b) return; var k = +b.dataset.k, e = manual(k);
         if (e) { t.set(t.ed().filter(function (o) { return o !== e; })); k0 = null; return dots4(); }
-        if (p.folds && p.folds[un(k)]) { p.nofold = p.nofold.slice(); p.nofold[un(k)] = true; X.dirty(p); return t.load(); }
+        if (p.folds && p.folds[un(k)]) { p.nofold = p.nofold.slice(); p.nofold[un(k)] = true; X.dirty(p); return t.load(); } // khôi phục như cũ
+        if (p.found && p.found[un(k)]) { p.nofold = p.nofold.slice(); p.nofold[un(k)] = false; X.dirty(p); return t.load(); }
         var c = [[0.02, 0.02], [0.98, 0.02], [0.98, 0.98], [0.02, 0.98]][k]; k0 = k; t.set(t.ed().concat([{ t: 'cor', k: k, s: s(), c: paperAt(t, [c[0] + (c[0] < 0.5 ? 1 : -1) * 0.2, c[1] + (c[1] < 0.5 ? 1 : -1) * 0.15], 0.1) }])); dots4();
       };
       bind(t, {}, function () { size = +t.q('[data-s=w]').value; if (k0 != null) t.swap(t.ed().map(function (e) { return e.t === 'cor' && e.k === k0 ? Object.assign({}, e, { s: s() }) : e; })); });
