@@ -4,13 +4,13 @@
  * Ảnh chân dung vẫn ở Kho file (có thể chụp cho người khác); muốn đưa vào Ví thì chọn "Từ Kho file" khi thêm ảnh.
  * IndexedDB "sh-wallet" (v1), chỉ nằm trên máy này, không đồng bộ, không vào gói sao lưu:
  *   k {id, f, name, emo, ord, created, used, photos:[{id, w, h, thumb}]}   b {id, blob}  ảnh JPEG đã thu gọn (bỏ EXIF, vị trí)
- * Khoá: nếu app đã có PIN và bật "Hỏi PIN khi mở Ví", mở Ví phải qua Face ID/PIN (SH.askPin trong settings.js).
+ * Khoá riêng của Ví (SH.walletLock trong settings.js): PIN và Face ID của Ví tách khỏi khoá app; mở app không hỏi, chỉ vào Ví mới hỏi.
  * Mọi thay đổi phát sự kiện document 'sh:wallet'. */
 (function () {
   'use strict';
   var SH = window.SalesHub = window.SalesHub || {};
   var T = function (vi, en, ja) { return SH.t('', vi, en, ja); }, esc = function (s) { return SH.esc(s); };
-  var DB = 'sh-wallet', ST = ['k', 'b'], OPT = 'saleshub.wallet', MAX = 2560;
+  var DB = 'sh-wallet', ST = ['k', 'b'], MAX = 2560;
 
   function db() {
     return new Promise(function (res, rej) {
@@ -40,7 +40,6 @@
   }
   function removeK(r) { return tx('readwrite', function (k, b) { k.delete(r.id); r.photos.forEach(function (p) { b.delete(p.id); }); }).then(changed); }
   function touch(r) { r.used = Date.now(); return tx('readwrite', function (k) { k.put(r); }); }
-  function opt() { return SH.jget(OPT) || {}; }
 
   /* Ảnh: thu về tối đa 2560 px, JPEG 0,9 (ảnh từ iPhone đã xoay đúng chiều; vẽ lại thì mất EXIF và vị trí) */
   function shrink(file) {
@@ -137,8 +136,9 @@
   var open_ok = false;
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') open_ok = false; });
   function guard() {
-    if (open_ok || !opt().lock || !SH.askPin || !SH.hasPin()) return Promise.resolve();
-    return SH.askPin(T('Mở Ví giấy tờ', 'Open Wallet', 'ウォレットを開く')).then(function () { open_ok = true; });
+    var K = SH.walletLock;
+    if (open_ok || !K || !K.has()) return Promise.resolve();
+    return K.ask(T('Mở Ví giấy tờ', 'Open Wallet', 'ウォレットを開く')).then(function () { open_ok = true; });
   }
 
   /* ---------- màn chính: tìm, thư mục lớn, hay dùng ---------- */
@@ -182,7 +182,14 @@
     return '<button class="wl-c" data-k="' + esc(r.id) + '"><div class="wl-ct">' + (r.emo ? '<span>' + esc(r.emo) + '</span>' : '') + '<b>' + esc(r.name) + '</b>' + (n > 1 ? '<em>' + n + '</em>' : '') + '</div>' +
       '<div class="wl-cp">' + (p ? '<img alt="" src="' + esc(p.thumb) + '"' + (p.w && p.h ? ' style="aspect-ratio:' + p.w + '/' + p.h + '"' : '') + '>' : '') + '</div></button>';
   }
-  function cards(a) { return '<div class="wl-cards">' + a.map(card).join('') + '</div>'; }
+  // Xếp kiểu masonry: hai cột, khung kế tiếp rơi vào cột đang ngắn hơn, nên không để khoảng trống. Chiều cao ước tính từ tỉ lệ ảnh đầu tiên.
+  function hOf(r) { var p = r && r.photos[0]; return 38 + (p && p.w && p.h ? p.h / p.w : 0.7) * 160; }
+  function cards(a, extra) {
+    var col = [[], []], h = [0, 0];
+    a.forEach(function (r) { var i = h[1] < h[0] ? 1 : 0; col[i].push(card(r)); h[i] += hOf(r) + 12; });
+    if (extra) col[h[1] < h[0] ? 1 : 0].push(extra);
+    return '<div class="wl-cards">' + col.map(function (c) { return '<div class="wl-col">' + c.join('') + '</div>'; }).join('') + '</div>';
+  }
   function drawHome() {
     if (!home) return;
     list().then(function (a) {
@@ -203,15 +210,27 @@
     }).catch(fail);
   }
   function options() {
-    var on = !!opt().lock, has = SH.hasPin && SH.hasPin();
-    var s = SH.sheet('<h2>' + T('Ví giấy tờ', 'Wallet', '書類ウォレット') + '</h2><div class="wl-opt"><span>' + svg('lock') + '</span><b>' + T('Hỏi PIN khi mở Ví', 'Ask for PIN to open', '開くときにPINを確認') + '</b><button class="sx-sw" role="switch" aria-checked="' + on + '"><span class="sx-tg"></span></button></div>' +
-      '<p class="wl-note">' + T('Ảnh chỉ lưu trên máy này. Không đồng bộ, không vào file sao lưu.', 'Photos stay on this phone only. Not synced or backed up.', '写真はこの端末だけに保存されます。同期・バックアップはされません。') + '</p>');
-    s.querySelector('.sx-sw').onclick = function () {
-      var b = this;
-      if (!has) { s.close(); SH.toast(T('Đặt mã PIN trong Cài đặt → Khóa app trước', 'Set a PIN first in Settings → App lock', '先に 設定 → アプリロック でPINを設定してください')); return; }
-      var v = !opt().lock; (v ? Promise.resolve() : SH.askPin(T('Tắt khoá Ví', 'Turn off lock', 'ロックを解除'))).then(function () {
-        var o = opt(); o.lock = v; SH.jset(OPT, o); open_ok = true; b.setAttribute('aria-checked', v);
-      }, function () { });
+    var K = SH.walletLock, s;
+    function body() {
+      var on = K && K.has(), face = K && K.face(), fid = !!window.PublicKeyCredential;
+      return '<h2>' + T('Ví giấy tờ', 'Wallet', '書類ウォレット') + '</h2><div class="wl-opt"><span>' + svg('lock') + '</span><b>' + T('Khoá Ví bằng PIN', 'Lock Wallet with a PIN', 'PINでロック') + '</b><button class="sx-sw" data-o="pin" role="switch" aria-checked="' + !!on + '"><span class="sx-tg"></span></button></div>' +
+        (on && fid ? '<div class="wl-opt"><span>' + svg('person') + '</span><b>Face ID</b><button class="sx-sw" data-o="face" role="switch" aria-checked="' + !!face + '"><span class="sx-tg"></span></button></div>' : '') +
+        (on ? '<button class="sc-ghost wl-wide" data-o="chg">' + T('Đổi PIN Ví', 'Change Wallet PIN', 'ウォレットPINを変更') + '</button>' : '') +
+        '<p class="wl-note">' + T('PIN này riêng cho Ví, không liên quan khoá app. Mở app không hỏi PIN, chỉ khi vào Ví.', 'This PIN is only for the Wallet, separate from the app lock. Opening the app asks nothing; only the Wallet does.', 'このPINはウォレット専用で、アプリのロックとは別です。アプリ起動時は確認せず、ウォレットを開くときだけ確認します。') + '</p>' +
+        '<p class="wl-note">' + T('Ảnh chỉ lưu trên máy này. Không đồng bộ, không vào file sao lưu.', 'Photos stay on this phone only. Not synced or backed up.', '写真はこの端末だけに保存されます。同期・バックアップはされません。') + '</p>';
+    }
+    function paint() { s.innerHTML = '<div class="sh-grab"></div>' + body(); }
+    s = SH.sheet(body());
+    s.onclick = function (e) {
+      var b = e.target.closest('[data-o]'); if (!b || !K) return; var o = b.getAttribute('data-o');
+      if (o === 'pin') {
+        if (K.has()) K.off().then(function () { paint(); }, function () { });
+        else K.set().then(function () { open_ok = true; paint(); }, function () { });
+      } else if (o === 'chg') K.set().then(function () { paint(); }, function () { });
+      else if (o === 'face') {
+        if (K.face()) { K.setFace(false).then(paint); return; }
+        K.setFace(true).then(paint, function () { SH.toast(T('Chưa bật được Face ID', 'Couldn’t turn on Face ID', 'Face IDを有効にできません'), 0, true); });
+      }
     };
   }
 
@@ -240,8 +259,7 @@
       if (fv !== me) return;
       var a = all.filter(function (x) { return x.f === me.f; }), names = a.map(function (x) { return plain(x.name); });
       var sug = SUG[me.f].map(function (g, i) { return [g, i]; }).filter(function (x) { return names.indexOf(plain(T(x[0][1], x[0][2], x[0][3]))) < 0; });
-      me.el.querySelector('.sc-bd').innerHTML = '<div class="wl-cards">' + a.map(card).join('') +
-        '<button class="wl-c wl-new" data-new="1">' + svg('plus') + '<b>' + T('Thêm khung', 'Add', '追加') + '</b></button></div>' +
+      me.el.querySelector('.sc-bd').innerHTML = cards(a, '<button class="wl-c wl-new" data-new="1">' + svg('plus') + '<b>' + T('Thêm khung', 'Add', '追加') + '</b></button>') +
         (sug.length ? '<div class="wl-sug">' + sug.map(function (x) { return '<button data-s="' + x[1] + '"><span>' + x[0][0] + '</span>' + esc(T(x[0][1], x[0][2], x[0][3])) + '</button>'; }).join('') + '</div>' : '');
     }).catch(fail);
   }

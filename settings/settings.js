@@ -417,19 +417,57 @@
     }
     if (s.faceCred) lockEl.face();
   }
-  // Hỏi lại PIN/Face ID cho một việc riêng (ví dụ mở Ví giấy tờ). Không có PIN thì cho qua.
-  sh().hasPin = function () { return !!jget(SEC_KEY).pin; };
-  sh().askPin = function (title) {
-    return new Promise(function (res, rej) {
-      var s = jget(SEC_KEY); if (!s.pin) return res();
-      var k = keypad({ title: title, face: !!s.faceCred, throttle: true, onPin: function (v) {
-        return checkPin(v).then(function (ok) { if (!ok) return wrong(); k.close(); res(); return null; });
-      } });
-      var x = document.createElement('button'); x.className = 'sx-forgot'; x.textContent = L('Hủy', 'Cancel', 'キャンセル');
-      x.onclick = function () { k.close(); rej(new Error('cancel')); }; k.el.appendChild(x);
-      k.face = function () { faceCheck().then(function () { k.close(); res(); }, function () { }); };
-      if (s.faceCred) k.face();
-    });
+  /* Khoá riêng cho Ví giấy tờ: PIN và Face ID của Ví tách khỏi khoá app (mở app không hỏi gì, chỉ vào Ví mới hỏi).
+   * Lưu trong salesHub.secrets: wpin {salt, hash, len}, wface (id passkey). Không vào gói sao lưu. */
+  function wCheck(v) { var p = jget(SEC_KEY).wpin; if (!p || v.length !== (p.len || 4)) return Promise.resolve(false); return hashPin(v, p.salt).then(function (h) { return h === p.hash; }); }
+  function wFace() {
+    var id = jget(SEC_KEY).wface; if (!id) return Promise.reject(new Error('off'));
+    return navigator.credentials.get({ publicKey: { challenge: rnd(32), allowCredentials: [{ type: 'public-key', id: unb64(id) }], userVerification: 'required', timeout: 60000 } });
+  }
+  function wEnroll() {
+    if (!window.PublicKeyCredential) return Promise.reject(new Error('unsupported'));
+    return navigator.credentials.create({ publicKey: {
+      challenge: rnd(32), rp: { name: 'MeishiDesk' }, user: { id: rnd(16), name: 'MeishiDesk Wallet', displayName: 'MeishiDesk Wallet' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }, timeout: 60000
+    } }).then(function (c) { upd(SEC_KEY, function (x) { x.wface = b64(c.rawId); }); });
+  }
+  sh().walletLock = {
+    has: function () { return !!jget(SEC_KEY).wpin; },
+    face: function () { return !!jget(SEC_KEY).wface; },
+    // Hỏi PIN (hoặc Face ID) của Ví. Resolve khi đúng; reject khi huỷ.
+    ask: function (title) {
+      return new Promise(function (res, rej) {
+        var s = jget(SEC_KEY); if (!s.wpin) return res();
+        var k = keypad({ title: title, face: !!s.wface, cancel: !s.wface, throttle: true, onPin: function (v) {
+          return wCheck(v).then(function (ok) { if (!ok) return wrong(); k.close(); res(); return null; });
+        } });
+        var x = document.createElement('button'); x.className = 'sx-forgot'; x.textContent = L('Hủy', 'Cancel', 'キャンセル');
+        x.onclick = function () { k.close(); rej(new Error('cancel')); }; k.el.appendChild(x);
+        k.face = function () { wFace().then(function () { k.close(); res(); }, function () { }); };
+        if (s.wface) k.face();
+      });
+    },
+    // Đặt PIN mới cho Ví (nếu đang có thì phải nhập PIN cũ trước). Resolve khi xong.
+    set: function () {
+      var cur = this.has() ? this.ask(L('Nhập PIN Ví hiện tại', 'Enter current Wallet PIN', '現在のウォレットPINを入力')) : Promise.resolve();
+      return cur.then(function () {
+        return new Promise(function (res, rej) {
+          var first = null;
+          keypad({ title: L('Đặt PIN cho Ví', 'Set a Wallet PIN', 'ウォレットのPINを設定'), cancel: true, onPin: function (v, k) {
+            if (first === null) { first = v; k.title(L('Nhập lại mã PIN', 'Repeat the PIN', 'PINを再入力')); return Promise.resolve(null); }
+            if (v !== first) { first = null; k.title(L('Đặt PIN cho Ví', 'Set a Wallet PIN', 'ウォレットのPINを設定')); return Promise.resolve(L('Hai lần không khớp', 'PINs don’t match', 'PINが一致しません')); }
+            var salt = 'salesHub:' + b64(rnd(16));
+            return hashPin(v, salt).then(function (hash) { upd(SEC_KEY, function (x) { x.wpin = { salt: salt, hash: hash, len: 4 }; }); k.close(); res(); return null; });
+          } }).el.addEventListener('click', function (e) { var b = e.target.closest('[data-d=alt]'); if (b) rej(new Error('cancel')); });
+        });
+      });
+    },
+    setFace: function (on) {
+      if (!on) { upd(SEC_KEY, function (x) { delete x.wface; }); return Promise.resolve(); }
+      return wEnroll();
+    },
+    off: function () { var self = this; return this.ask(L('Nhập PIN Ví để tắt khoá', 'Enter Wallet PIN to turn off', 'ロック解除のPINを入力')).then(function () { upd(SEC_KEY, function (x) { delete x.wpin; delete x.wface; }); }); }
   };
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') hiddenAt = Date.now();
