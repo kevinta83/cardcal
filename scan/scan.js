@@ -83,7 +83,7 @@
       (SH.docscan ? '<div class="dc-modes"><button class="on">' + T('Danh thiếp', 'Cards', '名刺') + '</button><button data-a="doc">' + T('PDF tài liệu', 'Documents', '書類') + '</button>' + (SH.portrait ? '<button data-a="pt">' + T('Chân dung', 'ID photo', '証明写真') + '</button>' : '') + '</div>' : '') +
       '<div class="sc-camrow"><button class="sc-ghost" data-a="lib"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5L6 21"/></svg>' + T('Thư viện ảnh', 'Photos', '写真') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="' + T('Chụp', 'Take photo', '撮影') + '"><i></i></button>' +
-      '<button class="sc-ghost sc-done" data-a="done" disabled><span class="sc-stack"></span>' + T('Xong', 'Done', '完了') + ' <b>0</b></button></div>',
+      '<button class="sc-ghost sc-done" data-a="done" disabled><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span class="sc-stack"></span>' + '<span>' + T('Xong', 'Done', '完了') + ' <b>0</b></span></button></div>',
       function () { if (shots.length) review(); else close(); }, 'dark');
     var v = root.querySelector('video'), ov = root.querySelector('.sc-ovl'), wrap = root.querySelector('.sc-cam');
     var shut = root.querySelector('[data-a=shut]'), done = root.querySelector('[data-a=done]');
