@@ -152,7 +152,8 @@
       row('sx-red', 'menu', L('Quản lý menu', 'Edit menu', 'メニューを編集'), undefined, 'data-a="menu"') + offTabs() + '</div>' +
       '<div class="sx-sec">' + L('Kết nối', 'Connections', '接続') + '</div><div class="sx-g">' + row('sx-green', 'chat', L('Chat và file', 'Chat and files', 'チャットとファイル'), '<span data-unread></span>' + CHEV, 'data-a="chat"') + row('sx-blue', 'link', L('Thiết bị của tôi', 'My devices', '自分の端末'), '<span data-devs></span>' + CHEV, 'data-a="link"') + '</div>' +
       (window.DKS ? '' : '<div class="sx-sec">' + L('Ghi chú và file', 'Notes and files', 'メモとファイル') + '</div><div class="sx-g">' + row('sx-orange', 'note', L('Ghi chú', 'Notes', 'メモ'), undefined, 'data-a="notes"') + // máy tính có menu riêng cho hai mục này
-      row('sx-red', 'doc', L('Kho file', 'Files', 'ファイル'), '<span id="sxFlN"></span>' + CHEV, 'data-a="files"') + '</div>') +
+      row('sx-red', 'doc', L('Kho file', 'Files', 'ファイル'), '<span id="sxFlN"></span>' + CHEV, 'data-a="files"') +
+      row('sx-blue', 'card', L('Ví giấy tờ', 'Wallet', '書類ウォレット'), undefined, 'data-a="wallet"') + '</div>') +
       '<div class="sx-sec">' + L('Liên kết dữ liệu và AI', 'Data & AI connections', 'データ・AI連携') + '</div>' +
       '<div class="sx-g">' + row('sx-red', 'up', L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), '<small id="sxBk">' + bkShort() + '</small>' + CHEV, 'data-a="google-page"') +
       row('sx-purple', 'key', L('Mã API cho AI', 'AI API keys', 'AIのAPIキー'), '<small>' + aiShort() + '</small>' + CHEV, 'data-a="ai" style="border-top:1px solid #F3EFEF"') +
@@ -409,6 +410,20 @@
     }
     if (s.faceCred) lockEl.face();
   }
+  // Hỏi lại PIN/Face ID cho một việc riêng (ví dụ mở Ví giấy tờ). Không có PIN thì cho qua.
+  sh().hasPin = function () { return !!jget(SEC_KEY).pin; };
+  sh().askPin = function (title) {
+    return new Promise(function (res, rej) {
+      var s = jget(SEC_KEY); if (!s.pin) return res();
+      var k = keypad({ title: title, face: !!s.faceCred, throttle: true, onPin: function (v) {
+        return checkPin(v).then(function (ok) { if (!ok) return wrong(); k.close(); res(); return null; });
+      } });
+      var x = document.createElement('button'); x.className = 'sx-forgot'; x.textContent = L('Hủy', 'Cancel', 'キャンセル');
+      x.onclick = function () { k.close(); rej(new Error('cancel')); }; k.el.appendChild(x);
+      k.face = function () { faceCheck().then(function () { k.close(); res(); }, function () { }); };
+      if (s.faceCred) k.face();
+    });
+  };
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') hiddenAt = Date.now();
     else if (hiddenAt && Date.now() - hiddenAt >= lockSec() * 1000) { hiddenAt = 0; lock(); }
@@ -668,6 +683,7 @@
       if (a === 'link') { if (sh().chat) sh().chat.devices(); return; }
       if (a === 'notes') { sh().notes.open(); return; }
       if (a === 'files') { if (sh().files) sh().files.open(); return; }
+      if (a === 'wallet') { if (sh().wallet) sh().wallet.open(); return; }
       if (a === 'syncnow') { if (sh().sync && sh().sync.resume) sh().sync.resume().catch(function (er) { toast(L('Đăng nhập chưa xong: ', 'Sign-in failed: ', 'ログインできません：') + er.message); }); return; }
       if (a === 'google') googleTap(); else if (a === 'gemini') keyTap(KEYS.gemini); else if (a === 'groq') keyTap(KEYS.groq); else if (a === 'face') faceTap(); else if (a === 'pin') pinTap();
       else go(a);
