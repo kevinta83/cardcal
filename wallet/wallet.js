@@ -166,6 +166,7 @@
         if (f) folder(f.getAttribute('data-f')); else if (k) view(k.getAttribute('data-k'));
       };
       hold(home.querySelector('.wl-body'));
+      home.appendChild(camBtn());
       document.addEventListener('sh:wallet', redraw);
       drawHome();
     }, function () { });
@@ -411,6 +412,74 @@
       o.querySelector('[data-a=all]').onclick = function () { files(r).then(shareFiles).catch(fail); };
       var one = o.querySelector('[data-a=one]'); if (one) one.onclick = function () { files(r, r.photos[at]).then(shareFiles).catch(fail); };
     }).catch(fail);
+  }
+
+  /* ---------- chụp giấy tờ: nút máy ảnh 3D ở màn chính ---------- */
+  var CAM = '<svg viewBox="0 0 120 120"><defs><linearGradient id="wcam1" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#FF7A66"/><stop offset=".55" stop-color="#E5281D"/><stop offset="1" stop-color="#A3101A"/></linearGradient><linearGradient id="wcam2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5C6E8F"/><stop offset="1" stop-color="#1C2538"/></linearGradient><radialGradient id="wcam3" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#9FD0FF"/><stop offset=".5" stop-color="#2D5FE0"/><stop offset="1" stop-color="#0E1B3D"/></radialGradient><radialGradient id="wcam4"><stop offset="0" stop-color="#1B3A88" stop-opacity=".4"/><stop offset="1" stop-color="#1B3A88" stop-opacity="0"/></radialGradient></defs>' +
+    '<ellipse cx="60" cy="110" rx="42" ry="7" fill="url(#wcam4)"/>' +
+    '<path d="M40 38l6-12a6 6 0 0 1 5-3h18a6 6 0 0 1 5 3l6 12z" fill="#7A1010"/><path d="M40 38l6-12a6 6 0 0 1 5-3h18a6 6 0 0 1 5 3l6 12z" fill="url(#wcam2)" opacity=".85"/>' +
+    '<rect x="10" y="36" width="100" height="70" rx="16" fill="#8E0F15"/><rect x="10" y="30" width="100" height="70" rx="16" fill="url(#wcam1)"/>' +
+    '<path d="M22 32h76a12 12 0 0 1 12 12v4c-30-6-60-6-100 4v-8a12 12 0 0 1 12-12z" fill="#fff" opacity=".35"/>' +
+    '<circle cx="60" cy="66" r="24" fill="#5A0A0F"/><circle cx="60" cy="64" r="22" fill="#2A0508"/><circle cx="60" cy="64" r="18" fill="url(#wcam3)"/><circle cx="54" cy="58" r="5" fill="#fff" opacity=".8"/></svg>';
+  function camBtn() {
+    var b = document.createElement('button'); b.className = 'wl-cam'; b.setAttribute('aria-label', T('Chụp giấy tờ', 'Scan a document', '書類を撮影'));
+    b.innerHTML = CAM; b.onclick = shoot; return b;
+  }
+  function encode(src, w, h) { // thu gọn, JPEG 0,9, kèm ảnh nhỏ 640 px
+    var s = Math.min(1, MAX / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height);
+    var t = document.createElement('canvas'), ts = Math.min(1, 640 / Math.max(c.width, c.height)); t.width = Math.round(c.width * ts); t.height = Math.round(c.height * ts);
+    t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+    return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.9); }).then(function (b) { c.width = c.height = 0; return { id: 'w' + uid(), w: Math.round(w * s), h: Math.round(h * s), thumb: t.toDataURL('image/jpeg', 0.8), blob: b }; });
+  }
+  function shoot() {
+    var cap = SH.docscan && SH.docscan.capture ? SH.docscan.capture() : pickImages();
+    cap.then(function (cs) {
+      if (!cs || !cs.length) return;
+      return Promise.all(cs.map(function (c) { return encode(c, c.width, c.height); })).then(choose);
+    }).catch(fail);
+  }
+  function pickImages() { // dự phòng khi không có camera tài liệu: chọn ảnh từ máy
+    return new Promise(function (res) {
+      var fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true; fi.setAttribute('capture', 'environment');
+      fi.onchange = function () { var fs = [].slice.call(fi.files); Promise.all(fs.map(function (f) { return createImageBitmap ? createImageBitmap(f) : null; })).then(res); };
+      fi.click();
+    });
+  }
+  function choose(shots) {
+    var s = SH.sheet('<h2>' + T('Lưu ' + shots.length + ' ảnh vào đâu?', 'Save ' + shots.length + ' photo(s) to?', shots.length + '枚をどこに保存しますか？') + '</h2><div class="wl-menu">' +
+      '<button data-d="w">' + svg('plus') + T('Ví giấy tờ: đặt tên khung và icon', 'Wallet: name a frame and icon', 'ウォレット：枠の名前とアイコン') + '</button>' +
+      '<button data-d="f">' + svg('img') + T('Kho file, thư mục Ảnh', 'Files, Photos folder', 'ファイル・写真フォルダ') + '</button></div>');
+    s.onclick = function (e) {
+      var b = e.target.closest('[data-d]'); if (!b) return; s.close();
+      if (b.getAttribute('data-d') === 'f') saveFiles(shots); else toWallet(shots);
+    };
+  }
+  function saveFiles(shots) {
+    var day = new Date().toISOString().slice(0, 10);
+    var fs = shots.map(function (x, i) { return new File([x.blob], 'Giay-to-' + day + '-' + (i + 1) + '.jpg', { type: 'image/jpeg' }); });
+    SH.files.add(fs).then(function () { SH.toast(T('Đã lưu vào Kho file', 'Saved to Files', 'ファイルに保存しました')); }).catch(fail);
+  }
+  function toWallet(shots) {
+    var f = 'id', emo = '';
+    var s = SH.sheet('<h2>' + T('Lưu vào Ví giấy tờ', 'Save to Wallet', 'ウォレットに保存') + '</h2>' +
+      '<div class="wl-fchips">' + FOLD.map(function (x) { return '<button data-fc="' + x.id + '"' + (x.id === f ? ' class="on"' : '') + '>' + esc(fname(x)) + '</button>'; }).join('') + '</div>' +
+      '<div class="wl-ed" style="margin-top:12px"><span class="wl-emo"><span class="off">＋</span></span><input class="sh-in wl-nm" maxlength="40" placeholder="' + T('Tên khung, ví dụ CCCD', 'Name, e.g. ID card', '名前（例：運転免許証）') + '"></div>' +
+      '<div class="wl-emos">' + EMO.map(function (e) { return '<button data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
+      '<div class="wl-ph">' + shots.map(function (x) { return '<div class="wl-p"><img alt="" src="' + esc(x.thumb) + '"></div>'; }).join('') + '</div>' +
+      '<div class="wl-act"><button class="btnp btn3d" data-a="save">' + T('Lưu', 'Save', '保存') + '</button></div>', { full: true });
+    var nm = s.querySelector('.wl-nm'), show = s.querySelector('.wl-emo span');
+    s.onclick = function (e) {
+      var fc = e.target.closest('[data-fc]'), em = e.target.closest('[data-e]');
+      if (fc) { f = fc.getAttribute('data-fc'); [].forEach.call(s.querySelectorAll('[data-fc]'), function (x) { x.classList.toggle('on', x === fc); }); return; }
+      if (em) { emo = emo === em.getAttribute('data-e') ? '' : em.getAttribute('data-e'); show.textContent = emo || '＋'; show.classList.toggle('off', !emo); [].forEach.call(s.querySelectorAll('[data-e]'), function (x) { x.classList.toggle('on', x.getAttribute('data-e') === emo); }); return; }
+      if (e.target.closest('[data-a=save]')) {
+        var name = nm.value.trim();
+        if (!name) { nm.focus(); nm.classList.add('wl-bad'); setTimeout(function () { nm.classList.remove('wl-bad'); }, 900); return; }
+        var k = { id: 'k' + uid(), f: f, name: name, emo: emo, ord: Date.now(), created: Date.now(), used: 0, photos: shots.map(function (x) { return { id: x.id, w: x.w, h: x.h, thumb: x.thumb }; }) };
+        put(k, shots.map(function (x) { return { id: x.id, blob: x.blob }; }), []).then(function () { s.close(); SH.toast(T('Đã lưu vào Ví', 'Saved to Wallet', 'ウォレットに保存しました')); }).catch(fail);
+      }
+    };
   }
 
   SH.wallet = { open: open, list: list, count: function () { return tx('readonly', function (k) { return k.count(); }); }, FOLDERS: FOLD, art: function (id) { return ART[id]; } };
