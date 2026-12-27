@@ -153,7 +153,7 @@
   /* ---------- việc làm được với từng file: [mã, biểu tượng, chữ, việc] ---------- */
   function send(r) { return file(r).then(function (f) { if (r.n) f.items = r.n; SH.chat.sendTo([f]); }); }
   function share(r, f) { return f ? SH.chat.save(f, r.name) : file(r).then(function (x) { return SH.chat.save(x, r.name); }); }
-  function edit(r, tab) { return SH.docs.get(id(r)).then(function (d) { return SH.pdfEditor.open({ id: d.id, name: d.name, bytes: d.bytes, tab: tab }); }); }
+  function edit(r, tab) { return SH.docs.get(id(r)).then(function (d) { return SH.pdfEditor.open({ id: d.id, name: d.name, bytes: d.bytes, tab: tab || 'view' }); }); }
   function img(r) { return file(r).then(function (f) { return new Promise(function (res, rej) { var i = new Image(), u = URL.createObjectURL(f); i.onload = function () { res(i); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }; i.onerror = rej; i.src = u; }); }); }
   function acts(r, f, ctx) {
     var o = own(r), a = [], touch = matchMedia('(pointer:coarse)').matches;

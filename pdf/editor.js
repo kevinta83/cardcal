@@ -23,6 +23,7 @@
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
     undo: '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3"/></svg>',
     g1: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/></svg>',
+    disk: '<svg viewBox="0 0 24 24"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg>',
     g4: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="8" rx="1.500"/><rect x="13.500" y="3" width="7.500" height="8" rx="1.500"/><rect x="3" y="13.500" width="7.500" height="8" rx="1.500"/><rect x="13.500" y="13.500" width="7.500" height="8" rx="1.500"/></svg>',
     copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>',
     mv: '<svg viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg>',
@@ -137,7 +138,8 @@
     var root = S.root = el('<div class="pe" role="dialog">' +
       '<div class="pe-hd"><button class="pe-rb" data-a="close" aria-label="' + T('Đóng', 'Close', '閉じる') + '">‹' + '</button>' +
       '<div class="pe-t"></div><button class="pe-rb" data-a="undo" disabled aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + IC.undo + '</button>' +
-      '<button class="pe-save" data-a="save">' + T('Lưu', 'Save', '保存') + '</button></div>' +
+      '<button class="pe-rb pe-sv" data-a="save" aria-label="' + T('Lưu', 'Save', '保存') + '">' + IC.disk + '</button>' +
+      '<button class="pe-rb" data-a="cols" hidden aria-label="' + T('Cỡ hiển thị trang', 'Page size', 'ページの表示サイズ') + '">' + IC.g4 + '</button></div>' +
       '<div class="pe-body"><div class="pe-busy">' + T('Đang mở…', 'Opening…', '開いています…') + '</div></div><div class="pe-dock" hidden></div></div>');
     root.querySelector('.pe-t').textContent = S.name;
     document.body.appendChild(root); document.body.classList.add('pe-open');
@@ -173,7 +175,19 @@
     else if (act === 'share') shareNow();
     else if (act === 'undo') undo();
     else if (act === 'save') saveSheet();
+    else if (act === 'cols') colsMenu();
   }
+  // thanh sổ chọn số trang mỗi hàng: Full, 2, 3, 4
+  function colsMenu() {
+    var old = S.root.querySelector('.pe-pop'); if (old) return old.remove();
+    var L = [[1, T('Toàn trang', 'Full', '全体')], [2, T('2 trang / hàng', '2 per row', '2ページ/行')], [3, T('3 trang / hàng', '3 per row', '3ページ/行')], [4, T('4 trang / hàng', '4 per row', '4ページ/行')]];
+    var m = el('<div class="pe-pop">' + L.map(function (x) { return '<button data-c="' + x[0] + '"' + (x[0] === S.cols ? ' class="on"' : '') + '><i>' + (x[0] === 1 ? IC.g1 : IC.g4) + '</i>' + x[1] + '</button>'; }).join('') + '</div>');
+    S.root.appendChild(m);
+    function off(e) { if (!m.contains(e.target) || e.target.closest('[data-c]')) { m.remove(); document.removeEventListener('pointerdown', off, true); } }
+    m.addEventListener('click', function (e) { var b = e.target.closest('[data-c]'); if (b && S.setCols) S.setCols(+b.dataset.c); });
+    setTimeout(function () { document.addEventListener('pointerdown', off, true); }, 0);
+  }
+
 
   function draw() {
     if (!S) return;
@@ -182,6 +196,8 @@
     var body = S.root.querySelector('.pe-body'); body.innerHTML = '';
     if (S.tab === 'pages') drawPages(body); else drawView(body);
     if (S.tab !== 'view') S.grp = S.tab === 'pages' ? 2 : 1;
+    var cb = S.root.querySelector('[data-a=cols]'); if (cb) cb.hidden = S.tab !== 'pages';
+    var pp = S.root.querySelector('.pe-pop'); if (pp) pp.remove();
     dock(); updUndo();
   }
 
@@ -218,23 +234,6 @@
     g.insertAdjacentHTML('beforeend', '<div class="pe-tp pe-add" data-a2="insert"><div class="pe-a">' + IC.ins + T('Chèn trang', 'Insert pages', 'ページ挿入') + '</div></div>');
     body.appendChild(g);
     layGrid(g);
-    var n = S.sel.length;
-    var act = el('<div class="pe-act"><div class="pe-hl"><span>' + (n ? n + ' ' + T('trang đã chọn', 'selected', 'ページ選択中') : S.pages.length + ' ' + T('trang', 'pages', 'ページ')) + '</span><label class="pe-gs">' + IC.g1 + '<span class="pe-gt"><i></i><i></i><i></i><i></i><input type="range" min="1" max="4" step="1" value="' + S.cols + '" aria-label="' + T('Số trang mỗi hàng', 'Pages per row', '1行のページ数') + '"></span>' + IC.g4 + '</label></div><div class="pe-acts">' +
-      '<button class="pe-ac" data-p="rot"' + (n ? '' : ' disabled') + '>' + IC.rot + T('Xoay', 'Rotate', '回転') + '</button>' +
-      '<button class="pe-ac" data-p="ins">' + IC.ins + (n ? T('Chèn sau', 'Insert after', 'この後に挿入') : T('Chèn trang', 'Insert', '挿入')) + '</button>' +
-      '<button class="pe-ac dg" data-p="del"' + (n ? '' : ' disabled') + '>' + IC.trash + T('Xóa', 'Delete', '削除') + '</button></div></div>');
-    body.appendChild(act);
-    act.addEventListener('click', function (e) {
-      var b = e.target.closest('[data-p]'); if (!b || b.disabled) return;
-      if (b.dataset.p === 'rot') { push(); S.sel.forEach(function (i) { var p = S.pages[i]; p.rot = (p.rot + 90) % 360; rotOv(p); }); draw(); }
-      else if (b.dataset.p === 'del') {
-        if (S.sel.length >= S.pages.length) { toast(T('Phải giữ lại ít nhất 1 trang', 'Keep at least one page', '1ページ以上残してください')); return; }
-        push(); S.pages = S.pages.filter(function (p, i) { return S.sel.indexOf(i) < 0; }); S.sel = []; draw();
-      } else insertSheet();
-    });
-    var rg = act.querySelector('.pe-gs input');
-    function fillR() { rg.parentNode.style.setProperty('--v', (rg.value - 1) / 3); }
-    fillR();
     // đổi số trang mỗi hàng; trang ở độ cao y (đầu màn hình, hoặc giữa hai ngón tay) vẫn nằm ở đó sau khi đổi lưới
     function setCols(n, x, y) {
       n = Math.max(1, Math.min(4, n)); if (n === S.cols) return;
@@ -242,11 +241,11 @@
       if (y == null) hit = cs.filter(function (c) { return c.getBoundingClientRect().bottom > gt + 30; })[0];
       else cs.forEach(function (c) { var q = c.getBoundingClientRect(), d = Math.hypot(q.left + q.width / 2 - x, q.top + q.height / 2 - y); if (d < bd) { bd = d; hit = c; } });
       S.cols = n; try { localStorage.setItem('sh.pe.cols', n); } catch (e) { }
-      rg.value = n; fillR(); layGrid(g);
+      layGrid(g);
       if (hit) { var h = hit.getBoundingClientRect(); g.scrollTop += y == null ? h.top - gt - 16 : h.top + h.height / 2 - y; }
       if (navigator.vibrate) navigator.vibrate(6);
     }
-    rg.addEventListener('input', function () { setCols(+rg.value); });
+    S.setCols = setCols;
     g.querySelector('.pe-add').addEventListener('click', function () { insertSheet(); });
     dragGrid(g, setCols);
   }

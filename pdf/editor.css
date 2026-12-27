@@ -14,7 +14,7 @@
 .pe-body{flex:1;min-height:0;position:relative;overflow:hidden}
 .pe-busy{position:absolute;inset:0;display:grid;place-items:center;color:#8A7F7F;font-size:14px}
 /* Trang */
-.pe-grid{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;padding:16px 16px 190px;align-content:start}
+.pe-grid{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;padding:16px 16px 40px;align-content:start}
 .pe-tp{position:relative;touch-action:pan-y;-webkit-touch-callout:none}
 .pe-tp .pe-a{position:relative;aspect-ratio:1/1.414;display:flex;align-items:center;justify-content:center}
 .pe-tp canvas{max-width:100%;max-height:100%;background:#fff;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.16);border:2px solid transparent;display:block}
@@ -148,7 +148,7 @@
 @media (orientation:landscape) and (max-height:520px){
   .pe,.pe-new{max-width:none}
   .pe-hd{padding-top:6px;padding-bottom:6px;padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
-  .pe-grid{padding-bottom:120px}
+  .pe-grid{padding-bottom:40px}
   .pe-act{left:auto;width:420px;right:max(12px,env(safe-area-inset-right));border-radius:20px 20px 0 0}
   .pe-lib{left:auto;width:440px;right:max(12px,env(safe-area-inset-right))}
   .pe-fmt{left:auto;width:440px;right:max(12px,env(safe-area-inset-right))}
@@ -220,3 +220,12 @@ body.pe-open .sh-ov{z-index:50}
   .pe-dock .dv-tools{padding:4px 0;gap:2px}.pe-dock .dv-tools button{flex:none;width:58px;font-size:10.5px;gap:2px}
   .pe-dock .dv-tools i{width:36px;height:32px;border-radius:11px}.pe-dock .dv-tools svg{width:19px;height:19px}
 }
+
+.pe-hd .pe-sv{background:#fff;color:#C21A1F;box-shadow:0 2px 0 rgba(90,0,6,.45)}
+.pe-hd .pe-sv svg,.pe-hd [data-a=cols] svg{width:20px;height:20px}
+.pe-rb svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pe-pop{position:absolute;z-index:30;right:max(12px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top,0px) + 58px);background:#fff;border-radius:14px;box-shadow:0 8px 28px rgba(40,10,10,.28);padding:6px;display:flex;flex-direction:column;min-width:176px}
+.pe-pop button{display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;border:0;background:none;border-radius:10px;font:600 15px Inter,system-ui,sans-serif;color:#2A2325;text-align:left;cursor:pointer}
+.pe-pop button.on{background:#FDE9E7;color:#C21A1F}
+.pe-pop i{display:grid;place-items:center;width:22px;height:22px;font-style:normal}
+.pe-pop svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

@@ -171,7 +171,7 @@
   function text(f, S) { return f.slice(0, 2e6).arrayBuffer().then(function (a) { var s; try { s = new TextDecoder('utf-8', { fatal: true }).decode(a); } catch (e) { try { s = new TextDecoder('shift_jis', { fatal: true }).decode(a); } catch (x) { s = new TextDecoder().decode(a); } } var p = document.createElement('pre'); p.textContent = s; S.body.replaceChildren(p); }); }
   function open(f) {
     var x = extOf(f.name), k = SH.files.kindOf(f.name, f.type);
-    if (k === 'pdf') return f.arrayBuffer().then(function (a) { return SH.pdfEditor.open({ name: SH.docs.cleanName(f.name), bytes: new Uint8Array(a) }); }).catch(function () { SH.toast(T('Không mở được file này', 'Couldn’t open this file', 'ファイルを開けません')); });
+    if (k === 'pdf') return f.arrayBuffer().then(function (a) { return SH.pdfEditor.open({ name: SH.docs.cleanName(f.name), bytes: new Uint8Array(a), tab: 'view' }); }).catch(function () { SH.toast(T('Không mở được file này', 'Couldn’t open this file', 'ファイルを開けません')); });
     if (k === 'img') return images([{ name: f.name, get: function () { return Promise.resolve(f); } }], 0);
     var S = frame(f.name, k === 'vid' ? 'dark' : ''); S.file = f;
     if (k === 'vid') { S.body.innerHTML = '<video controls playsinline autoplay src="' + S.url(f) + '"></video>'; return; }
