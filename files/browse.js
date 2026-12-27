@@ -211,15 +211,15 @@
     if (r.por) return SH.portraits.open();
     sheet(r);
   }
-  // Ảnh trong Kho file: xem to, có Chỉnh sửa, Dùng công cụ app, Chia sẻ
+  // Ảnh trong Kho file: xem to, có Chỉnh sửa, Dùng công cụ app, Chia sẻ (cùng kiểu nút với các màn khác)
   function viewImg(r) {
     F.file(r).then(function (f) {
       var u = URL.createObjectURL(f);
-      var s = SH.sheet('<img class="kv-img" alt="" src="' + u + '"><h2>' + esc(F.title(r)) + '</h2><div class="kv-acts">' +
-        '<button class="sc-ghost" data-x="edit">' + T('Chỉnh sửa ảnh', 'Edit photo', '写真を編集') + '</button>' +
-        '<button class="sc-ghost" data-x="tool">' + T('Dùng công cụ app', 'Use app tools', 'アプリの機能') + '</button>' +
-        '<button class="sc-ghost" data-x="share">' + T('Chia sẻ', 'Share', '共有') + '</button></div>');
-      s.querySelector('.kv-acts').onclick = function (e) {
+      var s = SH.sheet('<img class="lk-big" alt="" src="' + u + '"><h2>' + esc(F.title(r)) + '</h2><div class="lk-menu">' +
+        '<button data-x="edit">' + SH.chat.ic('pen') + '<span>' + T('Chỉnh sửa ảnh', 'Edit photo', '写真を編集') + '</span></button>' +
+        '<button data-x="tool">' + SH.chat.ic('scan') + '<span>' + T('Dùng công cụ app', 'Use app tools', 'アプリの機能を使う') + '</span></button>' +
+        '<button data-x="share">' + SH.chat.ic('send') + '<span>' + T('Chia sẻ', 'Share', '共有') + '</span></button></div>');
+      s.querySelector('.lk-menu').onclick = function (e) {
         var b = e.target.closest('[data-x]'); if (!b) return; var x = b.dataset.x; s.close();
         if (x === 'edit') return createImageBitmap(f).then(function (bm) { SH.portrait.prep(bm); }).catch(function () { SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません'), 3000, true); });
         if (x === 'share') {
@@ -231,35 +231,43 @@
     }).catch(F.gone);
   }
   function toolSheet(f) {
-    var s = SH.sheet('<h2>' + T('Dùng công cụ app', 'Use app tools', 'アプリの機能') + '</h2><div class="kv-acts kv3">' +
-      '<button class="sc-ghost" data-x="pdf">' + T('Tạo file PDF', 'Make a PDF', 'PDFを作成') + '</button>' +
-      '<button class="sc-ghost" data-x="card">' + T('Tạo danh thiếp', 'Make a business card', '名刺を作成') + '</button>' +
-      '<button class="sc-ghost" data-x="por">' + T('Tạo ảnh chân dung', 'Make an ID photo', '証明写真を作成') + '</button></div>');
-    s.querySelector('.kv-acts').onclick = function (e) {
+    var s = SH.sheet('<h2>' + T('Dùng công cụ app', 'Use app tools', 'アプリの機能を使う') + '</h2><div class="lk-menu">' +
+      '<button data-x="pdf">' + SH.chat.ic('doc') + '<span>' + T('Tạo file PDF', 'Make a PDF', 'PDFを作成') + '</span></button>' +
+      '<button data-x="card">' + SH.chat.ic('card') + '<span>' + T('Tạo danh thiếp', 'Make a business card', '名刺を作成') + '</span></button>' +
+      '<button data-x="por">' + SH.chat.ic('scan') + '<span>' + T('Tạo ảnh chân dung', 'Make an ID photo', '証明写真を作成') + '</span></button></div>');
+    s.querySelector('.lk-menu').onclick = function (e) {
       var b = e.target.closest('[data-x]'); if (!b) return; var x = b.dataset.x; s.close();
       if (x === 'pdf') return SH.docscan.fromFiles([f]);
       if (x === 'card') return SH.scan.fromFiles([f]);
       createImageBitmap(f).then(function (bm) { SH.portrait.prep(bm); }).catch(function () { });
     };
   }
-  // Chọn ảnh từ Kho file (dùng ở Thư viện ảnh của danh thiếp, PDF, ảnh chân dung)
-  SH.files.pickPhoto = function (cb) {
+  // Chọn ảnh từ Kho file: nhiều ảnh (bấm để tích), cb nhận mảng file
+  SH.files.pickPhoto = function (cb, multi) {
     F.list().then(function (all) {
-      var l = all.filter(function (r) { return r.kind === 'img'; }).sort(function (a, b) { return b.created - a.created; }), map = {};
+      var l = all.filter(function (r) { return r.kind === 'img'; }).sort(function (a, b) { return b.created - a.created; }), map = {}, on = {};
       l.forEach(function (r) { map[r.k] = r; });
-      var s = SH.sheet('<h2>' + T('Chọn ảnh trong Kho file', 'Choose a photo from Files', 'ファイルから写真を選ぶ') + '</h2><div class="kv-pick">' +
-        (l.length ? l.map(function (r) { return '<button data-k="' + esc(r.k) + '">' + F.pic(r) + '<small>' + esc(F.title(r)) + '</small></button>'; }).join('') : '<p class="kf-q">' + T('Chưa có ảnh trong Kho file', 'No photos in Files yet', 'ファイルに写真がありません') + '</p>') + '</div>');
+      var s = SH.sheet('<h2>' + T('Chọn ảnh trong Kho file', 'Choose photos from Files', 'ファイルから写真を選ぶ') + '</h2><div class="kv-pick">' +
+        (l.length ? l.map(function (r) { return '<button data-k="' + esc(r.k) + '">' + F.pic(r) + '<small>' + esc(F.title(r)) + '</small></button>'; }).join('') : '<p class="kf-q">' + T('Chưa có ảnh trong Kho file', 'No photos in Files yet', 'ファイルに写真がありません') + '</p>') + '</div>' +
+        (l.length ? '<div class="lk-menu"><button data-ok="1" class="kv-ok">' + SH.chat.ic('save') + '<span data-n>' + T('Dùng ảnh đã chọn', 'Use selected', '選んだ写真を使う') + '</span></button></div>' : ''));
       F.fill(s, map);
-      s.querySelector('.kv-pick').onclick = function (e) { var b = e.target.closest('[data-k]'); if (!b) return; s.close(); F.file(map[b.dataset.k]).then(cb).catch(F.gone); };
+      var n = function () { var c = Object.keys(on).length, el = s.querySelector('[data-n]'); if (el) el.textContent = c ? T('Dùng ' + c + ' ảnh đã chọn', 'Use ' + c + ' selected', c + '枚を使う') : T('Dùng ảnh đã chọn', 'Use selected', '選んだ写真を使う'); };
+      s.querySelector('.kv-pick').onclick = function (e) {
+        var b = e.target.closest('[data-k]'); if (!b) return; var k = b.dataset.k;
+        if (!multi) { s.close(); return F.file(map[k]).then(function (f) { cb([f]); }).catch(F.gone); }
+        if (on[k]) { delete on[k]; b.classList.remove('kfsel'); } else { on[k] = 1; b.classList.add('kfsel'); }
+        n();
+      };
+      var ok = s.querySelector('.kv-ok'); if (ok) ok.onclick = function () { var ks = Object.keys(on); if (!ks.length) return; s.close(); Promise.all(ks.map(function (k) { return F.file(map[k]); })).then(cb).catch(F.gone); };
     });
   };
   // Thay cho i.click() ở nút Thư viện ảnh: hỏi lấy từ máy hay từ Kho file
   SH.files.source = function (input) {
-    var s = SH.sheet('<div class="kv-acts kv2"><button class="sc-ghost" data-x="m">' + T('Từ máy', 'From device', '端末から') + '</button><button class="sc-ghost" data-x="k">' + T('Từ Kho file', 'From Files', 'ファイルから') + '</button></div>');
-    s.querySelector('.kv-acts').onclick = function (e) {
+    var s = SH.sheet('<div class="lk-menu"><button data-x="m">' + SH.chat.ic('save') + '<span>' + T('Từ máy', 'From device', '端末から') + '</span></button><button data-x="k">' + SH.chat.ic('doc') + '<span>' + T('Từ Kho file', 'From Files', 'ファイルから') + '</span></button></div>');
+    s.querySelector('.lk-menu').onclick = function (e) {
       var b = e.target.closest('[data-x]'); if (!b) return; s.close();
       if (b.dataset.x === 'm') return input.click();
-      SH.files.pickPhoto(function (f) { var dt = new DataTransfer(); dt.items.add(f); input.files = dt.files; input.dispatchEvent(new Event('change')); });
+      SH.files.pickPhoto(function (fs) { var dt = new DataTransfer(); fs.forEach(function (f) { dt.items.add(f); }); input.files = dt.files; input.dispatchEvent(new Event('change')); }, !!input.multiple);
     };
   };
   function sheet(r) {

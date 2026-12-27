@@ -117,4 +117,5 @@ body.kf-drag{touch-action:none}
 .kv-img{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:12px;background:#EEF2F8;margin-bottom:6px}
 .kv-acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}.kv-acts.kv2{grid-template-columns:1fr 1fr}.kv-acts.kv3{grid-template-columns:1fr 1fr 1fr}
 .kv-acts button{font-size:14px;padding:12px 6px;min-height:48px}
-.kv-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-height:60vh;overflow:auto;padding:4px}.kv-pick button{background:none;border:0;padding:0;text-align:center;font:inherit;cursor:pointer}.kv-pick .kf-x,.kv-pick .kf-p{width:100%;height:96px;border-radius:12px}.kv-pick small{display:block;font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-height:60vh;overflow:auto;padding:4px}.kv-pick button.kfsel .kf-x,.kv-pick button.kfsel .kf-p{box-shadow:0 0 0 3px #fff,0 0 0 5px var(--red)}.kv-pick button{background:none;border:0;padding:0;text-align:center;font:inherit;cursor:pointer}.kv-pick .kf-x,.kv-pick .kf-p{width:100%;height:96px;border-radius:12px}.kv-pick small{display:block;font-size:12px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv-ok{font-weight:700}
