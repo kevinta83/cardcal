@@ -43,4 +43,6 @@
 .sh-toast u{position:absolute;left:0;bottom:0;height:4px;width:100%;background:#43D586;transform-origin:left;animation:shToast linear forwards}
 .sh-toast.bad u{background:#FF6A5E}
 @keyframes shToast{to{transform:scaleX(0)}}
+.sh-toast.top{bottom:auto;animation:shToastIn .22s ease-out}
+@keyframes shToastIn{from{opacity:0;transform:translateY(-8px)}}
 html body #calToast{background:linear-gradient(135deg,#1C2541,#2F3B66);border-radius:18px}

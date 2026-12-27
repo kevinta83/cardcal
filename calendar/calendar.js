@@ -648,7 +648,7 @@
     var nowOn = id === 'all' ? LAYER_IDS.every(function (k) { return m[k]; }) : !!m[id];
     writeLayers(m); render(); layerToast(id, nowOn);
   }
-  // Thông báo nhanh (vị trí phía trên thanh dưới) cho biết vừa bật hay tắt lịch nào; chữ theo ngôn ngữ app
+  // Thông báo nhanh (ngay dưới vùng đỏ, SH.toastTop) cho biết vừa bật hay tắt lịch nào; chữ theo ngôn ngữ app
   var toastTimer = null;
   function layerToast(id, on) {
     var title, sub = '';
@@ -669,6 +669,7 @@
     clearTimeout(toastTimer);
     var el = document.createElement('div'); el.id = 'calToast'; el.setAttribute('role', 'status');
     el.innerHTML = '<i class="' + (on ? 'on' : 'off') + '"><svg viewBox="0 0 24 24"><path d="' + (on ? 'm5 12.5 4.5 4.5L19 7.5' : 'M6 6l12 12M18 6 6 18') + '"/></svg></i><div><b>' + esc(title) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</div>';
+    var tp = window.SalesHub.toastTop && window.SalesHub.toastTop(); if (tp) { el.style.top = tp + 'px'; el.classList.add('top'); }
     document.body.appendChild(el);
     requestAnimationFrame(function () { el.classList.add('show'); });
     if (window.__holdToast) return;

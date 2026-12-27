@@ -145,6 +145,7 @@
 #calToast small{display:block;font-size:11px;color:#D9CFCF;margin-top:1px}
 #calToast{width:max-content;max-width:calc(100vw - 20px)}
 #calToast>div{min-width:0}
+#calToast.top{bottom:auto;transform:translate(-50%,-8px)}#calToast.top.show{transform:translate(-50%,0)}
 #calToast b,#calToast small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* v1.23: thanh tháng gọn, mũi tên nổi, chú thích một hàng, 7 icon vừa một màn hình */
