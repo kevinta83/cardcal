@@ -103,7 +103,7 @@
   function srcOf(p) { return p.src ? Promise.resolve(p.src) : p.srcB ? unpack(p.srcB) : p.wait.then(function () { return p.srcB ? unpack(p.srcB) : p.src || Promise.reject(new Error('image')); }); }
   /* Mỗi trang có hai lớp: nền đã căng phẳng + làm đẹp (p.baseB), và các nét sửa tay vẽ đè lên (p.ed, xem doc/view.js).
    * Sửa tay không phải tính lại nền. Kết quả cuối ở p.outB, ảnh nhỏ ở p.thumb. */
-  function argsOf(p) { return { pts: p.pts, inf: p.inf, nofold: p.nofold, look: p.look, clean: p.clean, sharp: p.sharp, vivid: p.vivid, keep: p.keep, rot: p.rot, fit: p.fit, plain: p.plain }; }
+  function argsOf(p) { return { pts: p.pts, inf: p.inf, nofold: p.nofold, look: p.look, clean: p.clean, sharp: p.sharp, vivid: p.vivid, keep: p.keep, rot: p.rot, fit: p.fit, plain: p.plain, mild: p.mild, raw: p.magic === false }; }
   function ensure(p) { // có sẵn p.baseB
     if (p.baseB) return Promise.resolve();
     if (p.bjob && p.bjob.v === p.bver) return p.bjob.j;
@@ -153,14 +153,14 @@
     });
   }
   function addPage(src) {
-    var p = newPage(); p.src = src; if (cap && cap.oneShot) { p.plain = true; p.fit = 'free'; p.clean = 0; p.sharp = 0; p.vivid = 0; } p.time = Date.now(); p.mini = scaled(src, src.width, src.height, 360);
+    var p = newPage(); p.src = src; if (cap && cap.oneShot) { p.plain = true; p.fit = 'free'; p.clean = 0; p.sharp = 0; p.vivid = 0; p.mild = true; } p.time = Date.now(); p.mini = scaled(src, src.width, src.height, 360);
     pages.push(p); p.wait = locate(p);
     return p;
   }
   // Ảnh trong Album: mở lần lượt từng ảnh, không mở cùng lúc cả loạt
   var line = Promise.resolve();
   function addFile(f, meta) {
-    var p = newPage(); p.time = meta.time; p.num = meta.num; if (cap && cap.oneShot) { p.plain = true; p.fit = 'free'; p.clean = 0; p.sharp = 0; p.vivid = 0; } pages.push(p);
+    var p = newPage(); p.time = meta.time; p.num = meta.num; if (cap && cap.oneShot) { p.plain = true; p.fit = 'free'; p.clean = 0; p.sharp = 0; p.vivid = 0; p.mild = true; } pages.push(p);
     p.wait = line = line.then(function () {
       if (p.gone) return;
       return unpack(f).then(function (c) { p.src = c; p.mini = scaled(c, c.width, c.height, 360); if (p.onmini) p.onmini(); return locate(p); })
@@ -224,7 +224,7 @@
       '<div class="sc-camrow"><button class="sc-ghost" data-a="lib"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5L6 21"/></svg>' + T('Thư viện ảnh', 'Photos', '写真') + '</button>' +
       '<button class="sc-shut" data-a="shut" aria-label="' + T('Chụp', 'Take photo', '撮影') + '"><i></i></button>' +
       '<button class="sc-ghost sc-done" data-a="done"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span class="sc-stack"></span>' + '<span>' + T('Xong', 'Done', '完了') + ' <b>0</b></span></button></div>',
-      function () { if (pages.length && !sub) grid(); else if (cap) back(); else close(); }, 'dark');
+      function () { if (pages.length && (!sub || (cap && cap.mode))) grid(); else if (cap) back(); else close(); }, 'dark');
     var v = root.querySelector('video'), ov = root.querySelector('.sc-ovl'), wrap = root.querySelector('.sc-cam');
     var done = root.querySelector('[data-a=done]'), mine = root, timer = 0, small = null, hist = [], armed = true, picking = false;
     function count() {
@@ -306,7 +306,7 @@
     function none() {
       i.remove(); if (onCancel) onCancel();
       // không còn camera để quay lại (máy không cho mở camera): về màn trước
-      if (denied) { if (pages.length && !(cap && (cap.direct || cap.oneShot))) grid(); else if (cap) back(); else close(); }
+      if (denied) { if (pages.length && (!(cap && (cap.direct || cap.oneShot)) || cap.mode)) grid(); else if (cap) back(); else close(); }
     }
     i.addEventListener('cancel', none);
     i.onchange = function () {
@@ -447,10 +447,16 @@
     stepPage(2, '<div class="dc-grid"></div>',
       '<div class="dc-row2 dc-gft">' + (pages.length > 1 ? backBtn(T('Về bước Chọn trang', 'Back to Choose pages', 'ページ選択に戻る')) : '') + '<button class="dc-ze" data-a="ze"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="m15.500 15.500 5 5M10.500 8v5M8 10.500h5"/></svg>' + T('Phóng to và sửa', 'Zoom &amp; edit', '拡大・編集') + '</button><button class="btnp btn3d" data-a="pdf"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M12 11v6M9.500 14.700 12 17.200l2.500-2.500"/></svg><span></span></button></div>',
       'dc-gd2', allBtn(allOn));
+    if (cap && cap.fmt) { // Ví giấy tờ: Phóng to và sửa (đỏ), Chèn trang (nút thường), Tiếp
+      var ft = root.querySelector('.dc-gft'); ft.classList.add('dc-wal');
+      ft.innerHTML = '<div class="dc-wr"><button class="btnp btn3d dc-wz" data-a="ze"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/></svg><span>' + T('Phóng to và sửa', 'Zoom & edit', '拡大・編集') + '</span></button>' +
+        '<button class="dc-wi" data-a="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>' + T('Chèn trang', 'Add page', 'ページ追加') + '</span></button></div>' +
+        '<button class="dc-wn" data-a="pdf"><span></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>';
+    }
     var gEl = root.querySelector('.dc-grid'), btn = root.querySelector('[data-a=pdf]');
     function foot() {
       var n = nSel(); btn.disabled = !n;
-      btn.querySelector('span').textContent = cap ? T('Chèn trang', 'Insert', '挿入') : T('Tạo PDF', 'Create PDF', 'PDF作成'); root.querySelector('[data-a=ze]').disabled = !n;
+      btn.querySelector('span').textContent = cap && cap.fmt ? T('Tiếp', 'Next', '次へ') : cap ? T('Chèn trang', 'Insert', '挿入') : T('Tạo PDF', 'Create PDF', 'PDF作成'); root.querySelector('[data-a=ze]').disabled = !n;
       root.querySelector('[data-a=all]').classList.toggle('on', n === pages.length);
     }
     function cell(p, i) {
@@ -485,7 +491,7 @@
     root.querySelector('[data-a=all]').onclick = function () { var on = nSel() !== pages.length; pages.forEach(function (p) { p.sel = on; }); draw(); };
     btn.onclick = function () {
       var sel = pages.filter(function (p) { return p.sel; }); if (!sel.length) return;
-      if (cap) { busy(true); return ready().then(function () { return canvases(sel); }).then(function (out) { var c = cap; cap = null; c.resolve(out); restore(c); }); }
+      if (cap) { busy(true); return ready().then(function () { return canvases(sel); }).then(function (out) { var c = cap; cap = null; out.fmt = c.mode; c.resolve(out); restore(c); }); }
       pdfSheet(sel);
     };
     /* Chạm = xem / tích chọn. Giữ rất ngắn rồi kéo = đổi thứ tự: trang nhấc lên theo ngón tay, các trang khác dồn lên hoặc dồn xuống để chừa chỗ.
@@ -569,6 +575,7 @@
     };
     gEl.oncontextmenu = function (e) { e.preventDefault(); };
     gEl.onclick = function (e) { if (e.target.closest('[data-a=add]')) camera(); };
+    var wi = root.querySelector('.dc-wi'); if (wi) wi.onclick = camera;
   }
 
   /* =====================================================================
@@ -1049,7 +1056,14 @@
   // Chụp một lần rồi trả ảnh ngay (Ví giấy tờ): không mở màn Sửa trang, người dùng chọn dạng lưu sau
   function finishOne() {
     busy(true);
-    ready().then(function () { dropBad(); pages.forEach(function (p) { p.sel = true; }); return canvases(pages); }).then(function (out) {
+    ready().then(function () { dropBad(); pages.forEach(function (p) { p.sel = true; }); if (cap && cap.fmt && pages.length) return 'ask'; return canvases(pages); }).then(function (out) {
+      if (out === 'ask') { // Ví giấy tờ: hỏi lưu file ảnh hay PDF rồi mở đúng màn sửa; chèn thêm trang thì về lưới
+        busy(false); if (cap.mode) return grid();
+        return cap.fmt().then(function (f) {
+          if (!cap) return; if (!f) { var c0 = cap; cap = null; restore(c0); c0.resolve([]); return; }
+          cap.mode = f; if (f === 'img' && pages.length === 1) SH.docscan.view(pages[0]); else grid();
+        });
+      }
       busy(false); var c = cap; cap = null; restore(c); c.resolve(out);
     }).catch(function () { busy(false); var c = cap; cap = null; if (c) { restore(c); c.resolve([]); } });
   }
@@ -1179,7 +1193,7 @@
     fromFiles: function (fs) { fs = [].slice.call(fs).filter(function (f) { return /^image\//.test(f.type); }); if (!fs.length) return; close(); pages = []; if (SH.vision) SH.vision.preload(); take(fs); },
     // Dùng cho phần Sửa PDF (Chèn trang → Chụp): mở camera chế độ Tài liệu, trả về các trang đã căng phẳng (canvas)
     capture: function (o) {
-      return new Promise(function (res) { close(); pages = []; cap = { external: true, oneShot: !!(o && o.oneShot), resolve: res }; if (SH.vision) SH.vision.preload(); camera(); });
+      return new Promise(function (res) { close(); pages = []; cap = { external: true, oneShot: !!(o && o.oneShot), fmt: o && o.fmt, resolve: res }; if (SH.vision) SH.vision.preload(); camera(); });
     },
     makePdf: makePdf, editImage: editImage,
     // phần dùng chung cho màn xem thành quả và các công cụ (doc/view.js)
@@ -1187,6 +1201,13 @@
       session: function () { return session; }, page: page, grid: function () { grid(); }, crop: edit, busy: busy, later: later, lift: lift, make: make, base: base, dirty: dirty, dirtyEd: dirtyEd, unpack: unpack, scaled: scaled, cv: cv, el: el, free: free,
       srcOf: srcOf, rawOf: rawOf, MAXPX: MAXPX, warp: warp, fullPts: fullPts, mend: mend, beautify: beautify, rotC: rotC, LOOKS: LOOKS, lookName: lookName,
       pages: function () { return pages; }, root: function () { return root; }, relay: function (f) { relay = f; },
+      // thoát màn xem: Ví giấy tờ + file ảnh thì xong luôn (Tiếp), còn lại về lưới trang
+      walletMode: function () { return cap && cap.fmt ? cap.mode : ''; },
+      exit: function () {
+        if (!(cap && cap.fmt && cap.mode === 'img')) return grid();
+        var sel = pages.filter(function (p) { return p.sel; }); if (!sel.length) return grid();
+        busy(true); ready().then(function () { return canvases(sel); }).then(function (out) { busy(false); var c = cap; cap = null; out.fmt = c.mode; c.resolve(out); restore(c); });
+      },
       drop: function (p) { var i = pages.indexOf(p); if (i >= 0) pages.splice(i, 1); }
     },
     _test: { detectDoc: detectDoc, find: find, warp: warp, beautify: beautify, mend: mend, foldsOf: foldsOf, makePdf: makePdf, fillPdf: fillPdf, pages: function () { return pages; }, comp: function () { return comp; } }

@@ -686,10 +686,21 @@
     });
     c.mended = F; return c;
   }
+  // Làm đẹp vừa phải cho giấy tờ tuỳ thân: sáng +3%, tương phản +8%, màu +12%; không làm trắng giấy, giữ màu gốc
+  function mildTone(c) {
+    var W = c.width, H = c.height, o = cv(W, H), g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0);
+    var im = g.getImageData(0, 0, W, H), d = im.data, i, ch, l, v;
+    for (i = 0; i < d.length; i += 4) {
+      l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      for (ch = 0; ch < 3; ch++) { v = l + (d[i + ch] - l) * 1.12; v = (v - 128) * 1.08 + 128 + 8; d[i + ch] = v < 0 ? 0 : v > 255 ? 255 : v; }
+    }
+    g.putImageData(im, 0, 0); return o;
+  }
   // Ảnh gốc + 4 góc + tuỳ chọn → trang nền hoàn chỉnh
   function base(src, a) {
     var pts = a.pts || fullPts(src), w = warp(src, pts, 0, a.fit) || src, m = a.raw || (w === src && !a.plain) ? w : mend(w, a.inf, a.nofold);
     var o = a.raw || (a.plain && !a.vivid) ? m : beautify(m, a.look, a.clean, { sharp: a.sharp, vivid: a.vivid, keep: a.keep });
+    if (a.mild && !a.raw) o = mildTone(o);
     return { c: rotC(o, a.rot || 0), spk: o.boxes || [], folds: (m.mended || [0, 0, 0, 0]).map(Boolean), found: m.found || [false, false, false, false] };
   }
   var API = { detectDoc: detectDoc, fullPts: fullPts, shape: shape, warp: warp, rotC: rotC, beautify: beautify, mend: mend, foldsOf: foldsOf, base: base };

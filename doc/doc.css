@@ -425,3 +425,14 @@ body.nm-card .dc-modes [data-a=card]:not(.on),body.nm-card .dc-modes [data-m=car
 .dc-gft .dc-ze,.dc-gft .btnp{flex:1 1 0;min-width:0;overflow:hidden}
 .dc-gft .btnp span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dc-gft .dc-ze,.dc-gft .btnp{font-size:15px}
+/* Ví giấy tờ: chân lưới trang = Phóng to và sửa (đỏ) + Chèn trang (nút thường), hàng dưới là Tiếp */
+.dc-gft.dc-wal{flex-direction:column;gap:8px;align-items:stretch}
+.dc-wal .dc-wr{display:flex;gap:8px}
+.dc-wal .dc-wz{flex:1 1 0;min-width:0;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;padding:0 8px}
+.dc-wal .dc-wz span,.dc-wal .dc-wi span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-wal .dc-wi{flex:1 1 0;min-width:0;height:52px;border:0;border-radius:16px;background:#F4F1F2;color:#3A3030;display:flex;align-items:center;justify-content:center;gap:8px;font:700 15px Inter,system-ui,sans-serif;padding:0 8px}
+.dc-wal .dc-wi svg,.dc-wal .dc-wz svg,.dc-wal .dc-wn svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.dc-wal .dc-wn{height:52px;border:0;border-radius:16px;background:#1E2A4A;color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font:700 16px Inter,system-ui,sans-serif}
+.dc-wal .dc-wn:disabled{opacity:.45}
+/* Đũa thần đang bật: chấm xanh nhỏ ở góc nút */
+.dv-tools button.mg i{position:relative}.dv-tools button.mg i::after{content:"";position:absolute;right:-3px;top:-3px;width:10px;height:10px;border-radius:50%;background:#22A45D;border:2px solid #fff;box-sizing:border-box}
