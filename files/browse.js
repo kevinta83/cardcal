@@ -90,7 +90,7 @@
     if (home) {
       b.innerHTML = '<div class="kfk-g">' + FD.KHO.map(function (k) { return kho(k, d.all); }).join('') + '</div><div class="kf-sep"></div>' +
         '<div class="kv-hd"><h3>' + T('Thư mục của tôi', 'My folders', 'マイフォルダ') + '</h3>' + modes(m) + '</div>' + body(d) +
-        '<div class="kf-gap"></div>' + trips() + (SH.inbox ? SH.inbox.row() : '') + (d.all.length ? '<h3 class="kf-h">' + T('Mới nhất', 'Recent', '最近') + '</h3>' + d.all.slice().sort(FD.sorter).slice(0, 10).map(row).join('') : '');
+        '<div class="kf-gap"></div>' + trips() + (d.all.length ? '<h3 class="kf-h">' + T('Mới nhất', 'Recent', '最近') + '</h3>' + d.all.slice().sort(FD.sorter).slice(0, 10).map(row).join('') : '');
     } else {
       b.innerHTML = '<div class="kv-hd kv-cr">' + crumbs(d) + modes(m) + '</div>' + (sel ? '<div class="kf-all"><button class="sel-b" data-a="all">' + T('Chọn tất cả', 'Select all', 'すべて選択') + '</button></div>' : '') + body(d) +
         (!d.subs.length && !d.files.length && !d.canNew ? '<div class="empty"><b>' + T('Chưa có gì ở đây', 'Nothing here yet', 'まだ何もありません') + '</b></div>' : '');
