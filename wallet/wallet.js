@@ -195,6 +195,17 @@
     TPL.oth.push(['Mã số thuế', 'Họ tên', 'Nơi cấp'], ['Số sổ BHXH', 'Họ tên', 'Ngày cấp'], ['Số giấy chứng nhận', 'Địa chỉ', 'Chủ sở hữu', 'Ngày cấp'], ['Số giấy', 'Họ tên', 'Ngày đăng ký', 'Nơi cấp']);
     tplMore = function () { };
   }
+  function zoomPhoto(p, add) {
+    var a = add.filter(function (x) { return x.id === p.id; })[0];
+    (a ? Promise.resolve(a.blob) : blob(p.id)).then(function (b) {
+      if (!b) return;
+      var u = URL.createObjectURL(b), z = document.createElement('div');
+      z.className = 'wl-zoom'; z.innerHTML = '<img alt="" src="' + u + '"><button aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + svg('x') + '</button>';
+      document.body.appendChild(z);
+      function shut() { URL.revokeObjectURL(u); z.remove(); }
+      z.onclick = shut;
+    }).catch(fail);
+  }
   function tpl(f, name) {
     tplMore(); var list = SUG[f] || [], n = plain(name);
     for (var i = 0; i < list.length; i++) if ([list[i][1], list[i][2], list[i][3]].some(function (x) { return plain(x) === n; })) return (TPL[f] || [])[i] || null;
@@ -483,8 +494,8 @@
       '<input class="sh-in wl-nm" maxlength="40" enterkeyhint="done" placeholder="' + T('Tên, ví dụ CCCD', 'Name, e.g. ID card', '名前（例：運転免許証）') + '"></div>' +
       '<div class="wl-emos">' + EMO.map(function (e) { return '<button data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
       '<div class="wl-ph"></div><input type="file" accept="image/*" multiple hidden><input type="file" multiple hidden data-any>' +
-      (xp ? '<div class="wl-sec2"><div class="wl-xr"><span>' + T('Ngày hết hạn', 'Expiry date', '有効期限') + '</span><button class="sx-sw" role="switch" data-x="on"><span class="sx-tg"></span></button></div>' +
-        '<div class="wl-xb" hidden><div class="wl-xd"><input type="date" class="sh-in wl-date"><div class="wl-xs"><span>' + T('Nhắc trước hết hạn', 'Remind me', '期限前に通知') + '</span><button class="sx-sw" role="switch" data-x="rm"><span class="sx-tg"></span></button></div></div>' +
+      (xp ? '<div class="wl-sec2"><div class="wl-xr"><span>' + T('Hiện ngày hết hạn', 'Show expiry date', '有効期限を表示') + '</span><button class="sx-sw" role="switch" data-x="on"><span class="sx-tg"></span></button></div>' +
+        '<div class="wl-xb" hidden><div class="wl-xd"><div class="wl-dwrap"><span class="wl-dtxt"></span><input type="date" class="sh-in wl-date"></div><div class="wl-xs"><span>' + T('Nhắc trước hết hạn', 'Remind me', '期限前に通知') + '</span><button class="sx-sw" role="switch" data-x="rm"><span class="sx-tg"></span></button></div></div>' +
         '<div class="wl-xst"></div><div class="wl-chips" hidden>' + BEFORE.map(function (b) { return '<button data-b="' + b[0] + '">' + T(b[1], b[2], b[3]) + '</button>'; }).join('') + '</div>' +
         '<label class="wl-xc" hidden>' + T('Số ngày báo trước', 'Days before', '何日前') + '<input type="number" inputmode="numeric" min="0" max="365" class="sh-in"></label></div></div>' : '') +
       '<div class="wl-sec2"><div class="wl-xr"><span>' + T('Thông tin và số', 'Info and numbers', '情報・番号') + '</span><button class="wl-ai" data-i="ai">' + T('AI điền', 'AI fill', 'AIで入力') + '</button></div>' +
@@ -505,6 +516,7 @@
       var x = k.exp; swset(s.querySelector('[data-x=on]'), x.on); swset(s.querySelector('[data-x=rm]'), x.remind);
       xb.hidden = !x.on; chips.hidden = !(x.on && x.remind); xc.hidden = !(x.on && x.remind && x.before === 'c');
       if (dt.value !== (x.date || '')) dt.value = x.date || '';
+    var dtx = s.querySelector('.wl-dtxt'); dtx.textContent = x.date ? SH.dm(new Date(x.date + 'T00:00:00'), true) : T('Chọn ngày', 'Pick a date', '日付を選択');
       [].forEach.call(chips.querySelectorAll('[data-b]'), function (b) { b.classList.toggle('on', b.getAttribute('data-b') === x.before); });
       xc.querySelector('input').value = x.days == null ? '' : x.days;
       xst.textContent = reading ? T('AI đang đọc ngày hết hạn…', 'AI is reading the expiry date…', 'AIが有効期限を読み取り中…') : x.remind && x.date ? T('Nhắc lúc 9:00 ngày ', 'Reminder at 9:00 on ', '通知：') + fmtD(remindDate(x)) + (remindDate(x) < isoOf(new Date()) ? T(' (đã qua)', ' (already past)', '（過去）') : '') : '';
@@ -537,6 +549,8 @@
     s.querySelector('.wl-emos').onclick = function (e) { var b = e.target.closest('[data-e]'); if (b) { k.emo = k.emo === b.getAttribute('data-e') ? '' : b.getAttribute('data-e'); paintEmo(); } };
     ph.onclick = function (e) {
       var rm = e.target.closest('[data-rm]');
+      var zoom = e.target.closest('img');
+      if (zoom && !rm) { var zp = k.photos.filter(function (x) { return x.thumb === zoom.getAttribute('src'); })[0]; if (zp) zoomPhoto(zp, add); return; }
       if (rm) { var p = k.photos.splice(+rm.getAttribute('data-rm'), 1)[0]; var j = add.map(function (x) { return x.id; }).indexOf(p.id); if (j >= 0) add.splice(j, 1); else drop.push(p.id); paintPh(); return; }
       if (e.target.closest('[data-a=pick]')) pickFrom(fi, fa, got);
     };
@@ -602,7 +616,7 @@
       k.fields = k.fields.filter(function (f) { return f.label || f.value; });
       if (!xp) k.exp = { on: false };
       sv.disabled = true;
-      put(k, add, drop).then(function () { return syncCal(k).catch(function (er) { SH.toast(T('Chưa gắn được vào Google Calendar: ', 'Couldn’t add to Google Calendar: ', 'Googleカレンダーに追加できません：') + (er && er.message || ''), 0, true); return 'err'; }); }).then(function (st) {
+      put(k, add, drop).then(function () { return syncCal(k).catch(function (er) { SH.toast(T('Chưa gắn được lịch nhắc. Vào Cài đặt, đăng nhập Google, rồi lưu lại khung này.', 'Reminder not added yet. Sign in to Google in Settings, then save this item again.', 'リマインダーを追加できません。設定でGoogleにログインし、もう一度保存してください。'), 0, true); return 'err'; }); }).then(function (st) {
         if (st === 'ok' || st === 'off') return put(k, [], []).then(function () { if (st === 'ok') SH.toast(T('Đã gắn nhắc vào Google Calendar', 'Reminder added to Google Calendar', 'Googleカレンダーに通知を追加しました')); });
         if (st === 'past') SH.toast(T('Ngày nhắc đã qua nên chưa tạo lịch nhắc', 'The reminder date is past, so no reminder was created', '通知日が過ぎているため、通知は作成されません'));
       }).then(function () { s.close(); if (vv && vv.id === k.id) view(k.id); }).catch(function (e2) { sv.disabled = false; fail(e2); });
