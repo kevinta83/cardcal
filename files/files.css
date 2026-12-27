@@ -121,3 +121,24 @@ body.kf-drag{touch-action:none}
 .kv-ok{font-weight:700}
 .kv-full{width:100%!important;max-width:100%;max-height:56vh!important;object-fit:contain;background:#EEF2F8;margin:0 0 6px}
 .kv-name{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 2px;font-size:16px;font-weight:700;min-width:0}.kv-name b{max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-name.open{flex-wrap:wrap}.kv-name.open b{white-space:normal;max-width:100%;word-break:break-all;text-align:center}.kv-more{flex:none;background:none;border:0;color:var(--red);font:inherit;font-size:14px;font-weight:600;padding:4px 6px;cursor:pointer}
+/* File mới từ iPhone: số đỏ trên icon, thư mục rung đến khi mở xem, thông báo mép dưới */
+.tab,.sx-ft{position:relative}
+.kf-nb{position:absolute;top:2px;right:calc(50% - 26px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#E5322D;color:#fff;font:700 11px/18px Inter,system-ui,sans-serif;text-align:center;box-sizing:border-box;font-style:normal;pointer-events:none;box-shadow:0 0 0 2px #fff}
+@keyframes kfsh{0%,60%,100%{transform:rotate(0)}10%{transform:rotate(-4deg)}20%{transform:rotate(4deg)}30%{transform:rotate(-3.5deg)}40%{transform:rotate(3.5deg)}50%{transform:rotate(-2deg)}}
+.kf-f.fresh .kf-o{animation:kfsh 1.8s ease-in-out infinite;transform-origin:50% 92%}
+.kf-f.fresh>b::after{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#E5322D;margin-left:7px;vertical-align:middle}
+@media (prefers-reduced-motion:reduce){.kf-f.fresh .kf-o{animation:none}}
+.kf-in{position:absolute;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:5;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center;text-align:left;border:0;border-radius:18px;padding:11px 16px;background:#152038;color:#fff;font:inherit;box-shadow:0 8px 22px rgba(10,20,45,.35);cursor:pointer}
+.kf-in svg{grid-row:span 2;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.kf-in b{font:650 16px/1.2 Inter,"Noto Sans JP",system-ui,sans-serif}.kf-in small{font:400 13.5px/1.3 Inter,"Noto Sans JP",system-ui,sans-serif;color:#C9D2E4}
+.kf-in:disabled{opacity:.8}
+#kfRb{position:fixed;left:16px;right:16px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:99999;border-radius:16px;padding:11px 16px 13px;background:#152038;color:#fff;box-shadow:0 8px 22px rgba(10,20,45,.35);opacity:0;transform:translateY(12px);transition:opacity .25s,transform .25s;pointer-events:none}
+#kfRb.on{opacity:1;transform:none}
+#kfRb b{display:block;font:650 15px/1.3 Inter,"Noto Sans JP",system-ui,sans-serif;margin-bottom:9px}
+#kfRb i{display:block;height:6px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden}
+#kfRb u{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,#5BE08A,#2FBF63);transition:width .35s ease}
+
+/* File mới từ iPhone trong ba kho: kho rung đến khi mở xem */
+.kfk-w.fresh .kfk{animation:kfsh 1.8s ease-in-out infinite;transform-origin:50% 92%}
+.kfk-w.fresh>b::after{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#E5322D;margin-left:6px;vertical-align:1px}
+@media (prefers-reduced-motion:reduce){.kfk-w.fresh .kfk{animation:none}}

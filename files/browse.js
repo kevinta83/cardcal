@@ -31,7 +31,8 @@
     if (k === 'pdf') peek = '<span class="kpf">PDF</span><span class="kpf">PDF</span>';
     else if (k === 'oth') peek = '<span class="kpf d">DOC</span><span class="kpf x">XLS</span>';
     else peek = all.filter(function (r) { return r.kind === 'img' && !r.por; }).slice(0, 2).map(function (r) { return '<span class="kpf ph" data-kt="' + esc(r.k) + '"></span>'; }).join('') || '<span class="kpf ph"></span><span class="kpf ph"></span>';
-    return '<div class="kfk-w" data-drop="k:' + k + '"><button class="kfk ' + k + '" data-a="go" data-id="k:' + k + '" aria-label="' + esc(FD.kname(k)) + '"><span class="bk"></span><span class="pk">' + peek + '</span><span class="ft"></span><span class="ic">' + svg(k) + '</span></button><b>' + esc(FD.kname(k)) + '</b><small>' + cap + '</small></div>';
+    var fr = SH.inbox && SH.inbox.fresh(), nw = fr && (fr[k] || (k === 'oth' && fr.vid));        // file mới từ iPhone: kho rung đến khi mở xem
+    return '<div class="kfk-w' + (nw ? ' fresh' : '') + '" data-drop="k:' + k + '"><button class="kfk ' + k + '" data-a="go" data-id="k:' + k + '" aria-label="' + esc(FD.kname(k)) + '"><span class="bk"></span><span class="pk">' + peek + '</span><span class="ft"></span><span class="ic">' + svg(k) + '</span></button><b>' + esc(FD.kname(k)) + '</b><small>' + cap + '</small></div>';
   }
   function chk(id) { return sel ? '<i class="chk' + (pick[id] ? ' on' : '') + '"></i>' : ''; }
   function foldPic(s, w) { return '<span class="kd' + (s.def ? ' d-' + s.glyph : '') + '"' + (w ? ' style="--w:' + w + 'px"' : '') + '><i></i>' + (s.def ? '<b class="kgl">' + svg(s.glyph) + '</b>' : '') + '</span>'; }
@@ -295,7 +296,7 @@
     if (skip && Date.now() < skip) { skip = 0; return; }
     var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a, it = b.closest('[data-t]'), id = it && it.dataset.id;
     if (a === 'back') { if (sel) { sel = false; pick = {}; return draw(); } return cur ? go(FD.up(cur)) : close(); }
-    if (a === 'go') return go(b.dataset.id);
+    if (a === 'go') { if (SH.inbox && /^k:/.test(b.dataset.id)) { var kk = b.dataset.id.slice(2); SH.inbox.seen(kk); if (kk === 'oth') SH.inbox.seen('vid'); } return go(b.dataset.id); }
     if (a === 'sel') { sel = !sel; pick = {}; return draw(); }
     if (a === 'all') { var all = data.subs.filter(function (s) { return !s.def; }).map(function (s) { return 'g:' + s.id; }).concat(data.files.map(function (r) { return 'f:' + r.k; })), full = all.every(function (i) { return pick[i]; }); pick = {}; if (!full) all.forEach(function (i) { pick[i] = 1; }); return draw(); }
     if (a === 'mode') { FD.setMode(b.dataset.m); return; }
@@ -361,13 +362,15 @@
   document.addEventListener('touchmove', function (e) { if (press && press.armed && e.cancelable) e.preventDefault(); }, { passive: false });
   document.addEventListener('contextmenu', function (e) { if (ov && ov.contains(e.target)) e.preventDefault(); });
 
-  function close() { endPress(); if (!ov) return; ov.remove(); ov = null; cur = ''; sel = false; pick = {}; document.removeEventListener('sh:files', draw); document.removeEventListener('sh:clip', dockOnly); }
+  function close() { endPress(); if (!ov) return; ov.remove(); ov = null; cur = ''; sel = false; pick = {}; document.removeEventListener('sh:files', draw); document.removeEventListener('sh:clip', dockOnly); document.removeEventListener('sh:inbox', onInbox); }
+  function onInbox() { if (ov) draw(); }
   function dockOnly() { if (ov) dock(); }
   function open(k) {
     if (window.DK) return window.DK.go('files');
     close(); ov = document.createElement('div'); ov.className = 'sc-ov dc-list kf-ov'; document.body.appendChild(ov);
     ov.onclick = tap; ov.addEventListener('dragstart', function (e) { e.preventDefault(); }); ov.addEventListener('pointerdown', down); window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', function () { endPress(); });
-    document.addEventListener('sh:files', draw); document.addEventListener('sh:clip', dockOnly);
+    document.addEventListener('sh:files', draw); document.addEventListener('sh:clip', dockOnly); document.addEventListener('sh:inbox', onInbox);
+    if (SH.inbox) SH.inbox.check();
     cur = { pdf: 'k:pdf', img: 'k:img', vid: 'dfl:vid', oth: 'k:oth' }[k] || (FD.exists(k || '') ? k || '' : ''); draw();
   }
   F.open = open; F.close = close; F._press = function () { return press; };

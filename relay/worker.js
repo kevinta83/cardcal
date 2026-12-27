@@ -61,8 +61,12 @@ async function inboxHandle(req, env, box, id) {
     const have = await inboxFiles(env, box);
     if (have.length >= INBOX_FILES || have.reduce((s, f) => s + f.size, body.byteLength) > INBOX_TOTAL) return say('Hộp nhận đã đầy. Mở MeishiDesk để lấy file về.', 429);
     const bytes = new Uint8Array(body), pdf = String.fromCharCode(...bytes.subarray(0, 4)) === '%PDF';
-    let name = (new URL(req.url).searchParams.get('name') || '').replace(/[\u0000-\u001f\\/]+/g, ' ').trim().slice(0, 150) || 'File';
+    // Tên file: bỏ mọi đoạn địa chỉ (http..., khoá /in/...) nếu Phím tắt lỡ gửi kèm, rồi thêm đuôi theo nội dung
+    let name = (new URL(req.url).searchParams.get('name') || '').replace(/https?:\/\/\S*/gi, ' ').replace(/\/in\/\S*/g, ' ').replace(/[A-Za-z0-9_-]{43}/g, ' ').replace(/[\u0000-\u001f\\/]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150);
+    const magic = { jpg: [0xFF, 0xD8, 0xFF], png: [0x89, 0x50, 0x4E, 0x47], pdf: [0x25, 0x50, 0x44, 0x46] }, kind = Object.keys(magic).find(k => magic[k].every((v, i) => bytes[i] === v)) || '';
+    if (!name) name = 'File';
     if (pdf && !/\.pdf$/i.test(name)) name += '.pdf';
+    else if (kind && kind !== 'pdf' && !/\.(jpe?g|png)$/i.test(name)) name += '.' + kind;
     const fid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     await env.INBOX_KV.put('m:' + box + ':' + fid, body, { expirationTtl: FILE_TTL / 1000, metadata: { name, type: pdf ? 'application/pdf' : (req.headers.get('Content-Type') || '').slice(0, 100), size: body.byteLength, t: Date.now() } });
     return say('Đã gửi vào MeishiDesk: ' + name);
