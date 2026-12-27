@@ -389,7 +389,7 @@
     if (S.spec.bg) S.keep = false;
     if (S.spec.strict) { S.off = { beau: S.beau, fix: Object.assign({}, S.fix), taps: [], gr: S.gr, paint: S.paint, pa: S.pa }; S.beau = 0; S.gr = { t: 0, v: 0, s: 0, c: 0 }; S.paint = { shine: [], bag: [] }; S.pa = { shine: false, bag: false }; }
     if (rec) { var rs = JSON.parse(JSON.stringify(rec.set)); ['col', 'colId', 'hue', 'tone', 'beau', 'tilt', 'fix', 'taps', 'off'].forEach(function (k) { S[k] = rs[k]; }); ['keep', 'er', 'paint', 'pa', 'gr'].forEach(function (k) { if (rs[k] !== undefined) S[k] = rs[k]; }); S.spec = SPECS.filter(function (s) { return s.id === rec.spec; })[0] || SPECS[0]; }
-    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b>' + (free ? T('Chỉnh ảnh', 'Edit photo', '写真を編集') : T('Ảnh chân dung', 'ID photo', '証明写真')) + '</b><button class="pt-reset" aria-label="' + T('Làm lại từ đầu', 'Start over', '最初からやり直す') + '">' + svg('reset') + '</button></div>' +
+    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b>' + (free ? T('Chỉnh ảnh', 'Edit photo', '写真を編集') : T('Ảnh chân dung', 'ID photo', '証明写真')) + '</b><div class="pt-hr"><button class="pt-reset" aria-label="' + T('Khôi phục ảnh ban đầu', 'Restore original', '元の写真に戻す') + '">' + svg('reset') + '</button><button class="pt-undo" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button></div></div>' +
       '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="pt-ring" hidden></div><div class="pt-mm"></div><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
       '<div class="pt-bot"><div class="pt-panel"></div>' +
       '<div class="dv-dock pt-dock"><div class="dv-tools">' +
@@ -406,7 +406,7 @@
         m.close();
         S.fix = { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }; S.taps = []; S.paint = { shine: [], bag: [] }; S.pa = { shine: false, bag: false }; S.er = []; S.gr = { t: 0, v: 0, s: 0, c: 0 };
         S.beau = S.spec.strict ? 0 : 60; if (S.off) S.off = { beau: 60, fix: S.fix, taps: [], gr: S.gr, paint: S.paint, pa: S.pa };
-        S.orig = false; S.tool = ''; V = null; refit(); keep(); tools(); lay(); beauty();
+        S.orig = false; S.tool = ''; V = null; refit(); keep(); tools(); lay(); commit(); beauty();
       };
     };
     var cvs = o.querySelector('.pt-cv'), stage = o.querySelector('.pt-stage'), busy = o.querySelector('.dc-busy'), mm = o.querySelector('.pt-mm'), panel = o.querySelector('.pt-panel'), ring = o.querySelector('.pt-ring');
@@ -529,7 +529,7 @@
       if (q[0] < R.x || q[1] < R.y || q[0] > R.x + R.w || q[1] > R.y + R.h) return;
       S.taps.push([q[0], q[1], Math.max(2, Math.min(st.fs * 0.03, 16 / k))]); refix(); undoBtn();
     });
-    ['pointerup', 'pointercancel'].forEach(function (k) { stage.addEventListener(k, function (e) { delete pts[e.pointerId]; tap = null; if (!Object.keys(pts).length) { cur = null; if (e.pointerType !== 'mouse') ring.hidden = true; } }); });
+    ['pointerup', 'pointercancel'].forEach(function (k) { stage.addEventListener(k, function (e) { delete pts[e.pointerId]; tap = null; if (!Object.keys(pts).length) { cur = null; commit(); if (e.pointerType !== 'mouse') ring.hidden = true; } }); });
     stage.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') ring.hidden = true; });
 
     o.querySelectorAll('.dv-tools [data-t]').forEach(function (b) {
@@ -548,7 +548,7 @@
         ((S.fk === 'shine' || S.fk === 'bag') ? modeSeg('pa', S.pa[S.fk], T('Tự động', 'Auto', '自動'), T('Tô vùng', 'Paint area', '範囲を塗る')) : '') +
         '<div class="pt-fr">' + slider('fix', 0, 100, S.fix[S.fk], 'pt-sl-red') + '<b class="pt-val">' + S.fix[S.fk] + '</b><button class="pt-un" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button></div>' +
         (paintMode() ? brushRow(T('Cỡ bút', 'Brush', 'ブラシ'), 'bsz', S.bsz) : '');
-      if (t === 'color') h = colRow(T('Nhiệt độ màu', 'Warmth', '色温度'), 'gt', Math.round(S.gr.t * 100), -100, 100, 'pt-sl-t') + colRow(T('Độ nét', 'Sharpness', 'シャープ'), 'gs', Math.round(S.gr.s * 100), 0, 100, 'pt-sl-s') + colRow(T('Rực rỡ', 'Vibrance', '鮮やかさ'), 'gv', Math.round(S.gr.v * 100), -100, 100, 'pt-sl-v') + colRow(T('Tương phản', 'Contrast', 'コントラスト'), 'gc', Math.round((S.gr.c || 0) * 100), -100, 100, 'pt-sl-c');
+      if (t === 'color') h = colRow(T('Nhiệt độ màu', 'Warmth', '色温度'), 'gt', Math.round(S.gr.t * 100), -100, 100, 'pt-sl-t') + colRow(T('Độ nét', 'Sharpness', 'シャープ'), 'gs', Math.round(S.gr.s * 100), -100, 100, 'pt-sl-s') + colRow(T('Rực rỡ', 'Vibrance', '鮮やかさ'), 'gv', Math.round(S.gr.v * 100), -100, 100, 'pt-sl-v') + colRow(T('Tương phản', 'Contrast', 'コントラスト'), 'gc', Math.round((S.gr.c || 0) * 100), -100, 100, 'pt-sl-c');
       if (t === 'erase') h = modeSeg('em', S.em === 'r', T('Tẩy', 'Erase', '消す'), T('Khôi phục vùng tẩy', 'Restore', '元に戻す')) + brushRow(T('Cỡ tẩy', 'Size', 'サイズ'), 'bsz', S.bsz) + brushRow(T('Độ mềm', 'Softness', 'ぼかし'), 'bso', S.bso) + brushRow(T('Độ đậm', 'Strength', '強さ'), 'bst', S.bst, '<button class="pt-un" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button>');
       if (t === 'bg') h = bgSeg(S.keep, 'pt-bgs') + (S.keep ? '' : '<div class="pt-sw">' + COLORS.map(function (c) { return sw(c.id, c.c, c.l); }).join('') + sw('wall', wallCol(), T('Màu tường', 'Wall', '壁の色')) + sw('custom', null, T('Tùy chọn', 'Custom', 'カスタム')) + '</div>' +
         (S.colId === 'custom' ? slider('hue', 0, 360, S.hue, 'pt-sl-hue') + slider('tone', 0, 100, S.tone, 'pt-sl-tone') : '')) ;
@@ -589,7 +589,7 @@
         paint();
         r.oninput = function () {
           if (k === 'bsz' || k === 'bso' || k === 'bst') { S[k] = +r.value; var rr = stage.getBoundingClientRect(); ringAt(rr.left + rr.width / 2, rr.top + rr.height / 2); return; }
-          if (k === 'gt' || k === 'gs' || k === 'gv' || k === 'gc') { S.gr[k.charAt(1)] = +r.value / 100; var vl = panel.querySelector('[data-for=' + k + ']'); if (vl) vl.textContent = r.value; return regrade(); }
+          if (k === 'gt' || k === 'gs' || k === 'gv' || k === 'gc') { if (Math.abs(+r.value) <= 4) r.value = 0; S.gr[k.charAt(1)] = +r.value / 100; var vl = panel.querySelector('[data-for=' + k + ']'); if (vl) vl.textContent = r.value; return regrade(); }
           if (k === 'fix') { S.fix[S.fk] = +r.value; panel.querySelector('.pt-val').textContent = r.value; undoBtn(); return refix(); }
           S[k] = +r.value;
           if (k === 'hue') { var tn = panel.querySelector('[data-k=tone]'); if (tn) tn.style.setProperty('--tc', 'linear-gradient(90deg,' + rgb(hsl(S.hue, 0)) + ',' + rgb(hsl(S.hue, 50)) + ',' + rgb(hsl(S.hue, 100)) + ')'); var cu = panel.querySelector('[data-c=custom] i'); if (cu) cu.style.background = rgb(hsl(S.hue, S.tone)); }
@@ -597,7 +597,7 @@
           if (k === 'beau') return;
           draw();
         };
-        r.onchange = function () { if (k === 'fix' || k === 'bsz' || k === 'bso' || k === 'bst' || k.charAt(0) === 'g' && k.length === 2) { ring.hidden = true; return; } keep(); if (k === 'beau') beauty(); };
+        r.onchange = function () { commit(); if (k === 'fix' || k === 'bsz' || k === 'bso' || k === 'bst' || k.charAt(0) === 'g' && k.length === 2) { ring.hidden = true; return; } keep(); if (k === 'beau') beauty(); };
       });
     }
     function modeSeg(k, on2, a, b) { return '<div class="pt-seg" data-m="' + k + '"><button data-v="0"' + (on2 ? '' : ' class="on"') + '>' + a + '</button><button data-v="1"' + (on2 ? ' class="on"' : '') + '>' + b + '</button></div>'; }
@@ -645,6 +645,18 @@
         if (my === beauSeq && ov && st.fg) { var R = st.roi; st.fg.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.rgba), R.w, R.h), R.x, R.y); draw(); }
       }).catch(function (e) { if (window.console) console.warn(e); }).then(function () { fixBusy = false; if (fixNext) { fixNext = false; refix(); } });
     }
+    // Hoàn tác: nhớ từng bước chỉnh (làm đẹp, tô, tẩy, tô mụn, chỉnh màu); bấm Hoàn tác là lùi một bước
+    var hist = [], last = null;
+    function snap() { return JSON.stringify({ f: S.fix, t: S.taps, p: S.paint, pa: S.pa, e: S.er, g: S.gr, b: S.beau }); }
+    function commit() { if (!st) return; var now = snap(); if (last === null) { last = now; return; } if (now !== last) { hist.push(last); if (hist.length > 200) hist.shift(); last = now; } undoState(); }
+    function undoState() { var u = o.querySelector('.pt-undo'); if (u) u.disabled = !hist.length; }
+    function undo() {
+      if (!st || !hist.length) return;
+      var v = JSON.parse(hist.pop()); last = JSON.stringify(v);
+      S.fix = v.f; S.taps = v.t; S.paint = v.p; S.pa = v.pa; S.er = v.e; S.gr = v.g; S.beau = v.b;
+      refit(); tools(); keep(); lay(); beauty(); undoState();
+    }
+    o.querySelector('.pt-undo').onclick = undo;
     function beauty() {
       var my = ++beauSeq; busy.hidden = false;
       var pr = worker({ op: 'beauty', job: st.job, s: S.beau / 100, fs: st.fs, roi: st.roi, masks: st.sent ? null : st.masks, fix: fixArg(), taps: S.taps.slice(), paint: paintArg(), grade: S.gr, erase: S.er }).then(function (r) {
@@ -655,7 +667,7 @@
     busy.hidden = false;
     (job || (free ? processFree(src) : process(src))).then(function (s) {
       if (!ov || !o.contains(cvs)) return;
-      st = s; if (free) { S.spec.w = st.w / st.h; S.spec.h = 1; var fb = o.querySelector('[data-t=face]'); if (fb) fb.hidden = !st.lm; } refit(); if (rec && rec.set.F) F = Object.assign({}, rec.set.F); return beauty().then(function () { lay(); o.querySelector('[data-a=save]').disabled = false; });
+      st = s; if (free) { S.spec.w = st.w / st.h; S.spec.h = 1; var fb = o.querySelector('[data-t=face]'); if (fb) fb.hidden = !st.lm; } refit(); if (rec && rec.set.F) F = Object.assign({}, rec.set.F); return beauty().then(function () { last = snap(); undoState(); lay(); o.querySelector('[data-a=save]').disabled = false; });
     }).catch(function (e) {
       busy.hidden = true;
       SH.toast(e && e.noface ? T('Không thấy khuôn mặt trong ảnh', 'No face found in this photo', '顔が見つかりません') : T('Chưa tải được bộ xử lý ảnh, kiểm tra mạng rồi thử lại', 'Couldn’t load the photo tools. Check your connection and try again.', '画像処理を読み込めません。通信環境を確認してもう一度お試しください'), 3500);

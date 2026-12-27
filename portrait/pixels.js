@@ -316,7 +316,7 @@
    * Phần chỉnh sửa làm trên ảnh 1600 px. Khi lưu: lấy kết quả đó phóng lên và cộng lại chi tiết chỉ có trong ảnh gốc
    * (ảnh gốc trừ ảnh thu nhỏ), nên lông mày, sợi tóc, vải áo nét đúng như ảnh chụp. Viền tóc giải lại theo màu trên ảnh gốc. */
   function full(J, q) {
-    var W = q.ow, H = q.oh, hi = new Uint8ClampedArray(q.hi), o = new Uint8ClampedArray(W * H * 4), w = J.w, h = J.h, c = Math.cos(q.ang), s = Math.sin(q.ang), k = q.hp / H, R = J.fx && J.fx.R, col = q.col, keep = !!q.keep, bz = [0, 0, 0], sh = 1 + 1.2 * (q.sharp || 0);
+    var W = q.ow, H = q.oh, hi = new Uint8ClampedArray(q.hi), o = new Uint8ClampedArray(W * H * 4), w = J.w, h = J.h, c = Math.cos(q.ang), s = Math.sin(q.ang), k = q.hp / H, R = J.fx && J.fx.R, col = q.col, keep = !!q.keep, bz = [0, 0, 0], sh = Math.max(0.2, 1 + 1.2 * (q.sharp || 0));
     var ed = J.gd || J.ed, src = J.src, S = J.S8, B = J.B8, al = J.a, e = [0, 0, 0], l = [0, 0, 0], f = [0, 0, 0], b = [0, 0, 0];
     function smp(A, st, i00, i10, i01, i11, a, bb, cc, d, out) { for (var z = 0; z < 3; z++) out[z] = A[i00 * st + z] * a + A[i10 * st + z] * bb + A[i01 * st + z] * cc + A[i11 * st + z] * d; }
     for (var Y = 0, j = 0; Y < H; Y++) for (var X = 0; X < W; X++, j += 4) {
@@ -401,7 +401,7 @@
   function gradeOn(g) { return !!(g && (g.t || g.v || g.s || g.c)); }
   function gradeInto(J, g, X, Y, W, H) {
     var w = J.w, h = J.h, ed = J.ed, gd = J.gd, t = g.t || 0, v = g.v || 0, sh = g.s || 0, x, y, i, D = null, EW = 0, X0 = 0, Y0 = 0;
-    if (sh > 0) {
+    if (sh !== 0) {                                                       // Độ nét âm: làm mềm (bớt chi tiết)
       var m = 3; X0 = Math.max(0, X - m); Y0 = Math.max(0, Y - m); var X1 = Math.min(w, X + W + m), Y1 = Math.min(h, Y + H + m), EH = Y1 - Y0; EW = X1 - X0;
       var Yl = new Float32Array(EW * EH);
       for (y = 0; y < EH; y++) for (x = 0; x < EW; x++) { i = ((Y0 + y) * w + X0 + x) * 4; Yl[y * EW + x] = (0.299 * ed[i] + 0.587 * ed[i + 1] + 0.114 * ed[i + 2]) / 255; }
