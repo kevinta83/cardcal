@@ -242,7 +242,7 @@ body.pe-open .sh-ov{z-index:50}
 .pe-fb.pe-fi{font-style:italic;font-family:Georgia,serif}
 .pe-fb.pe-fu{text-decoration:underline}
 .pe-fl{display:flex;flex-direction:column;gap:6px;padding-bottom:8px}
-.pe-fl button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1.5px solid #E4D9D8;border-radius:12px;padding:10px 14px;background:#fff;color:#1A1212;cursor:pointer;text-align:left}
+.pe-fl button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;min-height:58px;border:1.5px solid #E4D9D8;border-radius:12px;padding:10px 14px;background:#fff;color:#1A1212;cursor:pointer;text-align:left}
 .pe-fl button b{font-size:19px;font-weight:400}
 .pe-fl button small{font-size:14px;color:#8A7F7F}
 .pe-fl button.on{border-color:#2F6FEB;background:#F3F7FF}

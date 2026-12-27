@@ -81,7 +81,7 @@
     yu: { l: 'Yu Gothic', f: 'ZenKakuGothicNew', base: 0.936, noI: true, cjk: true, lat1: true },
     roboto: { l: 'Roboto', f: 'Roboto', base: 0.842, noI: true }
   };
-  var FAM_ORDER = ['tnr', 'arial', 'calibri', 'jp', 'yu', 'roboto'];
+  var FAM_ORDER = ['tnr', 'arial', 'calibri', 'jp', 'yu'];   // Roboto vẫn dùng được cho file cũ nhưng không hiện trong danh sách
   function famOf(o) { return FAM[o && o.f] ? o.f : 'roboto'; }
   function fontFile(id, b, i) { var F = FAM[id], it = i && !F.noI; return F.f + '-' + (b && it ? 'BoldItalic' : b ? 'Bold' : it ? 'Italic' : 'Regular') + '.ttf'; }
   var CJK = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/;
@@ -962,7 +962,7 @@
   function pickFont(cur, cb) {
     FAM_ORDER.forEach(function (id) { cssFont(id, false, false); });
     var sh = SH.sheet('<h2>' + T('Font chữ', 'Font', 'フォント') + '</h2><div class="pe-fl">' + FAM_ORDER.map(function (id) {
-      return '<button data-id="' + id + '"' + (id === cur ? ' class="on"' : '') + ' style="font-family:' + cssStack({ f: id }).replace(/"/g, '&quot;') + '"><b>' + FAM[id].l + '</b><small>' + (FAM[id].cjk ? 'あいう 日本語 · ' : '') + 'Aa Ăă Đđ Ơơ Ưư</small></button>';
+      return '<button data-id="' + id + '"' + (id === cur ? ' class="on"' : '') + ' style="font-family:' + cssStack({ f: id }).replace(/"/g, '&quot;') + '"><b>' + FAM[id].l + '</b></button>';
     }).join('') + '</div>');
     sh.addEventListener('click', function (e) {
       var x = e.target.closest('[data-id]'); if (!x) return;
