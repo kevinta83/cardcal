@@ -286,6 +286,25 @@
     if (extra) col[h[1] < h[0] ? 1 : 0].push(extra);
     return '<div class="wl-cards">' + col.map(function (c) { return '<div class="wl-col">' + c.join('') + '</div>'; }).join('') + '</div>';
   }
+  /* Dòng gọn: tên, ghi chú nhỏ (số file, dung lượng, hạn), ảnh thu nhỏ bên phải */
+  var sizes = {};
+  function sizeOf(r) {
+    if (sizes[r.id] != null) return Promise.resolve(sizes[r.id]);
+    return Promise.all(r.photos.map(function (p) { return p.size != null ? p.size : blob(p.id).then(function (b) { return b ? b.size : 0; }); })).then(function (a) { return (sizes[r.id] = a.reduce(function (x, y) { return x + y; }, 0)); });
+  }
+  function row(r) {
+    var im = r.photos.filter(function (p) { return !isFile(p); })[0], fl = r.photos.filter(isFile)[0], n = r.photos.length, ex = r.exp && r.exp.on && r.exp.date ? daysTo(r.exp.date) : null;
+    var sub = n + ' ' + T('file', n > 1 ? 'files' : 'file', 'ファイル') + ' · <span class="wl-sz" data-id="' + esc(r.id) + '">' + (sizes[r.id] != null ? mbs(sizes[r.id]) : '…') + '</span>';
+    return '<button class="wl-rw" data-k="' + esc(r.id) + '"><span class="wl-rt"><b>' + (r.emo ? '<i>' + esc(r.emo) + '</i>' : '') + esc(r.name) + '</b><small>' + esc(fname(fold(r.f))) + ' · ' + sub + '</small>' +
+      (ex != null ? '<em class="' + (ex < 0 ? 'bad' : ex <= 30 ? 'soon' : '') + '">' + (ex < 0 ? T('Đã hết hạn ', 'Expired ', '期限切れ ') : T('Hết hạn ', 'Expires ', '期限 ')) + fmtD(r.exp.date) + '</em>' : '') + '</span>' +
+      '<span class="wl-rp">' + (im ? '<img alt="" src="' + esc(im.thumb) + '">' : fl ? badge(fl) : '') + '</span></button>';
+  }
+  function rows(a) {
+    return '<div class="wl-rows">' + a.map(row).join('') + '</div>';
+  }
+  function fillSizes(root, a) {
+    a.forEach(function (r) { sizeOf(r).then(function (n) { [].forEach.call(root.querySelectorAll('.wl-sz[data-id="' + r.id + '"]'), function (e) { e.textContent = mbs(n); }); }).catch(function () { }); });
+  }
   function drawHome() {
     if (!home) return;
     list().then(function (a) {
@@ -293,19 +312,19 @@
       var body = home.querySelector('.wl-body'), h = '';
       if (q.trim()) {
         var w = plain(q).trim(), hit = a.filter(function (x) { return plain(x.name + ' ' + fname(fold(x.f)) + ' ' + (x.fields || []).map(function (f) { return f.label + ' ' + (f.secret ? '' : f.value); }).join(' ')).indexOf(w) >= 0; });
-        h = hit.length ? cards(hit) : '<div class="empty"><b>' + T('Không tìm thấy', 'No results', '見つかりません') + '</b></div>';
+        h = hit.length ? rows(hit) : '<div class="empty"><b>' + T('Không tìm thấy', 'No results', '見つかりません') + '</b></div>';
       } else {
         h = '<div class="wl-folds">' + FOLD.map(function (f) {
           var n = a.filter(function (x) { return x.f === f.id; }).length;
           return '<button class="wl-fold" data-f="' + f.id + '"><i>' + ART[f.id] + '</i><b>' + fname(f) + '</b><small>' + count(n) + '</small></button>';
         }).join('') + '</div>';
         var soon = a.filter(function (x) { return x.exp && x.exp.on && x.exp.date && daysTo(x.exp.date) <= 60; }).sort(function (x, y) { return x.exp.date < y.exp.date ? -1 : 1; }).slice(0, 8);
-        if (soon.length) h += '<div class="wl-sec wl-secx">' + T('Sắp hết hạn', 'Expiring soon', 'まもなく期限') + '</div><div class="wl-strip">' + soon.map(card).join('') + '</div>';
+        if (soon.length) h += '<div class="wl-sec wl-secx">' + T('Sắp hết hạn', 'Expiring soon', 'まもなく期限') + '</div>' + rows(soon);
         if (!a.length) h += '<div class="wl-hint"><b>' + T('Ví đang trống', 'Your wallet is empty', 'ウォレットは空です') + '</b><span>' + T('Chọn một thư mục phía trên, hoặc bấm Chụp giấy tờ để lưu ngay.', 'Pick a folder above, or tap Capture to save one now.', '上のフォルダを選ぶか、撮影してすぐ保存できます。') + '</span></div>';
-        var used = a.filter(function (x) { return x.used; }).sort(function (x, y) { return y.used - x.used; }).slice(0, 6);
-        if (used.length) h += '<div class="wl-sec">' + T('Mở gần đây', 'Recent', '最近') + '</div>' + '<div class="wl-strip">' + used.map(card).join('') + '</div>';
+        var used = a.filter(function (x) { return x.used && soon.indexOf(x) < 0; }).sort(function (x, y) { return y.used - x.used; }).slice(0, 6);
+        if (used.length) h += '<div class="wl-sec">' + T('Mở gần đây', 'Recent', '最近') + '</div>' + rows(used);
       }
-      body.innerHTML = h;
+      body.innerHTML = h; fillSizes(body, a);
     }).catch(fail);
   }
   function options() {
@@ -365,15 +384,64 @@
 
   /* Nhấn giữ một ô: Sửa, Chuyển thư mục, Chia sẻ, Xoá */
   function hold(el) {
-    var tm = 0, st = null, fired = false;
+    var tm = 0, st = null, fired = false, drag = null;
+    function over(x, y) {
+      drag.ghost.style.visibility = 'hidden'; var t = document.elementFromPoint(x, y); drag.ghost.style.visibility = '';
+      return t && (t.closest('.wl-c[data-k]') || t.closest('.wl-new'));
+    }
+    function mark(t) { [].forEach.call(el.querySelectorAll('.wl-drop,.wl-dropend'), function (e) { e.classList.remove('wl-drop', 'wl-dropend'); }); if (t) t.classList.add(t.classList.contains('wl-new') ? 'wl-dropend' : 'wl-drop'); }
+    function start(b, x, y) {
+      var r = b.getBoundingClientRect(), g = b.cloneNode(true);
+      g.className += ' wl-ghost'; g.style.cssText = 'position:fixed;z-index:99;pointer-events:none;width:' + r.width + 'px;left:' + r.left + 'px;top:' + r.top + 'px;margin:0';
+      document.body.appendChild(g); b.classList.add('wl-lift');
+      drag = { b: b, ghost: g, dx: x - r.left, dy: y - r.top, moved: false, tgt: null };
+    }
+    function stop() { if (!drag) return; drag.ghost.remove(); drag.b.classList.remove('wl-lift'); mark(null); drag = null; }
     el.addEventListener('touchstart', function (e) {
       var b = e.target.closest('[data-k]'); if (!b) return; fired = false; st = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-      tm = setTimeout(function () { fired = true; if (navigator.vibrate) navigator.vibrate(10); menu(b.getAttribute('data-k')); }, 480);
+      var can = fv && b.classList.contains('wl-c') && b.closest('.wl-cards');
+      tm = setTimeout(function () {
+        fired = true; if (navigator.vibrate) navigator.vibrate(10);
+        if (can) start(b, st.x, st.y); else menu(b.getAttribute('data-k'));
+      }, can ? 380 : 480);
     }, { passive: true });
-    el.addEventListener('touchmove', function (e) { if (st && Math.hypot(e.touches[0].clientX - st.x, e.touches[0].clientY - st.y) > 10) clearTimeout(tm); }, { passive: true });
-    el.addEventListener('touchend', function () { clearTimeout(tm); st = null; });
+    el.addEventListener('touchmove', function (e) {
+      var t = e.touches[0];
+      if (drag) {
+        e.preventDefault();
+        if (Math.hypot(t.clientX - st.x, t.clientY - st.y) > 10) drag.moved = true;
+        drag.ghost.style.left = (t.clientX - drag.dx) + 'px'; drag.ghost.style.top = (t.clientY - drag.dy) + 'px';
+        var sc = el.closest('.wl-folder') || el; var r = sc.getBoundingClientRect();
+        if (t.clientY > r.bottom - 70) sc.scrollTop += 12; else if (t.clientY < r.top + 70) sc.scrollTop -= 12;
+        var o = over(t.clientX, t.clientY); drag.tgt = o && o !== drag.b ? o : null; mark(drag.tgt);
+        return;
+      }
+      if (st && Math.hypot(t.clientX - st.x, t.clientY - st.y) > 10) clearTimeout(tm);
+    }, { passive: false });
+    function end() {
+      clearTimeout(tm); st = null;
+      if (!drag) return;
+      var d = drag; drag = null; d.ghost.remove(); d.b.classList.remove('wl-lift'); mark(null);
+      if (!d.moved) { menu(d.b.getAttribute('data-k')); return; }
+      if (d.tgt) reorder(d.b.getAttribute('data-k'), d.tgt.classList.contains('wl-new') ? null : d.tgt.getAttribute('data-k'));
+    }
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', stop);
     el.addEventListener('click', function (e) { if (fired) { fired = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     el.addEventListener('contextmenu', function (e) { var b = e.target.closest('[data-k]'); if (b) { e.preventDefault(); if (!fired) menu(b.getAttribute('data-k')); } });
+  }
+  /* Thả khung vào chỗ mới: đứng trước khung đích (hoặc xuống cuối khi thả vào ô Thêm khung) */
+  function reorder(id, before) {
+    if (!fv) return;
+    list().then(function (all) {
+      var a = all.filter(function (x) { return x.f === fv.f; }), m = a.filter(function (x) { return x.id === id; })[0];
+      if (!m) return;
+      a = a.filter(function (x) { return x.id !== id; });
+      var at = before ? a.map(function (x) { return x.id; }).indexOf(before) : a.length; if (at < 0) at = a.length;
+      a.splice(at, 0, m);
+      var base = Math.min.apply(null, a.map(function (x) { return x.ord; }));
+      return Promise.all(a.map(function (x, i) { x.ord = base + i; return put(x); }));
+    }).then(function () { if (navigator.vibrate) navigator.vibrate(8); }).catch(fail);
   }
   function menu(id) {
     getK(id).then(function (r) {
