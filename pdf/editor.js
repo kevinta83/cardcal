@@ -333,7 +333,7 @@
     if (!hasDocs) st.src = 'device';
     var sh = SH.sheet('<h2>' + T('Chèn trang', 'Insert pages', 'ページを挿入') + '</h2>' +
       '<div class="pe-seg pe-src">' + (hasDocs ? '<button data-s="docs">' + IC.file + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</button>' : '') +
-      '<button data-s="device">' + IC.img + T('Từ máy', 'From device', '端末から') + '</button>' +
+      '<button data-s="device">' + IC.img + T('Tải file từ điện thoại', 'Upload from phone', 'スマホからアップロード') + '</button>' +
       (hasCam ? '<button data-s="cam">' + IC.cam + T('Chụp', 'Scan', '撮影') + '</button>' : '') + '</div>' +
       '<div class="pe-srcb"></div><input type="file" accept="application/pdf,.pdf,image/*" hidden class="pe-fi">', { full: false });
     sh.classList.add('pe-sheet');
