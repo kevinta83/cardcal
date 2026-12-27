@@ -224,3 +224,7 @@
 .wl-zoom button .wl-i{width:20px;height:20px}
 
 /* màn sửa sau khi chụp */
+/* đổi vị trí ảnh, file trong khung */
+.wl-ph .wl-p[data-n]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wl-p[data-n] img{-webkit-touch-callout:none;-webkit-user-drag:none;pointer-events:auto}
+.wl-p .wl-no{position:absolute;left:5px;top:5px;min-width:24px;height:24px;padding:0 6px;box-sizing:border-box;border-radius:12px;background:#1E2A4A;color:#fff;font:700 13px/24px Inter,system-ui,sans-serif;text-align:center;z-index:1}

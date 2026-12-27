@@ -17,7 +17,7 @@
   // Địa chỉ nhận của máy này; lần đầu tạo khoá và báo trạm mở hộp
   function address() {
     if (!secret()) localStorage.setItem(KEY, b64(crypto.getRandomValues(new Uint8Array(32))));
-    return box().then(function (u) { return call(u).then(function () { return u; }); });
+    return box().then(function (u) { return call(u).then(function () { if (!ws) live(); return u; }); });
   }
 
   /* Chỉ hỏi trạm có file mới hay không (không tải ngay). Người dùng chạm thông báo trong Kho file mới tải về.
@@ -27,56 +27,90 @@
   function pending() { return pend.length; }
   function fresh() { return SH.jget(FRESH, {}); }
   function seen(k) { var f = fresh(); if (!f[k]) return; delete f[k]; SH.jset(FRESH, f); emit(); }
+  function news(list) { // danh sách file đang chờ vừa biết từ trạm
+    var done = SH.jget(SEEN, []), was = pend.map(function (m) { return m.id; }).join();
+    list.forEach(function (m) { if (done.indexOf(m.id) >= 0) wipe(m.id); }); // đã lưu vào máy nhưng lần trước chưa kịp xoá trên trạm
+    pend = list.filter(function (m) { return done.indexOf(m.id) < 0; });
+    if (pend.map(function (m) { return m.id; }).join() !== was) emit();
+  }
+  function wipe(id) { return box().then(function (u) { return call(u + '/' + id, 'DELETE'); }).catch(function () { }); }
   function check(noAuto) {
     if (!secret() || !SH.files) return Promise.resolve(0);
     if (checking) return checking;
     checking = box().then(function (u) { return call(u).then(function (r) { return r.json(); }); }).then(function (list) {
-      var done = SH.jget(SEEN, []);
-      var was = pend.map(function (m) { return m.id; }).join();
-      pend = list.filter(function (m) { return done.indexOf(m.id) < 0; });
-      if (pend.map(function (m) { return m.id; }).join() !== was) emit();
+      news(list);
       if (pend.length && !noAuto && !busy) receive().catch(function () { }); // có file đến thì tự tải về, không cần chạm
       return pend.length;
     }, function (e) { console.warn('inbox', e); return pend.length; }).then(function (n) { checking = null; return n; });
     return checking;
   }
 
-  // Tải các file đang chờ về Kho file. File chỉ bị xoá trên trạm sau khi đã lưu xong vào máy.
+  /* Đường báo tức thì: khi app đang mở, trạm báo ngay lúc file bắt đầu tới (soon) và khi tới xong (new).
+   * Trạm bản cũ không có đường này thì vẫn hỏi lại vài lần như trước. */
+  var ws = null, wsT = 0, soonT = 0, tries = 0;
+  function live() {
+    clearTimeout(wsT);
+    if (ws) { var o = ws; ws = null; o.onclose = o.onmessage = null; try { o.close(); } catch (e) { } }
+    if (!secret() || !SH.files || document.visibilityState !== 'visible') return;
+    box().then(function (u) {
+      if (ws || document.visibilityState !== 'visible') return;
+      var w = ws = new WebSocket(u.replace(/^http/, 'ws') + '/live', secret()), ok = false;
+      w.onmessage = function (e) {
+        var d; try { d = JSON.parse(e.data); } catch (x) { return; }
+        ok = true; tries = 0;
+        if (d.t === 'soon') { if (!busy) bar(0, 0); clearTimeout(soonT); soonT = setTimeout(function () { if (!busy) bar(-1); }, 90000); }
+        else if (d.t === 'stop') { if (!busy) bar(-1); }
+        else if (d.t === 'list') news(d.l);
+        else if (d.t === 'new') { if (!pend.some(function (m) { return m.id === d.f.id; })) news(pend.concat(d.f)); }
+        if (pend.length && !busy) receive().catch(function () { });
+      };
+      w.onclose = function () {
+        if (ws !== w) return; ws = null;
+        if (!ok) [0, 2500, 7000].forEach(function (ms) { if (!tries) setTimeout(function () { if (!ws || ws.readyState !== 1) check(); }, ms); });
+        tries++; wsT = setTimeout(live, ok ? 1000 : Math.min(300000, 15000 * tries));
+      };
+    }).catch(function () { });
+  }
+
+  // Tải các file đang chờ về Kho file (3 file một lúc, lưu theo đúng thứ tự gửi). File chỉ bị xoá trên trạm sau khi đã lưu xong vào máy.
   var busy = null;
   function bar(i, total) {
     var b = document.getElementById('kfRb');
     if (i < 0) { if (b) { b.classList.remove('on'); setTimeout(function () { if (b.parentNode && !b.classList.contains('on')) b.remove(); }, 400); } return; }
     if (!b) { b = document.createElement('div'); b.id = 'kfRb'; b.innerHTML = '<b></b><i><u></u></i>'; document.body.appendChild(b); void b.offsetWidth; }
     b.classList.add('on');
-    b.firstChild.textContent = T('Đang nhận file từ iPhone… ' + i + '/' + total, 'Receiving from iPhone… ' + i + '/' + total, 'iPhoneから受信中… ' + i + '/' + total);
-    b.querySelector('u').style.width = Math.round(100 * i / total) + '%';
+    var c = total ? ' ' + i + '/' + total : ''; // chưa có số = file còn đang trên đường tới trạm
+    b.firstChild.textContent = T('Đang nhận file từ iPhone…', 'Receiving from iPhone…', 'iPhoneから受信中…') + c;
+    b.querySelector('u').style.width = (total ? Math.round(100 * i / total) : 8) + '%';
   }
   function receive() {
     if (!secret() || !SH.files) return Promise.resolve(0);
     if (busy) return busy;
-    var n = 0, got = {};
+    var n = 0, got = {}, total = 0, err = null, took = {};
+    clearTimeout(soonT);
     busy = box().then(function (u) {
-      return call(u).then(function (r) { return r.json(); }).then(function (list) {
-        var total = list.filter(function (m) { return SH.jget(SEEN, []).indexOf(m.id) < 0; }).length, at = 0;
-        if (total) bar(0, total);
-        return list.reduce(function (p, m) {
-          return p.then(function () {
-            var one = u + '/' + m.id;
-            if (SH.jget(SEEN, []).indexOf(m.id) >= 0) return call(one, 'DELETE');
-            return call(one).then(function (r) { return r.blob(); }).then(function (b) {
-              return SH.files.add([new File([b], m.name, { type: m.type || 'application/octet-stream' })]);
-            }).then(function () {
-              var k = SH.files.kindOf(m.name, m.type); got[k] = (got[k] || 0) + 1; n++; bar(++at, total);
-              SH.jset(SEEN, SH.jget(SEEN, []).concat(m.id).slice(-60)); return call(one, 'DELETE');
-            });
-          });
-        }, Promise.resolve());
-      });
-    }).then(function () { return n; }, function (e) { console.warn('inbox', e); if (!n) throw e; return n; }).then(function (k) {
+      function round() { // file tới thêm trong lúc đang tải thì làm tiếp vòng sau
+        var list = pend.filter(function (m) { return !took[m.id]; }); if (!list.length) return;
+        list.forEach(function (m) { took[m.id] = 1; }); total += list.length; bar(n, total);
+        var i = 0, save = Promise.resolve();
+        function lane() {
+          var m = list[i++]; if (!m) return;
+          var dl = call(u + '/' + m.id).then(function (r) { return r.blob(); });
+          var put = save = save.then(function () { return dl; }).then(function (b) { return SH.files.add([new File([b], m.name, { type: m.type || 'application/octet-stream' })]); }).then(function () {
+            SH.jset(SEEN, SH.jget(SEEN, []).concat(m.id).slice(-200));
+            var k = SH.files.kindOf(m.name, m.type); got[k] = (got[k] || 0) + 1; n++; bar(n, total);
+            pend = pend.filter(function (x) { return x.id !== m.id; }); wipe(m.id); // xoá trên trạm sau khi đã lưu xong, không phải chờ
+          }).catch(function (e) { console.warn('inbox', e); err = e; });
+          return dl.catch(function () { }).then(lane).then(function () { return put; });
+        }
+        return Promise.all([lane(), lane(), lane()]).then(round);
+      }
+      return (pend.length ? Promise.resolve() : check(true)).then(round);
+    }).catch(function (e) { err = e; }).then(function () {
       busy = null; bar(-1);
-      if (k) { var f = fresh(); Object.keys(got).forEach(function (x) { f[x] = (f[x] || 0) + got[x]; }); SH.jset(FRESH, f); }
-      return check(true).then(function () { emit(); return k; });
-    }, function (e) { busy = null; bar(-1); throw e; });
+      if (n) { var f = fresh(); Object.keys(got).forEach(function (x) { f[x] = (f[x] || 0) + got[x]; }); SH.jset(FRESH, f); }
+      emit(); if (err && !n) throw err; return n;
+    });
     return busy;
   }
 
@@ -88,11 +122,11 @@
     if (!n) return;
     t.forEach(function (e) { if (e) { var i = document.createElement('i'); i.className = 'kf-nb'; i.textContent = n > 9 ? '9+' : n; e.appendChild(i); } });
   }
-  function quiet() { if (document.visibilityState === 'visible') check(); }
+  function quiet() { tries = 0; live(); }
   document.addEventListener('visibilitychange', quiet);
-  window.addEventListener('load', function () { setTimeout(quiet, 1200); setTimeout(badges, 2600); });
+  window.addEventListener('load', function () { setTimeout(quiet, 300); setTimeout(badges, 2600); });
   // Đang ở trong Kho file thì hỏi lại đều đặn để thông báo tự hiện
-  setInterval(function () { if (document.visibilityState === 'visible' && document.querySelector('.kf-ov')) check(); }, 15000);
+  setInterval(function () { if (document.visibilityState === 'visible' && document.querySelector('.kf-ov') && !(ws && ws.readyState === 1)) check(); }, 15000);
   document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#tabs, #sxList, .sx-ft, [data-a=menu]')) setTimeout(badges, 300); });
 
   function row() {
