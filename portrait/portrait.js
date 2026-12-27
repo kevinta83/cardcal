@@ -285,7 +285,7 @@
       img.onerror = function () { URL.revokeObjectURL(u); SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません')); };
       img.src = u;
     };
-    i.click();
+    SH.files.source(i);
   }
 
   /* 1b. Vừa có ảnh: tự dựng đứng và nắn thẳng theo hai mắt, người dùng xoay thêm nếu muốn.

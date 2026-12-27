@@ -211,7 +211,59 @@
     if (r.por) return SH.portraits.open();
     sheet(r);
   }
+  // Ảnh trong Kho file: xem to, có Chỉnh sửa, Dùng công cụ app, Chia sẻ
+  function viewImg(r) {
+    F.file(r).then(function (f) {
+      var u = URL.createObjectURL(f);
+      var s = SH.sheet('<img class="kv-img" alt="" src="' + u + '"><h2>' + esc(F.title(r)) + '</h2><div class="kv-acts">' +
+        '<button class="sc-ghost" data-x="edit">' + T('Chỉnh sửa ảnh', 'Edit photo', '写真を編集') + '</button>' +
+        '<button class="sc-ghost" data-x="tool">' + T('Dùng công cụ app', 'Use app tools', 'アプリの機能') + '</button>' +
+        '<button class="sc-ghost" data-x="share">' + T('Chia sẻ', 'Share', '共有') + '</button></div>');
+      s.querySelector('.kv-acts').onclick = function (e) {
+        var b = e.target.closest('[data-x]'); if (!b) return; var x = b.dataset.x; s.close();
+        if (x === 'edit') return createImageBitmap(f).then(function (bm) { SH.portrait.prep(bm); }).catch(function () { SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません'), 3000, true); });
+        if (x === 'share') {
+          if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function () { });
+          return SH.chat.sendTo([f]);
+        }
+        toolSheet(f);
+      };
+    }).catch(F.gone);
+  }
+  function toolSheet(f) {
+    var s = SH.sheet('<h2>' + T('Dùng công cụ app', 'Use app tools', 'アプリの機能') + '</h2><div class="kv-acts kv3">' +
+      '<button class="sc-ghost" data-x="pdf">' + T('Tạo file PDF', 'Make a PDF', 'PDFを作成') + '</button>' +
+      '<button class="sc-ghost" data-x="card">' + T('Tạo danh thiếp', 'Make a business card', '名刺を作成') + '</button>' +
+      '<button class="sc-ghost" data-x="por">' + T('Tạo ảnh chân dung', 'Make an ID photo', '証明写真を作成') + '</button></div>');
+    s.querySelector('.kv-acts').onclick = function (e) {
+      var b = e.target.closest('[data-x]'); if (!b) return; var x = b.dataset.x; s.close();
+      if (x === 'pdf') return SH.docscan.fromFiles([f]);
+      if (x === 'card') return SH.scan.fromFiles([f]);
+      createImageBitmap(f).then(function (bm) { SH.portrait.prep(bm); }).catch(function () { });
+    };
+  }
+  // Chọn ảnh từ Kho file (dùng ở Thư viện ảnh của danh thiếp, PDF, ảnh chân dung)
+  SH.files.pickPhoto = function (cb) {
+    F.list().then(function (all) {
+      var l = all.filter(function (r) { return r.kind === 'img'; }).sort(function (a, b) { return b.created - a.created; }), map = {};
+      l.forEach(function (r) { map[r.k] = r; });
+      var s = SH.sheet('<h2>' + T('Chọn ảnh trong Kho file', 'Choose a photo from Files', 'ファイルから写真を選ぶ') + '</h2><div class="kv-pick">' +
+        (l.length ? l.map(function (r) { return '<button data-k="' + esc(r.k) + '">' + F.pic(r) + '<small>' + esc(F.title(r)) + '</small></button>'; }).join('') : '<p class="kf-q">' + T('Chưa có ảnh trong Kho file', 'No photos in Files yet', 'ファイルに写真がありません') + '</p>') + '</div>');
+      F.fill(s, map);
+      s.querySelector('.kv-pick').onclick = function (e) { var b = e.target.closest('[data-k]'); if (!b) return; s.close(); F.file(map[b.dataset.k]).then(cb).catch(F.gone); };
+    });
+  };
+  // Thay cho i.click() ở nút Thư viện ảnh: hỏi lấy từ máy hay từ Kho file
+  SH.files.source = function (input) {
+    var s = SH.sheet('<div class="kv-acts kv2"><button class="sc-ghost" data-x="m">' + T('Từ máy', 'From device', '端末から') + '</button><button class="sc-ghost" data-x="k">' + T('Từ Kho file', 'From Files', 'ファイルから') + '</button></div>');
+    s.querySelector('.kv-acts').onclick = function (e) {
+      var b = e.target.closest('[data-x]'); if (!b) return; s.close();
+      if (b.dataset.x === 'm') return input.click();
+      SH.files.pickPhoto(function (f) { var dt = new DataTransfer(); dt.items.add(f); input.files = dt.files; input.dispatchEvent(new Event('change')); });
+    };
+  };
   function sheet(r) {
+    if (r.kind === 'img') return viewImg(r);
     F.file(r).then(function (f) {
       var l = F.acts(r, f, cur), u = r.kind === 'oth' ? '' : URL.createObjectURL(f);
       var s = SH.sheet((r.kind === 'img' ? '<img class="lk-big" alt="" src="' + u + '">' : r.kind === 'vid' ? '<video class="lk-big" controls playsinline src="' + u + '"></video>' : '') + '<h2>' + esc(F.title(r)) + '</h2><p class="kf-q">' + F.sub(r) + (r.from ? '<br>' + T('Nhận từ ', 'From ', '送信元：') + esc(r.from) : '') + '</p><div class="lk-menu">' + l.map(function (x, i) { return '<button data-i="' + i + '"' + (x[0] === 'del' ? ' class="del"' : '') + '>' + SH.chat.ic(x[1]) + '<span>' + x[2] + '</span></button>'; }).join('') + '</div>', { onClose: function () { if (u) setTimeout(function () { URL.revokeObjectURL(u); }, 1000); } });

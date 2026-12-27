@@ -1,0 +1,22 @@
+// Xem ảnh trong Kho file, chọn ảnh từ Kho file cho Thư viện ảnh: node test/viewer-pick.e2e.mjs (máy chủ 8123)
+import { chromium } from '/opt/node22/lib/node_modules/playwright/index.mjs';
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome' });
+const p = await (await b.newContext({ viewport: { width: 393, height: 852 } })).newPage();
+const errs = []; p.on('pageerror', e => errs.push(e.message));
+const log = [], ok = (n, c, x) => log.push((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : ' ' + JSON.stringify(x)));
+await p.goto('http://localhost:8123/'); await p.waitForTimeout(2500);
+await p.evaluate(async () => { const mk = () => new Promise(r => { const cv = document.createElement('canvas'); cv.width = 20; cv.height = 15; cv.getContext('2d').fillRect(0, 0, 20, 15); cv.toBlob(r, 'image/jpeg'); }); await SalesHub.files.add([new File([await mk()], 'anh-test.jpg', { type: 'image/jpeg' })]); SalesHub.files.open('k:img'); });
+await p.waitForTimeout(1000);
+await p.locator('.kf-ov [data-t=f]').first().click(); await p.waitForTimeout(800);
+ok('ảnh mở toàn màn có 3 nút', await p.locator('.kv-img').count() === 1 && await p.locator('.kv-acts [data-x]').count() === 3, await p.locator('.kv-acts [data-x]').count());
+await p.screenshot({ path: '/tmp/mk/viewer.png' });
+await p.locator('.kv-acts [data-x=tool]').click(); await p.waitForTimeout(500);
+ok('Dùng công cụ app có 3 lựa chọn', await p.locator('.kv-acts [data-x]').count() === 3);
+await p.evaluate(() => { document.querySelectorAll('.sh-sheet').forEach(x => x.remove()); });
+await p.evaluate(() => SalesHub.files.pickPhoto(() => { window.__picked = true; }));
+await p.waitForTimeout(700);
+ok('Chọn ảnh từ Kho file hiện danh sách', await p.locator('.kv-pick [data-k]').count() === 1, await p.locator('.kv-pick [data-k]').count());
+await p.locator('.kv-pick [data-k]').first().click(); await p.waitForTimeout(700);
+ok('chọn xong trả về file', await p.evaluate(() => !!window.__picked));
+console.log(log.join('\n')); console.log('lỗi trang:', errs.length, errs.join('|'));
+await b.close(); process.exit(log.some(l => l.startsWith('FAIL')) || errs.length ? 1 : 0);

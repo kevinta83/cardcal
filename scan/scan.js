@@ -67,7 +67,7 @@
       });
       function fin() { if (++n === fs.length) done(out.filter(Boolean)); }
     };
-    i.click();
+    if (camera) i.click(); else SH.files.source(i);
   }
   function fromLibrary() { pick(false, function (cs) { cs.forEach(addShot); review(); }); }
   function fromSystemCamera() { pick(true, function (cs) { cs.forEach(addShot); review(); }); }

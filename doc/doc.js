@@ -314,7 +314,7 @@
       i.remove(); if (onPick) onPick();
       take(fs);
     };
-    i.click();
+    SH.files.source(i);
   }
   // Tạo PDF từ ảnh trong Album, không cần mở camera
   function fromAlbum(onPick) { pages = []; if (SH.vision) SH.vision.preload(); pickLib(false, null, onPick); }
