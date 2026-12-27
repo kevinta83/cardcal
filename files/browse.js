@@ -215,10 +215,11 @@
   function viewImg(r) {
     F.file(r).then(function (f) {
       var u = URL.createObjectURL(f);
-      var s = SH.sheet('<img class="lk-big kv-full" alt="" src="' + u + '"><h2>' + esc(F.title(r)) + '</h2><div class="lk-menu">' +
+      var s = SH.sheet('<img class="lk-big kv-full" alt="" src="' + u + '"><div class="kv-name"><b>' + esc(F.title(r)) + '</b><button class="kv-more" type="button">' + T('Xem thêm', 'More', '続き') + '</button></div><div class="lk-menu">' +
         '<button data-x="edit">' + SH.chat.ic('pen') + '<span>' + T('Chỉnh sửa ảnh', 'Edit photo', '写真を編集') + '</span></button>' +
         '<button data-x="tool">' + SH.chat.ic('scan') + '<span>' + T('Dùng công cụ app', 'Use app tools', 'アプリの機能を使う') + '</span></button>' +
         '<button data-x="share">' + SH.chat.ic('send') + '<span>' + T('Chia sẻ', 'Share', '共有') + '</span></button></div>');
+      var nm = s.querySelector('.kv-name'); nm.querySelector('.kv-more').onclick = function () { var o = nm.classList.toggle('open'); this.textContent = o ? T('Thu gọn', 'Less', '閉じる') : T('Xem thêm', 'More', '続き'); };
       s.querySelector('.lk-menu').onclick = function (e) {
         var b = e.target.closest('[data-x]'); if (!b) return; var x = b.dataset.x; s.close();
         if (x === 'edit') return createImageBitmap(f).then(function (bm) { SH.portrait.prep(bm); }).catch(function () { SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません'), 3000, true); });
