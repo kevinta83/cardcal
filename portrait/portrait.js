@@ -384,10 +384,10 @@
     var fr = free; free = !!free;                                // free: chỉnh ảnh thường từ Kho ảnh (không khung cỡ ảnh thẻ, không đổi nền)
     var sid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), oid = rec ? rec.oid : sid, kept = !!rec;
     var o = shell('pt-ed'), p = pref();
-    var S = { spec: SPECS.filter(function (s) { return s.id === p.spec; })[0] || SPECS[0], col: p.col || [255, 255, 255], colId: p.colId || 'white', hue: p.hue == null ? 210 : p.hue, tone: p.tone == null ? 55 : p.tone, beau: p.beau == null ? 60 : p.beau, tilt: tilt || 0, tool: '', orig: false, fix: { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }, taps: [], fk: 'smooth', off: null, keep: !!p.keep, gr: { t: 0, v: 0, s: 0 }, paint: { shine: [], bag: [] }, pa: { shine: false, bag: false }, er: [], em: 'e', bsz: 40, bso: 50, bst: 100 };
+    var S = { spec: SPECS.filter(function (s) { return s.id === p.spec; })[0] || SPECS[0], col: p.col || [255, 255, 255], colId: p.colId || 'white', hue: p.hue == null ? 210 : p.hue, tone: p.tone == null ? 55 : p.tone, beau: p.beau == null ? 60 : p.beau, tilt: tilt || 0, tool: '', orig: false, fix: { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }, taps: [], fk: 'smooth', off: null, keep: !!p.keep, gr: { t: 0, v: 0, s: 0, c: 0 }, paint: { shine: [], bag: [] }, pa: { shine: false, bag: false }, er: [], em: 'e', bsz: 40, bso: 50, bst: 100 };
     if (free) { S.spec = { id: 'free', free: true, w: 3, h: 1 }; S.keep = true; S.tilt = 0; }
     if (S.spec.bg) S.keep = false;
-    if (S.spec.strict) { S.off = { beau: S.beau, fix: Object.assign({}, S.fix), taps: [], gr: S.gr, paint: S.paint, pa: S.pa }; S.beau = 0; S.gr = { t: 0, v: 0, s: 0 }; S.paint = { shine: [], bag: [] }; S.pa = { shine: false, bag: false }; }
+    if (S.spec.strict) { S.off = { beau: S.beau, fix: Object.assign({}, S.fix), taps: [], gr: S.gr, paint: S.paint, pa: S.pa }; S.beau = 0; S.gr = { t: 0, v: 0, s: 0, c: 0 }; S.paint = { shine: [], bag: [] }; S.pa = { shine: false, bag: false }; }
     if (rec) { var rs = JSON.parse(JSON.stringify(rec.set)); ['col', 'colId', 'hue', 'tone', 'beau', 'tilt', 'fix', 'taps', 'off'].forEach(function (k) { S[k] = rs[k]; }); ['keep', 'er', 'paint', 'pa', 'gr'].forEach(function (k) { if (rs[k] !== undefined) S[k] = rs[k]; }); S.spec = SPECS.filter(function (s) { return s.id === rec.spec; })[0] || SPECS[0]; }
     o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b>' + (free ? T('Chỉnh ảnh', 'Edit photo', '写真を編集') : T('Ảnh chân dung', 'ID photo', '証明写真')) + '</b><button class="pt-reset" aria-label="' + T('Làm lại từ đầu', 'Start over', '最初からやり直す') + '">' + svg('reset') + '</button></div>' +
       '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="pt-ring" hidden></div><div class="pt-mm"></div><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
@@ -404,7 +404,7 @@
       m.querySelector('[data-a=no]').onclick = function () { m.close(); };
       m.querySelector('[data-a=ok]').onclick = function () {
         m.close();
-        S.fix = { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }; S.taps = []; S.paint = { shine: [], bag: [] }; S.pa = { shine: false, bag: false }; S.er = []; S.gr = { t: 0, v: 0, s: 0 };
+        S.fix = { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }; S.taps = []; S.paint = { shine: [], bag: [] }; S.pa = { shine: false, bag: false }; S.er = []; S.gr = { t: 0, v: 0, s: 0, c: 0 };
         S.beau = S.spec.strict ? 0 : 60; if (S.off) S.off = { beau: 60, fix: S.fix, taps: [], gr: S.gr, paint: S.paint, pa: S.pa };
         S.orig = false; S.tool = ''; V = null; refit(); keep(); tools(); lay(); beauty();
       };
@@ -548,14 +548,14 @@
         ((S.fk === 'shine' || S.fk === 'bag') ? modeSeg('pa', S.pa[S.fk], T('Tự động', 'Auto', '自動'), T('Tô vùng', 'Paint area', '範囲を塗る')) : '') +
         '<div class="pt-fr">' + slider('fix', 0, 100, S.fix[S.fk], 'pt-sl-red') + '<b class="pt-val">' + S.fix[S.fk] + '</b><button class="pt-un" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button></div>' +
         (paintMode() ? brushRow(T('Cỡ bút', 'Brush', 'ブラシ'), 'bsz', S.bsz) : '');
-      if (t === 'color') h = colRow(T('Nhiệt độ màu', 'Warmth', '色温度'), 'gt', Math.round(S.gr.t * 100), -100, 100, 'pt-sl-t') + colRow(T('Độ nét', 'Sharpness', 'シャープ'), 'gs', Math.round(S.gr.s * 100), 0, 100, 'pt-sl-s') + colRow(T('Rực rỡ', 'Vibrance', '鮮やかさ'), 'gv', Math.round(S.gr.v * 100), -100, 100, 'pt-sl-v');
+      if (t === 'color') h = colRow(T('Nhiệt độ màu', 'Warmth', '色温度'), 'gt', Math.round(S.gr.t * 100), -100, 100, 'pt-sl-t') + colRow(T('Độ nét', 'Sharpness', 'シャープ'), 'gs', Math.round(S.gr.s * 100), 0, 100, 'pt-sl-s') + colRow(T('Rực rỡ', 'Vibrance', '鮮やかさ'), 'gv', Math.round(S.gr.v * 100), -100, 100, 'pt-sl-v') + colRow(T('Tương phản', 'Contrast', 'コントラスト'), 'gc', Math.round((S.gr.c || 0) * 100), -100, 100, 'pt-sl-c');
       if (t === 'erase') h = modeSeg('em', S.em === 'r', T('Tẩy', 'Erase', '消す'), T('Khôi phục vùng tẩy', 'Restore', '元に戻す')) + brushRow(T('Cỡ tẩy', 'Size', 'サイズ'), 'bsz', S.bsz) + brushRow(T('Độ mềm', 'Softness', 'ぼかし'), 'bso', S.bso) + brushRow(T('Độ đậm', 'Strength', '強さ'), 'bst', S.bst, '<button class="pt-un" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button>');
       if (t === 'bg') h = bgSeg(S.keep, 'pt-bgs') + (S.keep ? '' : '<div class="pt-sw">' + COLORS.map(function (c) { return sw(c.id, c.c, c.l); }).join('') + sw('wall', wallCol(), T('Màu tường', 'Wall', '壁の色')) + sw('custom', null, T('Tùy chọn', 'Custom', 'カスタム')) + '</div>' +
         (S.colId === 'custom' ? slider('hue', 0, 360, S.hue, 'pt-sl-hue') + slider('tone', 0, 100, S.tone, 'pt-sl-tone') : '')) ;
       if (t === 'size') h = '<div class="pt-sizes">' + SPECS.map(function (s) {
         return '<button data-s="' + s.id + '"' + (s === S.spec ? ' class="on"' : '') + '><i style="aspect-ratio:' + s.w + '/' + s.h + '"></i><b>' + s.l + '</b>' + (s.sub ? '<small>' + s.sub + '</small>' : '<small>cm</small>') + '</button>';
       }).join('') + '</div>';
-      panel.innerHTML = h; panel.classList.toggle('on', !!h);
+      panel.innerHTML = h; panel.classList.toggle('on', !!h); panel.classList.toggle('pt-col', t === 'color');   // Màu: khung giữ đủ 4 dòng, không đổi chiều cao
       panel.querySelectorAll('.pt-bgs [data-k]').forEach(function (b) {
         b.onclick = function () {
           var kp = b.getAttribute('data-k') === 'keep';
@@ -589,7 +589,7 @@
         paint();
         r.oninput = function () {
           if (k === 'bsz' || k === 'bso' || k === 'bst') { S[k] = +r.value; var rr = stage.getBoundingClientRect(); ringAt(rr.left + rr.width / 2, rr.top + rr.height / 2); return; }
-          if (k === 'gt' || k === 'gs' || k === 'gv') { S.gr[k.charAt(1)] = +r.value / 100; var vl = panel.querySelector('[data-for=' + k + ']'); if (vl) vl.textContent = r.value; return regrade(); }
+          if (k === 'gt' || k === 'gs' || k === 'gv' || k === 'gc') { S.gr[k.charAt(1)] = +r.value / 100; var vl = panel.querySelector('[data-for=' + k + ']'); if (vl) vl.textContent = r.value; return regrade(); }
           if (k === 'fix') { S.fix[S.fk] = +r.value; panel.querySelector('.pt-val').textContent = r.value; undoBtn(); return refix(); }
           S[k] = +r.value;
           if (k === 'hue') { var tn = panel.querySelector('[data-k=tone]'); if (tn) tn.style.setProperty('--tc', 'linear-gradient(90deg,' + rgb(hsl(S.hue, 0)) + ',' + rgb(hsl(S.hue, 50)) + ',' + rgb(hsl(S.hue, 100)) + ')'); var cu = panel.querySelector('[data-c=custom] i'); if (cu) cu.style.background = rgb(hsl(S.hue, S.tone)); }
@@ -617,7 +617,7 @@
     function strict() {
       if (S.spec.bg && S.keep) { S.keep = false; SH.toast(T('Cỡ này bắt buộc nền trắng: đã xóa phông', 'This size needs a white background: background removed', 'この規格は白背景のため背景を削除しました'), 3000); }
       if (!!S.spec.strict === !!S.off) return;
-      if (S.spec.strict) { S.off = { beau: S.beau, fix: S.fix, taps: S.taps, gr: S.gr, paint: S.paint, pa: S.pa }; S.beau = 0; S.fix = { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }; S.taps = []; S.gr = { t: 0, v: 0, s: 0 }; S.paint = { shine: [], bag: [] }; S.pa = { shine: false, bag: false }; SH.toast(T('Cỡ này không nhận ảnh chỉnh mặt: đã tắt làm đẹp', 'This size does not accept retouched faces: retouching is off', 'この規格は顔の修正不可のため補正をオフにしました'), 3500); }
+      if (S.spec.strict) { S.off = { beau: S.beau, fix: S.fix, taps: S.taps, gr: S.gr, paint: S.paint, pa: S.pa }; S.beau = 0; S.fix = { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }; S.taps = []; S.gr = { t: 0, v: 0, s: 0, c: 0 }; S.paint = { shine: [], bag: [] }; S.pa = { shine: false, bag: false }; SH.toast(T('Cỡ này không nhận ảnh chỉnh mặt: đã tắt làm đẹp', 'This size does not accept retouched faces: retouching is off', 'この規格は顔の修正不可のため補正をオフにしました'), 3500); }
       else { S.beau = S.off.beau; S.fix = S.off.fix; S.taps = S.off.taps; S.gr = S.off.gr || S.gr; S.paint = S.off.paint || S.paint; S.pa = S.off.pa || S.pa; S.off = null; }
       beauty();
     }
