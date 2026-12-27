@@ -227,6 +227,7 @@
     bg: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 17c-2.8 0-4.5-1.3-4.5-3 0-1 .6-1.6 1.4-2a3 3 0 1 1 6.2 0c.8.4 1.4 1 1.4 2 0 1.7-1.7 3-4.5 3z"/>',
     size: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2"/>',
     right: '<path d="M21 12a9 9 0 1 1-3-6.700L21 8"/><path d="M21 3v5h-5"/>', left: '<path d="M3 12a9 9 0 1 0 3-6.700L3 8"/><path d="M3 3v5h5"/>',
+    crop: '<path d="M6 2v14h14"/><path d="M18 22V8H4"/>',
     orig: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/><path d="m6 14 3-3 3 3"/>',
     face: '<circle cx="12" cy="12" r="9"/><path d="M8.500 10v.01M15.500 10v.01M8.500 14.500c1 1.200 2.200 1.800 3.500 1.800s2.500-.6 3.500-1.800"/>',
     smooth: '<path d="M12 3c3.500 4.200 5.500 7 5.500 10a5.500 5.500 0 0 1-11 0c0-3 2-5.800 5.500-10z"/><path d="M9.500 13.500a2.500 2.500 0 0 0 2 2.300"/>',
@@ -385,7 +386,7 @@
     var sid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), oid = rec ? rec.oid : sid, kept = !!rec;
     var o = shell('pt-ed'), p = pref();
     var S = { spec: SPECS.filter(function (s) { return s.id === p.spec; })[0] || SPECS[0], col: p.col || [255, 255, 255], colId: p.colId || 'white', hue: p.hue == null ? 210 : p.hue, tone: p.tone == null ? 55 : p.tone, beau: p.beau == null ? 60 : p.beau, tilt: tilt || 0, tool: '', orig: false, fix: { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }, taps: [], fk: 'smooth', off: null, keep: !!p.keep, gr: { t: 0, v: 0, s: 0, c: 0 }, paint: { shine: [], bag: [] }, pa: { shine: false, bag: false }, er: [], em: 'e', bsz: 40, bso: 50, bst: 100 };
-    if (free) { S.spec = { id: 'free', free: true, w: 3, h: 1 }; S.keep = true; S.tilt = 0; }
+    if (free) { S.spec = { id: 'free', free: true, w: 3, h: 1 }; S.keep = true; S.tilt = 0; S.crop = { cl: 0, cr: 0, ct: 0, cb: 0 }; S.rot = 0; }
     if (S.spec.bg) S.keep = false;
     if (S.spec.strict) { S.off = { beau: S.beau, fix: Object.assign({}, S.fix), taps: [], gr: S.gr, paint: S.paint, pa: S.pa }; S.beau = 0; S.gr = { t: 0, v: 0, s: 0, c: 0 }; S.paint = { shine: [], bag: [] }; S.pa = { shine: false, bag: false }; }
     if (rec) { var rs = JSON.parse(JSON.stringify(rec.set)); ['col', 'colId', 'hue', 'tone', 'beau', 'tilt', 'fix', 'taps', 'off'].forEach(function (k) { S[k] = rs[k]; }); ['keep', 'er', 'paint', 'pa', 'gr'].forEach(function (k) { if (rs[k] !== undefined) S[k] = rs[k]; }); S.spec = SPECS.filter(function (s) { return s.id === rec.spec; })[0] || SPECS[0]; }
@@ -393,8 +394,8 @@
       '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="pt-ring" hidden></div><div class="pt-mm"></div><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
       '<div class="pt-bot"><div class="pt-panel"></div>' +
       '<div class="dv-dock pt-dock"><div class="dv-tools">' +
-      [['wand', T('Đũa thần', 'Auto', '自動補正')], ['face', T('Chỉnh da', 'Retouch', '肌補正')], ['color', T('Màu', 'Color', '色')], ['erase', T('Tẩy', 'Erase', '消しゴム')], ['bg', T('Nền', 'Background', '背景')], ['size', T('Cỡ ảnh', 'Size', 'サイズ')], ['orig', T('Ảnh gốc', 'Original', '元画像')]]
-        .filter(function (t) { return !free || t[0] === 'wand' || t[0] === 'face' || t[0] === 'color' || t[0] === 'orig'; })
+      [['wand', T('Đũa thần', 'Auto', '自動補正')], ['crop', T('Cắt & xoay', 'Crop & rotate', '切り抜き・回転')], ['face', T('Chỉnh da', 'Retouch', '肌補正')], ['color', T('Màu', 'Color', '色')], ['erase', T('Tẩy', 'Erase', '消しゴム')], ['bg', T('Nền', 'Background', '背景')], ['size', T('Cỡ ảnh', 'Size', 'サイズ')], ['orig', T('Ảnh gốc', 'Original', '元画像')]]
+        .filter(function (t) { return free ? ['wand', 'crop', 'face', 'color', 'orig'].indexOf(t[0]) >= 0 : t[0] !== 'crop'; })
         .map(function (t) { return '<button data-t="' + t[0] + '"><i>' + svg(t[0]) + '</i>' + t[1] + '</button>'; }).join('') +
       '</div></div><button class="btn3d pt-save" data-a="save" disabled>' + T('Lưu ảnh', 'Save photo', '保存') + '</button></div>';
     o.querySelector('.sc-x').onclick = function () { if (rec || free) close(); else prep(src, { tilt: S.tilt }); };
@@ -406,6 +407,7 @@
         m.close();
         S.fix = { smooth: 0, spot: 0, shine: 0, even: 0, light: 0, bag: 0, eye: 0, teeth: 0 }; S.taps = []; S.paint = { shine: [], bag: [] }; S.pa = { shine: false, bag: false }; S.er = []; S.gr = { t: 0, v: 0, s: 0, c: 0 };
         S.beau = S.spec.strict ? 0 : 60; if (S.off) S.off = { beau: 60, fix: S.fix, taps: [], gr: S.gr, paint: S.paint, pa: S.pa };
+        if (free) { S.crop = { cl: 0, cr: 0, ct: 0, cb: 0 }; S.rot = 0; }
         S.orig = false; S.tool = ''; V = null; refit(); keep(); tools(); lay(); commit(); beauty();
       };
     };
@@ -470,7 +472,10 @@
     }
     // thẳng đầu theo hai mắt; nếu xoay làm khung hụt ra ngoài ảnh ở phía dưới thì xoay ít lại
     function refit() {
-      if (free) { F = { cx: st.w / 2, cy: st.h / 2, hp: st.h, ang: 0 }; return; }
+      if (free) {                                                      // ảnh thường: khung = vùng cắt, xoay quanh tâm vùng cắt
+        var C = S.crop, cw = st.w * (1 - C.cl - C.cr), ch = st.h * (1 - C.ct - C.cb), x0 = st.w * C.cl, y0 = st.h * C.ct;
+        S.spec.w = cw; S.spec.h = ch; F = { cx: x0 + cw / 2, cy: y0 + ch / 2, hp: ch, ang: S.rot * Math.PI / 180 }; return;
+      }
       var t = S.tilt * Math.PI / 180, r = level(st.roll);
       F = autoFrame(st, S.spec, r + t);
       if (!frameOk(st, F, S.spec) && r) { var f2 = autoFrame(st, S.spec, r * 0.4 + t); if (frameOk(st, f2, S.spec)) F = f2; else { f2 = autoFrame(st, S.spec, t); if (frameOk(st, f2, S.spec)) F = f2; } }
@@ -548,6 +553,7 @@
         ((S.fk === 'shine' || S.fk === 'bag') ? modeSeg('pa', S.pa[S.fk], T('Tự động', 'Auto', '自動'), T('Tô vùng', 'Paint area', '範囲を塗る')) : '') +
         '<div class="pt-fr">' + slider('fix', 0, 100, S.fix[S.fk], 'pt-sl-red') + '<b class="pt-val">' + S.fix[S.fk] + '</b><button class="pt-un" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button></div>' +
         (paintMode() ? brushRow(T('Cỡ bút', 'Brush', 'ブラシ'), 'bsz', S.bsz) : '');
+      if (t === 'crop') h = colRow(T('Xoay', 'Rotate', '回転'), 'rot', Math.round(S.rot), -45, 45, 'pt-sl-rot') + colRow(T('Cắt trái', 'Crop left', '左'), 'cl', Math.round(S.crop.cl * 100), 0, 40, 'pt-sl-red') + colRow(T('Cắt phải', 'Crop right', '右'), 'cr', Math.round(S.crop.cr * 100), 0, 40, 'pt-sl-red') + colRow(T('Cắt trên', 'Crop top', '上'), 'ct', Math.round(S.crop.ct * 100), 0, 40, 'pt-sl-red') + colRow(T('Cắt dưới', 'Crop bottom', '下'), 'cb', Math.round(S.crop.cb * 100), 0, 40, 'pt-sl-red');
       if (t === 'color') h = colRow(T('Nhiệt độ màu', 'Warmth', '色温度'), 'gt', Math.round(S.gr.t * 100), -100, 100, 'pt-sl-t') + colRow(T('Độ nét', 'Sharpness', 'シャープ'), 'gs', Math.round(S.gr.s * 100), -100, 100, 'pt-sl-s') + colRow(T('Rực rỡ', 'Vibrance', '鮮やかさ'), 'gv', Math.round(S.gr.v * 100), -100, 100, 'pt-sl-v') + colRow(T('Tương phản', 'Contrast', 'コントラスト'), 'gc', Math.round((S.gr.c || 0) * 100), -100, 100, 'pt-sl-c');
       if (t === 'erase') h = modeSeg('em', S.em === 'r', T('Tẩy', 'Erase', '消す'), T('Khôi phục vùng tẩy', 'Restore', '元に戻す')) + brushRow(T('Cỡ tẩy', 'Size', 'サイズ'), 'bsz', S.bsz) + brushRow(T('Độ mềm', 'Softness', 'ぼかし'), 'bso', S.bso) + brushRow(T('Độ đậm', 'Strength', '強さ'), 'bst', S.bst, '<button class="pt-un" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button>');
       if (t === 'bg') h = bgSeg(S.keep, 'pt-bgs') + (S.keep ? '' : '<div class="pt-sw">' + COLORS.map(function (c) { return sw(c.id, c.c, c.l); }).join('') + sw('wall', wallCol(), T('Màu tường', 'Wall', '壁の色')) + sw('custom', null, T('Tùy chọn', 'Custom', 'カスタム')) + '</div>' +
@@ -555,7 +561,7 @@
       if (t === 'size') h = '<div class="pt-sizes">' + SPECS.map(function (s) {
         return '<button data-s="' + s.id + '"' + (s === S.spec ? ' class="on"' : '') + '><i style="aspect-ratio:' + s.w + '/' + s.h + '"></i><b>' + s.l + '</b>' + (s.sub ? '<small>' + s.sub + '</small>' : '<small>cm</small>') + '</button>';
       }).join('') + '</div>';
-      panel.innerHTML = h; panel.classList.toggle('on', !!h); panel.classList.toggle('pt-col', t === 'color');   // Màu: khung giữ đủ 4 dòng, không đổi chiều cao
+      panel.innerHTML = h; panel.classList.toggle('on', !!h); panel.classList.toggle('pt-col', t === 'color' || t === 'crop'); panel.classList.toggle('pt-five', t === 'crop');   // Màu: khung giữ đủ 4 dòng, không đổi chiều cao
       panel.querySelectorAll('.pt-bgs [data-k]').forEach(function (b) {
         b.onclick = function () {
           var kp = b.getAttribute('data-k') === 'keep';
@@ -588,6 +594,11 @@
         var k = r.getAttribute('data-k'), paint = function () { if (k === 'tone') r.style.setProperty('--tc', 'linear-gradient(90deg,' + rgb(hsl(S.hue, 0)) + ',' + rgb(hsl(S.hue, 50)) + ',' + rgb(hsl(S.hue, 100)) + ')'); };
         paint();
         r.oninput = function () {
+          if (k === 'rot' || k === 'cl' || k === 'cr' || k === 'ct' || k === 'cb') {
+            var cv2 = +r.value; if (k === 'rot') { if (Math.abs(cv2) <= 2) { cv2 = 0; r.value = 0; } S.rot = cv2; } else S.crop[k] = cv2 / 100;
+            var cvl = panel.querySelector('[data-for=' + k + ']'); if (cvl) cvl.textContent = r.value;
+            refit(); lay(); return;
+          }
           if (k === 'bsz' || k === 'bso' || k === 'bst') { S[k] = +r.value; var rr = stage.getBoundingClientRect(); ringAt(rr.left + rr.width / 2, rr.top + rr.height / 2); return; }
           if (k === 'gt' || k === 'gs' || k === 'gv' || k === 'gc') { if (Math.abs(+r.value) <= 4) r.value = 0; S.gr[k.charAt(1)] = +r.value / 100; var vl = panel.querySelector('[data-for=' + k + ']'); if (vl) vl.textContent = r.value; return regrade(); }
           if (k === 'fix') { S.fix[S.fk] = +r.value; panel.querySelector('.pt-val').textContent = r.value; undoBtn(); return refix(); }
@@ -647,13 +658,13 @@
     }
     // Hoàn tác: nhớ từng bước chỉnh (làm đẹp, tô, tẩy, tô mụn, chỉnh màu); bấm Hoàn tác là lùi một bước
     var hist = [], last = null;
-    function snap() { return JSON.stringify({ f: S.fix, t: S.taps, p: S.paint, pa: S.pa, e: S.er, g: S.gr, b: S.beau }); }
+    function snap() { return JSON.stringify({ f: S.fix, t: S.taps, p: S.paint, pa: S.pa, e: S.er, g: S.gr, b: S.beau, c: S.crop, r: S.rot }); }
     function commit() { if (!st) return; var now = snap(); if (last === null) { last = now; return; } if (now !== last) { hist.push(last); if (hist.length > 200) hist.shift(); last = now; } undoState(); }
     function undoState() { var u = o.querySelector('.pt-undo'); if (u) u.disabled = !hist.length; }
     function undo() {
       if (!st || !hist.length) return;
       var v = JSON.parse(hist.pop()); last = JSON.stringify(v);
-      S.fix = v.f; S.taps = v.t; S.paint = v.p; S.pa = v.pa; S.er = v.e; S.gr = v.g; S.beau = v.b;
+      S.fix = v.f; S.taps = v.t; S.paint = v.p; S.pa = v.pa; S.er = v.e; S.gr = v.g; S.beau = v.b; if (free) { S.crop = v.c || S.crop; S.rot = v.r || 0; }
       refit(); tools(); keep(); lay(); beauty(); undoState();
     }
     o.querySelector('.pt-undo').onclick = undo;
