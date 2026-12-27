@@ -448,6 +448,23 @@
           });
         }).then(function () { // file trong Ghi chú, trừ file quá lớn
           return idbAll('sh-notes', 'f').then(function (l) { return Object.keys(l).reduce(function (p, id) { return p.then(function () { var b = l[id] && l[id].blob; if (b instanceof Blob && b.size < 10485760) return blobB64(b).then(function (x) { files['note/' + id] = { t: b.type, d: x }; }); }); }, Promise.resolve()); }, function () { });
+        }).then(function () { // Ví giấy tờ: luôn sao lưu (khung, ảnh, cả ảnh gốc)
+          return idbAll('sh-wallet', 'k').then(function (fr) {
+            data.wallet = { frames: Object.keys(fr).map(function (id) { return fr[id]; }) };
+            return idbAll('sh-wallet', 'b').then(function (bl) {
+              return Object.keys(bl).reduce(function (p, id) { return p.then(function () { var b = bl[id] && bl[id].blob; if (b instanceof Blob) return blobB64(b).then(function (x) { files['wal/' + id] = { t: b.type, d: x }; }); }); }, Promise.resolve());
+            });
+          });
+        }).then(function () { // Kho file: chỉ khi người dùng bật trong Cài đặt > Sao lưu
+          if (localStorage.getItem('saleshub.backup.files') !== '1') { data.khoOn = false; return; }
+          data.khoOn = true;
+          return idbAll('sh-files', 'd').then(function (fd) {
+            data.khoFolders = Object.keys(fd).map(function (id) { return fd[id]; });
+            return idbAll('sh-files', 'f').then(function (fl) {
+              data.khoRecords = [];
+              return Object.keys(fl).reduce(function (p, id) { return p.then(function () { var r = fl[id] || {}; var meta = Object.assign({}, r); delete meta.blob; data.khoRecords.push(meta); if (r.blob instanceof Blob) return blobB64(r.blob).then(function (x) { files['kho/' + id] = { t: r.blob.type, d: x }; }); }); }, Promise.resolve());
+            });
+          });
         }).then(function () {
           return { data: data, files: files, counts: { contacts: contacts.length, leaves: data.leaves.length, events: data.events.length, trips: data.trips.length, tripItems: data.tripItems.length, expenses: data.expenses.length, files: Object.keys(files).length } };
         });
@@ -484,7 +501,15 @@
         cards[k] = typeof f === 'string' ? b64Blob(f, 'image/jpeg') : b64Blob(f.d, f.t);
       });
       if (SH.notes) Object.keys(r.files || {}).forEach(function (k) { var f = r.files[k]; if (k.indexOf('note/') === 0) SH.notes.putBlob(k.slice(5), b64Blob(f.d, f.t)); });
-      return idbPut('sh-trips', 'f', map).then(function () { if (SH.cardFiles) return SH.cardFiles.put(cards); });
+      var wl = d.wallet || null, wlB = [], kh = [];
+      Object.keys(r.files || {}).forEach(function (k) { var f = r.files[k]; if (k.indexOf('wal/') === 0) wlB.push({ id: k.slice(4), blob: b64Blob(f.d, f.t) }); });
+      return idbPut('sh-trips', 'f', map).then(function () { if (SH.cardFiles) return SH.cardFiles.put(cards); })
+        .then(function () { if (wl && SH.wallet && SH.wallet.restoreAll) return SH.wallet.restoreAll(wl.frames || [], wlB); })
+        .then(function () {
+          if (!d.khoOn || !SH.files || !SH.files.restoreAll) return;
+          Object.keys(r.files || {}).forEach(function (k) { var f = r.files[k]; if (k.indexOf('kho/') === 0) kh.push({ id: k.slice(4), blob: b64Blob(f.d, f.t) }); });
+          return SH.files.restoreAll(d.khoRecords || [], kh, d.khoFolders || []);
+        });
     }
   };
 })();

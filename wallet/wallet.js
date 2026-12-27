@@ -484,5 +484,5 @@
     };
   }
 
-  SH.wallet = { open: open, list: list, count: function () { return tx('readonly', function (k) { return k.count(); }); }, FOLDERS: FOLD, art: function (id) { return ART[id]; } };
+  SH.wallet = { restoreAll: function (frames, blobs) { return tx('readwrite', function (k, b) { frames.forEach(function (f) { k.put(f); }); blobs.forEach(function (x) { b.put(x); }); }).then(changed); }, open: open, list: list, count: function () { return tx('readonly', function (k) { return k.count(); }); }, FOLDERS: FOLD, art: function (id) { return ART[id]; } };
 })();

@@ -176,5 +176,11 @@
   }
   function gone() { SH.toast(T('Không mở được file này', 'Couldn’t open this file', 'ファイルを開けません')); }
 
-  SH.files = { tx: tx, gone: gone, changed: changed, remove: remove, list: list, file: file, add: add, ask: ask, acts: acts, kindOf: kindOf, kname: kname, KINDS: KINDS, count: count, folders: folders, pic: pic, fill: fill, title: title, sub: sub, own: own, intake: intake, close: function () { }, open: function () { }, extOf: extOf, mb: mb, lastAdded: [] };
+  // Khôi phục từ gói sao lưu: thư mục, bản ghi file, file gốc (ghi đè cùng khóa)
+  function restoreAll(recs, blobs, folders) {
+    return tx('d', 'readwrite', function (s) { (folders || []).forEach(function (x) { s.put(x); }); }).then(function () {
+      return tx('f', 'readwrite', function (s) { recs.forEach(function (r) { s.put(r); }); blobs.forEach(function (x) { var r = recs.filter(function (q) { return q.id === x.id; })[0]; s.put(Object.assign({}, r || { id: x.id, name: x.id, type: x.blob.type, created: Date.now(), size: x.blob.size }, { blob: x.blob })); }); });
+    }).then(function () { if (SH.folders && SH.folders.reload) SH.folders.reload(); changed(); });
+  }
+  SH.files = { restoreAll: restoreAll, tx: tx, gone: gone, changed: changed, remove: remove, list: list, file: file, add: add, ask: ask, acts: acts, kindOf: kindOf, kname: kname, KINDS: KINDS, count: count, folders: folders, pic: pic, fill: fill, title: title, sub: sub, own: own, intake: intake, close: function () { }, open: function () { }, extOf: extOf, mb: mb, lastAdded: [] };
 })();

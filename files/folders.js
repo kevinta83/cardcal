@@ -267,7 +267,7 @@
 
   load();
   SH.folders = {
-    ready: load, loaded: function () { return !!C; }, view: view, subs: subs, files: files, count: count, khoCount: khoCount, path: path, up: up, name: nameOf, kname: kname, dname: dname,
+    reload: function () { C = null; loading = null; idxc = null; return load(); }, ready: load, loaded: function () { return !!C; }, view: view, subs: subs, files: files, count: count, khoCount: khoCount, path: path, up: up, name: nameOf, kname: kname, dname: dname,
     isDef: isDef, isKho: isKho, isMy: isMy, scope: scope, canHold: canHold, khoOf: khoOf, KHO: KHO, DEF: DEF, exists: exists,
     create: create, rename: rename, run: run, paste: paste, setClip: setClip, clip: getClip, delOne: delOne, delItems: delItems, delFolder: delFolder, forget: forget,
     mode: mode, setMode: setMode, clean: clean, inside: inside, myPlaces: myPlaces, sorter: sorter
