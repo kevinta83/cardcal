@@ -186,6 +186,122 @@
     return out;
   }
   function rotOf(p, pg) { return ((pg.rotate || 0) + p.rot) % 360; }
+  // khung một dòng chữ trong toạ độ PDF [x0, y0, x1, y1]; chữ đọc từ ảnh có khung đúng như máy đọc thấy
+  function rectOf(it) { return it.bx || [it.x, it.y - it.size * 0.25, it.x + it.w, it.y + it.size * 0.95]; }
+
+  /* ---------- chữ nằm trong ảnh (nhãn bảng in sẵn dạng hình, trang scan): đọc bằng Tesseract ngay trên máy ----------
+   * Nhiều file (sao kê ngân hàng, hoá đơn) vẽ khung bảng và nhãn thành MỘT ảnh nền, chỉ số liệu là chữ thật.
+   * Phần chữ trong ảnh không có trong lớp chữ của PDF nên trước đây không sửa được. Ở đây: tìm vị trí các ảnh trên trang,
+   * vẽ vùng đó thật nét, đọc chữ, rồi coi mỗi dòng đọc được như một dòng chữ có sẵn (phủ màu nền + viết chữ mới khi lưu). */
+  var TESS = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', tessP = null, ocrDone = {}, ocrRun = {};
+  function tess() {
+    if (!tessP) tessP = script(TESS).then(function () { return window.Tesseract.createWorker(['vie', 'eng'], 1); }).then(function (w) {
+      return w.setParameters({ tessedit_pageseg_mode: '11', preserve_interword_spaces: '1' }).then(function () { return w; });
+    }).catch(function (e) { tessP = null; throw e; });
+    return tessP;
+  }
+  // các ảnh vẽ trên trang (toạ độ PDF), bỏ ảnh quá nhỏ
+  function imageRects(pg) {
+    var L = window.pdfjsLib, O = L.OPS;
+    return pg.getOperatorList().then(function (ol) {
+      var m = [1, 0, 0, 1, 0, 0], st = [], out = [], v = pg.view, area = (v[2] - v[0]) * (v[3] - v[1]);
+      ol.fnArray.forEach(function (fn, i) {
+        var a = ol.argsArray[i];
+        if (fn === O.save) st.push(m.slice());
+        else if (fn === O.restore) m = st.pop() || m;
+        else if (fn === O.transform) m = L.Util.transform(m, a);
+        else if (fn === O.paintFormXObjectBegin) { st.push(m.slice()); if (a && a[0]) m = L.Util.transform(m, a[0]); }
+        else if (fn === O.paintFormXObjectEnd) m = st.pop() || m;
+        else if (fn === O.paintImageXObject || fn === O.paintInlineImageXObject || fn === O.paintImageXObjectRepeat || fn === O.paintJpegXObject) {
+          var q = [[0, 0], [1, 0], [0, 1], [1, 1]].map(function (c) { return L.Util.applyTransform(c, m); });
+          var xs = q.map(function (c) { return c[0]; }), ys = q.map(function (c) { return c[1]; });
+          var r = [Math.min.apply(null, xs), Math.min.apply(null, ys), Math.max.apply(null, xs), Math.max.apply(null, ys)];
+          r = [Math.max(r[0], v[0]), Math.max(r[1], v[1]), Math.min(r[2], v[2]), Math.min(r[3], v[3])];
+          var w = r[2] - r[0], h = r[3] - r[1];
+          if (w > 30 && h > 8 && w * h > area * 0.01) out.push(r);
+        }
+      });
+      return out;
+    });
+  }
+  // đen trắng theo ngưỡng Otsu: bỏ nền ô xám và viền bảng nhạt để máy đọc chỉ thấy nét chữ
+  function binarize(g, w, h) {
+    var im = g.getImageData(0, 0, w, h), d = im.data, n = w * h, hist = new Array(256).fill(0), lum = new Uint8Array(n), i;
+    for (i = 0; i < n; i++) { var v = (d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114) / 1000 | 0; lum[i] = v; hist[v]++; }
+    var sum = 0; for (i = 0; i < 256; i++) sum += i * hist[i];
+    var sb = 0, wb = 0, best = 0, th = 128;
+    for (i = 0; i < 256; i++) { wb += hist[i]; if (!wb) continue; var wf = n - wb; if (!wf) break; sb += i * hist[i]; var mb = sb / wb, mf = (sum - sb) / wf, bt = wb * wf * (mb - mf) * (mb - mf); if (bt > best) { best = bt; th = i; } }
+    // chữ tối trên nền sáng là chính; nếu nền tối (chữ trắng) thì đảo
+    var dark = 0; for (i = 0; i < n; i++) if (lum[i] <= th) dark++;
+    var inv = dark > n * 0.5;
+    th = Math.min(th, 150);
+    for (i = 0; i < n; i++) { var on = inv ? lum[i] > th : lum[i] <= th; var c2 = on ? 0 : 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = c2; d[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0);
+  }
+  // đọc chữ trong ảnh của một trang (mỗi trang một lần); xong thì vẽ lại lớp chữ
+  function ocrPage(p) {
+    var key = p.k + '|' + p.i;
+    if (ocrDone[key] || ocrRun[key]) return ocrRun[key] || Promise.resolve(ocrDone[key]);
+    var busy = setTimeout(function () { toast(T('Đang tìm chữ trong ảnh…', 'Finding text in images…', '画像の文字を探しています…'), 2500); }, 400);
+    ocrRun[key] = Promise.all([getPage(p.k, p.i), getText(p.k, p.i)]).then(function (r) {
+      var pg = r[0], real = r[1];
+      return imageRects(pg).then(function (rects) {
+        if (!rects.length) return [];
+        var v1 = pg.getViewport({ scale: 1 }), sc = Math.min(3.4, 2400 / Math.max(v1.width, v1.height)), vp = pg.getViewport({ scale: sc });
+        var c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+        var g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        return pg.render({ canvasContext: g, viewport: vp }).promise.then(tess).then(function (wk) {
+          var lines = [], q = Promise.resolve();
+          rects.forEach(function (rc) {
+            q = q.then(function () {
+              var a = vp.convertToViewportPoint(rc[0], rc[3]), b = vp.convertToViewportPoint(rc[2], rc[1]);
+              var x0 = Math.max(0, Math.floor(Math.min(a[0], b[0])) - 4), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1])) - 4);
+              var x1 = Math.min(c.width, Math.ceil(Math.max(a[0], b[0])) + 4), y1 = Math.min(c.height, Math.ceil(Math.max(a[1], b[1])) + 4);
+              if (x1 - x0 < 20 || y1 - y0 < 10) return;
+              var cc = document.createElement('canvas'); cc.width = x1 - x0; cc.height = y1 - y0;
+              var cg = cc.getContext('2d'); cg.drawImage(c, x0, y0, cc.width, cc.height, 0, 0, cc.width, cc.height);
+              binarize(cg, cc.width, cc.height);
+              return wk.recognize(cc).then(function (res) {
+                ((res && res.data && res.data.lines) || []).forEach(function (ln) {
+                  var words = (ln.words || []).filter(function (w) { return w.confidence >= 55 && /[\p{L}\p{N}]/u.test(w.text || ''); });
+                  if (!words.length) return;
+                  // tách dòng ở khoảng trống lớn (hai ô bảng nằm cạnh nhau bị đọc dính một dòng)
+                  var groups = [], cur = null;
+                  words.forEach(function (w) {
+                    var h = w.bbox.y1 - w.bbox.y0;
+                    if (cur && w.bbox.x0 - cur[cur.length - 1].bbox.x1 < h * 1.6) cur.push(w); else { cur = [w]; groups.push(cur); }
+                  });
+                  groups.forEach(function (ws) {
+                    var t = ws.map(function (w) { return w.text; }).join(' ').trim(); if (t.replace(/[^\p{L}\p{N}]/gu, '').length < 2) return;
+                    var bx0 = Math.min.apply(null, ws.map(function (w) { return w.bbox.x0; })) + x0, bx1 = Math.max.apply(null, ws.map(function (w) { return w.bbox.x1; })) + x0;
+                    var by0 = Math.min.apply(null, ws.map(function (w) { return w.bbox.y0; })) + y0, by1 = Math.max.apply(null, ws.map(function (w) { return w.bbox.y1; })) + y0;
+                    var bl = ln.baseline && ln.baseline.y0 > 0 ? (ln.baseline.y0 + ln.baseline.y1) / 2 + y0 : by1 - (by1 - by0) * 0.2;
+                    bl = Math.min(Math.max(bl, by0 + (by1 - by0) * 0.5), by1);
+                    var P0 = vp.convertToPdfPoint(bx0, by1), P1 = vp.convertToPdfPoint(bx1, by0), PB = vp.convertToPdfPoint(bx0, bl);
+                    var size = Math.max(4, (P1[1] - PB[1]) / 0.74);
+                    lines.push({ s: t, x: P0[0], y: PB[1], w: P1[0] - P0[0], h: P1[1] - P0[1], size: size, ang: 0, flat: true, img: true, ff: 'sans-serif', bx: [P0[0] - 0.8, P0[1] - 0.8, P1[0] + 0.8, P1[1] + 0.8] });
+                  });
+                });
+              });
+            });
+          });
+          return q.then(function () {
+            // bỏ dòng trùng với chữ thật (ảnh nằm dưới chữ)
+            var hit = function (a, b) { var r1 = rectOf(a), r2 = rectOf(b); return r1[0] < r2[2] && r2[0] < r1[2] && r1[1] < r2[3] && r2[1] < r1[3]; };
+            return lines.filter(function (l) { return !real.some(function (t) { return hit(l, t); }); }).map(function (l, i) { l.n = 'o' + i; return l; });
+          });
+        });
+      });
+    }).then(function (l) { clearTimeout(busy); ocrDone[key] = l; delete ocrRun[key]; if (S) refreshLayers(); return l; }, function (e) {
+      clearTimeout(busy); delete ocrRun[key]; ocrDone[key] = []; console.error(e);
+      toast(T('Không đọc được chữ trong ảnh (cần mạng lần đầu)', 'Couldn’t read text in images (needs internet the first time)', '画像の文字を読み取れません（初回はネット接続が必要）'));
+      return [];
+    });
+    return ocrRun[key];
+  }
+  // chữ thật + chữ đã đọc từ ảnh (nếu đã đọc)
+  function allText(p) { return getText(p.k, p.i).then(function (l) { return l.concat(ocrDone[p.k + '|' + p.i] || []); }); }
+
   function getText(k, i) {
     var key = k + '|' + i;
     if (!textCache[key]) textCache[key] = getPage(k, i).then(function (pg) {
@@ -598,7 +714,7 @@
     if (k === 'grid' || k === 'txt' || k === 'sg' || k === 'edt') {
       var tab = k === 'grid' ? 'pages' : k === 'txt' ? 'text' : k === 'edt' ? 'edit' : 'sign';
       if (S.tab !== tab) { S.tab = tab; S.cur = null; draw(); }
-      if (k === 'edt') { var pp = S.pages[targets()[0]]; if (pp) getText(pp.k, pp.i).then(function (l) { if (!l.length) toast(T('Trang này là ảnh quét, không có chữ để sửa', 'This page is a scan, there is no text to edit', 'このページはスキャン画像で、編集できる文字がありません')); }); }
+      if (k === 'edt') { var pp = S.pages[targets()[0]]; if (pp) ocrPage(pp).then(function () { return allText(pp); }).then(function (l) { if (!l.length) toast(T('Trang này không có chữ để sửa', 'There is no text on this page to edit', 'このページには編集できる文字がありません')); }); }
       return;
     }
     if (k === 'pen' || k === 'hl' || k === 'box') return inkTool(k);   // vẽ thẳng lên trang đang xem, giữ nguyên zoom
@@ -749,12 +865,13 @@
     var ly = w.querySelector('.pe-ly'), r = w._r, W = r.v1.width * r.sc, H = r.v1.height * r.sc;
     ly.innerHTML = ''; inkSvg(ly, p, W, H);
     // chữ có sẵn: chỉ hiện ở Sửa chữ, hoặc khi đã sửa
-    getText(p.k, p.i).then(function (items) {
+    if (S.tab === 'edit') ocrPage(p);
+    allText(p).then(function (items) {
       items.forEach(function (it) {
         var ed = p.ed[it.n]; if (!ed && S.tab !== 'edit') return;
         if (!it.flat) return; // chỉ sửa được dòng chữ nằm ngang
         var vp = r.pg.getViewport({ scale: r.sc, rotation: rotOf(p, r.pg) });
-        var a = vp.convertToViewportPoint(it.x, it.y - it.size * 0.25), b = vp.convertToViewportPoint(it.x + it.w, it.y + it.size * 0.95);
+        var rq = rectOf(it), a = vp.convertToViewportPoint(rq[0], rq[1]), b = vp.convertToViewportPoint(rq[2], rq[3]);
         var x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), ww = Math.abs(a[0] - b[0]), hh = Math.abs(a[1] - b[1]);
         var d = el('<div class="pe-ti' + (ed ? ' ed' : '') + (S.cur && S.cur.ed === it.n && S.cur.n === n ? ' sel' : '') + '"></div>');
         d.style.cssText += ';left:' + x + 'px;top:' + y + 'px;width:' + Math.max(ww, 8) + 'px;height:' + hh + 'px';
@@ -978,7 +1095,7 @@
   function startEdit(w, p, n, it) {
     var r = w._r, fo = null;
     try { if (r.pg.commonObjs.has(it.fn)) fo = r.pg.commonObjs.get(it.fn); } catch (e) { }
-    var nm = (fo && fo.name) || '', fam = guessFam(nm, it.ff);
+    var nm = (fo && fo.name) || '', fam = it.img ? 'arial' : guessFam(nm, it.ff);
     var b = /bold|black|heavy|semibold|demi|w[6-9]\b/i.test(nm) || !!(fo && (fo.bold || fo.black));
     var i = /italic|oblique/i.test(nm) || !!(fo && fo.italic);
     var col = sample(w, p, it);
@@ -990,13 +1107,15 @@
     var out = { c: COLORS[0], bg: '#ffffff' };
     try {
       var cv = w.querySelector('canvas'), r = w._r, k = cv.width / cv.clientWidth, vp = r.pg.getViewport({ scale: r.sc, rotation: rotOf(p, r.pg) });
-      var a = vp.convertToViewportPoint(it.x, it.y - it.size * 0.25), b = vp.convertToViewportPoint(it.x + it.w, it.y + it.size * 0.95);
+      var rq = rectOf(it), a = vp.convertToViewportPoint(rq[0], rq[1]), b = vp.convertToViewportPoint(rq[2], rq[3]);
       var x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) * k) - 3), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) * k) - 3);
       var x1 = Math.min(cv.width - 1, Math.ceil(Math.max(a[0], b[0]) * k) + 3), y1 = Math.min(cv.height - 1, Math.ceil(Math.max(a[1], b[1]) * k) + 3);
       var g = cv.getContext('2d'), im = g.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1), dt = im.data, W = im.width, H = im.height, s = [0, 0, 0], c = 0;
-      for (var x = 0; x < W; x++) [0, H - 1].forEach(function (y) { var q = (y * W + x) * 4; s[0] += dt[q]; s[1] += dt[q + 1]; s[2] += dt[q + 2]; c++; });
-      for (var y = 0; y < H; y++) [0, W - 1].forEach(function (x) { var q = (y * W + x) * 4; s[0] += dt[q]; s[1] += dt[q + 1]; s[2] += dt[q + 2]; c++; });
-      var bg = s.map(function (v) { return Math.round(v / c); }), best = 0, bc = null;
+      // nền = trung vị viền (không bị nét chữ hay đường kẻ chạm viền kéo lệch)
+      var ch = [[], [], []], put = function (q) { ch[0].push(dt[q]); ch[1].push(dt[q + 1]); ch[2].push(dt[q + 2]); };
+      for (var x = 0; x < W; x++) [0, H - 1].forEach(function (y) { put((y * W + x) * 4); });
+      for (var y = 0; y < H; y++) [0, W - 1].forEach(function (x) { put((y * W + x) * 4); });
+      var bg = ch.map(function (v) { v.sort(function (m, n) { return m - n; }); return v[v.length >> 1]; }), best = 0, bc = null;
       for (var q = 0; q < dt.length; q += 4) { var dd = Math.abs(dt[q] - bg[0]) + Math.abs(dt[q + 1] - bg[1]) + Math.abs(dt[q + 2] - bg[2]); if (dd > best) { best = dd; bc = [dt[q], dt[q + 1], dt[q + 2]]; } }
       var hx = function (v) { return '#' + v.map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); };
       out.bg = hx(bg); if (bc && best > 60) out.c = hx(bc);
@@ -1415,12 +1534,13 @@
               var pg = cp[0]; out.addPage(pg);
               var base = pg.getRotation().angle || 0, R = ((base + p.rot) % 360 + 360) % 360;
               pg.setRotation(L.degrees(R));
-              return Promise.all([getPage(p.k, p.i), getText(p.k, p.i)]).then(function (r) {
+              return Promise.all([getPage(p.k, p.i), allText(p)]).then(function (r) {
                 var jp = r[0], items = r[1], vp = jp.getViewport({ scale: 1, rotation: R });
                 // chữ có sẵn đã sửa: phủ trắng chỗ cũ rồi viết chữ mới đúng vị trí
                 items.forEach(function (it) {
                   var ed = p.ed[it.n]; if (!ed) return;
-                  pg.drawRectangle({ x: it.x - 0.5, y: it.y - it.size * 0.25, width: it.w + 1, height: it.size * 1.2, color: rgb(L, ed.bg || '#ffffff') });
+                  var rq = rectOf(it);
+                  pg.drawRectangle({ x: rq[0] - 0.5, y: rq[1], width: rq[2] - rq[0] + 1, height: rq[3] - rq[1], color: rgb(L, ed.bg || '#ffffff') });
                   if (ed.s) write(pg, ed, it.x, it.y, 0, ed.size || it.size);
                 });
                 return p.ov.reduce(function (q, o) {
@@ -1522,5 +1642,5 @@
       });
     });
   }
-  SH.pdfEditor = { fonts: { order: FAM_ORDER, label: function (id) { return FAM[famOf({ f: id })].l; }, def: function () { var v = localStorage.getItem('sh.pe.font'); return FAM[v] ? v : 'tnr'; }, load: cssFor, stack: cssStack, pick: pickFont }, sheets: sheets, stamp: stamp, open: open, newSign: newSign, thumbs: thumbs, close: function () { close(true); }, build: function () { return build(); }, _state: function () { return S; } };
+  SH.pdfEditor = { fonts: { order: FAM_ORDER, label: function (id) { return FAM[famOf({ f: id })].l; }, def: function () { var v = localStorage.getItem('sh.pe.font'); return FAM[v] ? v : 'tnr'; }, load: cssFor, stack: cssStack, pick: pickFont }, sheets: sheets, stamp: stamp, open: open, newSign: newSign, thumbs: thumbs, close: function () { close(true); }, build: function () { return build(); }, _state: function () { return S; }, _ocr: function () { return ocrDone; } };
 })();
