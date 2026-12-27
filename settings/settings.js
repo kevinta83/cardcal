@@ -213,7 +213,10 @@
     return head + '<div class="sx-sec">Google Drive</div><div class="sx-g">' +
       row('sx-red', 'up', L('Tự lưu lên Drive', 'Auto backup to Drive', 'ドライブに自動バックアップ') + '<small id="sxDrv">' + driveHTML() + '</small>', tg(x.auto), 'data-a="drive-auto" role="switch" aria-checked="' + x.auto + '"') +
       row('sx-orange', 'lock', L('Mật khẩu gói', 'File password', 'ファイルのパスワード'), tg(x.pw), 'data-a="drive-pw" role="switch" aria-checked="' + x.pw + '"') +
-      row('sx-blue', 'down', L('Khôi phục từ Drive', 'Restore from Drive', 'ドライブから復元'), undefined, 'data-a="drive-get"') + '</div>' + file;
+      row('sx-blue', 'down', L('Khôi phục từ Drive', 'Restore from Drive', 'ドライブから復元'), undefined, 'data-a="drive-get"') + '</div>' +
+      '<div class="sx-sec">' + L('Gồm trong bản sao lưu', 'Included in backup', 'バックアップに含む') + '</div><div class="sx-g">' +
+      row('sx-orange', 'fold', L('Kho file (ảnh, file, thư mục)', 'Files (photos, files, folders)', 'ファイル（写真・ファイル・フォルダ）'), tg(localStorage.getItem('saleshub.backup.files') === '1'), 'data-a="bk-files" role="switch" aria-checked="' + (localStorage.getItem('saleshub.backup.files') === '1') + '"') + '</div>' +
+      '<p class="sx-note">' + L('Ví giấy tờ luôn được sao lưu. Kho file có thể rất lớn, nên mặc định tắt.', 'Wallet is always backed up. Files can be large, so this is off by default.', 'ウォレットは常に含まれます。ファイルは大きくなるため、初期設定はオフです。') + '</p>' + file;
   }
   function drivePw() {
     if (sh().drive.status().pw) { sh().drive.setPassword(''); return render(host); }
@@ -738,6 +741,7 @@
       if (a.indexOf('tab:') === 0) { document.querySelector('#tabs .tab[data-view="' + a.slice(4) + '"]').click(); return; }
       if (a === 'drive-auto') { var x = sh().drive.status(); if (x.auto && x.dirty && !x.live) return sh().drive.resume().catch(function (er) { toast(er.message); }); sh().drive.setAuto(!x.auto); return render(host); }
       if (a === 'drive-pw') return drivePw();
+      if (a === 'bk-files') { localStorage.setItem('saleshub.backup.files', localStorage.getItem('saleshub.backup.files') === '1' ? '0' : '1'); return render(host); }
       if (a === 'drive-get') return sh().drive.offer(false);
       if (a === 'chat') { if (sh().chat) sh().chat.open(); return; }
       if (a === 'link') { if (sh().chat) sh().chat.devices(); return; }

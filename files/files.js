@@ -240,5 +240,12 @@
     }).catch(gone);
   }
 
-  SH.files = { list: list, file: file, add: add, remove: remove, ask: ask, acts: acts, kindOf: kindOf, kname: kname, KINDS: KINDS, count: count, folders: folders, pic: pic, fill: fill, title: title, sub: sub, own: own, open: open, close: close, intake: intake };
+  // Khôi phục từ gói sao lưu: bản ghi file và file gốc (ghi đè cùng khóa)
+  function restoreAll(recs, blobs) {
+    return tx('f', 'readwrite', function (s) {
+      recs.forEach(function (r) { s.put(r); });
+      blobs.forEach(function (x) { var r = recs.filter(function (q) { return q.id === x.id; })[0]; s.put(Object.assign({ id: x.id, name: x.id, type: x.blob.type, created: Date.now(), size: x.blob.size }, r || {}, { blob: x.blob })); });
+    }).then(function () { changed(); });
+  }
+  SH.files = { restoreAll: restoreAll, list: list, file: file, add: add, remove: remove, ask: ask, acts: acts, kindOf: kindOf, kname: kname, KINDS: KINDS, count: count, folders: folders, pic: pic, fill: fill, title: title, sub: sub, own: own, open: open, close: close, intake: intake };
 })();
