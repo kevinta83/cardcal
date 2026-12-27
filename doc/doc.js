@@ -243,7 +243,7 @@
     };
     root.querySelector('[data-a=lib]').onclick = function () { picking = true; pickLib(false, function () { picking = false; }); };
     root.addEventListener('pointerdown', function (e) { if (!e.target.closest('[data-a=lib]')) picking = false; });
-    done.onclick = function () { clearInterval(timer); if (!pages.length) return; stopCam(); if (sub) finishDirect(); else grid(); };
+    done.onclick = function () { clearInterval(timer); if (!pages.length) return; stopCam(); if (cap && cap.oneShot) finishOne(); else if (sub) finishDirect(); else grid(); };
     function attach(s) { v.srcObject = s; var pr = v.play(); if (pr && pr.catch) pr.catch(function () { }); timer = setInterval(live, 280); }
     if (stream && stream.active) attach(stream);
     else navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 2560 }, height: { ideal: 1920 } } }).then(function (s) {
@@ -1046,6 +1046,13 @@
     if (camera) openCam(); else pickLib(false, back);
   }
   function openCam() { camera(); }
+  // Chụp một lần rồi trả ảnh ngay (Ví giấy tờ): không mở màn Sửa trang, người dùng chọn dạng lưu sau
+  function finishOne() {
+    busy(true);
+    ready().then(function () { dropBad(); pages.forEach(function (p) { p.sel = true; }); return canvases(pages); }).then(function (out) {
+      busy(false); var c = cap; cap = null; restore(c); c.resolve(out);
+    }).catch(function () { busy(false); var c = cap; cap = null; if (c) { restore(c); c.resolve([]); } });
+  }
   function finishDirect() {
     busy(true);
     ready().then(function () { dropBad(); pages.forEach(function (p) { p.sel = true; }); return pages.reduce(function (pr, p) { return pr.then(function () { return make(p); }).catch(function () { }); }, Promise.resolve()); }).then(function () { busy(false); return new Promise(function (ok) { if (!askFolds(function () { }, ok)) ok(); }); }).then(function () { busy(true); return finals(pages, true); }).then(function (cs) { var c = cap; cap = null; c.resolve(cs); restore(c); });
@@ -1172,7 +1179,7 @@
     fromFiles: function (fs) { fs = [].slice.call(fs).filter(function (f) { return /^image\//.test(f.type); }); if (!fs.length) return; close(); pages = []; if (SH.vision) SH.vision.preload(); take(fs); },
     // Dùng cho phần Sửa PDF (Chèn trang → Chụp): mở camera chế độ Tài liệu, trả về các trang đã căng phẳng (canvas)
     capture: function () {
-      return new Promise(function (res) { close(); pages = []; cap = { external: true, resolve: res }; if (SH.vision) SH.vision.preload(); camera(); });
+      return new Promise(function (res) { close(); pages = []; cap = { external: true, oneShot: true, resolve: res }; if (SH.vision) SH.vision.preload(); camera(); });
     },
     makePdf: makePdf, editImage: editImage,
     // phần dùng chung cho màn xem thành quả và các công cụ (doc/view.js)

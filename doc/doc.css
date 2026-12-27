@@ -421,3 +421,7 @@ body.nm-card .dc-modes [data-a=card]:not(.on),body.nm-card .dc-modes [data-m=car
 /* thanh kéo cắt mép trên cạnh (kiểu B: đỏ, nằm song song cạnh) */
 .dc-eh{position:absolute;width:44px;height:30px;margin:0;transform-origin:50% 50%;z-index:4;display:grid;place-items:center;touch-action:none}
 .dc-eh i{display:block;width:30px;height:6px;border-radius:4px;background:#DA251D;box-shadow:0 0 0 2px #fff,0 2px 4px rgba(0,0,0,.3)}
+/* Chữ trên nút cuối không được tràn khỏi màn (Chèn trang bị cắt trên iPhone) */
+.dc-gft .dc-ze,.dc-gft .btnp{flex:1 1 0;min-width:0;overflow:hidden}
+.dc-gft .btnp span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dc-gft .dc-ze,.dc-gft .btnp{font-size:15px}
