@@ -16,6 +16,22 @@
   /* ---------- thông báo nhỏ + bảng trượt từ dưới lên ---------- */
   // Thẻ thông báo nền xanh đêm: biểu tượng, tiêu đề, dòng phụ (phần sau dấu ":"), vạch đếm thời gian
   var TOAST_BAD = /^(chưa|không|mất|lỗi)|chưa .*được|không (mở|đọc|lưu|sao|được)|thất bại|hết chỗ|tối đa|lần nữa|^chọn ngày|^duyệt xong|couldn|can[’']t|cannot|fail|error|not found|is gone|again|ません|できない|失敗|まで|選んでください|確認してください/i;
+  // Chỗ hiện thông báo: ngay dưới vùng đỏ trên đầu app (Kevin 27/12, phương án 1).
+  // Vùng đỏ bị che (màn quét, bảng trượt...) hoặc không có thì sát dưới tai thỏ.
+  var satProbe;
+  SH.toastTop = function () {
+    if (document.body.classList.contains('dk')) return 0; // bản máy tính giữ ở dưới
+    if (!satProbe) { satProbe = document.createElement('div'); satProbe.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(satProbe); }
+    var top = satProbe.offsetHeight + 12, h = document.querySelector('.app > .hero');
+    if (h) {
+      var r = h.getBoundingClientRect();
+      if (r.height > 20 && r.bottom > 0 && r.bottom < innerHeight / 2) {
+        var at = document.elementFromPoint(r.left + r.width / 2, r.bottom - 6);
+        if (at && h.contains(at)) top = Math.round(r.bottom) + 10;
+      }
+    }
+    return top;
+  };
   SH.toast = function (m, ms, bad) {
     m = String(m == null ? '' : m); ms = ms || 2800;
     if (bad == null) bad = TOAST_BAD.test(m);
@@ -26,6 +42,7 @@
     if (sub) t.querySelector('small').textContent = sub; else t.querySelector('small').remove();
     t.querySelector('u').style.animationDuration = ms + 'ms';
     document.querySelectorAll('.sh-toast').forEach(function (n) { n.remove(); });
+    var tp = SH.toastTop(); if (tp) { t.style.top = tp + 'px'; t.classList.add('top'); }
     document.body.appendChild(t); setTimeout(function () { t.remove(); }, ms);
   };
   SH.sheet = function (html, opts) {
