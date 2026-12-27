@@ -69,7 +69,7 @@
 
 
   /* ---------- thanh menu đáy: Camera giữa, Cài đặt cuối, 4 mục tùy chọn (tối đa 3 bật) ---------- */
-  var MENU_OPT = ['contacts', 'calendar', 'trips', 'notes', 'pdf', 'files', 'wallet'], MENU_DEF = { contacts: true, calendar: true, trips: true, notes: false, pdf: false, files: false, wallet: false }, OWN = { notes: 1, pdf: 1, files: 1, wallet: 1 }; // OWN: mở màn riêng, không phải một tab
+  var MENU_OPT = ['contacts', 'calendar', 'trips', 'notes', 'pdf', 'files', 'wallet', 'photo', 'por'], MENU_DEF = { contacts: true, calendar: true, trips: true, notes: false, pdf: false, files: false, wallet: false, photo: false, por: false }, OWN = { notes: 1, pdf: 1, files: 1, wallet: 1, photo: 1, por: 1 }; // OWN: mở màn riêng, không phải một tab
   SH.MENU_MAX = 5; // 5 mục tùy chọn = thanh 7 ô (kèm Camera, Cài đặt); 3 mục = thanh 5 ô
   SH.menuTabs = function () {
     var saved = []; try { saved = (JSON.parse(localStorage.getItem('salesHub.settings')) || {}).menuTabs || []; } catch (e) { }
@@ -126,6 +126,8 @@
     if (b.dataset.view === 'notes') { if (SH.notes) SH.notes.open(); return; }
     if (b.dataset.view === 'files') { closeKept(); if (SH.files) SH.files.open(); return; }
     if (b.dataset.view === 'wallet') { closeKept(); if (SH.wallet) SH.wallet.open(); return; }
+    if (b.dataset.view === 'photo') { closeKept(); if (SH.photoEdit) SH.photoEdit.open(); return; }
+    if (b.dataset.view === 'por') { closeKept(); if (SH.portraits) SH.portraits.open(); return; }
     closeKept(); if (SH.docs && SH.docs.openList) SH.docs.openList();
   }, true);
   // Mục mở trên thanh menu thì sáng đỏ trong lúc màn đang mở; đóng màn thì trả về tab đang xem

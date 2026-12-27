@@ -56,7 +56,7 @@
     return Promise.all([SH.docs.list(), SH.portraits.list(), tx('f', 'readonly', function (s) { return s.getAll(); }), got()]).then(function (r) {
       var out = r[0].map(function (d) { return { k: 'd:' + d.id, name: d.name + '.pdf', type: 'application/pdf', size: d.size, created: d.created, pages: d.pages, pin: d.pin, kind: 'pdf', thumb: d.thumbs && d.thumbs[0] || '' }; });
       r[1].forEach(function (p) { out.push({ k: 'p:' + p.id, name: (p.name || T('Ảnh chân dung', 'ID photo', '証明写真')) + '.jpg', type: 'image/jpeg', size: p.size, created: p.created, kind: 'img', por: true, thumb: p.thumb }); });
-      (r[2] || []).forEach(function (f) { out.push({ k: 'f:' + f.id, name: f.name, type: f.type, size: f.size, created: f.created, kind: kindOf(f.name, f.type) }); });
+      (r[2] || []).forEach(function (f) { out.push({ k: 'f:' + f.id, name: f.name, type: f.type, size: f.size, created: f.created, kind: kindOf(f.name, f.type), edited: !!f.edited }); });
       return out.concat(r[3]).sort(function (a, b) { return b.created - a.created; });
     });
   }
@@ -73,13 +73,13 @@
     if (r.k[0] === 'm') return SH.link.act('removeMsg', id(r)).then(changed);
     return tx('f', 'readwrite', function (s) { s.delete(id(r)); }).then(changed);
   }
-  function add(fs) { // PDF vào kho PDF để ký và sửa được, còn lại giữ nguyên file
+  function add(fs, more) { // more: thông tin kèm theo, vd {edited: true} cho ảnh đã chỉnh.  PDF vào kho PDF để ký và sửa được, còn lại giữ nguyên file
     var last = '', keys = [];
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () { });
     return [].slice.call(fs).reduce(function (p, f) {
       return p.then(function () {
         if (isPdf(f)) return f.arrayBuffer().then(function (b) { return SH.docs.save({ name: f.name, bytes: new Uint8Array(b) }); }).then(function (i) { last = 'd:' + i; keys.push(last); });
-        var r = { id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name, type: f.type, created: Date.now(), size: f.size, blob: new Blob([f], { type: f.type }) }; last = 'f:' + r.id; keys.push(last);
+        var r = { id: 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name, type: f.type, created: Date.now(), size: f.size, blob: new Blob([f], { type: f.type }) }; if (more) Object.assign(r, more); last = 'f:' + r.id; keys.push(last);
         return tx('f', 'readwrite', function (s) { s.put(r); });
       });
     }, Promise.resolve()).then(function () { SH.files.lastAdded = keys; changed(); return last; });

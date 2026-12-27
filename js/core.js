@@ -148,9 +148,9 @@
 
   /* ---------- ngôn ngữ (VI / EN / JA) ---------- */
   var DICT = {
-    vi: { contacts: 'Danh bạ', calendar: 'Lịch', trips: 'Công tác', more: 'Thêm', settings: 'Cài đặt', pdf: 'PDF', notes: 'Ghi chú', chat: 'Chat', files: 'Kho file', wallet: 'Ví', scan: 'Quét thẻ', search: 'Tìm kiếm' },
-    en: { contacts: 'Contacts', calendar: 'Calendar', trips: 'Trips', more: 'More', settings: 'Settings', pdf: 'PDF', notes: 'Notes', chat: 'Chat', files: 'Files', wallet: 'Wallet', scan: 'Scan card', search: 'Search' },
-    ja: { contacts: '連絡先', calendar: 'カレンダー', trips: '出張', more: 'その他', settings: '設定', pdf: 'PDF', notes: 'メモ', chat: 'Chat', files: 'ファイル', wallet: 'ウォレット', scan: '名刺スキャン', search: '検索' }
+    vi: { contacts: 'Danh bạ', calendar: 'Lịch', trips: 'Công tác', more: 'Thêm', settings: 'Cài đặt', pdf: 'PDF', notes: 'Ghi chú', chat: 'Chat', files: 'Kho file', wallet: 'Ví', photo: 'Chỉnh ảnh', por: 'Chân dung', scan: 'Quét thẻ', search: 'Tìm kiếm' },
+    en: { contacts: 'Contacts', calendar: 'Calendar', trips: 'Trips', more: 'More', settings: 'Settings', pdf: 'PDF', notes: 'Notes', chat: 'Chat', files: 'Files', wallet: 'Wallet', photo: 'Edit photos', por: 'ID photos', scan: 'Scan card', search: 'Search' },
+    ja: { contacts: '連絡先', calendar: 'カレンダー', trips: '出張', more: 'その他', settings: '設定', pdf: 'PDF', notes: 'メモ', chat: 'Chat', files: 'ファイル', wallet: 'ウォレット', photo: '写真編集', por: '証明写真', scan: '名刺スキャン', search: '検索' }
   };
   SH.lang = function () { return localStorage.getItem(K.lang) || 'vi'; };
   SH.setLang = function (l) { localStorage.setItem(K.lang, l); document.documentElement.lang = l; document.dispatchEvent(new CustomEvent('sh:lang')); };

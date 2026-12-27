@@ -317,6 +317,20 @@
   };
   /* ---------- kho file ---------- */
   var F = SH.files;
+  // Chỉnh ảnh, Ảnh chân dung: thả ảnh vào hoặc bấm nút để chỉnh; bên dưới là các ảnh đã làm
+  function studio(o) {
+    return '<div class="main h">' + head(o.t, b3('img', o.b, o.a)) + '<section class="p pst" data-drop="' + o.drop + '"><div class="pst-in">' + (o.cells ? '<div class="pst-g">' + o.cells + '</div>' : '<button class="pst-0" data-a="' + o.a + '">' + ic('img') + '<b>' + o.none + '</b></button>') + '</div></section></div>';
+  }
+  function cell(a, pic, t, s) { return '<button data-a="' + a + '"><i>' + pic + '</i><b>' + esc(t) + '</b><small>' + s + '</small></button>'; }
+  P.photo = function () {
+    return studio({ t: T('Chỉnh ảnh', 'Edit photos', '写真編集'), b: T('Chọn ảnh', 'Choose photo', '写真を選ぶ'), a: 'phin', drop: 'photo', none: T('Chọn ảnh hoặc kéo ảnh vào đây', 'Choose a photo or drop one here', '写真を選ぶか、ここにドロップ'),
+      cells: st.files.filter(function (r) { return r.edited; }).map(function (r) { return cell('phv:' + r.k, F.pic(r), F.title(r), F.sub(r)); }).join('') });
+  };
+  P.por = function () {
+    return studio({ t: T('Ảnh chân dung', 'ID photos', '証明写真'), b: T('Tạo ảnh chân dung', 'Create ID photo', '証明写真を作成'), a: 'porin', drop: 'por', none: T('Chọn ảnh hoặc kéo ảnh vào đây', 'Choose a photo or drop one here', '写真を選ぶか、ここにドロップ'),
+      cells: st.files.filter(function (r) { return r.por; }).map(function (r) { return cell('pov:' + r.k.slice(2), F.pic(r), F.title(r), F.sub(r)); }).join('') });
+  };
+  P.photo.after = P.por.after = function () { filePaint(); };
   function fileHit(r) { return (!st.fk || r.kind === st.fk) && (st.fpor !== 'por' || st.fk !== 'img' || r.por) && (!st.fileQ || SH.match(st.fileQ, [F.title(r), r.name])); }
   D.fileOf = function (k) { return st.files.filter(function (r) { return r.k === k; })[0]; };
   function fileGrid() {

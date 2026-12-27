@@ -1,4 +1,4 @@
-/* MeishiDesk — thư mục "Ảnh chân dung" (Menu Thêm): mọi ảnh đã bấm Lưu ảnh ở phần chân dung.
+/* MeishiDesk — tính năng Ảnh chân dung (thanh menu, Cài đặt, Kho ảnh): mọi ảnh đã bấm Lưu ảnh ở phần chân dung.
  * IndexedDB "sh-portraits" (v1), chỉ nằm trên máy, không tự xóa ảnh cũ:
  *   p {id, oid, name, created, spec, w, h, size, thumb, set}  thông tin + ảnh nhỏ (đọc nhanh cho lưới)
  *   b {id, bytes}  ảnh đã lưu (JPEG)     o {id, bytes}  ảnh gốc để Chỉnh lại; nhiều ảnh có thể chung một ảnh gốc
@@ -52,11 +52,12 @@
         };
       }).then(changed);
     },
-    open: open
+    open: open, view: function (id) { if (!ov) q = ''; view(id); }, size: size
   };
 
   /* ---------- giao diện ---------- */
   var IC = {
+    img: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.5-3.5L6 21"/>',
     back: '<path d="m15 5-7 7 7 7"/>', find: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
     share: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"/>',
     del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
@@ -79,10 +80,11 @@
     ov = document.createElement('div'); ov.className = 'sc-ov dc-list pa-ov';
     ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'ID photos', '証明写真') + '</b><span></span></div>' +
       '<div class="sc-bd"><label class="pa-find" hidden>' + svg('find') + '<input type="search" placeholder="' + T('Tên, cỡ ảnh, ngày', 'Name, size, date', '名前・サイズ・日付') + '"></label><div class="pa-grid"></div></div>' +
-      '<div class="sc-ft"><button class="btnp btn3d" data-a="new">' + svg('cam') + T('Chụp ảnh mới', 'New photo', '新しく撮影') + '</button></div>';
+      '<div class="sc-ft pa-ft"><button class="pa-sq" data-a="lib">' + svg('img') + T('Thư viện', 'Library', 'ライブラリ') + '</button><button class="btnp btn3d" data-a="new">' + svg('cam') + T('Chụp ảnh mới', 'New photo', '新しく撮影') + '</button></div>';
     document.body.appendChild(ov);
     ov.querySelector('.sc-x').onclick = close;
-    ov.querySelector('[data-a=new]').onclick = function () { close(); SH.portrait.open(); };
+    ov.querySelector('[data-a=new]').onclick = function () { SH.portrait.open(); };
+    ov.querySelector('[data-a=lib]').onclick = function () { SH.portrait.preload(); SH.portrait.pick(); };
     ov.querySelector('input').oninput = function () { q = this.value; draw(); };
     ov.querySelector('.pa-grid').onclick = function (e) { var b = e.target.closest('[data-id]'); if (b) view(b.getAttribute('data-id')); };
     document.addEventListener('sh:portraits', draw);
@@ -104,7 +106,7 @@
   function shut() { if (!vw) return; vw.flush(); Object.keys(vw.url).forEach(function (k) { URL.revokeObjectURL(vw.url[k]); }); vw.el.remove(); vw = null; }
   function view(id) {
     A.list().then(function (all) {
-      var a = all.filter(function (r) { return match(r, q); }), at = a.map(function (r) { return r.id; }).indexOf(id); if (at < 0 || !ov) return;
+      var a = all.filter(function (r) { return match(r, q); }), at = a.map(function (r) { return r.id; }).indexOf(id); if (at < 0) return;
       shut();
       var e = document.createElement('div'), me = vw = { el: e, url: {}, file: {}, flush: flush }; e.className = 'sc-ov dc-ov pt-ov pt-ed pa-v';
       e.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b></b><span></span></div>' +

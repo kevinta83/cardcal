@@ -232,6 +232,7 @@
       };
     }).catch(F.gone);
   }
+  SH.files.viewImg = viewImg;
   function toolSheet(f) {
     var s = SH.sheet('<h2>' + T('Dùng công cụ app', 'Use app tools', 'アプリの機能を使う') + '</h2><div class="lk-menu">' +
       '<button data-x="pdf">' + SH.chat.ic('doc') + '<span>' + T('Tạo file PDF', 'Make a PDF', 'PDFを作成') + '</span></button>' +
