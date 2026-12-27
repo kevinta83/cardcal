@@ -223,7 +223,7 @@
       var nm = s.querySelector('.kv-name'); nm.querySelector('.kv-more').onclick = function () { var o = nm.classList.toggle('open'); this.textContent = o ? T('Thu gọn', 'Less', '閉じる') : T('Xem thêm', 'More', '続き'); };
       s.querySelector('.lk-menu').onclick = function (e) {
         var b = e.target.closest('[data-x]'); if (!b) return; var x = b.dataset.x; s.close();
-        if (x === 'edit') return createImageBitmap(f).then(function (bm) { SH.portrait.prep(bm); }).catch(function () { SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません'), 3000, true); });
+        if (x === 'edit') return createImageBitmap(f).then(function (bm) { SH.portrait.editPhoto(bm, { name: r.name }); }).catch(function () { SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません'), 3000, true); });
         if (x === 'share') {
           if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function () { });
           return SH.chat.sendTo([f]);
