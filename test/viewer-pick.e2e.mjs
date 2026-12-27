@@ -5,7 +5,7 @@ const p = await (await b.newContext({ viewport: { width: 393, height: 852 } })).
 const errs = []; p.on('pageerror', e => errs.push(e.message));
 const log = [], ok = (n, c, x) => log.push((c ? 'ok   ' : 'FAIL ') + n + (c ? '' : ' ' + JSON.stringify(x)));
 await p.goto('http://localhost:8123/'); await p.waitForTimeout(2500);
-await p.evaluate(async () => { const mk = () => new Promise(r => { const cv = document.createElement('canvas'); cv.width = 20; cv.height = 15; cv.getContext('2d').fillRect(0, 0, 20, 15); cv.toBlob(r, 'image/jpeg'); }); await SalesHub.files.add([new File([await mk()], 'anh-test.jpg', { type: 'image/jpeg' })]); SalesHub.files.open('k:img'); });
+await p.evaluate(async () => { const mk = () => new Promise(r => { const cv = document.createElement('canvas'); cv.width = 900; cv.height = 1200; const g = cv.getContext('2d'); const gr = g.createLinearGradient(0, 0, 0, 1200); gr.addColorStop(0, '#9fc3e8'); gr.addColorStop(1, '#3d6fa3'); g.fillStyle = gr; g.fillRect(0, 0, 900, 1200); cv.toBlob(r, 'image/jpeg'); }); await SalesHub.files.add([new File([await mk()], 'anh-test.jpg', { type: 'image/jpeg' })]); SalesHub.files.open('k:img'); });
 await p.waitForTimeout(1000);
 await p.locator('.kf-ov [data-t=f]').first().click(); await p.waitForTimeout(800);
 ok('ảnh mở toàn màn có 3 nút', await p.locator('.lk-big').count() === 1 && await p.locator('.lk-menu [data-x]').count() === 3, await p.locator('.lk-menu [data-x]').count());
