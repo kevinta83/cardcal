@@ -153,14 +153,14 @@
     });
   }
   function addPage(src) {
-    var p = newPage(); p.src = src; p.time = Date.now(); p.mini = scaled(src, src.width, src.height, 360);
+    var p = newPage(); p.src = src; if (cap && cap.oneShot) { p.plain = true; p.fit = 'free'; p.clean = 0; p.sharp = 0; p.vivid = 0; } p.time = Date.now(); p.mini = scaled(src, src.width, src.height, 360);
     pages.push(p); p.wait = locate(p);
     return p;
   }
   // Ảnh trong Album: mở lần lượt từng ảnh, không mở cùng lúc cả loạt
   var line = Promise.resolve();
   function addFile(f, meta) {
-    var p = newPage(); p.time = meta.time; p.num = meta.num; pages.push(p);
+    var p = newPage(); p.time = meta.time; p.num = meta.num; if (cap && cap.oneShot) { p.plain = true; p.fit = 'free'; p.clean = 0; p.sharp = 0; p.vivid = 0; } pages.push(p);
     p.wait = line = line.then(function () {
       if (p.gone) return;
       return unpack(f).then(function (c) { p.src = c; p.mini = scaled(c, c.width, c.height, 360); if (p.onmini) p.onmini(); return locate(p); })
@@ -216,7 +216,7 @@
   function camera() {
     if (SH.noCam) return pickLib(false, cap ? back : null);
     if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)) return pickLib();
-    var autoOn = (SH.jget(OPT_KEY) || {}).auto !== false, sub = cap && cap.direct;
+    var autoOn = (SH.jget(OPT_KEY) || {}).auto !== false, sub = cap && (cap.direct || cap.oneShot);
     page(T('Quét tài liệu', 'Scan documents', '書類スキャン'),
       '<div class="sc-cam"><video playsinline muted autoplay></video><canvas class="sc-ovl"></canvas><div class="sc-flash"></div>' +
       '<button class="dc-auto' + (autoOn ? ' on' : '') + '" data-a="auto"><i></i>' + T('Tự chụp', 'Auto', '自動撮影') + '</button></div>',
@@ -297,7 +297,7 @@
       busy(false);
       var had = pages.length;
       sorted(ms).forEach(function (m) { addFile(m.f, m); });
-      if (cap && cap.direct) finishDirect(); else if (fs.length > 1) order(had); else grid();
+      if (cap && cap.oneShot) finishOne(); else if (cap && cap.direct) finishDirect(); else if (fs.length > 1) order(had); else grid();
     });
   }
   function pickLib(denied, onCancel, onPick) {
@@ -306,7 +306,7 @@
     function none() {
       i.remove(); if (onCancel) onCancel();
       // không còn camera để quay lại (máy không cho mở camera): về màn trước
-      if (denied) { if (pages.length && !(cap && cap.direct)) grid(); else if (cap) back(); else close(); }
+      if (denied) { if (pages.length && !(cap && (cap.direct || cap.oneShot))) grid(); else if (cap) back(); else close(); }
     }
     i.addEventListener('cancel', none);
     i.onchange = function () {
@@ -1178,8 +1178,8 @@
     open: open, fromAlbum: fromAlbum,
     fromFiles: function (fs) { fs = [].slice.call(fs).filter(function (f) { return /^image\//.test(f.type); }); if (!fs.length) return; close(); pages = []; if (SH.vision) SH.vision.preload(); take(fs); },
     // Dùng cho phần Sửa PDF (Chèn trang → Chụp): mở camera chế độ Tài liệu, trả về các trang đã căng phẳng (canvas)
-    capture: function () {
-      return new Promise(function (res) { close(); pages = []; cap = { external: true, oneShot: true, resolve: res }; if (SH.vision) SH.vision.preload(); camera(); });
+    capture: function (o) {
+      return new Promise(function (res) { close(); pages = []; cap = { external: true, oneShot: !!(o && o.oneShot), resolve: res }; if (SH.vision) SH.vision.preload(); camera(); });
     },
     makePdf: makePdf, editImage: editImage,
     // phần dùng chung cho màn xem thành quả và các công cụ (doc/view.js)

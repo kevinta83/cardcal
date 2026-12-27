@@ -627,12 +627,11 @@
 
   /* Thêm ảnh, file: Album/Camera, Tệp của máy (PDF, Word, Excel, video...), hoặc chọn từ Kho file của app */
   function pickFrom(fi, fa, got) {
-    var s = SH.sheet('<h2>' + T('Thêm vào khung', 'Add to this item', '枠に追加') + '</h2><div class="wl-menu"><button data-p="dev">' + svg('img') + T('Từ Album hoặc Camera', 'Photo library or camera', 'ライブラリまたはカメラ') + '</button>' +
-      '<button data-p="any">' + svg('move') + T('Từ Tệp: PDF, Word, Excel, video...', 'From Files: PDF, Word, Excel, video...', 'ファイルから：PDF・Word・Excel・動画など') + '</button>' +
-      (SH.files ? '<button data-p="store">' + svg('move') + T('Từ Kho file của app', 'From the app’s Files', 'アプリのファイルから') + '</button>' : '') + '</div>');
+    var s = SH.sheet('<h2>' + T('Thêm vào khung', 'Add to this item', '枠に追加') + '</h2><div class="wl-menu"><button data-p="any">' + svg('img') + T('Tải file từ điện thoại', 'Upload from phone', 'スマホからアップロード') + '</button>' +
+      (SH.files ? '<button data-p="store">' + svg('move') + T('Từ Kho file của ứng dụng', 'From the app’s Files', 'アプリのファイルから') + '</button>' : '') + '</div>');
     s.onclick = function (e) {
       var b = e.target.closest('[data-p]'); if (!b) return; s.close(); var w = b.getAttribute('data-p');
-      if (w === 'dev') fi.click(); else if (w === 'any') fa.click(); else store(got);
+      if (w === 'any') fa.click(); else store(got);
     };
   }
   function store(got) {
@@ -725,78 +724,132 @@
     t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
     return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.9); }).then(function (b) { c.width = c.height = 0; return { id: 'w' + uid(), w: Math.round(w * s), h: Math.round(h * s), thumb: t.toDataURL('image/jpeg', 0.8), blob: b }; });
   }
+  function toCanvas(x) {
+    if (x && x.getContext) return x;
+    var c = document.createElement('canvas'); c.width = x.width; c.height = x.height; c.getContext('2d').drawImage(x, 0, 0); return c;
+  }
   function shoot() {
-    var cap = SH.docscan && SH.docscan.capture && !SH.noCam ? SH.docscan.capture() : pickImages(); // máy tính không chụp, chọn ảnh từ máy
+    var cap = SH.docscan && SH.docscan.capture && !SH.noCam ? SH.docscan.capture({ oneShot: true }) : pickImages(); // máy tính không chụp, chọn ảnh từ máy
     cap.then(function (cs) {
       if (!cs || !cs.length) return;
-      if (cs[0] && cs[0].getContext) chooseFmt(cs);
-      else Promise.all(cs.map(function (c) { return encode(c, c.width, c.height); })).then(choose);
+      chooseFmt(cs.map(toCanvas));
     }).catch(fail);
   }
-  /* Sau khi chụp: lưu dạng Ảnh hay PDF, rồi chọn khổ thật của giấy */
-  var SIZES = [
-    { id: 'card', w: 85.6, h: 54, vi: 'Khổ thẻ 85,6 × 54 mm (CCCD, bằng lái)', en: 'Card 85.6 × 54 mm (ID, licence)', ja: 'カード 85.6×54mm（ID・免許証）' },
-    { id: 'a4', w: 210, h: 297, vi: 'A4 (210 × 297 mm)', en: 'A4 (210 × 297 mm)', ja: 'A4（210×297mm）' },
-    { id: 'free', w: 0, h: 0, vi: 'Giữ theo ảnh chụp', en: 'Keep as captured', ja: '撮影したまま' }
-  ];
+  /* Sau khi chụp hoặc chọn ảnh: hỏi lưu dạng file ảnh hay PDF, rồi mở màn sửa tương ứng */
   function chooseFmt(cs) {
-    var s = SH.sheet('<h2>' + T('Lưu dạng nào?', 'Save as?', '保存形式は？') + '</h2><div class="wl-menu">' +
-      '<button data-f="img">' + svg('img') + T('Ảnh (JPG)', 'Photo (JPG)', '画像（JPG）') + '</button>' +
-      '<button data-f="pdf">' + svg('move') + T('PDF', 'PDF', 'PDF') + '</button></div>');
+    var s = SH.sheet('<h2>' + T('Lưu file giấy tờ dưới dạng nào?', 'Save the document as?', '書類の保存形式は？') + '</h2><div class="wl-menu">' +
+      '<button data-f="img">' + svg('img') + T('File ảnh (JPG)', 'Photo file (JPG)', '画像ファイル（JPG）') + '</button>' +
+      '<button data-f="pdf">' + svg('move') + T('File PDF', 'PDF file', 'PDFファイル') + '</button></div>');
     s.onclick = function (e) {
       var b = e.target.closest('[data-f]'); if (!b) return; s.close();
-      chooseSize(cs, b.getAttribute('data-f'));
+      var fmt = b.getAttribute('data-f');
+      editor(cs, fmt === 'pdf').then(function (outs) { if (outs && outs.length) finish(outs, fmt); }).catch(fail);
     };
   }
-  function chooseSize(cs, fmt) {
-    var s = SH.sheet('<h2>' + T('Khổ thật của giấy', 'Real paper size', '用紙の実寸') + '</h2><div class="wl-menu">' +
-      SIZES.map(function (z) { return '<button data-z="' + z.id + '">' + esc(T(z.vi, z.en, z.ja)) + '</button>'; }).join('') + '</div>');
-    s.onclick = function (e) {
-      var b = e.target.closest('[data-z]'); if (!b) return; s.close();
-      var z = SIZES.filter(function (x) { return x.id === b.getAttribute('data-z'); })[0];
-      process(cs, fmt, z);
-    };
+
+  /* ---------- màn sửa sau khi chụp: chỉ cắt góc, dàn phẳng; làm đẹp vừa phải, Đũa thần tắt về ảnh gốc ---------- */
+  IC.wand = '<path d="M4 20 15 9"/><path d="m14 3 1.100 2.400L17.500 6.500 15.100 7.600 14 10l-1.100-2.400L10.500 6.500l2.400-1.100zM19 12l.7 1.300L21 14l-1.300.7L19 16l-.7-1.300L17 14l1.300-.7z"/>';
+  IC.crop = '<path d="M7 3v14h14M3 7h14v14"/>';
+  IC.rot = '<path d="M20 12a8 8 0 1 1-2.500-5.800M20 4v5h-5"/>';
+  IC.zoom = '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/>';
+  IC.next = '<path d="m9 5 7 7-7 7"/>';
+  // sáng +3%, tương phản +8%, màu +12%: vừa phải, không làm trắng bệch màu giấy
+  function enhance(src) {
+    var o = document.createElement('canvas'); o.width = src.width; o.height = src.height;
+    var g = o.getContext('2d'); g.drawImage(src, 0, 0);
+    var im = g.getImageData(0, 0, o.width, o.height), d = im.data, L = new Uint8ClampedArray(256), i;
+    for (i = 0; i < 256; i++) L[i] = (i - 128) * 1.08 + 128 + 8;
+    for (i = 0; i < d.length; i += 4) {
+      var r = L[d[i]], gg = L[d[i + 1]], b = L[d[i + 2]], y = 0.299 * r + 0.587 * gg + 0.114 * b;
+      d[i] = y + (r - y) * 1.12; d[i + 1] = y + (gg - y) * 1.12; d[i + 2] = y + (b - y) * 1.12;
+    }
+    g.putImageData(im, 0, 0); return o;
   }
-  // cắt giữa theo đúng tỉ lệ khổ thật (xoay theo chiều ảnh chụp), xuất cạnh dài 1600 px
-  function fitCanvas(c, z) {
-    if (!z.w) return c;
-    var rw = z.w, rh = z.h;
-    if ((c.width > c.height) !== (rw > rh)) { var t = rw; rw = rh; rh = t; }
-    var r = rw / rh, sw = c.width, sh = c.height;
-    if (c.width / c.height > r) sw = c.height * r; else sh = c.width / r;
-    var out = document.createElement('canvas'), k = 1600 / Math.max(rw, rh);
-    out.width = Math.round(rw * k); out.height = Math.round(rh * k);
-    out.getContext('2d').drawImage(c, (c.width - sw) / 2, (c.height - sh) / 2, sw, sh, 0, 0, out.width, out.height);
-    return out;
+  function pageCv(p, max) {
+    var s = p.base, k = max ? Math.min(1, max / Math.max(s.width, s.height)) : 1, w = Math.round(s.width * k), h = Math.round(s.height * k), odd = p.rot % 2;
+    var c = document.createElement('canvas'); c.width = odd ? h : w; c.height = odd ? w : h;
+    var g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(p.rot * Math.PI / 2); g.drawImage(s, -w / 2, -h / 2, w, h);
+    return p.magic ? enhance(c) : c;
   }
-  function process(cs, fmt, z) {
-    var outs = [];
-    cs.reduce(function (p, c) { return p.then(function () { outs.push(fitCanvas(c, z)); }); }, Promise.resolve()).then(function () {
-      var s = SH.sheet('<h2>' + T('Đã căng phẳng', 'Flattened', '平らにしました') + '</h2><div class="wl-menu">' +
-        '<button data-a="go">' + svg('plus') + T('Lưu luôn', 'Save now', 'このまま保存') + '</button>' +
-        '<button data-a="ed">' + svg('edit') + T('Chỉnh thêm: cắt góc, xoay, tẩy...', 'Edit more: crop, rotate, erase...', '調整：切り抜き・回転・消しゴム…') + '</button></div>');
-      s.onclick = function (e) {
-        var b = e.target.closest('[data-a]'); if (!b) return; s.close();
-        if (b.getAttribute('data-a') === 'go') finish(outs, fmt, z);
-        else editAll(outs, 0).then(function (done) { finish(done, fmt, z); }).catch(fail);
-      };
-    }).catch(fail);
-  }
-  // mượn công cụ cắt/sửa của màn sửa trang scan, từng ảnh một
-  function editAll(outs, i) {
-    if (i >= outs.length) return Promise.resolve(outs);
-    return SH.docscan.editImage(outs[i], 'crop').then(function (r) {
-      if (r && r.page) outs[i] = r.page;
-      return editAll(outs, i + 1);
+  function thumbOf(p) { return p.th || (p.th = pageCv(p, 420).toDataURL('image/jpeg', 0.8)); }
+  function editor(cs, pdf) {
+    return new Promise(function (res) {
+      var pg = cs.map(function (c) { return { base: c, rot: 0, magic: true, th: null }; }), at = 0, mode = pdf ? 'grid' : 'one', busy = false;
+      var o = overlay('wl-e2', T('Chỉnh sửa giấy tờ', 'Edit document', '書類を編集'), '');
+      var bd = o.querySelector('.sc-bd'), bk = o.querySelector('.sc-x'), ttl = o.querySelector('.sc-hd b');
+      function shut(v) { o.remove(); res(v); }
+      function done() {
+        if (busy) return; busy = true; SH.toast(T('Đang xử lý ảnh…', 'Processing…', '処理中…'));
+        var out = []; pg.reduce(function (p, x) { return p.then(function () { out.push(pageCv(x, 0)); return new Promise(function (r) { setTimeout(r, 0); }); }); }, Promise.resolve()).then(function () { shut(out); });
+      }
+      function wandBtn() { return '<button class="wl-e2t' + (pg[at].magic ? ' on' : '') + '" data-t="wand">' + svg('wand') + '<span>' + T('Đũa thần', 'Magic', 'マジック') + '</span></button>'; }
+      function drawOne() {
+        mode = 'one'; ttl.textContent = pdf ? T('Trang ' + (at + 1) + '/' + pg.length, 'Page ' + (at + 1) + '/' + pg.length, (at + 1) + '/' + pg.length + 'ページ') : T('Chỉnh sửa ảnh', 'Edit photo', '写真を編集');
+        var p = pg[at];
+        bd.innerHTML = '<div class="wl-e2v"><img alt="" src="' + pageCv(p, 1400).toDataURL('image/jpeg', 0.88) + '"></div>' +
+          (pg.length > 1 ? '<div class="wl-e2s">' + pg.map(function (x, i) { return '<button data-i="' + i + '"' + (i === at ? ' class="on"' : '') + '><img alt="" src="' + thumbOf(x) + '"></button>'; }).join('') + '</div>' : '') +
+          '<div class="wl-e2d">' + wandBtn() + '<button class="wl-e2t" data-t="crop">' + svg('crop') + '<span>' + T('Cắt góc', 'Crop', '切り抜き') + '</span></button>' +
+          '<button class="wl-e2t" data-t="rot">' + svg('rot') + '<span>' + T('Xoay', 'Rotate', '回転') + '</span></button></div>' +
+          '<div class="wl-e2f"><button class="wl-e2q" data-a="back" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button>' +
+          (pdf ? '<button class="btnp btn3d wl-e2n" data-a="grid">' + T('Xong', 'Done', '完了') + '</button>' : '<button class="btnp btn3d wl-e2n" data-a="next">' + T('Tiếp', 'Next', '次へ') + svg('next') + '</button>') + '</div>';
+      }
+      function drawGrid() {
+        mode = 'grid'; ttl.textContent = T('Sửa trang', 'Edit pages', 'ページを編集');
+        bd.innerHTML = '<div class="wl-e2g">' + pg.map(function (x, i) {
+          return '<div class="wl-e2p' + (i === at ? ' on' : '') + '" data-i="' + i + '"><img alt="" src="' + thumbOf(x) + '"><b>' + (i + 1) + '</b>' + (pg.length > 1 ? '<button class="wl-e2x" data-rm="' + i + '" aria-label="' + T('Bỏ trang', 'Remove page', 'ページを削除') + '">' + svg('x') + '</button>' : '') + '</div>';
+        }).join('') + '</div>' +
+          '<div class="wl-e2f wl-e2f2"><div class="wl-e2r"><button class="wl-e2b" data-a="ins">' + svg('plus') + T('Chèn trang', 'Add page', 'ページを追加') + '</button>' +
+          '<button class="btnp btn3d wl-e2z" data-a="zoom">' + svg('zoom') + T('Phóng to và sửa', 'Zoom and edit', '拡大して編集') + '</button></div>' +
+          '<div class="wl-e2r"><button class="wl-e2q" data-a="back" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button>' +
+          '<button class="wl-e2n wl-e2nx" data-a="next">' + T('Tiếp', 'Next', '次へ') + svg('next') + '</button></div></div>';
+      }
+      var draw = function () { if (mode === 'one') drawOne(); else drawGrid(); };
+      bk.onclick = function () { if (mode === 'one' && pdf) drawGrid(); else shut(null); };
+      o.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-t]'), a = e.target.closest('[data-a]'), rm = e.target.closest('[data-rm]'), pi = e.target.closest('.wl-e2p'), si = e.target.closest('.wl-e2s [data-i]');
+        if (t) {
+          var p = pg[at], w = t.getAttribute('data-t');
+          if (w === 'wand') { p.magic = !p.magic; p.th = null; drawOne(); }
+          else if (w === 'rot') { p.rot = (p.rot + 1) % 4; p.th = null; drawOne(); }
+          else if (w === 'crop') {
+            SH.docscan.editImage(pageCv({ base: p.base, rot: p.rot, magic: false }, 0), 'crop').then(function (r) { if (r && r.page) { p.base = r.page; p.rot = 0; p.th = null; } drawOne(); }).catch(function () { drawOne(); });
+          }
+        } else if (si) { at = +si.getAttribute('data-i'); drawOne(); }
+        else if (rm) { var k = +rm.getAttribute('data-rm'); pg.splice(k, 1); if (at >= pg.length) at = pg.length - 1; drawGrid(); }
+        else if (pi) { at = +pi.getAttribute('data-i'); [].forEach.call(o.querySelectorAll('.wl-e2p'), function (x) { x.classList.toggle('on', +x.getAttribute('data-i') === at); }); }
+        else if (a) {
+          var k2 = a.getAttribute('data-a');
+          if (k2 === 'back') bk.onclick();
+          else if (k2 === 'grid') drawGrid();
+          else if (k2 === 'zoom') drawOne();
+          else if (k2 === 'next') done();
+          else if (k2 === 'ins') {
+            o.style.visibility = 'hidden';
+            SH.docscan.capture({ oneShot: true }).then(function (more) {
+              o.style.visibility = '';
+              (more || []).forEach(function (c) { pg.push({ base: toCanvas(c), rot: 0, magic: true, th: null }); });
+              if (more && more.length) at = pg.length - 1;
+              drawGrid();
+            }).catch(function () { o.style.visibility = ''; });
+          }
+        }
+      });
+      draw();
     });
   }
-  function finish(outs, fmt, z) {
+  // khổ trang PDF: nhận ra thẻ (85,6×54) hoặc A4 theo tỉ lệ, còn lại giữ theo ảnh
+  function pageMm(c) {
+    var lo = Math.min(c.width, c.height), hi = Math.max(c.width, c.height), r = hi / lo, land = c.width >= c.height, w, h;
+    if (Math.abs(r - 1.586) < 0.1) { w = 85.6; h = 54; } else if (Math.abs(r - 1.414) < 0.08) { w = 297; h = 210; } else { w = hi * 25.4 / 200; h = lo * 25.4 / 200; }
+    return land ? [w, h] : [h, w];
+  }
+  function finish(outs, fmt) {
     if (fmt === 'img') return Promise.all(outs.map(function (c) { return encode(c, c.width, c.height); })).then(choose);
     var list = outs.map(function (c) {
-      var pw = z.w ? z.w * 72 / 25.4 : c.width * 72 / 200, ph = z.h ? z.h * 72 / 25.4 : c.height * 72 / 200;
+      var mm = pageMm(c), pw = mm[0] * 72 / 25.4, ph = mm[1] * 72 / 25.4;
       return { w: pw, h: ph, imgs: [{ c: c, m: [pw, 0, 0, ph, 0, 0] }] };
     });
-    return SH.docscan.makePdf(list, { max: 1700, q: 0.68 }).then(function (bytes) {
+    return SH.docscan.makePdf(list, { max: 1700, q: 0.75 }).then(function (bytes) {
       var day = new Date().toISOString().slice(0, 10);
       var f = new File([bytes], 'Giay-to-' + day + '.pdf', { type: 'application/pdf' });
       choose([{ id: 'w' + uid(), file: true, name: f.name, type: f.type, size: f.size, blob: f }]);
@@ -810,9 +863,9 @@
     });
   }
   function choose(shots) {
-    var s = SH.sheet('<h2>' + T('Lưu ' + shots.length + ' ảnh vào đâu?', 'Save ' + shots.length + ' photo(s) to?', shots.length + '枚をどこに保存しますか？') + '</h2><div class="wl-menu">' +
+    var s = SH.sheet('<h2>' + (shots[0] && shots[0].file ? T('Lưu file PDF vào đâu?', 'Save the PDF to?', 'PDFの保存先は？') : T('Lưu ' + shots.length + ' ảnh vào đâu?', 'Save ' + shots.length + ' photo(s) to?', shots.length + '枚をどこに保存しますか？')) + '</h2><div class="wl-menu">' +
       '<button data-d="w">' + svg('plus') + T('Ví giấy tờ: đặt tên khung và icon', 'Wallet: name a frame and icon', 'ウォレット：枠の名前とアイコン') + '</button>' +
-      '<button data-d="f">' + svg('img') + T('Kho file, thư mục Ảnh', 'Files, Photos folder', 'ファイル・写真フォルダ') + '</button></div>');
+      '<button data-d="f">' + svg('img') + T('Kho file của ứng dụng', 'The app’s Files', 'アプリのファイル') + '</button></div>');
     s.onclick = function (e) {
       var b = e.target.closest('[data-d]'); if (!b) return; s.close();
       if (b.getAttribute('data-d') === 'f') saveFiles(shots); else toWallet(shots);
