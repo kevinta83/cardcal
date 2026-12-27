@@ -269,8 +269,12 @@
     S.root.classList.toggle('pe-mode-text', S.tab === 'text');
     S.root.classList.toggle('pe-mode-view', S.tab === 'view');
     S.root.classList.toggle('pe-mode-edit', S.tab === 'edit');
-    var body = S.root.querySelector('.pe-body'); body.innerHTML = '';
-    if (S.tab === 'pages') drawPages(body); else drawView(body);
+    var body = S.root.querySelector('.pe-body');
+    // giữ đúng chỗ đang xem và độ phóng khi đổi công cụ (vẽ lại màn xem)
+    var ov = body.querySelector('.pe-view'), keep = ov && S.tab !== 'pages' ? { x: (ov.scrollLeft + ov.clientWidth / 2) / Math.max(1, ov.scrollWidth), y: (ov.scrollTop + ov.clientHeight / 2) / Math.max(1, ov.scrollHeight) } : null;
+    body.innerHTML = '';
+    if (S.tab === 'pages') drawPages(body); else { S.keepScroll = !!keep; drawView(body); S.keepScroll = false; }
+    if (keep) { var nv = body.querySelector('.pe-view'); if (nv) { nv.scrollLeft = keep.x * nv.scrollWidth - nv.clientWidth / 2; nv.scrollTop = keep.y * nv.scrollHeight - nv.clientHeight / 2; } }
     if (S.tab !== 'view') S.grp = S.tab === 'pages' ? 2 : 1;
     var cb = S.root.querySelector('[data-a=cols]'); if (cb) cb.hidden = S.tab !== 'pages';
     var pp = S.root.querySelector('.pe-pop'); if (pp) pp.remove();
@@ -659,7 +663,7 @@
     });
     zoomer(v, zw);
     var at = Math.min(S.at || 0, S.pages.length - 1);
-    if (at) requestAnimationFrame(function () { var w = v.querySelector('.pe-pg[data-n="' + at + '"]'); if (w) v.scrollTop = w.offsetTop - 40; });
+    if (at && !S.keepScroll) requestAnimationFrame(function () { var w = v.querySelector('.pe-pg[data-n="' + at + '"]'); if (w) v.scrollTop = w.offsetTop - 40; });
     var st = 0;
     v.addEventListener('scroll', function () { var n = curPage(v); lbl.textContent = (n + 1) + ' / ' + S.pages.length; if (n !== S.at) { S.at = n; dim(); } clearTimeout(st); st = setTimeout(function () { sharpen(v); }, 140); }, { passive: true });
     v.addEventListener('pointerdown', function (e) { if (!e.target.closest('.pe-ov,.pe-ti,.pe-fmt,.pe-lib')) { if (S.cur) { S.cur = null; refreshLayers(); toolbar(); } } });
