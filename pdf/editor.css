@@ -254,3 +254,11 @@ body.pe-open .sh-ov{z-index:50}
 .pe-hd .pe-rb.pe-plain svg,.pe-hd .pe-sv svg,.pe-hd .pe-sh svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pe-hd .pe-rb.pe-plain:disabled{opacity:.35}
 .pe-hd [data-a=undo]{}
+
+/* vẽ tay / tô sáng / che trực tiếp trên trang */
+.pe-ik{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.pe-mode-ink .pe-ly{touch-action:none;cursor:crosshair}
+.pe-ink .pe-frow{margin-top:0}
+.pe-wd{width:40px;height:34px;border-radius:10px;border:0;background:#F4F1F0;display:grid;place-items:center;cursor:pointer;padding:0}
+.pe-wd i{display:block;width:22px;border-radius:99px;background:#1A1212}
+.pe-wd.on{background:#E8F0FF;box-shadow:inset 0 0 0 2px #2F6FEB}

@@ -269,6 +269,7 @@
     S.root.classList.toggle('pe-mode-text', S.tab === 'text');
     S.root.classList.toggle('pe-mode-view', S.tab === 'view');
     S.root.classList.toggle('pe-mode-edit', S.tab === 'edit');
+    S.root.classList.toggle('pe-mode-ink', S.tab === 'ink');
     var body = S.root.querySelector('.pe-body');
     // giữ đúng chỗ đang xem và độ phóng khi đổi công cụ (vẽ lại màn xem)
     var ov = body.querySelector('.pe-view'), keep = ov && S.tab !== 'pages' ? { x: (ov.scrollLeft + ov.clientWidth / 2) / Math.max(1, ov.scrollWidth), y: (ov.scrollTop + ov.clientHeight / 2) / Math.max(1, ov.scrollHeight) } : null;
@@ -334,7 +335,11 @@
   // Khi xoay trang, các chữ ký/chữ đã đặt xoay theo trang (toạ độ chuẩn hoá theo trang đang hiển thị).
   function rotOv(p) {
     p.ov.forEach(function (o) {
-      if (o.t === 'img') { var x = o.x, y = o.y, w = o.w, h = o.h; o.x = 1 - y - h; o.y = x; o.w = h; o.h = w; o.r = ((o.r || 0) + 90) % 360; }
+      if (o.t === 'ink') {
+        if (o.k === 'box') { var q0 = [1 - o.y0, o.x0], q1 = [1 - o.y1, o.x1]; o.x0 = Math.min(q0[0], q1[0]); o.x1 = Math.max(q0[0], q1[0]); o.y0 = Math.min(q0[1], q1[1]); o.y1 = Math.max(q0[1], q1[1]); }
+        else o.pts = o.pts.map(function (q) { return [1 - q[1], q[0]]; });
+      }
+      else if (o.t === 'img') { var x = o.x, y = o.y, w = o.w, h = o.h; o.x = 1 - y - h; o.y = x; o.w = h; o.h = w; o.r = ((o.r || 0) + 90) % 360; }
       else { var tx0 = o.x; o.x = 1 - o.y; o.y = tx0; o.r = ((o.r || 0) + 90) % 360; }
     });
   }
@@ -569,7 +574,7 @@
     var el_ = S.root.querySelector('.pe-dock'), G = SH.docscan.toolGroups().map(function (x) { return [x[0], x[1].slice()]; }), g = S.grp || 0;
     G[2][1] = G[2][1].filter(function (t) { return t[0] !== 'pdf'; });                  // Chia sẻ đã chuyển lên thanh trên
     G.forEach(function (x) { var i = x[1].map(function (t) { return t && t[0]; }).indexOf('txt'); if (i >= 0) { x[1][i] = ['txt', T('Thêm chữ', 'Add text', '文字を追加')]; x[1].splice(i + 1, 0, ['edt', T('Sửa chữ', 'Edit text', '文字を修正')]); } });
-    var onK = S.tab === 'text' ? 'txt' : S.tab === 'edit' ? 'edt' : S.tab === 'sign' ? 'sg' : S.tab === 'pages' ? 'grid' : '';
+    var onK = S.tab === 'text' ? 'txt' : S.tab === 'edit' ? 'edt' : S.tab === 'sign' ? 'sg' : S.tab === 'pages' ? 'grid' : S.tab === 'ink' ? S.inkK : '';
     el_.hidden = false;
     el_.innerHTML = '<div class="dv-tabs">' + G.map(function (x, i) { return '<button data-g="' + i + '"' + (i === g ? ' class="on"' : '') + '>' + x[0] + '</button>'; }).join('') + '</div><div class="dv-tools">' +
       G[g][1].map(function (t) {
@@ -596,6 +601,7 @@
       if (k === 'edt') { var pp = S.pages[targets()[0]]; if (pp) getText(pp.k, pp.i).then(function (l) { if (!l.length) toast(T('Trang này là ảnh quét, không có chữ để sửa', 'This page is a scan, there is no text to edit', 'このページはスキャン画像で、編集できる文字がありません')); }); }
       return;
     }
+    if (k === 'pen' || k === 'hl' || k === 'box') return inkTool(k);   // vẽ thẳng lên trang đang xem, giữ nguyên zoom
     if (k === 'add') return insertSheet();
     if (k === 'pdf') return shareNow();
     var list = targets();
@@ -651,6 +657,7 @@
     S.pages.forEach(function (p, n) {
       var w = el('<div class="pe-pg" data-n="' + n + '"><canvas></canvas><div class="pe-ly"></div></div>');
       zw.appendChild(w);
+      w.querySelector('.pe-ly').addEventListener('pointerdown', function (e) { if (S && S.tab === 'ink') inkDown(e, w); });
       // chỗ giữ trước kích thước, để thanh cuộn không nhảy
       w._bw = W; w._bh = Math.round(W * 1.414);
       w.style.width = W * Z + 'px'; w.style.height = w._bh * Z + 'px';
@@ -677,6 +684,7 @@
     function dst(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
     v.addEventListener('gesturestart', function (e) { e.preventDefault(); });
     v.addEventListener('touchstart', function (e) {
+      if (e.touches.length >= 2) { multi = true; if (inkCancel) inkCancel(); }
       if (e.touches.length === 2) {
         var m = mid(e.touches), vr = v.getBoundingClientRect();
         g = { d: dst(e.touches) || 1, m: m, k: 1, o: [m[0] - vr.left + v.scrollLeft - zw.offsetLeft, m[1] - vr.top + v.scrollTop - zw.offsetTop], n: m };
@@ -690,7 +698,8 @@
       zw.style.transform = 'translate(' + (m[0] - g.m[0]) + 'px,' + (m[1] - g.m[1]) + 'px) scale(' + g.k + ')';
     }, { passive: false });
     function end(e) {
-      if (g && e.touches.length < 2) { var x = g; g = null; zw.style.transform = ''; zoomTo(v, S.zoom * x.k, x.n); return; }
+      if (!e.touches.length) multi = false;
+      if (g && e.touches.length < 2) { var x = g; g = null; zw.style.transform = ''; v.scrollLeft -= x.n[0] - x.m[0]; v.scrollTop -= x.n[1] - x.m[1]; zoomTo(v, S.zoom * x.k, x.n); return; }
       // chạm hai lần ở chế độ xem: phóng 2,5 lần hoặc về cỡ vừa màn
       if (S.tab !== 'view' || e.touches.length || e.changedTouches.length !== 1) return;
       var t = e.changedTouches[0], now = Date.now();
@@ -738,7 +747,7 @@
 
   function layer(w, p, n) {
     var ly = w.querySelector('.pe-ly'), r = w._r, W = r.v1.width * r.sc, H = r.v1.height * r.sc;
-    ly.innerHTML = '';
+    ly.innerHTML = ''; inkSvg(ly, p, W, H);
     // chữ có sẵn: chỉ hiện ở Sửa chữ, hoặc khi đã sửa
     getText(p.k, p.i).then(function (items) {
       items.forEach(function (it) {
@@ -763,7 +772,7 @@
         if (S.tab === 'edit') d.addEventListener('pointerdown', function (e) { e.stopPropagation(); startEdit(w, p, n, it); });
         ly.appendChild(d);
       });
-      p.ov.forEach(function (o, k) { ovEl(ly, o, p, n, k, W, H); });
+      p.ov.forEach(function (o, k) { if (o.t !== 'ink') ovEl(ly, o, p, n, k, W, H); });
     });
   }
   function ovEl(ly, o, p, n, k, W, H) {
@@ -835,14 +844,90 @@
 
   /* thanh dưới: thư viện chữ ký (Ký tên) hoặc định dạng chữ (Chữ) */
   function toolbar() {
-    var body = S.root.querySelector('.pe-body'), old = body.querySelector('.pe-lib,.pe-fmt,.pe-fab');
+    var body = S.root.querySelector('.pe-body'), old = body.querySelector('.pe-lib,.pe-fmt,.pe-fab,.pe-ink');
     var keepFocus = old && old.contains(document.activeElement) && S.cur;
     if (S.tab === 'sign') { if (old) old.remove(); body.appendChild(libBar()); }
+    else if (S.tab === 'ink') { if (old) old.remove(); body.appendChild(inkBar()); }
     else if (S.tab === 'text' || S.tab === 'edit') {
       if (keepFocus && old.classList.contains('pe-fmt')) { syncFmt(old); return; }
       if (old) old.remove();
       if (S.cur) body.appendChild(fmtBar()); else if (S.tab === 'text') body.appendChild(fab());
     } else if (old) old.remove();
+  }
+  /* ---------- vẽ tay, tô sáng, che: vẽ thẳng lên trang đang xem (không mở màn riêng nên giữ nguyên zoom) ---------- */
+  var multi = false, inkCancel = null;
+  var INK_COL = { pen: ['#1C1719', '#2440B5', '#DA251D', '#0B8472', '#F08A00'], hl: ['#FFE24A', '#7CE38B', '#FF9ECF', '#8FD3FF'], box: ['#000000', '#FFFFFF', '#DA251D', '#2A3350'] };
+  var INK_W = { pen: [0.0022, 0.0035, 0.006], hl: [0.014, 0.022, 0.034] };
+  function inkTool(k) {
+    S.ink = S.ink || { pen: { c: '#2440B5', w: 0.0035 }, hl: { c: '#FFE24A', w: 0.022 }, box: { c: '#000000' } };
+    S.inkK = k;
+    if (S.tab !== 'ink') { S.tab = 'ink'; S.cur = null; draw(); }
+    else { dock(); toolbar(); }
+  }
+  function inkBar() {
+    var K = S.inkK, st = S.ink[K], ws = INK_W[K];
+    var b = el('<div class="pe-fmt pe-ink"><div class="pe-frow">' +
+      INK_COL[K].map(function (c) { return '<button class="pe-dot' + (c === st.c ? ' on' : '') + '" data-c="' + c + '" style="background:' + c + (c === '#FFFFFF' ? ';box-shadow:inset 0 0 0 1.5px #D8CFCF' : '') + '"></button>'; }).join('') +
+      (ws ? '<div class="pe-sp"></div>' + ws.map(function (w, i) { return '<button class="pe-wd' + (Math.abs(w - st.w) < 1e-6 ? ' on' : '') + '" data-w="' + w + '"><i style="height:' + (2 + i * 3) + 'px"></i></button>'; }).join('') : '') +
+      '</div></div>');
+    b.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    b.addEventListener('click', function (e) {
+      var x = e.target.closest('[data-c],[data-w]'); if (!x) return;
+      if (x.dataset.c) st.c = x.dataset.c; else st.w = +x.dataset.w;
+      toolbar();
+    });
+    return b;
+  }
+  function inkSvg(ly, p, W, H) {
+    var items = p.ov.filter(function (o) { return o.t === 'ink'; }); if (!items.length) return;
+    var NS = 'http://www.w3.org/2000/svg', sv = document.createElementNS(NS, 'svg');
+    sv.setAttribute('class', 'pe-ik'); sv.setAttribute('width', W); sv.setAttribute('height', H);
+    items.forEach(function (o) { inkEl(sv, o, W, H); });
+    ly.appendChild(sv);
+  }
+  function inkEl(sv, o, W, H) {
+    var NS = 'http://www.w3.org/2000/svg', e;
+    if (o.k === 'box') { e = document.createElementNS(NS, 'rect'); e.setAttribute('x', o.x0 * W); e.setAttribute('y', o.y0 * H); e.setAttribute('width', (o.x1 - o.x0) * W); e.setAttribute('height', (o.y1 - o.y0) * H); e.setAttribute('fill', o.c); }
+    else {
+      e = document.createElementNS(NS, 'polyline');
+      var pts = o.pts.length === 1 ? [o.pts[0], [o.pts[0][0] + 0.00001, o.pts[0][1]]] : o.pts;
+      e.setAttribute('points', pts.map(function (q) { return (q[0] * W).toFixed(1) + ',' + (q[1] * H).toFixed(1); }).join(' '));
+      e.setAttribute('fill', 'none'); e.setAttribute('stroke', o.c); e.setAttribute('stroke-width', o.w * W);
+      e.setAttribute('stroke-linecap', 'round'); e.setAttribute('stroke-linejoin', 'round');
+      if (o.k === 'hl') { e.setAttribute('stroke-opacity', '0.4'); e.style.mixBlendMode = 'multiply'; }
+    }
+    sv.appendChild(e); return e;
+  }
+  function inkDown(e, w) {
+    if (!w._r || multi || e.button || (e.pointerType === 'touch' && !e.isPrimary)) return;
+    var ly = w.querySelector('.pe-ly'), r = ly.getBoundingClientRect(), W = r.width, H = r.height, K = S.inkK, st = S.ink[K], n = +w.dataset.n, p = S.pages[n];
+    e.preventDefault();
+    var sv = ly.querySelector('.pe-ik');
+    if (!sv) { sv = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); sv.setAttribute('class', 'pe-ik'); sv.setAttribute('width', W); sv.setAttribute('height', H); ly.appendChild(sv); }
+    var at = function (ev) { return [clamp((ev.clientX - r.left) / W, 0, 1), clamp((ev.clientY - r.top) / H, 0, 1)]; };
+    var a = at(e), o = K === 'box' ? { t: 'ink', k: 'box', c: st.c, x0: a[0], y0: a[1], x1: a[0], y1: a[1] } : { t: 'ink', k: K, c: st.c, w: st.w, pts: [a] };
+    var live = inkEl(sv, o, W, H), done = false;
+    try { ly.setPointerCapture(e.pointerId); } catch (er) { }
+    function redraw() { var t = inkEl(sv, o, W, H); live.remove(); live = t; }
+    function mv(ev) {
+      if (ev.pointerId !== e.pointerId) return; if (multi) return stop(true);
+      var q = at(ev);
+      if (K === 'box') { o.x0 = Math.min(a[0], q[0]); o.x1 = Math.max(a[0], q[0]); o.y0 = Math.min(a[1], q[1]); o.y1 = Math.max(a[1], q[1]); }
+      else { var l = o.pts[o.pts.length - 1]; if (Math.hypot((q[0] - l[0]) * W, (q[1] - l[1]) * H) < 1.5) return; o.pts.push(q); }
+      redraw();
+    }
+    function stop(cancel) {
+      if (done) return; done = true; inkCancel = null;
+      ly.removeEventListener('pointermove', mv); ly.removeEventListener('pointerup', up); ly.removeEventListener('pointercancel', cn);
+      live.remove();
+      if (cancel) return;
+      if (K === 'box' && ((o.x1 - o.x0) * W < 4 || (o.y1 - o.y0) * H < 4)) return;
+      push(); p.ov.push(o); refreshLayers();
+    }
+    function up(ev) { if (ev.pointerId === e.pointerId) stop(false); }
+    function cn(ev) { if (ev.pointerId === e.pointerId) stop(true); }
+    inkCancel = function () { stop(true); };
+    ly.addEventListener('pointermove', mv); ly.addEventListener('pointerup', up); ly.addEventListener('pointercancel', cn);
   }
   function libBar() {
     var edit = S.libEdit;
@@ -1197,7 +1282,7 @@
     var c = { rot: 0, ins: 0, sig: 0, ed: 0, txt: 0, del: 0 }, orig = S.srcs.a.doc.numPages, seen = {};
     S.pages.forEach(function (p) {
       if (p.rot) c.rot++; if (p.was !== undefined) { c.ed++; seen[p.was] = 1; } else if (p.k !== 'a') c.ins++; else seen[p.i] = 1;
-      p.ov.forEach(function (o) { if (o.lock) c.ed++; else if (o.t === 'img') c.sig++; else if (o.s) c.txt++; });
+      p.ov.forEach(function (o) { if (o.lock || o.t === 'ink') c.ed++; else if (o.t === 'img') c.sig++; else if (o.s) c.txt++; });
       c.ed += Object.keys(p.ed).length;
     });
     c.del = orig - Object.keys(seen).length;
@@ -1340,6 +1425,21 @@
                 });
                 return p.ov.reduce(function (q, o) {
                   return q.then(function () {
+                    if (o.t === 'ink') {
+                      var cc = rgb(L, o.c);
+                      if (o.k === 'box') {
+                        var A = vp.convertToPdfPoint(o.x0 * vp.width, o.y0 * vp.height), B = vp.convertToPdfPoint(o.x1 * vp.width, o.y1 * vp.height);
+                        pg.drawRectangle({ x: Math.min(A[0], B[0]), y: Math.min(A[1], B[1]), width: Math.abs(A[0] - B[0]), height: Math.abs(A[1] - B[1]), color: cc });
+                        return;
+                      }
+                      var ps = o.pts.map(function (q) { return vp.convertToPdfPoint(q[0] * vp.width, q[1] * vp.height); });
+                      if (ps.length === 1) ps.push([ps[0][0] + 0.01, ps[0][1]]);
+                      var dd = ps.map(function (q, i) { return (i ? 'L' : 'M') + q[0].toFixed(2) + ' ' + (-q[1]).toFixed(2); }).join(' ');
+                      var op = { x: 0, y: 0, borderColor: cc, borderWidth: Math.max(0.3, o.w * vp.width), borderLineCap: L.LineCapStyle.Round };
+                      if (o.k === 'hl') { op.borderOpacity = 0.4; op.blendMode = L.BlendMode.Multiply; }
+                      pg.drawSvgPath(dd, op);
+                      return;
+                    }
                     if (o.t === 'txt') {
                       if (!o.s) return;
                       var asc = o.size * FAM[famOf(o)].base;
