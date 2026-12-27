@@ -49,15 +49,21 @@
 .pe-del{position:absolute;top:-17px;left:-17px;width:28px;height:28px;border-radius:50%;background:#DA251D;color:#fff;border:0;font:800 15px Inter,system-ui,sans-serif;display:none;place-items:center;box-shadow:0 2px 0 #A8150F;cursor:pointer;padding:0}
 .pe-hdl{position:absolute;right:-15px;bottom:-15px;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid #DA251D;box-shadow:0 1px 4px rgba(0,0,0,.3);display:none}
 .pe-ov.sel .pe-del{display:grid}.pe-ov.sel .pe-hdl{display:block}
-.pe-tx{white-space:pre;line-height:1.15;color:#1a1a1a;font-family:Roboto,Inter,system-ui,sans-serif}
+.pe-tx{white-space:pre;line-height:1;color:#1a1a1a;font-family:Roboto,Inter,system-ui,sans-serif}
+.pe-tx span{display:block;line-height:1}
 .pe-ov.pe-tx.sel{outline-color:#2F6FEB}
-.pe-ov.pe-tx .pe-del{background:#2F6FEB;box-shadow:0 2px 0 #1F4FB0}
+.pe-ov.pe-tx .pe-del{background:#2F6FEB;box-shadow:0 2px 0 #1F4FB0;top:-34px;left:-34px;width:24px;height:24px;font-size:14px}
+.pe-ov.pe-tx .pe-hdl{right:-24px;bottom:-24px;width:22px;height:22px;border-color:#2F6FEB}
+.pe-rot{position:absolute;left:50%;top:-40px;width:22px;height:22px;margin-left:-11px;border-radius:50%;background:#fff;border:3px solid #2F6FEB;box-shadow:0 1px 4px rgba(0,0,0,.3);display:none}
+.pe-rot::after{content:'';position:absolute;left:50%;top:19px;width:2px;height:15px;margin-left:-1px;background:#2F6FEB}
+.pe-ov.sel .pe-rot{display:block}
+.pe-ov.pe-tx .pe-del,.pe-ov.pe-tx .pe-hdl,.pe-ov.pe-tx .pe-rot{font-style:normal;text-decoration:none}
 .pe-ti{position:absolute;border-radius:2px}
-.pe-mode-text .pe-ti{outline:1px dashed rgba(47,111,235,.35)}
+.pe-mode-edit .pe-ti{outline:1px dashed rgba(47,111,235,.55);background:rgba(47,111,235,.05)}
 .pe-ti.ed{background:#fff}
 .pe-ti.sel{outline:2px solid #2F6FEB!important;background:rgba(47,111,235,.08)}
 .pe-ti.ed.sel{background:#fff}
-.pe-ti span{position:absolute;left:0;bottom:0;white-space:pre;line-height:1;font-family:Roboto,Inter,system-ui,sans-serif}
+.pe-ti span{position:absolute;left:0;white-space:pre;line-height:1;font-family:Roboto,Inter,system-ui,sans-serif}
 /* thư viện chữ ký */
 .pe-lib{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -2px 12px rgba(0,0,0,.15);padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px))}
 .pe-lib .pe-lt{display:flex;justify-content:space-between;align-items:center;padding:0 16px 10px;font-size:14px;font-weight:700}
@@ -229,3 +235,22 @@ body.pe-open .sh-ov{z-index:50}
 .pe-pop button.on{background:#FDE9E7;color:#C21A1F}
 .pe-pop i{display:grid;place-items:center;width:22px;height:22px;font-style:normal}
 .pe-pop svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.pe-fnt{flex:1;min-width:0;height:38px;border-radius:10px;border:0;background:#F4F1F0;display:flex;align-items:center;gap:6px;padding:0 12px;font-size:15px;color:#1A1212;cursor:pointer}
+.pe-fnt span{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pe-fnt i{font-style:normal;color:#8A7F7F;font-size:12px}
+.pe-fb.pe-fi{font-style:italic;font-family:Georgia,serif}
+.pe-fb.pe-fu{text-decoration:underline}
+.pe-fl{display:flex;flex-direction:column;gap:6px;padding-bottom:8px}
+.pe-fl button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1.5px solid #E4D9D8;border-radius:12px;padding:10px 14px;background:#fff;color:#1A1212;cursor:pointer;text-align:left}
+.pe-fl button b{font-size:19px;font-weight:400}
+.pe-fl button small{font-size:14px;color:#8A7F7F}
+.pe-fl button.on{border-color:#2F6FEB;background:#F3F7FF}
+.pe-view{touch-action:pan-x pan-y;overflow:auto}
+.pe-zw{transform-origin:0 0}
+
+/* header PDF: ba icon đơn sắc, không nền tròn (Hoàn tác, Lưu, Chia sẻ) */
+.pe-hd .pe-rb.pe-plain,.pe-hd .pe-sv,.pe-hd .pe-sh{background:none;box-shadow:none;color:#fff;width:34px;height:34px;flex:0 0 34px;padding:0}
+.pe-hd .pe-rb.pe-plain svg,.pe-hd .pe-sv svg,.pe-hd .pe-sh svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pe-hd .pe-rb.pe-plain:disabled{opacity:.35}
+.pe-hd [data-a=undo]{}

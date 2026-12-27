@@ -23,6 +23,7 @@
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
     undo: '<svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3"/></svg>',
     g1: '<svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/></svg>',
+    edt: '<svg viewBox="0 0 24 24"><path d="M4 7V5h12v2M10 5v14M7 19h6"/><path d="M14 19l6-6 2 2-6 6h-2z"/></svg>',
     disk: '<svg viewBox="0 0 24 24"><path d="M5 3h11l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v5h8V3M7 21v-7h10v7"/></svg>',
     g4: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="8" rx="1.500"/><rect x="13.500" y="3" width="7.500" height="8" rx="1.500"/><rect x="3" y="13.500" width="7.500" height="8" rx="1.500"/><rect x="13.500" y="13.500" width="7.500" height="8" rx="1.500"/></svg>',
     copy: '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></svg>',
@@ -60,9 +61,63 @@
   }
   function loadEdit() { return Promise.all([script(LIB + 'pdf-lib.min.js'), script(LIB + 'fontkit.umd.min.js')]).then(function () { return window.PDFLib; }); }
   var fontBytes = {};
+  // cắt font bằng HarfBuzz (bộ cắt font có sẵn của pdf-lib làm hỏng chữ với Tinos/Arimo/Carlito/BIZ UDPGothic)
+  var hbP = null;
+  function hbSub() {
+    if (!hbP) hbP = script(LIB + 'hbsub.js').then(function () { return font('harfbuzz-subset.wasm'); }).then(function (w) { return window.SalesHub.hbSubset(w); });
+    return hbP;
+  }
   function font(name) {
     if (!fontBytes[name]) fontBytes[name] = fetch(asset(LIB + name)).then(function (r) { if (!r.ok) throw new Error('font'); return r.arrayBuffer(); });
     return fontBytes[name];
+  }
+  /* Font chữ: bản miễn phí cùng độ rộng chữ với font Microsoft (không được kèm font gốc).
+   * base = vị trí chân chữ tính từ đỉnh hộp khi line-height:1 (theo hhea), để chữ trên màn và trong PDF trùng nhau. */
+  var FAM = {
+    tnr: { l: 'Times New Roman', f: 'Tinos', base: 0.8375 },
+    arial: { l: 'Arial', f: 'Arimo', base: 0.8585 },
+    calibri: { l: 'Calibri', f: 'Carlito', base: 0.8415 },
+    jp: { l: 'Meiryo UI · Yu Gothic', f: 'BIZUDPGothic', base: 0.88, noI: true },
+    roboto: { l: 'Roboto', f: 'Roboto', base: 0.842, noI: true }
+  };
+  var FAM_ORDER = ['tnr', 'arial', 'calibri', 'jp', 'roboto'];
+  function famOf(o) { return FAM[o && o.f] ? o.f : 'roboto'; }
+  function fontFile(id, b, i) { var F = FAM[id], it = i && !F.noI; return F.f + '-' + (b && it ? 'BoldItalic' : b ? 'Bold' : it ? 'Italic' : 'Regular') + '.ttf'; }
+  var CJK = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/;
+  function fbFam(id) { return id === 'jp' ? 'arial' : 'jp'; }        // font dự phòng cho ký tự font chính không có (chữ Nhật / dấu tiếng Việt)
+  function needsFb(id, s) { return id === 'jp' ? /[^\u0000-\u024f\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef\s]/.test(s || '') : CJK.test(s || ''); }
+  // font cho màn hình (FontFace), tải khi cần
+  var cssLoaded = {};
+  function cssName(id) { return 'md-' + id; }
+  function cssFont(id, b, i) {
+    var key = id + (b ? 'b' : '') + (i && !FAM[id].noI ? 'i' : '');
+    if (!cssLoaded[key]) cssLoaded[key] = font(fontFile(id, b, i)).then(function (buf) {
+      var ff = new FontFace(cssName(id), buf.slice(0), { weight: b ? '700' : '400', style: i && !FAM[id].noI ? 'italic' : 'normal' });
+      return ff.load().then(function (x) { document.fonts.add(x); });
+    }).catch(function (e) { console.warn('font', e); });
+    return cssLoaded[key];
+  }
+  function cssFor(o) {                                           // tải font cho một ô chữ; xong thì vẽ lại lớp chữ
+    var id = famOf(o), l = [cssFont(id, o.b, o.i)];
+    if (needsFb(id, o.s)) l.push(cssFont(fbFam(id), o.b, o.i));
+    return Promise.all(l);
+  }
+  function cssStack(o) { var id = famOf(o); return '"' + cssName(id) + '","' + cssName(fbFam(id)) + '",' + (id === 'tnr' ? '"Times New Roman",serif' : 'Roboto,Inter,system-ui,sans-serif'); }
+  function styleTxt(elm, o, fs) {
+    elm.style.fontFamily = cssStack(o); elm.style.fontSize = fs + 'px'; elm.style.color = o.c || '#1A1A1A';
+    elm.style.fontWeight = o.b ? 700 : 400; elm.style.fontStyle = o.i ? 'italic' : 'normal'; elm.style.textDecoration = o.u ? 'underline' : 'none';
+  }
+  var fontWait = {};
+  function whenFont(o, then) { var k = famOf(o) + (o.b ? 'b' : '') + (o.i ? 'i' : '') + (needsFb(famOf(o), o.s) ? 'f' : ''); if (fontWait[k] === true) return; if (!fontWait[k]) fontWait[k] = cssFor(o).then(function () { fontWait[k] = true; then(); }); }
+  // đoán font gốc từ tên font trong PDF (Word/Excel/PowerPoint)
+  function guessFam(name, fam) {
+    var n = (name || '') + ' ' + (fam || '');
+    if (/meiryo|yu ?go|yugoth|gothic|hiragino|noto ?sans ?(cjk|jp)|ms ?p?mincho|mincho|msgothic/i.test(n)) return 'jp';
+    if (/calibri|carlito/i.test(n)) return 'calibri';
+    if (/times|tinos|liberation ?serif|cambria|georgia|garamond|century|book ?antiqua|palatino/i.test(n)) return 'tnr';
+    if (/arial|helvetica|arimo|verdana|tahoma|segoe|liberation ?sans/i.test(n)) return 'arial';
+    if (/roboto/i.test(n)) return 'roboto';
+    return /(^|[^-])serif/i.test(fam || '') && !/sans/i.test(fam || '') ? 'tnr' : 'arial';
   }
   function pdfjsOpen(bytes) { return loadView().then(function (lib) { return lib.getDocument({ data: bytes.slice(0), isEvalSupported: false }).promise; }); }
 
@@ -111,6 +166,23 @@
     if (!pageCache[key]) pageCache[key] = S.srcs[k].doc.getPage(i + 1);
     return pageCache[key];
   }
+  // ghép các mảnh chữ pdf.js trả về thành từng dòng (Word/Excel hay cắt một dòng thành nhiều mảnh)
+  function lines(items) {
+    var out = [], cur = null;
+    items.forEach(function (it) {
+      var flat = Math.abs(it.ang) < 1;
+      if (cur && flat && cur.flat && Math.abs(it.y - cur.y) < cur.size * 0.3 && Math.abs(it.size - cur.size) < cur.size * 0.2 && it.x - (cur.x + cur.w) > -cur.size * 0.5 && it.x - (cur.x + cur.w) < cur.size * 1.1) {
+        var gap = it.x - (cur.x + cur.w);
+        cur.s += (gap > cur.size * 0.15 && !/\s$/.test(cur.s) && !/^\s/.test(it.s) ? ' ' : '') + it.s;
+        cur.w = it.x + it.w - cur.x;
+      } else {
+        cur = { n: it.n, s: it.s, x: it.x, y: it.y, w: it.w, h: it.h, size: it.size, ang: it.ang, flat: flat, fn: it.fn, ff: it.ff };
+        out.push(cur);
+      }
+    });
+    out.forEach(function (l) { l.s = l.s.replace(/\s+$/, ''); });
+    return out;
+  }
   function rotOf(p, pg) { return ((pg.rotate || 0) + p.rot) % 360; }
   function getText(k, i) {
     var key = k + '|' + i;
@@ -119,10 +191,10 @@
         var out = [];
         tc.items.forEach(function (it, n) {
           if (!it.str || !it.str.trim()) return;
-          var t = it.transform, size = Math.hypot(t[2], t[3]) || it.height || 10;
-          out.push({ n: n, s: it.str, x: t[4], y: t[5], w: it.width, h: it.height || size, size: size, ang: Math.atan2(t[1], t[0]) * 180 / Math.PI });
+          var t = it.transform, size = Math.hypot(t[2], t[3]) || it.height || 10, st = tc.styles && tc.styles[it.fontName];
+          out.push({ n: n, s: it.str, x: t[4], y: t[5], w: it.width, h: it.height || size, size: size, ang: Math.atan2(t[1], t[0]) * 180 / Math.PI, fn: it.fontName, ff: st && st.fontFamily });
         });
-        return out;
+        return lines(out);
       });
     }).catch(function () { return []; });
     return textCache[key];
@@ -137,8 +209,9 @@
     pageCache = {}; textCache = {};
     var root = S.root = el('<div class="pe" role="dialog">' +
       '<div class="pe-hd"><button class="pe-rb" data-a="close" aria-label="' + T('Đóng', 'Close', '閉じる') + '">‹' + '</button>' +
-      '<div class="pe-t"></div><button class="pe-rb" data-a="undo" disabled aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + IC.undo + '</button>' +
+      '<div class="pe-t"></div><button class="pe-rb pe-plain" data-a="undo" disabled aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + IC.undo + '</button>' +
       '<button class="pe-rb pe-sv" data-a="save" aria-label="' + T('Lưu', 'Save', '保存') + '">' + IC.disk + '</button>' +
+      '<button class="pe-rb pe-sh" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button>' +
       '<button class="pe-rb" data-a="cols" hidden aria-label="' + T('Cỡ hiển thị trang', 'Page size', 'ページの表示サイズ') + '">' + IC.g4 + '</button></div>' +
       '<div class="pe-body"><div class="pe-busy">' + T('Đang mở…', 'Opening…', '開いています…') + '</div></div><div class="pe-dock" hidden></div></div>');
     root.querySelector('.pe-t').textContent = S.name;
@@ -193,6 +266,7 @@
     if (!S) return;
     S.root.classList.toggle('pe-mode-text', S.tab === 'text');
     S.root.classList.toggle('pe-mode-view', S.tab === 'view');
+    S.root.classList.toggle('pe-mode-edit', S.tab === 'edit');
     var body = S.root.querySelector('.pe-body'); body.innerHTML = '';
     if (S.tab === 'pages') drawPages(body); else drawView(body);
     if (S.tab !== 'view') S.grp = S.tab === 'pages' ? 2 : 1;
@@ -206,7 +280,9 @@
     return getPage(p.k, p.i).then(function (pg) {
       var R = rotOf(p, pg), v1 = pg.getViewport({ scale: 1, rotation: R });
       var sc = cssW / v1.width; if (maxH && v1.height * sc > maxH) sc = maxH / v1.height;
-      var dpr = Math.min(window.devicePixelRatio || 1, 2), vp = pg.getViewport({ scale: sc * dpr, rotation: R });
+      var dpr = Math.min(window.devicePixelRatio || 1, 3), px = v1.width * v1.height * sc * sc * dpr * dpr;
+      if (px > 14e6) dpr = dpr * Math.sqrt(14e6 / px);                 // iPhone giới hạn bộ nhớ ảnh: trang rất to thì bớt độ nét một chút
+      var vp = pg.getViewport({ scale: sc * dpr, rotation: R });
       canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
       canvas.style.width = Math.round(v1.width * sc) + 'px'; canvas.style.height = Math.round(v1.height * sc) + 'px';
       return pg.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise.then(function () { return { pg: pg, v1: v1, sc: sc }; });
@@ -484,12 +560,14 @@
    * Cắt góc, Màu sắc, Góc đen, Tẩy, So sánh chỉ dùng cho trang là ảnh quét (trang không có chữ số). */
   var IMG_ONLY = { crop: 1, col: 1, corner: 1, er: 1, cmp: 1 };
   function dock() {
-    var el_ = S.root.querySelector('.pe-dock'), G = SH.docscan.toolGroups(), g = S.grp || 0;
-    var onK = S.tab === 'text' ? 'txt' : S.tab === 'sign' ? 'sg' : S.tab === 'pages' ? 'grid' : '';
+    var el_ = S.root.querySelector('.pe-dock'), G = SH.docscan.toolGroups().map(function (x) { return [x[0], x[1].slice()]; }), g = S.grp || 0;
+    G[2][1] = G[2][1].filter(function (t) { return t[0] !== 'pdf'; });                  // Chia sẻ đã chuyển lên thanh trên
+    G.forEach(function (x) { var i = x[1].map(function (t) { return t && t[0]; }).indexOf('txt'); if (i >= 0) { x[1][i] = ['txt', T('Thêm chữ', 'Add text', '文字を追加')]; x[1].splice(i + 1, 0, ['edt', T('Sửa chữ', 'Edit text', '文字を修正')]); } });
+    var onK = S.tab === 'text' ? 'txt' : S.tab === 'edit' ? 'edt' : S.tab === 'sign' ? 'sg' : S.tab === 'pages' ? 'grid' : '';
     el_.hidden = false;
     el_.innerHTML = '<div class="dv-tabs">' + G.map(function (x, i) { return '<button data-g="' + i + '"' + (i === g ? ' class="on"' : '') + '>' + x[0] + '</button>'; }).join('') + '</div><div class="dv-tools">' +
       G[g][1].map(function (t) {
-        var k = t[0], name = k === 'pdf' ? T('Chia sẻ', 'Share', '共有') : t[1], icon = k === 'pdf' ? IC.share : SH.docscan.icon(k);
+        var k = t[0], name = k === 'pdf' ? T('Chia sẻ', 'Share', '共有') : t[1], icon = k === 'pdf' ? IC.share : k === 'edt' ? IC.edt : SH.docscan.icon(k);
         return '<button data-k="' + k + '"' + (k === onK ? ' class="on"' : '') + '><i>' + icon + '</i><span>' + name + '</span></button>';
       }).join('') + '</div>';
     dim();
@@ -506,9 +584,10 @@
     getText(p.k, p.i).then(function (items) { btns.forEach(function (b) { if (IMG_ONLY[b.dataset.k]) b.classList.toggle('dim', items.length > 0); }); });
   }
   function tool(k) {
-    if (k === 'grid' || k === 'txt' || k === 'sg') {
-      var tab = k === 'grid' ? 'pages' : k === 'txt' ? 'text' : 'sign';
+    if (k === 'grid' || k === 'txt' || k === 'sg' || k === 'edt') {
+      var tab = k === 'grid' ? 'pages' : k === 'txt' ? 'text' : k === 'edt' ? 'edit' : 'sign';
       if (S.tab !== tab) { S.tab = tab; S.cur = null; draw(); }
+      if (k === 'edt') { var pp = S.pages[targets()[0]]; if (pp) getText(pp.k, pp.i).then(function (l) { if (!l.length) toast(T('Trang này là ảnh quét, không có chữ để sửa', 'This page is a scan, there is no text to edit', 'このページはスキャン画像で、編集できる文字がありません')); }); }
       return;
     }
     if (k === 'add') return insertSheet();
@@ -560,23 +639,89 @@
   }
   function drawView(body) {
     var v = el('<div class="pe-view"></div>'); body.appendChild(v);
-    var W = Math.min(v.clientWidth - 44, 600);
+    var W = Math.min(v.clientWidth - 44, 600), Z = S.zoom = S.zoom || 1;
     var lbl = el('<div class="pe-pno">1 / ' + S.pages.length + '</div>'); v.appendChild(lbl);
+    var zw = el('<div class="pe-zw"></div>'); v.appendChild(zw);
     S.pages.forEach(function (p, n) {
       var w = el('<div class="pe-pg" data-n="' + n + '"><canvas></canvas><div class="pe-ly"></div></div>');
-      v.appendChild(w);
+      zw.appendChild(w);
       // chỗ giữ trước kích thước, để thanh cuộn không nhảy
-      w.style.width = W + 'px'; w.style.height = Math.round(W * 1.414) + 'px';
-      renderPage(p, W, w.querySelector('canvas'), S.tab === 'text' ? 0 : 0).then(function (r) {
-        w.style.width = r.v1.width * r.sc + 'px'; w.style.height = r.v1.height * r.sc + 'px';
-        w._r = r; layer(w, p, n);
+      w._bw = W; w._bh = Math.round(W * 1.414);
+      w.style.width = W * Z + 'px'; w.style.height = w._bh * Z + 'px';
+      renderPage(p, W * Z, w.querySelector('canvas')).then(function (r) {
+        w._bw = r.v1.width * r.sc / Z; w._bh = r.v1.height * r.sc / Z; w._sc0 = r.sc / Z; w._z = Z;
+        w.style.width = w._bw * S.zoom + 'px'; w.style.height = w._bh * S.zoom + 'px';
+        w._r = { pg: r.pg, v1: r.v1, sc: w._sc0 * S.zoom }; layer(w, p, n);
+        if (S.zoom !== Z) sharpen(v);
       }).catch(function () { });
     });
+    zoomer(v, zw);
     var at = Math.min(S.at || 0, S.pages.length - 1);
     if (at) requestAnimationFrame(function () { var w = v.querySelector('.pe-pg[data-n="' + at + '"]'); if (w) v.scrollTop = w.offsetTop - 40; });
-    v.addEventListener('scroll', function () { var n = curPage(v); lbl.textContent = (n + 1) + ' / ' + S.pages.length; if (n !== S.at) { S.at = n; dim(); } }, { passive: true });
+    var st = 0;
+    v.addEventListener('scroll', function () { var n = curPage(v); lbl.textContent = (n + 1) + ' / ' + S.pages.length; if (n !== S.at) { S.at = n; dim(); } clearTimeout(st); st = setTimeout(function () { sharpen(v); }, 140); }, { passive: true });
     v.addEventListener('pointerdown', function (e) { if (!e.target.closest('.pe-ov,.pe-ti,.pe-fmt,.pe-lib')) { if (S.cur) { S.cur = null; refreshLayers(); toolbar(); } } });
     toolbar();
+  }
+  /* Phóng to bằng hai ngón (như app đọc PDF của iPhone): lúc chụm chỉ phóng ảnh đang có cho mượt,
+   * thả tay thì vẽ lại các trang đang nhìn thấy theo đúng độ phóng nên chữ luôn nét. */
+  function zoomer(v, zw) {
+    var g = null, tapT = 0, tapP = null;
+    function mid(t) { return [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2]; }
+    function dst(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+    v.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+    v.addEventListener('touchstart', function (e) {
+      if (e.touches.length === 2) {
+        var m = mid(e.touches), vr = v.getBoundingClientRect();
+        g = { d: dst(e.touches) || 1, m: m, k: 1, o: [m[0] - vr.left + v.scrollLeft - zw.offsetLeft, m[1] - vr.top + v.scrollTop - zw.offsetTop], n: m };
+        zw.style.transformOrigin = g.o[0] + 'px ' + g.o[1] + 'px'; e.preventDefault();
+      }
+    }, { passive: false });
+    v.addEventListener('touchmove', function (e) {
+      if (!g || e.touches.length !== 2) return;
+      e.preventDefault();
+      var m = mid(e.touches); g.k = clamp(S.zoom * dst(e.touches) / g.d, 1, 5) / S.zoom; g.n = m;
+      zw.style.transform = 'translate(' + (m[0] - g.m[0]) + 'px,' + (m[1] - g.m[1]) + 'px) scale(' + g.k + ')';
+    }, { passive: false });
+    function end(e) {
+      if (g && e.touches.length < 2) { var x = g; g = null; zw.style.transform = ''; zoomTo(v, S.zoom * x.k, x.n); return; }
+      // chạm hai lần ở chế độ xem: phóng 2,5 lần hoặc về cỡ vừa màn
+      if (S.tab !== 'view' || e.touches.length || e.changedTouches.length !== 1) return;
+      var t = e.changedTouches[0], now = Date.now();
+      if (now - tapT < 300 && tapP && Math.hypot(t.clientX - tapP[0], t.clientY - tapP[1]) < 30) { tapT = 0; zoomTo(v, S.zoom > 1.2 ? 1 : 2.5, [t.clientX, t.clientY]); }
+      else { tapT = now; tapP = [t.clientX, t.clientY]; }
+    }
+    v.addEventListener('touchend', end); v.addEventListener('touchcancel', end);
+    v.addEventListener('wheel', function (e) { if (!e.ctrlKey) return; e.preventDefault(); zoomTo(v, S.zoom * Math.exp(-e.deltaY * 0.01), [e.clientX, e.clientY]); }, { passive: false });
+  }
+  // đổi độ phóng, giữ điểm dưới ngón tay đứng yên
+  function zoomTo(v, nz, at) {
+    nz = clamp(Math.round(nz * 100) / 100, 1, 5); if (Math.abs(nz - S.zoom) < 0.01) return;
+    var hit = null, fx = 0, fy = 0;
+    v.querySelectorAll('.pe-pg').forEach(function (w) { var q = w.getBoundingClientRect(); if (!hit && at[1] >= q.top - 7 && at[1] <= q.bottom + 7) { hit = w; fx = (at[0] - q.left) / q.width; fy = (at[1] - q.top) / q.height; } });
+    S.zoom = nz;
+    v.querySelectorAll('.pe-pg').forEach(function (w) {
+      w.style.width = w._bw * nz + 'px'; w.style.height = w._bh * nz + 'px';
+      if (w._r) w._r = { pg: w._r.pg, v1: w._r.v1, sc: w._sc0 * nz };
+    });
+    if (hit) { var q = hit.getBoundingClientRect(); v.scrollLeft += q.left + fx * q.width - at[0]; v.scrollTop += q.top + fy * q.height - at[1]; }
+    refreshLayers(); sharpen(v);
+  }
+  // vẽ lại trang đang thấy theo độ phóng hiện tại; trang ở xa mà đang giữ ảnh to thì bỏ ảnh để đỡ tốn bộ nhớ
+  function sharpen(v) {
+    if (!S || !v.isConnected) return;
+    var vr = v.getBoundingClientRect();
+    v.querySelectorAll('.pe-pg').forEach(function (w) {
+      if (!w._r) return;
+      var q = w.getBoundingClientRect(), near = q.bottom > vr.top - 400 && q.top < vr.bottom + 400;
+      if (near && w._z !== S.zoom && !w._busy) {
+        var z = S.zoom, nc = document.createElement('canvas'); w._busy = true;
+        renderPage(S.pages[+w.dataset.n], w._bw * z, nc).then(function () {
+          w._busy = false; if (z !== S.zoom) return sharpen(v);
+          var old = w.querySelector('canvas'); if (old) old.replaceWith(nc); w._z = z;
+        }).catch(function () { w._busy = false; });
+      } else if (!near && w._z > 1.6) { var c = w.querySelector('canvas'); if (c) { c.width = 1; c.height = 1; } w._z = -1; }
+    });
   }
   function curPage(v) {
     var mid = v.getBoundingClientRect().top + v.clientHeight * 0.4, best = 0;
@@ -588,24 +733,28 @@
   function layer(w, p, n) {
     var ly = w.querySelector('.pe-ly'), r = w._r, W = r.v1.width * r.sc, H = r.v1.height * r.sc;
     ly.innerHTML = '';
-    // chữ có sẵn: chỉ hiện ở tab Chữ, hoặc khi đã sửa
+    // chữ có sẵn: chỉ hiện ở Sửa chữ, hoặc khi đã sửa
     getText(p.k, p.i).then(function (items) {
       items.forEach(function (it) {
-        var ed = p.ed[it.n]; if (!ed && S.tab !== 'text') return;
-        if (Math.abs(it.ang) > 1) return; // chỉ sửa được dòng chữ nằm ngang
+        var ed = p.ed[it.n]; if (!ed && S.tab !== 'edit') return;
+        if (!it.flat) return; // chỉ sửa được dòng chữ nằm ngang
         var vp = r.pg.getViewport({ scale: r.sc, rotation: rotOf(p, r.pg) });
         var a = vp.convertToViewportPoint(it.x, it.y - it.size * 0.25), b = vp.convertToViewportPoint(it.x + it.w, it.y + it.size * 0.95);
         var x = Math.min(a[0], b[0]), y = Math.min(a[1], b[1]), ww = Math.abs(a[0] - b[0]), hh = Math.abs(a[1] - b[1]);
         var d = el('<div class="pe-ti' + (ed ? ' ed' : '') + (S.cur && S.cur.ed === it.n && S.cur.n === n ? ' sel' : '') + '"></div>');
         d.style.cssText += ';left:' + x + 'px;top:' + y + 'px;width:' + Math.max(ww, 8) + 'px;height:' + hh + 'px';
         if (ed) {
+          if (ed.bg) d.style.background = ed.bg;
           var sp = document.createElement('span'); sp.textContent = ed.s;
-          var fs = (ed.size || it.size) * r.sc;
-          sp.style.cssText = 'font-size:' + fs + 'px;color:' + (ed.c || '#1A1A1A') + ';font-weight:' + (ed.b ? 700 : 400) + ';bottom:' + (it.size * 0.25 * r.sc) + 'px';
-          if (rotOf(p, r.pg)) { sp.style.transformOrigin = '0 100%'; }
+          var fs = (ed.size || it.size) * r.sc, F = FAM[famOf(ed)];
+          styleTxt(sp, ed, fs);
+          // chân chữ trùng chân dòng cũ
+          var base = vp.convertToViewportPoint(it.x, it.y);
+          sp.style.left = (base[0] - x) + 'px'; sp.style.top = (base[1] - y - F.base * fs) + 'px'; sp.style.bottom = 'auto';
+          whenFont(ed, refreshLayers);
           d.appendChild(sp);
         }
-        if (S.tab === 'text') d.addEventListener('pointerdown', function (e) { e.stopPropagation(); S.cur = { n: n, ed: it.n, it: it }; refreshLayers(); toolbar(); });
+        if (S.tab === 'edit') d.addEventListener('pointerdown', function (e) { e.stopPropagation(); startEdit(w, p, n, it); });
         ly.appendChild(d);
       });
       p.ov.forEach(function (o, k) { ovEl(ly, o, p, n, k, W, H); });
@@ -623,11 +772,13 @@
       if (o.r === 90 || o.r === 270) { var im = d.querySelector('img'); im.style.width = (o.h * H) + 'px'; im.style.height = (o.w * W) + 'px'; im.style.position = 'absolute'; im.style.left = ((o.w * W - o.h * H) / 2) + 'px'; im.style.top = ((o.h * H - o.w * W) / 2) + 'px'; }
       d.style.cssText += ';left:' + o.x * W + 'px;top:' + o.y * H + 'px;width:' + o.w * W + 'px;height:' + o.h * H + 'px';
     } else {
-      d = el('<div class="pe-ov pe-tx' + (sel ? ' sel' : '') + '"><span></span><button class="pe-del">×</button></div>');
+      d = el('<div class="pe-ov pe-tx' + (sel ? ' sel' : '') + '"><span></span><button class="pe-del" aria-label="' + T('Xóa', 'Delete', '削除') + '">×</button><div class="pe-hdl"></div><div class="pe-rot"></div></div>');
       d.querySelector('span').textContent = o.s || ' ';
       var fs = o.size * (W / ptW(p));
-      d.style.cssText += ';left:' + o.x * W + 'px;top:' + o.y * H + 'px;font-size:' + fs + 'px;color:' + o.c + ';font-weight:' + (o.b ? 700 : 400);
-      if (o.r) { d.style.transformOrigin = '0 0'; d.style.transform = 'rotate(' + o.r + 'deg)'; }
+      styleTxt(d, o, fs);
+      d.style.left = o.x * W + 'px'; d.style.top = o.y * H + 'px';
+      d.style.transformOrigin = '0 0'; d.style.transform = o.r ? 'rotate(' + o.r + 'deg)' : '';
+      whenFont(o, refreshLayers);
     }
     if ((o.t === 'img' && S.tab !== 'sign') || (o.t === 'txt' && S.tab !== 'text')) d.style.pointerEvents = 'none';
     ly.appendChild(d);
@@ -639,14 +790,28 @@
     d.addEventListener('pointerdown', function (e) {
       if (e.target.classList.contains('pe-del')) return;
       e.stopPropagation(); e.preventDefault();
-      var resize = e.target.classList.contains('pe-hdl');
+      var resize = e.target.classList.contains('pe-hdl'), rot = e.target.classList.contains('pe-rot');
+      var pr = ly.getBoundingClientRect(), bw = d.offsetWidth, bh = d.offsetHeight, rr0 = (o.r || 0) * Math.PI / 180;
+      var tl = [pr.left + o.x * W, pr.top + o.y * H], d0 = Math.hypot(e.clientX - tl[0], e.clientY - tl[1]) || 1;
+      var ctr = [tl[0] + Math.cos(rr0) * bw / 2 - Math.sin(rr0) * bh / 2, tl[1] + Math.sin(rr0) * bw / 2 + Math.cos(rr0) * bh / 2];
       var sx = e.clientX, sy = e.clientY, o0 = JSON.parse(JSON.stringify(o)), pushed = false;
       if (!(S.cur && S.cur.n === n && S.cur.ov === k)) { S.cur = { n: n, ov: k }; ly.querySelectorAll('.pe-ov').forEach(function (x) { x.classList.remove('sel'); }); d.classList.add('sel'); toolbar(); }
       d.setPointerCapture(e.pointerId);
       function mv(ev) {
         var dx = (ev.clientX - sx) / W, dy = (ev.clientY - sy) / H;
         if (!pushed && Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) > 3) { S.hist.push(JSON.stringify(S.pages.map(function (pp, i) { return i === n ? Object.assign({}, pp, { ov: pp.ov.map(function (oo, j) { return j === k ? o0 : oo; }) }) : pp; }))); S.dirty = true; updUndo(); pushed = true; }
-        if (resize && o.t === 'img') {
+        if (rot && o.t === 'txt') {                                   // xoay quanh tâm ô chữ, hít vào 0/90/180/270
+          var ang = Math.atan2(ev.clientY - ctr[1], ev.clientX - ctr[0]) * 180 / Math.PI + 90; ang = ((ang % 360) + 360) % 360;
+          var sn = Math.round(ang / 90) * 90; if (Math.abs(ang - sn) < 5) ang = sn % 360; ang = Math.round(ang);
+          var ra = ang * Math.PI / 180, nx = ctr[0] - (Math.cos(ra) * bw / 2 - Math.sin(ra) * bh / 2), ny = ctr[1] - (Math.sin(ra) * bw / 2 + Math.cos(ra) * bh / 2);
+          o.r = ang; o.x = (nx - pr.left) / W; o.y = (ny - pr.top) / H;
+          d.style.left = o.x * W + 'px'; d.style.top = o.y * H + 'px'; d.style.transform = ang ? 'rotate(' + ang + 'deg)' : '';
+        } else if (resize && o.t === 'txt') {                         // kéo góc: chữ to/nhỏ theo khoảng cách tới góc trên-trái
+          var dd = Math.hypot(ev.clientX - tl[0], ev.clientY - tl[1]);
+          o.size = clamp(Math.round(o0.size * dd / d0 * 2) / 2, 4, 200);
+          d.style.fontSize = o.size * (W / ptW(p)) + 'px';
+          var fb = S.root.querySelector('.pe-fmt .pe-g b'); if (fb) fb.textContent = o.size;
+        } else if (resize && o.t === 'img') {
           var ratio = o0.h * H / (o0.w * W), nw = clamp(o0.w + dx, 0.05, 1);
           o.w = nw; o.h = nw * W * ratio / H;
           d.style.width = o.w * W + 'px'; d.style.height = o.h * H + 'px';
@@ -667,10 +832,11 @@
     var body = S.root.querySelector('.pe-body'), old = body.querySelector('.pe-lib,.pe-fmt,.pe-fab');
     var keepFocus = old && old.contains(document.activeElement) && S.cur;
     if (S.tab === 'sign') { if (old) old.remove(); body.appendChild(libBar()); }
-    else if (S.tab === 'text') {
+    else if (S.tab === 'text' || S.tab === 'edit') {
       if (keepFocus && old.classList.contains('pe-fmt')) { syncFmt(old); return; }
-      if (old) old.remove(); body.appendChild(S.cur ? fmtBar() : fab());
-    }
+      if (old) old.remove();
+      if (S.cur) body.appendChild(fmtBar()); else if (S.tab === 'text') body.appendChild(fab());
+    } else if (old) old.remove();
   }
   function libBar() {
     var edit = S.libEdit;
@@ -713,23 +879,53 @@
     var v = S.root.querySelector('.pe-view'), n = curPage(v), w = v.querySelector('.pe-pg[data-n="' + n + '"]'); if (!w || !w._r) return;
     var p = S.pages[n], vr = v.getBoundingClientRect(), pr = w.getBoundingClientRect();
     var y = clamp(((vr.top + vr.height * 0.3) - pr.top) / w.clientHeight, 0.02, 0.9);
-    push(); p.ov.push({ t: 'txt', s: '', x: 0.1, y: y, size: 12, b: false, c: COLORS[0], r: 0 });
+    var lf = 'tnr'; try { lf = localStorage.getItem('sh.pe.font') || 'tnr'; } catch (e) { } if (!FAM[lf]) lf = 'tnr';
+    push(); p.ov.push({ t: 'txt', s: '', x: 0.1, y: y, size: 12, b: false, i: false, u: false, f: lf, c: COLORS[0], r: 0 });
     S.cur = { n: n, ov: p.ov.length - 1, fresh: true }; refreshLayers(); toolbar();
+  }
+  // bắt đầu sửa một dòng chữ có sẵn: đoán font, màu chữ và màu nền từ trang đang hiện
+  function startEdit(w, p, n, it) {
+    var r = w._r, fo = null;
+    try { if (r.pg.commonObjs.has(it.fn)) fo = r.pg.commonObjs.get(it.fn); } catch (e) { }
+    var nm = (fo && fo.name) || '', fam = guessFam(nm, it.ff);
+    var b = /bold|black|heavy|semibold|demi|w[6-9]\b/i.test(nm) || !!(fo && (fo.bold || fo.black));
+    var i = /italic|oblique/i.test(nm) || !!(fo && fo.italic);
+    var col = sample(w, p, it);
+    S.cur = { n: n, ed: it.n, it: it, base: { s: it.s, size: Math.round(it.size * 10) / 10, f: fam, b: b, i: i, u: false, c: col.c, bg: col.bg } };
+    refreshLayers(); toolbar();
+  }
+  // màu nền = trung bình viền quanh dòng; màu chữ = điểm khác nền nhiều nhất bên trong
+  function sample(w, p, it) {
+    var out = { c: COLORS[0], bg: '#ffffff' };
+    try {
+      var cv = w.querySelector('canvas'), r = w._r, k = cv.width / cv.clientWidth, vp = r.pg.getViewport({ scale: r.sc, rotation: rotOf(p, r.pg) });
+      var a = vp.convertToViewportPoint(it.x, it.y - it.size * 0.25), b = vp.convertToViewportPoint(it.x + it.w, it.y + it.size * 0.95);
+      var x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) * k) - 3), y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) * k) - 3);
+      var x1 = Math.min(cv.width - 1, Math.ceil(Math.max(a[0], b[0]) * k) + 3), y1 = Math.min(cv.height - 1, Math.ceil(Math.max(a[1], b[1]) * k) + 3);
+      var g = cv.getContext('2d'), im = g.getImageData(x0, y0, x1 - x0 + 1, y1 - y0 + 1), dt = im.data, W = im.width, H = im.height, s = [0, 0, 0], c = 0;
+      for (var x = 0; x < W; x++) [0, H - 1].forEach(function (y) { var q = (y * W + x) * 4; s[0] += dt[q]; s[1] += dt[q + 1]; s[2] += dt[q + 2]; c++; });
+      for (var y = 0; y < H; y++) [0, W - 1].forEach(function (x) { var q = (y * W + x) * 4; s[0] += dt[q]; s[1] += dt[q + 1]; s[2] += dt[q + 2]; c++; });
+      var bg = s.map(function (v) { return Math.round(v / c); }), best = 0, bc = null;
+      for (var q = 0; q < dt.length; q += 4) { var dd = Math.abs(dt[q] - bg[0]) + Math.abs(dt[q + 1] - bg[1]) + Math.abs(dt[q + 2] - bg[2]); if (dd > best) { best = dd; bc = [dt[q], dt[q + 1], dt[q + 2]]; } }
+      var hx = function (v) { return '#' + v.map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); };
+      out.bg = hx(bg); if (bc && best > 60) out.c = hx(bc);
+    } catch (e) { }
+    return out;
   }
   function curTarget() {
     if (!S.cur) return null;
     var p = S.pages[S.cur.n];
     if (S.cur.ov != null) return { p: p, o: p.ov[S.cur.ov], kind: 'ov' };
     var it = S.cur.it, ed = p.ed[it.n];
-    return { p: p, it: it, o: ed || { s: it.s, size: Math.round(it.size * 10) / 10, b: false, c: COLORS[0] }, kind: 'ed' };
+    return { p: p, it: it, o: ed || S.cur.base || { s: it.s, size: Math.round(it.size * 10) / 10, b: false, c: COLORS[0], f: 'arial' }, kind: 'ed' };
   }
   function fmtBar() {
     var b = el('<div class="pe-fmt"><input type="text" enterkeyhint="done" autocomplete="off">' +
-      '<div class="pe-frow"><div class="pe-g"><button data-f="-">−</button><b></b><button data-f="+">+</button></div><div class="pe-sp"></div>' +
-      '<button class="pe-fb" data-f="b">B</button><div class="pe-sp"></div>' +
+      '<div class="pe-frow"><button class="pe-fnt" data-f="font"><span></span><i>▾</i></button><div class="pe-g"><button data-f="-">−</button><b></b><button data-f="+">+</button></div></div>' +
+      '<div class="pe-frow"><button class="pe-fb" data-f="b">B</button><button class="pe-fb pe-fi" data-f="i">I</button><button class="pe-fb pe-fu" data-f="u">U</button><div class="pe-sp"></div>' +
       COLORS.map(function (c) { return '<button class="pe-dot" data-c="' + c + '" style="background:' + c + '"></button>'; }).join('') +
       '<button class="pe-trash" data-f="del">' + IC.trash + '</button>' +
-      '<button class="pe-plus btn3d" data-f="new">' + IC.plus + '</button></div></div>');
+      (S.tab === 'text' ? '<button class="pe-plus btn3d" data-f="new">' + IC.plus + '</button>' : '') + '</div></div>');
     var inp = b.querySelector('input');
     syncFmt(b);
     var first = true;
@@ -739,15 +935,18 @@
     b.addEventListener('click', function (e) {
       var x = e.target.closest('[data-f],[data-c]'); if (!x) return; var t = curTarget(); if (!t) return;
       if (x.dataset.f === 'new') { addText(); return; }
+      if (x.dataset.f === 'font') { fontSheet(t, b); return; }
       if (x.dataset.f === 'del') {
         push();
-        if (t.kind === 'ov') t.p.ov.splice(S.cur.ov, 1); else delete t.p.ed[t.it.n];
+        if (t.kind === 'ov') t.p.ov.splice(S.cur.ov, 1); else t.p.ed[t.it.n] = Object.assign({}, t.o, { s: '' });   // dòng có sẵn: xoá chữ (phủ màu nền)
         S.cur = null; refreshLayers(); toolbar(); return;
       }
       push();
       if (x.dataset.f === '-') apply(t, { size: Math.max(5, Math.round((t.o.size - 1) * 2) / 2) });
       else if (x.dataset.f === '+') apply(t, { size: Math.min(72, Math.round((t.o.size + 1) * 2) / 2) });
       else if (x.dataset.f === 'b') apply(t, { b: !t.o.b });
+      else if (x.dataset.f === 'i') apply(t, { i: !t.o.i });
+      else if (x.dataset.f === 'u') apply(t, { u: !t.o.u });
       else if (x.dataset.c) apply(t, { c: x.dataset.c });
       syncFmt(b);
     });
@@ -756,11 +955,29 @@
     keyboardLift(b);
     return b;
   }
+  // chọn font: mỗi dòng viết bằng chính font đó
+  // bảng chọn font dùng chung (trình sửa PDF và trình sửa ảnh quét)
+  function pickFont(cur, cb) {
+    FAM_ORDER.forEach(function (id) { cssFont(id, false, false); });
+    var sh = SH.sheet('<h2>' + T('Font chữ', 'Font', 'フォント') + '</h2><div class="pe-fl">' + FAM_ORDER.map(function (id) {
+      return '<button data-id="' + id + '"' + (id === cur ? ' class="on"' : '') + ' style="font-family:' + cssStack({ f: id }).replace(/"/g, '&quot;') + '"><b>' + FAM[id].l + '</b><small>' + (id === 'jp' ? 'あいう 日本語 · ' : '') + 'Aa Ăă Đđ Ơơ Ưư</small></button>';
+    }).join('') + '</div>');
+    sh.addEventListener('click', function (e) {
+      var x = e.target.closest('[data-id]'); if (!x) return;
+      try { localStorage.setItem('sh.pe.font', x.dataset.id); } catch (er) { }
+      sh.close(); cb(x.dataset.id);
+    });
+  }
+  function fontSheet(t, bar) { pickFont(famOf(t.o), function (id) { push(); apply(t, { f: id }); syncFmt(bar); }); }
   function syncFmt(b) {
     var t = curTarget(); if (!t) return;
     var inp = b.querySelector('input'); if (document.activeElement !== inp) inp.value = t.o.s || '';
     b.querySelector('.pe-g b').textContent = t.o.size;
     b.querySelector('[data-f="b"]').classList.toggle('on', !!t.o.b);
+    b.querySelector('[data-f="i"]').classList.toggle('on', !!t.o.i);
+    b.querySelector('[data-f="u"]').classList.toggle('on', !!t.o.u);
+    var fn = b.querySelector('.pe-fnt span'); fn.textContent = FAM[famOf(t.o)].l; fn.style.fontFamily = cssStack(t.o);
+    inp.style.fontFamily = cssStack(t.o);
     b.querySelectorAll('.pe-dot').forEach(function (d) { d.classList.toggle('on', d.dataset.c === t.o.c); });
   }
   function apply(t, ch) {
@@ -1066,10 +1283,40 @@
         return Promise.all(Object.keys(keys).map(function (k) { return L.PDFDocument.load(S.srcs[k].bytes, { ignoreEncryption: true }).then(function (x) { docs[k] = x; }); }));
       }).then(function () {
         if (!needFont) return;
-        return Promise.all([font('Roboto-Regular.ttf'), font('Roboto-Bold.ttf')]).then(function (f) {
-          return Promise.all([out.embedFont(f[0], { subset: true }), out.embedFont(f[1], { subset: true })]);
-        }).then(function (f) { fonts.r = f[0]; fonts.b = f[1]; });
+        // nhúng đúng các font đang dùng (chỉ phần chữ cần, file nhỏ); font dự phòng chỉ khi có ký tự font chính không có
+        var want = {};
+        S.pages.forEach(function (p) {
+          Object.keys(p.ed).map(function (k) { return p.ed[k]; }).concat(p.ov.filter(function (o) { return o.t === 'txt' && o.s; })).forEach(function (o) {
+            if (!o.s) return; var id = famOf(o), k1 = fontFile(id, o.b, o.i); want[k1] = (want[k1] || '') + o.s;
+            if (needsFb(id, o.s)) { var k2 = fontFile(fbFam(id), o.b, o.i); want[k2] = (want[k2] || '') + o.s; }
+          });
+        });
+        return hbSub().then(function (cut) {
+          return Promise.all(Object.keys(want).map(function (fn) {
+            return font(fn).then(function (buf) {
+              var all = new Uint8Array(buf), part;
+              try { part = cut(all, want[fn]); } catch (e) { part = all; }
+              return out.embedFont(part, { subset: false }).then(function (e) { fonts[fn] = { e: e, k: window.fontkit.create(all) }; });
+            });
+          }));
+        });
       }).then(function () {
+        // viết một dòng chữ tại chân chữ (bx,by) theo góc a (độ, ngược chiều kim đồng hồ, toạ độ PDF); tách đoạn theo font có chữ đó
+        function write(pg, o, bx, by, a, size) {
+          var id = famOf(o), F = fonts[fontFile(id, o.b, o.i)], G = fonts[fontFile(fbFam(id), o.b, o.i)], ra = a * Math.PI / 180, cs = Math.cos(ra), sn = Math.sin(ra);
+          var skew = o.i && FAM[id].noI ? 12 : 0, runs = [], cur = null;
+          Array.from(o.s).forEach(function (ch) {
+            var cp = ch.codePointAt(0), use = (!G || /\s/.test(ch) || F.k.hasGlyphForCodePoint(cp)) ? F : G;
+            if (cur && cur.f === use) cur.t += ch; else { cur = { f: use, t: ch }; runs.push(cur); }
+          });
+          var x = bx, y = by, tot = 0, col = rgb(L, o.c);
+          runs.forEach(function (rn) {
+            var sk = rn.f === F ? skew : (o.i ? 12 : 0);
+            pg.drawText(rn.t, { x: x, y: y, size: size, font: rn.f.e, color: col, rotate: L.degrees(a), xSkew: L.degrees(sk) });
+            var wd = rn.f.e.widthOfTextAtSize(rn.t, size); x += wd * cs; y += wd * sn; tot += wd;
+          });
+          if (o.u) { var dx = sn * size * 0.11, dy = -cs * size * 0.11; pg.drawLine({ start: { x: bx + dx, y: by + dy }, end: { x: bx + dx + tot * cs, y: by + dy + tot * sn }, thickness: Math.max(0.5, size * 0.06), color: col }); }
+        }
         var imgs = {};
         return S.pages.reduce(function (pr, p) {
           return pr.then(function () {
@@ -1082,19 +1329,19 @@
                 // chữ có sẵn đã sửa: phủ trắng chỗ cũ rồi viết chữ mới đúng vị trí
                 items.forEach(function (it) {
                   var ed = p.ed[it.n]; if (!ed) return;
-                  pg.drawRectangle({ x: it.x - 0.5, y: it.y - it.size * 0.25, width: it.w + 1, height: it.size * 1.2, color: L.rgb(1, 1, 1) });
-                  if (ed.s) pg.drawText(ed.s, { x: it.x, y: it.y, size: ed.size || it.size, font: ed.b ? fonts.b : fonts.r, color: rgb(L, ed.c) });
+                  pg.drawRectangle({ x: it.x - 0.5, y: it.y - it.size * 0.25, width: it.w + 1, height: it.size * 1.2, color: rgb(L, ed.bg || '#ffffff') });
+                  if (ed.s) write(pg, ed, it.x, it.y, 0, ed.size || it.size);
                 });
                 return p.ov.reduce(function (q, o) {
                   return q.then(function () {
                     if (o.t === 'txt') {
                       if (!o.s) return;
-                      var asc = o.size * 0.93, f = o.b ? fonts.b : fonts.r;
-                      // điểm gốc dòng chữ (trên trang đang hiển thị) → toạ độ PDF
+                      var asc = o.size * FAM[famOf(o)].base;
+                      // chân chữ (trên trang đang hiển thị) → toạ độ PDF
                       var bx = o.x * vp.width, by = o.y * vp.height, rr = (o.r || 0) * Math.PI / 180;
                       var ox = bx - Math.sin(rr) * asc, oy = by + Math.cos(rr) * asc;
                       var P = vp.convertToPdfPoint(ox, oy);
-                      pg.drawText(o.s, { x: P[0], y: P[1], size: o.size, font: f, color: rgb(L, o.c), rotate: L.degrees(R - (o.r || 0)) });
+                      write(pg, o, P[0], P[1], R - (o.r || 0), o.size);
                       return;
                     }
                     var sg = o.data ? o : sigById(o.sig); if (!sg) return;
@@ -1169,5 +1416,5 @@
       });
     });
   }
-  SH.pdfEditor = { sheets: sheets, stamp: stamp, open: open, newSign: newSign, thumbs: thumbs, close: function () { close(true); }, build: function () { return build(); }, _state: function () { return S; } };
+  SH.pdfEditor = { fonts: { order: FAM_ORDER, label: function (id) { return FAM[famOf({ f: id })].l; }, def: function () { var v = localStorage.getItem('sh.pe.font'); return FAM[v] ? v : 'tnr'; }, load: cssFor, stack: cssStack, pick: pickFont }, sheets: sheets, stamp: stamp, open: open, newSign: newSign, thumbs: thumbs, close: function () { close(true); }, build: function () { return build(); }, _state: function () { return S; } };
 })();
