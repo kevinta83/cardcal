@@ -20,13 +20,14 @@
     sg: '<path d="M3 17c4 0 7-13 10-13 3.500 0-4 13 0 13 2 0 2.500-4 4-4s1 3 4 3"/><path d="M3 21h18"/>',
     col: '<circle cx="12" cy="12" r="9"/><path d="M12 3v18a9 9 0 0 0 0-18Z" fill="currentColor"/>',
     box: '<path d="M3 3l18 18"/><path d="M10.700 5.100A10.700 10.700 0 0 1 22 12a13 13 0 0 1-1.700 2.700M6.600 6.600A13 13 0 0 0 2 12s3.500 7 10 7a10 10 0 0 0 5.400-1.600"/>',
+    wand: '<path d="M4 20 15 9"/><path d="m14 3 1.100 2.400L17.500 6.500 15.100 7.600 14 10l-1.100-2.400L10.500 6.500l2.400-1.100zM19 12l.7 1.300L21 14l-1.300.7L19 16l-.7-1.300L17 14l1.300-.7z"/>',
     cmp: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20"/><path d="m6 14 3-3 3 3"/>',
     del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>',
     up: '<path d="m5 15 7-6 7 6"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', plus: '<path d="M12 5v14M5 12h14"/>', ok: '<path d="M20 6 9 17l-5-5"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2.500"/><path d="M3 10h18M8 3v4M16 3v4"/>'
   };
   function I(n) { return '<svg viewBox="0 0 24 24">' + P[n] + '</svg>'; }
   function tools() {
-    return [['crop', T('Cắt góc', 'Corners', '四隅')], ['rot', T('Xoay', 'Rotate', '回転')], ['col', T('Màu sắc', 'Color', '色')], ['corner', T('Góc đen', 'Dark corner', '角の影')], ['er', T('Tẩy', 'Eraser', '消しゴム')],
+    return [['wand', T('Đũa thần', 'Auto', '自動補正')], ['crop', T('Cắt góc', 'Corners', '四隅')], ['rot', T('Xoay', 'Rotate', '回転')], ['col', T('Màu sắc', 'Color', '色')], ['corner', T('Góc đen', 'Dark corner', '角の影')], ['er', T('Tẩy', 'Eraser', '消しゴム')],
       ['pen', T('Viết tay', 'Draw', '手書き')], ['hl', T('Tô sáng', 'Highlight', 'マーカー')], ['txt', T('Chữ', 'Text', '文字')], ['sg', T('Chữ ký', 'Signature', '署名')], ['box', T('Che', 'Cover', '目隠し')], ['cmp', T('Ảnh gốc', 'Original', '元画像')]];
   }
   function nameOf(k) { var r = ''; tools().forEach(function (t) { if (t[0] === k) r = t[1]; }); return r; }
@@ -137,7 +138,7 @@
   // 3 nhóm công cụ (kiểu B, Kevin duyệt 26/12): dùng chung cho trang quét và trang PDF
   function groups() {
     var all = tools(), by = function (ks) { return ks.map(function (k) { return all.filter(function (t) { return t[0] === k; })[0]; }); };
-    return [[T('Chỉnh trang', 'Adjust', '補正'), by(['crop', 'rot', 'col', 'corner', 'er', 'cmp'])],
+    return [[T('Chỉnh trang', 'Adjust', '補正'), by(['wand', 'crop', 'rot', 'col', 'corner', 'er', 'cmp'])],
       [T('Ghi chú', 'Annotate', '書き込み'), by(['pen', 'hl', 'txt', 'sg', 'box'])],
       [T('Tài liệu', 'Document', '書類'), [['grid', T('Sắp trang', 'Pages', 'ページ')], ['add', T('Chèn trang', 'Insert', '挿入')], ['pdf', T('Tạo PDF', 'Create PDF', 'PDF作成')], ['del', T('Xoá trang', 'Delete', '削除')]]]];
   }
@@ -150,13 +151,14 @@
     var all = X.pages(); if (all.indexOf(p) < 0) return X.grid();
     var list = all.filter(function (q) { return q.sel || q === p; }), n = list.indexOf(p), slides = {};
     var G = groups();
-    function row() { return G[tab][1].map(function (t) { return '<button data-t="' + t[0] + '"' + (t[0] === last ? ' class="on"' : '') + '><i>' + I(t[0]) + '</i><span>' + t[1] + '</span></button>'; }).join(''); }
+    function row() { return G[tab][1].map(function (t) { return '<button data-t="' + t[0] + '"' + (t[0] === 'wand' ? (list[n] && list[n].magic !== false ? ' class="mg"' : '') : t[0] === last ? ' class="on"' : '') + '><i>' + I(t[0]) + '</i><span>' + t[1] + '</span></button>'; }).join(''); }
     var root = X.page(' ', '<div class="dv-st"></div><div class="dv-strip"></div>', '<div class="dv-dock"><div class="dv-tabs">' +
       G.map(function (g, i) { return '<button data-g="' + i + '"' + (i === tab ? ' class="on"' : '') + '>' + g[0] + '</button>'; }).join('') +
       '</div><div class="dv-tools">' + row() + '</div></div>',
-      function () { X.grid(); }, 'dc-v dc-vw', '<button class="dv-done" data-a="done">' + T('Done', 'Done', '完了') + '</button>');
+      function () { X.exit(); }, 'dc-v dc-vw', '<button class="dv-done" data-a="done">' + T('Done', 'Done', '完了') + '</button>');
     var st = root.querySelector('.dv-st');
-    root.querySelector('[data-a=done]').onclick = function () { X.grid(); };
+    root.querySelector('[data-a=done]').onclick = function () { X.exit(); };
+    if (X.walletMode && X.walletMode()) root.querySelector('[data-a=done]').textContent = X.walletMode() === 'img' ? T('Tiếp', 'Next', '次へ') : T('Xong', 'Done', '完了');
     var title = root.querySelector('.sc-hd b'), strip = root.querySelector('.dv-strip'), dock = root.querySelector('.dv-dock');
     var sw = null;
     function alive() { return X.root() && X.root().contains(st); }
@@ -207,6 +209,10 @@
       var b = e.target.closest('[data-t]'); if (!b) return; var k = b.dataset.t, q = list[n];
       if (k === 'del') return askDel();
       if (k === 'grid' || k === 'add' || k === 'pdf') { X.grid(); if (k !== 'grid') { var x = X.root().querySelector('[data-a=' + k + ']'); if (x && !x.disabled) x.click(); } return; }
+      if (k === 'wand') { // Đũa thần: bật = làm đẹp của app; tắt = ảnh gốc (vẫn giữ cắt góc) để tự chỉnh lại
+        q.magic = q.magic === false; X.dirty(q); X.busy(true);
+        var fw = function () { X.busy(false); if (alive()) view(q); }; return X.make(q).then(fw, fw);
+      }
       last = k;
       if (k === 'crop') return X.crop(q);
       if (k === 'rot') {
