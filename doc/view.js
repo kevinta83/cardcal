@@ -40,7 +40,12 @@
     else if (pts.length === 2) g.lineTo(pts[1][0] * W, pts[1][1] * H);
     else { for (var i = 1; i < pts.length - 1; i++) g.quadraticCurveTo(pts[i][0] * W, pts[i][1] * H, (pts[i][0] + pts[i + 1][0]) / 2 * W, (pts[i][1] + pts[i + 1][1]) / 2 * H); g.lineTo(pts[i][0] * W, pts[i][1] * H); }
   }
-  function fontOf(e, M) { return '600 ' + e.size * M + 'px Inter,system-ui,sans-serif'; }
+  // chữ cũ (không có e.f) giữ kiểu Inter đậm vừa; chữ mới dùng 5 font của trình sửa PDF + Đậm/Nghiêng/Gạch chân
+  function FT() { return SH.pdfEditor && SH.pdfEditor.fonts; }
+  function fontOf(e, M) {
+    if (!e.f || !FT()) return '600 ' + e.size * M + 'px Inter,system-ui,sans-serif';
+    return (e.i ? 'italic ' : '') + (e.b ? '700 ' : '400 ') + e.size * M + 'px ' + FT().stack(e);
+  }
   // góc trang k: 0 trên trái, 1 trên phải, 2 dưới phải, 3 dưới trái
   function tri(g, W, H, k, a) {
     var x = k === 1 || k === 2 ? W : 0, y = k > 1 ? H : 0, sx = x ? -1 : 1, sy = y ? -1 : 1;
@@ -57,7 +62,7 @@
       else if (e.t === 'hl') { g.globalCompositeOperation = 'multiply'; g.globalAlpha = e.a; g.strokeStyle = e.c; g.lineCap = 'butt'; g.lineWidth = e.s * M; line(g, W, H, e.pts); g.stroke(); }
       else if (e.t === 'box') { g.fillStyle = e.c; g.fillRect(e.x0 * W, e.y0 * H, (e.x1 - e.x0) * W, (e.y1 - e.y0) * H); }
       else if (e.t === 'cor') { a = e.s * M; g.fillStyle = e.c; g.globalAlpha = 0.6; for (i = 0; i < 5; i++) { tri(g, W, H, e.k, a * (1 - i * 0.02)); g.fill(); } }
-      else if (e.t === 'txt') { g.translate(e.x * W, e.y * H); g.rotate(e.r * Math.PI / 180); g.font = fontOf(e, M); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = e.c; g.fillText(e.s, 0, 0); }
+      else if (e.t === 'txt') { g.translate(e.x * W, e.y * H); g.rotate(e.r * Math.PI / 180); g.font = fontOf(e, M); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = e.c; g.fillText(e.s, 0, 0); if (e.u) { var uw = g.measureText(e.s).width; g.fillRect(-uw / 2, e.size * M * 0.36, uw, Math.max(1, e.size * M * 0.06)); } }
       else if (e.t === 'img') { g.translate(e.x * W, e.y * H); g.rotate(e.r * Math.PI / 180); g.drawImage(e.im, -e.w * M / 2, -e.w * M * e.q / 2, e.w * M, e.w * M * e.q); }
       g.restore();
     });
@@ -367,10 +372,24 @@
     },
     txt: function (p) {
       var m = MEM.txt, d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }, inp;
-      var t = objTool(p, 'txt', 'txt', '<div class="dv-in"><input class="sh-in" enterkeyhint="done" autocomplete="off" aria-label="' + T('Nội dung chữ', 'Text', '文字') + '"><button class="dc-sq" data-a="day" aria-label="' + T('Chèn ngày hôm nay', 'Insert today', '今日の日付') + '">' + I('cal') + '</button></div>' + dots(INK, m.c), { pick: function (e) { inp.value = e ? e.s : ''; if (!e) inp.blur(); } });
+      var t = objTool(p, 'txt', 'txt', '<div class="dv-in"><input class="sh-in" enterkeyhint="done" autocomplete="off" aria-label="' + T('Nội dung chữ', 'Text', '文字') + '"><button class="dc-sq" data-a="day" aria-label="' + T('Chèn ngày hôm nay', 'Insert today', '今日の日付') + '">' + I('cal') + '</button></div>' +
+        '<div class="dv-fmt"><button class="pe-fnt" data-a="font"><span></span><i>▾</i></button><button class="pe-fb" data-f="b">B</button><button class="pe-fb pe-fi" data-f="i">I</button><button class="pe-fb pe-fu" data-f="u">U</button></div>' + dots(INK, m.c), { pick: function (e) { inp.value = e ? e.s : ''; if (!e) inp.blur(); sync(); } });
       inp = t.q('.dv-in input'); X.lift(t.q('.sc-ft'));
-      function mk(s) { return { t: 'txt', s: s, x: 0.5, y: 0.45, r: 0, size: 0.03, c: m.c }; }
-      inp.oninput = function () { if (t.cur()) { t.put({ s: inp.value }); t.frame(); } else if (inp.value) { var v = inp.value; t.add(mk(v)); } };
+      if (!m.f) m.f = FT() ? FT().def() : '';
+      function st() { return t.cur() || m; }
+      function sync() {
+        if (!t || !t.q) return; var o = st();
+        var sp = t.q('[data-a=font] span'); if (sp) { sp.textContent = FT() ? FT().label(o.f || m.f) : ''; sp.style.fontFamily = FT() ? FT().stack({ f: o.f || m.f }) : ''; }
+        ['b', 'i', 'u'].forEach(function (k) { var b = t.q('[data-f=' + k + ']'); if (b) b.classList.toggle('on', !!o[k]); });
+      }
+      function fit(o) { if (FT() && o && o.f) FT().load(o).then(function () { t.paint(); t.frame(); }); }
+      function mk(s) { var e = { t: 'txt', s: s, x: 0.5, y: 0.45, r: 0, size: 0.03, c: m.c, f: m.f, b: !!m.b, i: !!m.i, u: !!m.u }; fit(e); return e; }
+      function setF(ch) { Object.keys(ch).forEach(function (k) { m[k] = ch[k]; }); if (t.cur()) { t.mark(); t.put(ch); fit(t.cur()); t.frame(); } sync(); }
+      t.q('[data-a=font]').onclick = function () { if (FT()) FT().pick(st().f || m.f, function (id) { setF({ f: id }); }); };
+      ['b', 'i', 'u'].forEach(function (k) { t.q('[data-f=' + k + ']').onclick = function () { var ch = {}; ch[k] = !st()[k]; setF(ch); }; });
+      t.ed().forEach(function (e) { if (e.t === 'txt') fit(e); });
+      sync();
+      inp.oninput = function () { if (t.cur()) { t.put({ s: inp.value }); fit(t.cur()); t.frame(); } else if (inp.value) { var v = inp.value; t.add(mk(v)); } };
       inp.onkeydown = function (e) { if (e.key === 'Enter') inp.blur(); };
       t.q('[data-a=day]').onclick = function () { t.add(mk(SH.dm(d, true))); };
       bind(t, m, function (k) { if (k === 'c' && t.cur()) { t.mark(); t.put({ c: m.c }); } });
