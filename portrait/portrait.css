@@ -134,6 +134,7 @@ body:has(.pt-pre) .sh-toast{bottom:calc(190px + env(safe-area-inset-bottom))}
 .pt-hr{display:flex;gap:2px;align-items:center}.pt-undo{width:44px;height:44px;border:0;border-radius:14px;background:none;color:#fff;display:grid;place-items:center;padding:0}.pt-undo:disabled{opacity:.35}.pt-undo svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .pt-reset{width:44px;height:44px;border:0;border-radius:14px;background:none;color:#fff;display:grid;place-items:center;padding:0}
 .pt-reset svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pt-sl-e{--tc:linear-gradient(90deg,#2A3350,#EAE3E5 50%,#FFE27A)}
 .pt-sl-t{--tc:linear-gradient(90deg,#4C8DFF,#EAE3E5 50%,#FFA43A)}
 .pt-sl-v{--tc:linear-gradient(90deg,#9A9A9A,#EAE3E5 50%,#FF3D8B)}
 .pt-sl-c{--tc:linear-gradient(90deg,#4A4A55,#EAE3E5 50%,#FFFFFF)}
@@ -163,7 +164,7 @@ body:has(.pt-pre) .sh-toast{bottom:calc(190px + env(safe-area-inset-bottom))}
   body .pt-bs{margin-top:4px}body .pt-seg{margin-bottom:6px}body .pt-seg button{height:36px}
 }
 /* Màu: đủ 4 thanh trong một khung cố định, không đổi chiều cao khi chỉnh */
-.pt-panel.pt-col{gap:2px;height:168px;justify-content:center}
+.pt-panel.pt-col{gap:2px;height:198px;justify-content:center}
 .pt-panel.pt-col .pt-bs{margin-top:0}
 .pt-panel.pt-col .pt-bs>b:first-child{font-size:12.5px}
 .pt-panel.pt-col .pt-slr input{height:24px}

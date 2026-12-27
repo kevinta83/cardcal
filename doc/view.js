@@ -286,6 +286,66 @@
     return t;
   }
   function slider(k, label, v, col) { return '<label class="dv-sr"><span>' + label + '</span><input type="range" min="0" max="100" value="' + v + '" data-s="' + k + '" style="--c:' + col + '"><em></em></label>'; }
+  // Ví giấy tờ: 5 công cụ màu, hàng chip gọn + một thanh kéo (không làm khung công cụ cao thêm nhiều)
+  var GR = [['e', 'Phơi sáng', 'Exposure', '露出', '#F2B01E', '☀'], ['t', 'Nhiệt độ', 'Warmth', '色温度', '#FF8A3D', '◐'], ['s', 'Độ nét', 'Sharpness', 'シャープ', '#2A3350', '◇'], ['v', 'Rực rỡ', 'Vibrance', '鮮やかさ', '#E5398B', '✦'], ['c', 'Tương phản', 'Contrast', 'コントラスト', '#6B6470', '◑']];
+  function walletCol(p) {
+    var was = JSON.stringify(p.gr || {}), g = Object.assign({ e: 0, t: 0, s: 0, v: 0, c: 0 }, p.gr || {}), cur = 'e', tm = 0, all = X.pages().filter(function (q) { return q.sel; }), every = false;
+    var look = (SH.docscan && SH.docscan._gl) || 'A';
+    function nm(r) { return T(r[1], r[2], r[3]); }
+    function gradeOn(v) { return !!(v.e || v.t || v.s || v.v || v.c); }
+    function chips() { return '<div class="dv-gc">' + GR.map(function (r) { return '<button data-g="' + r[0] + '"' + (r[0] === cur ? ' class="on"' : '') + '>' + nm(r) + (g[r[0]] ? '<i></i>' : '') + '</button>'; }).join('') + '</div>'; }
+    function fill(v, c) { var a = 50, b = 50 + v / 2; return 'linear-gradient(90deg,#EAE3E5 ' + Math.min(a, b) + '%,' + c + ' ' + Math.min(a, b) + '%,' + c + ' ' + Math.max(a, b) + '%,#EAE3E5 ' + Math.max(a, b) + '%)'; }
+    function body() {
+      var cr = GR.filter(function (x) { return x[0] === cur; })[0], h;
+      if (look === 'A') {            // thước kéo: số lớn ở giữa, vạch chia cuộn dưới kim đỏ (như chỉnh ảnh iPhone)
+        var v = Math.round(g[cur] * 100);
+        h = chips() + '<div class="dv-rl"><b class="dv-rv">' + (v > 0 ? '+' : '') + v + '</b><div class="dv-rs" data-r="1" style="background-position:' + (-v * 3) + 'px 0"></div><i class="dv-rk"></i></div>';
+      } else if (look === 'B') {     // 5 thanh dày xếp chồng, biểu tượng + vạch giữa, thấy cả năm cùng lúc
+        h = '<div class="dv-st5">' + GR.map(function (r) { var v = Math.round(g[r[0]] * 100); return '<div class="dv-r5"><span style="color:' + r[4] + '">' + r[5] + '</span><b>' + nm(r) + '</b><input type="range" min="-100" max="100" value="' + v + '" data-k="' + r[0] + '" style="--tc:' + fill(v, r[4]) + ';--c:' + r[4] + '"><em>' + (v > 0 ? '+' : '') + v + '</em></div>'; }).join('') + '</div>';
+      } else {                       // 5 cột đứng như bộ cân chỉnh âm thanh: kéo lên xuống, chạm hai lần để về 0
+        h = '<div class="dv-eq">' + GR.map(function (r) { var v = Math.round(g[r[0]] * 100); return '<div class="dv-ec" data-k="' + r[0] + '" style="--c:' + r[4] + '"><em>' + (v > 0 ? '+' : '') + v + '</em><div class="dv-et" data-v="' + v + '"><u style="' + evs(v) + '"></u><s style="bottom:' + (50 + v / 2) + '%"></s></div><b>' + nm(r) + '</b></div>'; }).join('') + '</div>';
+      }
+      return h;
+    }
+    function evs(v) { return v >= 0 ? 'bottom:50%;height:' + v / 2 + '%' : 'top:50%;height:' + (-v / 2) + '%'; }
+    var t = stage(p, 'col', '<div class="dv-gw dv-l' + look + '">' + body() + '</div>' +
+      (all.length > 1 ? '<label class="dv-sw">' + T('Áp dụng cho ' + all.length + ' trang', 'Apply to ' + all.length + ' pages', all.length + 'ページに適用') + '<input type="checkbox"><i></i></label>' : ''),
+      { right: '',
+        cancel: function () { clearTimeout(tm); if (JSON.stringify(p.gr || {}) !== was) { p.gr = was === '{}' ? undefined : JSON.parse(was); X.dirty(p); } },
+        ok: function () { clearTimeout(tm); apply(p, g); if (every) all.forEach(function (q) { if (q !== p) apply(q, g); }); } });
+    function apply(q, v) { var nv = gradeOn(v) ? Object.assign({}, v) : undefined; if (JSON.stringify(q.gr || null) !== JSON.stringify(nv || null)) { q.gr = nv; X.dirty(q); } }
+    function change(k, v) {          // v: -100..100, vạch giữa hút về 0
+      v = Math.max(-100, Math.min(100, Math.round(v))); if (Math.abs(v) <= 3) v = 0; g[k] = v / 100;
+      var dot = t.q('[data-g=' + k + ']'); if (dot) { var i = dot.querySelector('i'); if (v && !i) dot.appendChild(document.createElement('i')); else if (!v && i) i.remove(); }
+      clearTimeout(tm); tm = setTimeout(function () { if (!t.alive()) return; p.gr = gradeOn(g) ? Object.assign({}, g) : undefined; X.dirty(p); t.load(); }, 300);
+      return v;
+    }
+    function paint() { t.q('.dv-gw').innerHTML = body(); wire(); }
+    function wire() {
+      t.root.querySelectorAll('[data-g]').forEach(function (b) { b.onclick = function () { cur = b.dataset.g; paint(); }; });
+      var rs = t.q('[data-r]');
+      if (rs) {
+        var x0 = 0, v0 = 0, dn = false, vl = t.q('.dv-rv');
+        rs.onpointerdown = function (e) { dn = true; x0 = e.clientX; v0 = Math.round(g[cur] * 100); rs.setPointerCapture(e.pointerId); };
+        rs.onpointermove = function (e) { if (!dn) return; var v = change(cur, v0 - (e.clientX - x0) / 3); rs.style.backgroundPosition = -v * 3 + 'px 0'; vl.textContent = (v > 0 ? '+' : '') + v; };
+        rs.onpointerup = rs.onpointercancel = function () { dn = false; };
+        vl.onclick = function () { var v = change(cur, 0); rs.style.backgroundPosition = '0 0'; vl.textContent = '0'; };
+      }
+      t.root.querySelectorAll('.dv-r5 input').forEach(function (r) {
+        var c = GR.filter(function (x) { return x[0] === r.dataset.k; })[0][4];
+        r.oninput = function () { var v = change(r.dataset.k, +r.value); if (v === 0) r.value = 0; r.style.setProperty('--tc', fill(v, c)); r.parentNode.querySelector('em').textContent = (v > 0 ? '+' : '') + v; };
+      });
+      t.root.querySelectorAll('.dv-ec').forEach(function (col) {
+        var k = col.dataset.k, tr = col.querySelector('.dv-et'), dn = false, lastTap = 0;
+        function setY(e) { var b = tr.getBoundingClientRect(), v = change(k, (0.5 - (e.clientY - b.top) / b.height) * 200); tr.querySelector('u').style.cssText = evs(v); tr.querySelector('s').style.bottom = 50 + v / 2 + '%'; col.querySelector('em').textContent = (v > 0 ? '+' : '') + v; }
+        tr.onpointerdown = function (e) { var n = Date.now(); if (n - lastTap < 350) { var v = change(k, 0); tr.querySelector('u').style.cssText = evs(0); tr.querySelector('s').style.bottom = '50%'; col.querySelector('em').textContent = '0'; lastTap = 0; return; } lastTap = n; dn = true; tr.setPointerCapture(e.pointerId); setY(e); };
+        tr.onpointermove = function (e) { if (dn) setY(e); };
+        tr.onpointerup = tr.onpointercancel = function () { dn = false; };
+      });
+    }
+    wire();
+    var c = t.q('.dv-sw input'); if (c) c.onchange = function () { every = c.checked; };
+  }
   function dots(list, cur) { return '<div class="dv-cols">' + list.map(function (c) { return '<button data-c="' + c + '" style="--c:' + c + '"' + (c === cur ? ' class="on"' : '') + ' aria-label="' + c + '"></button>'; }).join('') + '</div>'; }
   function bind(t, st, after) {
     t.root.querySelectorAll('[data-s]').forEach(function (r) { r.style.setProperty('--v', r.value + '%'); r.oninput = function () { st[r.dataset.s] = +r.value; r.style.setProperty('--v', r.value + '%'); if (after) after(r.dataset.s); }; });
@@ -424,6 +484,7 @@
     },
     // Màu sắc: kéo sang phải để dấu đỏ, chữ ký xanh, các màu trong trang tươi hơn; chữ đen giữ nguyên
     col: function (p) {
+      if (p.mild) return walletCol(p);
       var was = p.vivid || 0, all = X.pages().filter(function (q) { return q.sel; }), every = false, tm = 0, shown = was;
       var t = stage(p, 'col', slider('v', T('Màu sắc', 'Color', '色'), Math.round(was * 100), '#DA251D') +
         (all.length > 1 ? '<label class="dv-sw">' + T('Áp dụng cho ' + all.length + ' trang', 'Apply to ' + all.length + ' pages', all.length + 'ページに適用') + '<input type="checkbox"><i></i></label>' : ''),

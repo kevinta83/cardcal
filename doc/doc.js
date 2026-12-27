@@ -103,7 +103,7 @@
   function srcOf(p) { return p.src ? Promise.resolve(p.src) : p.srcB ? unpack(p.srcB) : p.wait.then(function () { return p.srcB ? unpack(p.srcB) : p.src || Promise.reject(new Error('image')); }); }
   /* Mỗi trang có hai lớp: nền đã căng phẳng + làm đẹp (p.baseB), và các nét sửa tay vẽ đè lên (p.ed, xem doc/view.js).
    * Sửa tay không phải tính lại nền. Kết quả cuối ở p.outB, ảnh nhỏ ở p.thumb. */
-  function argsOf(p) { return { pts: p.pts, inf: p.inf, nofold: p.nofold, look: p.look, clean: p.clean, sharp: p.sharp, vivid: p.vivid, keep: p.keep, rot: p.rot, fit: p.fit, plain: p.plain, mild: p.mild, raw: p.magic === false }; }
+  function argsOf(p) { return { pts: p.pts, inf: p.inf, nofold: p.nofold, look: p.look, clean: p.clean, sharp: p.sharp, vivid: p.vivid, keep: p.keep, rot: p.rot, fit: p.fit, plain: p.plain, mild: p.mild, gr: p.gr, raw: p.magic === false }; }
   function ensure(p) { // có sẵn p.baseB
     if (p.baseB) return Promise.resolve();
     if (p.bjob && p.bjob.v === p.bver) return p.bjob.j;

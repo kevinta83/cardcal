@@ -398,18 +398,20 @@
     return ub;
   }
   // Chỉnh màu g = {t: nhiệt độ -1..1, v: rực rỡ -1..1, s: độ nét 0..1}: ghi vào J.gd (bản đã chỉnh màu của J.ed) trong khung đã đổi
-  function gradeOn(g) { return !!(g && (g.t || g.v || g.s || g.c)); }
+  function gradeOn(g) { return !!(g && (g.e || g.t || g.v || g.s || g.c)); }
   function gradeInto(J, g, X, Y, W, H) {
-    var w = J.w, h = J.h, ed = J.ed, gd = J.gd, t = g.t || 0, v = g.v || 0, sh = g.s || 0, x, y, i, D = null, EW = 0, X0 = 0, Y0 = 0;
+    var w = J.w, h = J.h, ed = J.ed, gd = J.gd, t = g.t || 0, v = g.v || 0, sh = g.s || 0, ex = g.e || 0, EL = null, x, y, i, D = null, EW = 0, X0 = 0, Y0 = 0;
     if (sh !== 0) {                                                       // Độ nét âm: làm mềm (bớt chi tiết)
       var m = 3; X0 = Math.max(0, X - m); Y0 = Math.max(0, Y - m); var X1 = Math.min(w, X + W + m), Y1 = Math.min(h, Y + H + m), EH = Y1 - Y0; EW = X1 - X0;
       var Yl = new Float32Array(EW * EH);
       for (y = 0; y < EH; y++) for (x = 0; x < EW; x++) { i = ((Y0 + y) * w + X0 + x) * 4; Yl[y * EW + x] = (0.299 * ed[i] + 0.587 * ed[i + 1] + 0.114 * ed[i + 2]) / 255; }
       var Bl = box(Yl, EW, EH, 2); D = new Float32Array(Yl.length); for (i = 0; i < D.length; i++) D[i] = Yl[i] - Bl[i];
     }
+    if (ex) { EL = new Float32Array(256); var eg = Math.pow(2, -ex * 0.9); for (i = 0; i < 256; i++) EL[i] = 255 * Math.pow(i / 255, eg); }   // phơi sáng: đường gamma, sáng lên mà không cháy
     var rg = 1 + 0.16 * t, bg = 1 - 0.16 * t, gg = 1 + 0.03 * t, amt = sh * 1.4 * 255, ct = g.c || 0, kc = 1 + ct * 0.9;
     for (y = Y; y < Y + H; y++) for (x = X; x < X + W; x++) {
       i = (y * w + x) * 4; var r = ed[i], gr = ed[i + 1], b = ed[i + 2], al = ed[i + 3] / 255;
+      if (EL) { r = EL[r | 0]; gr = EL[gr | 0]; b = EL[b | 0]; }
       if (t) { r *= rg; gr *= gg; b *= bg; }
       if (ct) { r = (r - 128) * kc + 128; gr = (gr - 128) * kc + 128; b = (b - 128) * kc + 128; }   // độ tương phản: kéo sáng tối ra xa điểm giữa
       if (v) {

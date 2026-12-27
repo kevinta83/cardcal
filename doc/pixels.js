@@ -696,11 +696,46 @@
     }
     g.putImageData(im, 0, 0); return o;
   }
+  // Chỉnh màu của Ví giấy tờ g = {e: phơi sáng, t: nhiệt độ, s: độ nét, v: rực rỡ, c: tương phản}, mỗi giá trị -1..1
+  function gradeOn(g) { return !!(g && (g.e || g.t || g.s || g.v || g.c)); }
+  function gradeTone(c, g) {
+    var W = c.width, H = c.height, o = cv(W, H), q = o.getContext('2d', { willReadFrequently: true }); q.drawImage(c, 0, 0);
+    var im = q.getImageData(0, 0, W, H), d = im.data, n = W * H, i, j, x, y, t = g.t || 0, v = g.v || 0, ct = g.c || 0, sh = g.s || 0, ex = g.e || 0;
+    var L = null, B = null;
+    if (sh) {                                                   // độ nét: hiệu giữa ảnh và bản làm mềm (box blur 3x3, hai lượt)
+      L = new Float32Array(n); for (i = 0, j = 0; i < n; i++, j += 4) L[i] = 0.299 * d[j] + 0.587 * d[j + 1] + 0.114 * d[j + 2];
+      B = new Float32Array(n); var T2 = new Float32Array(n);
+      for (var pass = 0; pass < 2; pass++) {
+        var S0 = pass ? B : L, D0 = pass ? T2 : B;
+        for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+          var a0 = x ? x - 1 : x, b0 = x < W - 1 ? x + 1 : x, ya = y ? y - 1 : y, yb = y < H - 1 ? y + 1 : y;
+          D0[y * W + x] = (S0[ya * W + a0] + S0[ya * W + x] + S0[ya * W + b0] + S0[y * W + a0] + S0[y * W + x] + S0[y * W + b0] + S0[yb * W + a0] + S0[yb * W + x] + S0[yb * W + b0]) / 9;
+        }
+        if (pass) B = T2;
+      }
+    }
+    var EL = null; if (ex) { EL = new Float32Array(256); var eg = Math.pow(2, -ex * 0.9); for (i = 0; i < 256; i++) EL[i] = 255 * Math.pow(i / 255, eg); }
+    var rg = 1 + 0.16 * t, bg = 1 - 0.16 * t, gg = 1 + 0.03 * t, kc = 1 + ct * 0.9, amt = sh * 1.4;
+    for (i = 0, j = 0; i < n; i++, j += 4) {
+      var r = d[j], gr = d[j + 1], b = d[j + 2];
+      if (EL) { r = EL[r | 0]; gr = EL[gr | 0]; b = EL[b | 0]; }
+      if (t) { r *= rg; gr *= gg; b *= bg; }
+      if (ct) { r = (r - 128) * kc + 128; gr = (gr - 128) * kc + 128; b = (b - 128) * kc + 128; }
+      if (v) {
+        var l = 0.299 * r + 0.587 * gr + 0.114 * b, mx = Math.max(r, gr, b), mn = Math.min(r, gr, b), sat = mx > 0 ? (mx - mn) / mx : 0, k = v > 0 ? 1 + v * 0.9 * (1 - sat) : 1 + v * 0.9;
+        r = l + (r - l) * k; gr = l + (gr - l) * k; b = l + (b - l) * k;
+      }
+      if (sh) { var df = (L[i] - B[i]) * amt; r += df; gr += df; b += df; }
+      d[j] = r < 0 ? 0 : r > 255 ? 255 : r; d[j + 1] = gr < 0 ? 0 : gr > 255 ? 255 : gr; d[j + 2] = b < 0 ? 0 : b > 255 ? 255 : b;
+    }
+    q.putImageData(im, 0, 0); return o;
+  }
   // Ảnh gốc + 4 góc + tuỳ chọn → trang nền hoàn chỉnh
   function base(src, a) {
     var pts = a.pts || fullPts(src), w = warp(src, pts, 0, a.fit) || src, m = a.raw || (w === src && !a.plain) ? w : mend(w, a.inf, a.nofold);
     var o = a.raw || (a.plain && !a.vivid) ? m : beautify(m, a.look, a.clean, { sharp: a.sharp, vivid: a.vivid, keep: a.keep });
     if (a.mild && !a.raw) o = mildTone(o);
+    if (a.gr && gradeOn(a.gr)) o = gradeTone(o, a.gr);   // Ví giấy tờ: các thanh Màu của người dùng, áp dụng cả khi tắt Đũa thần
     return { c: rotC(o, a.rot || 0), spk: o.boxes || [], folds: (m.mended || [0, 0, 0, 0]).map(Boolean), found: m.found || [false, false, false, false] };
   }
   var API = { detectDoc: detectDoc, fullPts: fullPts, shape: shape, warp: warp, rotC: rotC, beautify: beautify, mend: mend, foldsOf: foldsOf, base: base };
