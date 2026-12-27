@@ -440,6 +440,19 @@
       g.restore();
     }
     function eraseView() { var W = stage.clientWidth, H = stage.clientHeight; V = { cx: F.cx, cy: F.cy, hp: F.hp * H / S.box.h, ang: F.ang }; }
+    function cropRect(b) { var C = S.crop; return { l: b.x + b.w * C.cl, r: b.x + b.w * (1 - C.cr), t: b.y + b.h * C.ct, b: b.y + b.h * (1 - C.cb) }; }
+    function cropOverlay(g, b) {
+      var q = cropRect(b), w = q.r - q.l, h = q.b - q.t;
+      g.fillStyle = 'rgba(20,14,18,.62)'; g.beginPath(); g.rect(b.x, b.y, b.w, b.h); g.rect(q.l, q.t, w, h); g.fill('evenodd');
+      g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.35)';
+      for (var i = 1; i < 3; i++) { g.beginPath(); g.moveTo(q.l + w * i / 3, q.t); g.lineTo(q.l + w * i / 3, q.b); g.moveTo(q.l, q.t + h * i / 3); g.lineTo(q.r, q.t + h * i / 3); g.stroke(); }
+      g.lineWidth = 1.5; g.strokeStyle = '#fff'; g.strokeRect(q.l, q.t, w, h);
+      g.lineWidth = 4; g.lineCap = 'round'; g.strokeStyle = '#fff';
+      var L = Math.min(22, w / 4, h / 4), mx = (q.l + q.r) / 2, my = (q.t + q.b) / 2;
+      [[q.l, q.t, 1, 1], [q.r, q.t, -1, 1], [q.l, q.b, 1, -1], [q.r, q.b, -1, -1]].forEach(function (c) { g.beginPath(); g.moveTo(c[0] + c[2] * L, c[1]); g.lineTo(c[0], c[1]); g.lineTo(c[0], c[1] + c[3] * L); g.stroke(); });
+      var E = Math.min(14, w / 6, h / 6);                                 // thanh kéo ở giữa bốn cạnh
+      g.beginPath(); g.moveTo(mx - E, q.t); g.lineTo(mx + E, q.t); g.moveTo(mx - E, q.b); g.lineTo(mx + E, q.b); g.moveTo(q.l, my - E); g.lineTo(q.l, my + E); g.moveTo(q.r, my - E); g.lineTo(q.r, my + E); g.stroke(); g.lineCap = 'butt';
+    }
     function draw() {
       if (V) {
         var gv = cvs.getContext('2d'), dv = window.devicePixelRatio || 1; gv.setTransform(dv, 0, 0, dv, 0, 0);
@@ -451,6 +464,7 @@
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
       if (sp.free) {                                                   // ảnh thường: cả bức ảnh trong khung, không vạch chuẩn
         g.save(); g.beginPath(); g.rect(b.x, b.y, b.w, b.h); g.clip(); g.translate(b.x, b.y); render(st, F, sp, g, b.w, b.h, col(), S.orig, false); g.restore();
+        if (cropMode()) cropOverlay(g, b);
         mm.className = 'pt-mm'; mm.innerHTML = ''; return;
       }
       // ngoài khung: ảnh mờ tối để còn thấy vị trí
@@ -471,10 +485,19 @@
       mm.innerHTML = (fine ? svg('ok') : '') + (sp.sub || sp.l) + ' · ' + T('đầu', 'head', '顔') + ' ' + hm.toFixed(1).replace('.', ',') + ' mm';
     }
     // thẳng đầu theo hai mắt; nếu xoay làm khung hụt ra ngoài ảnh ở phía dưới thì xoay ít lại
+    function cropMode() { return free && S.tool === 'crop'; }
+    // vùng cắt tính trên ảnh đã xoay thẳng quanh tâm ảnh (giống Ảnh của iPhone): khung cắt đứng yên, ảnh xoay bên dưới
+    function cropped() {
+      var C = S.crop, W = st.w, H = st.h, cw = W * (1 - C.cl - C.cr), ch = H * (1 - C.ct - C.cb), an = S.rot * Math.PI / 180, c = Math.cos(an), sn = Math.sin(an);
+      var ox = W * C.cl + cw / 2 - W / 2, oy = H * C.ct + ch / 2 - H / 2;
+      return { w: cw, h: ch, F: { cx: W / 2 + ox * c - oy * sn, cy: H / 2 + ox * sn + oy * c, hp: ch, ang: an } };
+    }
     function refit() {
       if (free) {                                                      // ảnh thường: khung = vùng cắt, xoay quanh tâm vùng cắt
-        var C = S.crop, cw = st.w * (1 - C.cl - C.cr), ch = st.h * (1 - C.ct - C.cb), x0 = st.w * C.cl, y0 = st.h * C.ct;
-        S.spec.w = cw; S.spec.h = ch; F = { cx: x0 + cw / 2, cy: y0 + ch / 2, hp: ch, ang: S.rot * Math.PI / 180 }; return;
+        var cc = cropped(), an = S.rot * Math.PI / 180;
+        if (cropMode()) { S.spec.w = st.w; S.spec.h = st.h; F = { cx: st.w / 2, cy: st.h / 2, hp: st.h, ang: an }; }   // đang cắt: thấy cả ảnh đã xoay, khung cắt nằm trên đó
+        else { S.spec.w = cc.w; S.spec.h = cc.h; F = cc.F; }
+        return;
       }
       var t = S.tilt * Math.PI / 180, r = level(st.roll);
       F = autoFrame(st, S.spec, r + t);
@@ -497,13 +520,33 @@
       strokeDone();
     }
     function strokeDone() { if (eraseMode()) reerase(); else if (paintMode()) { draw(); refix(); } undoBtn(); }
+    var cdrag = null;                                                            // đang kéo cạnh khung cắt: {l,r,t,b} cạnh nào được kéo
+    function cropHit(e) {
+      var r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, q = cropRect(S.box), T2 = 30, h = { l: 0, r: 0, t: 0, b: 0 };
+      var inX = x > q.l - T2 && x < q.r + T2, inY = y > q.t - T2 && y < q.b + T2;
+      if (inY && Math.abs(x - q.l) < T2) h.l = 1; if (inY && Math.abs(x - q.r) < T2) h.r = 1; if (inX && Math.abs(y - q.t) < T2) h.t = 1; if (inX && Math.abs(y - q.b) < T2) h.b = 1;
+      if (h.l && h.r) { if (Math.abs(x - q.l) < Math.abs(x - q.r)) h.r = 0; else h.l = 0; }
+      if (h.t && h.b) { if (Math.abs(y - q.t) < Math.abs(y - q.b)) h.b = 0; else h.t = 0; }
+      return h.l || h.r || h.t || h.b ? h : null;
+    }
+    function cropDrag(e) {
+      var C = S.crop, b = S.box, r = stage.getBoundingClientRect(), fx = (e.clientX - r.left - b.x) / b.w, fy = (e.clientY - r.top - b.y) / b.h, mn = 0.1;
+      if (cdrag.l) C.cl = Math.max(0, Math.min(1 - C.cr - mn, fx));
+      if (cdrag.r) C.cr = Math.max(0, Math.min(1 - C.cl - mn, 1 - fx));
+      if (cdrag.t) C.ct = Math.max(0, Math.min(1 - C.cb - mn, fy));
+      if (cdrag.b) C.cb = Math.max(0, Math.min(1 - C.ct - mn, 1 - fy));
+      draw();
+    }
     stage.addEventListener('pointerdown', function (e) {
-      if (!st) return; stage.setPointerCapture(e.pointerId); pts[e.pointerId] = [e.clientX, e.clientY];
+      if (!st) return; try { stage.setPointerCapture(e.pointerId); } catch (x) { }
+      if (cropMode()) { cdrag = cropHit(e); if (cdrag) { cropDrag(e); return; } }
+      pts[e.pointerId] = [e.clientX, e.clientY];
       var n = Object.keys(pts).length; tap = n === 1 ? [e.clientX, e.clientY] : null;
       if (n === 2 && cur) { var L = eraseMode() ? S.er : S.paint[S.fk]; if (L[L.length - 1] === cur && cur.p.length < 3) { L.pop(); strokeDone(); } cur = null; }   // ngón thứ hai chạm vào: bỏ nét vừa chớm
       else if (n === 1 && brushMode()) { startStroke(e.clientX, e.clientY); ringAt(e.clientX, e.clientY); }
     });
     stage.addEventListener('pointermove', function (e) {
+      if (cdrag) return cropDrag(e);
       if (!st || !pts[e.pointerId]) { if (brushMode() && e.pointerType === 'mouse') ringAt(e.clientX, e.clientY); return; }
       var ids = Object.keys(pts), prev = pts[e.pointerId];
       if (cur && ids.length === 1) {
@@ -534,7 +577,7 @@
       if (q[0] < R.x || q[1] < R.y || q[0] > R.x + R.w || q[1] > R.y + R.h) return;
       S.taps.push([q[0], q[1], Math.max(2, Math.min(st.fs * 0.03, 16 / k))]); refix(); undoBtn();
     });
-    ['pointerup', 'pointercancel'].forEach(function (k) { stage.addEventListener(k, function (e) { delete pts[e.pointerId]; tap = null; if (!Object.keys(pts).length) { cur = null; commit(); if (e.pointerType !== 'mouse') ring.hidden = true; } }); });
+    ['pointerup', 'pointercancel'].forEach(function (k) { stage.addEventListener(k, function (e) { if (cdrag) { cdrag = null; commit(); return; } delete pts[e.pointerId]; tap = null; if (!Object.keys(pts).length) { cur = null; commit(); if (e.pointerType !== 'mouse') ring.hidden = true; } }); });
     stage.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') ring.hidden = true; });
 
     o.querySelectorAll('.dv-tools [data-t]').forEach(function (b) {
@@ -542,7 +585,7 @@
         if (!st) return;
         var t = b.getAttribute('data-t');
         if (t === 'orig') { S.orig = !S.orig; b.classList.toggle('on', S.orig); return draw(); }
-        S.tool = S.tool === t ? '' : t; ring.hidden = true; tools(); if (S.tool === 'face') { if (!V) faceView(); } else if (S.tool === 'erase') eraseView(); else V = null; lay();
+        S.tool = S.tool === t ? '' : t; ring.hidden = true; tools(); if (S.tool === 'face') { if (!V) faceView(); } else if (S.tool === 'erase') eraseView(); else V = null; if (free) refit(); lay();
       };
     });
     function tools() {
@@ -553,7 +596,7 @@
         ((S.fk === 'shine' || S.fk === 'bag') ? modeSeg('pa', S.pa[S.fk], T('Tự động', 'Auto', '自動'), T('Tô vùng', 'Paint area', '範囲を塗る')) : '') +
         '<div class="pt-fr">' + slider('fix', 0, 100, S.fix[S.fk], 'pt-sl-red') + '<b class="pt-val">' + S.fix[S.fk] + '</b><button class="pt-un" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button></div>' +
         (paintMode() ? brushRow(T('Cỡ bút', 'Brush', 'ブラシ'), 'bsz', S.bsz) : '');
-      if (t === 'crop') h = colRow(T('Xoay', 'Rotate', '回転'), 'rot', Math.round(S.rot), -45, 45, 'pt-sl-rot') + colRow(T('Cắt trái', 'Crop left', '左'), 'cl', Math.round(S.crop.cl * 100), 0, 40, 'pt-sl-red') + colRow(T('Cắt phải', 'Crop right', '右'), 'cr', Math.round(S.crop.cr * 100), 0, 40, 'pt-sl-red') + colRow(T('Cắt trên', 'Crop top', '上'), 'ct', Math.round(S.crop.ct * 100), 0, 40, 'pt-sl-red') + colRow(T('Cắt dưới', 'Crop bottom', '下'), 'cb', Math.round(S.crop.cb * 100), 0, 40, 'pt-sl-red');
+      if (t === 'crop') h = colRow(T('Xoay', 'Rotate', '回転'), 'rot', Math.round(S.rot), -45, 45, 'pt-sl-rot');
       if (t === 'color') h = colRow(T('Nhiệt độ màu', 'Warmth', '色温度'), 'gt', Math.round(S.gr.t * 100), -100, 100, 'pt-sl-t') + colRow(T('Độ nét', 'Sharpness', 'シャープ'), 'gs', Math.round(S.gr.s * 100), -100, 100, 'pt-sl-s') + colRow(T('Rực rỡ', 'Vibrance', '鮮やかさ'), 'gv', Math.round(S.gr.v * 100), -100, 100, 'pt-sl-v') + colRow(T('Tương phản', 'Contrast', 'コントラスト'), 'gc', Math.round((S.gr.c || 0) * 100), -100, 100, 'pt-sl-c');
       if (t === 'erase') h = modeSeg('em', S.em === 'r', T('Tẩy', 'Erase', '消す'), T('Khôi phục vùng tẩy', 'Restore', '元に戻す')) + brushRow(T('Cỡ tẩy', 'Size', 'サイズ'), 'bsz', S.bsz) + brushRow(T('Độ mềm', 'Softness', 'ぼかし'), 'bso', S.bso) + brushRow(T('Độ đậm', 'Strength', '強さ'), 'bst', S.bst, '<button class="pt-un" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button>');
       if (t === 'bg') h = bgSeg(S.keep, 'pt-bgs') + (S.keep ? '' : '<div class="pt-sw">' + COLORS.map(function (c) { return sw(c.id, c.c, c.l); }).join('') + sw('wall', wallCol(), T('Màu tường', 'Wall', '壁の色')) + sw('custom', null, T('Tùy chọn', 'Custom', 'カスタム')) + '</div>' +
@@ -561,7 +604,7 @@
       if (t === 'size') h = '<div class="pt-sizes">' + SPECS.map(function (s) {
         return '<button data-s="' + s.id + '"' + (s === S.spec ? ' class="on"' : '') + '><i style="aspect-ratio:' + s.w + '/' + s.h + '"></i><b>' + s.l + '</b>' + (s.sub ? '<small>' + s.sub + '</small>' : '<small>cm</small>') + '</button>';
       }).join('') + '</div>';
-      panel.innerHTML = h; panel.classList.toggle('on', !!h); panel.classList.toggle('pt-col', t === 'color' || t === 'crop'); panel.classList.toggle('pt-five', t === 'crop');   // Màu: khung giữ đủ 4 dòng, không đổi chiều cao
+      panel.innerHTML = h; panel.classList.toggle('on', !!h); panel.classList.toggle('pt-col', t === 'color' || t === 'crop'); panel.classList.toggle('pt-rot1', t === 'crop');   // Màu: khung giữ đủ 4 dòng, không đổi chiều cao
       panel.querySelectorAll('.pt-bgs [data-k]').forEach(function (b) {
         b.onclick = function () {
           var kp = b.getAttribute('data-k') === 'keep';
@@ -594,8 +637,8 @@
         var k = r.getAttribute('data-k'), paint = function () { if (k === 'tone') r.style.setProperty('--tc', 'linear-gradient(90deg,' + rgb(hsl(S.hue, 0)) + ',' + rgb(hsl(S.hue, 50)) + ',' + rgb(hsl(S.hue, 100)) + ')'); };
         paint();
         r.oninput = function () {
-          if (k === 'rot' || k === 'cl' || k === 'cr' || k === 'ct' || k === 'cb') {
-            var cv2 = +r.value; if (k === 'rot') { if (Math.abs(cv2) <= 2) { cv2 = 0; r.value = 0; } S.rot = cv2; } else S.crop[k] = cv2 / 100;
+          if (k === 'rot') {
+            var cv2 = +r.value; if (Math.abs(cv2) <= 2) { cv2 = 0; r.value = 0; } S.rot = cv2;
             var cvl = panel.querySelector('[data-for=' + k + ']'); if (cvl) cvl.textContent = r.value;
             refit(); lay(); return;
           }
@@ -685,7 +728,7 @@
       if (e && !e.noface && window.console) console.warn(e);
     });
     o.querySelector('[data-a=save]').onclick = function () { if (!st) return;
-      if (free) return saveSheet(st, F, S.spec, col(), { keep: true, sharp: S.gr.s, free: true, name: fr && fr.name }, function (c, b, f) { return SH.files.add([f]); });   // ảnh mới vào Kho ảnh, ảnh cũ giữ nguyên
+      if (free) { var cs = cropped(); return saveSheet(st, cs.F, Object.assign({}, S.spec, { w: cs.w, h: cs.h }), col(), { keep: true, sharp: S.gr.s, free: true, name: fr && fr.name }, function (c, b, f) { return SH.files.add([f]); }); }   // ảnh mới vào Kho ảnh, ảnh cũ giữ nguyên
       var set = JSON.parse(JSON.stringify({ col: S.col, colId: S.colId, hue: S.hue, tone: S.tone, beau: S.beau, tilt: S.tilt, fix: S.fix, taps: S.taps, off: S.off, F: F, keep: S.keep, er: S.er, paint: S.paint, pa: S.pa, gr: S.gr })), sp = S.spec;
       saveSheet(st, F, sp, col(), { keep: S.keep, sharp: S.gr.s }, function (c, b) {              // ảnh vừa tạo → thư mục Ảnh chân dung; cùng lần chỉnh, cùng cỡ thì thay ảnh trước
         return Promise.all([b.arrayBuffer(), kept ? null : new Promise(function (res, rej) { fit(src, FULL).toBlob(function (x) { if (x) res(x.arrayBuffer()); else rej(new Error('jpeg')); }, 'image/jpeg', 0.93); })]).then(function (r) {

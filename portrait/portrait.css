@@ -170,4 +170,4 @@ body:has(.pt-pre) .sh-toast{bottom:calc(190px + env(safe-area-inset-bottom))}
 .pt-panel.pt-col .pt-bs{gap:12px}.pt-panel.pt-col .pt-bs>.pt-slr{flex:1;min-width:0}.pt-panel.pt-col .pt-bs>b:first-child{min-width:96px}.pt-panel.pt-col .pt-val{min-width:34px;width:34px;flex:none}
 .pt-panel.pt-col .pt-slr input::-webkit-slider-thumb{width:24px;height:24px;margin-top:-7px}
 .pt-panel.pt-col .pt-bs>b.pt-val{min-width:34px;width:34px;flex:none;text-align:right}
-.pt-panel.pt-col.pt-five{height:206px}
+.pt-panel.pt-col.pt-rot1{height:auto;padding-top:14px;padding-bottom:14px}
