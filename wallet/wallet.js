@@ -729,8 +729,78 @@
     var cap = SH.docscan && SH.docscan.capture && !SH.noCam ? SH.docscan.capture() : pickImages(); // máy tính không chụp, chọn ảnh từ máy
     cap.then(function (cs) {
       if (!cs || !cs.length) return;
-      return Promise.all(cs.map(function (c) { return encode(c, c.width, c.height); })).then(choose);
+      if (cs[0] && cs[0].getContext) chooseFmt(cs);
+      else Promise.all(cs.map(function (c) { return encode(c, c.width, c.height); })).then(choose);
     }).catch(fail);
+  }
+  /* Sau khi chụp: lưu dạng Ảnh hay PDF, rồi chọn khổ thật của giấy */
+  var SIZES = [
+    { id: 'card', w: 85.6, h: 54, vi: 'Khổ thẻ 85,6 × 54 mm (CCCD, bằng lái)', en: 'Card 85.6 × 54 mm (ID, licence)', ja: 'カード 85.6×54mm（ID・免許証）' },
+    { id: 'a4', w: 210, h: 297, vi: 'A4 (210 × 297 mm)', en: 'A4 (210 × 297 mm)', ja: 'A4（210×297mm）' },
+    { id: 'free', w: 0, h: 0, vi: 'Giữ theo ảnh chụp', en: 'Keep as captured', ja: '撮影したまま' }
+  ];
+  function chooseFmt(cs) {
+    var s = SH.sheet('<h2>' + T('Lưu dạng nào?', 'Save as?', '保存形式は？') + '</h2><div class="wl-menu">' +
+      '<button data-f="img">' + svg('img') + T('Ảnh (JPG)', 'Photo (JPG)', '画像（JPG）') + '</button>' +
+      '<button data-f="pdf">' + svg('move') + T('PDF', 'PDF', 'PDF') + '</button></div>');
+    s.onclick = function (e) {
+      var b = e.target.closest('[data-f]'); if (!b) return; s.close();
+      chooseSize(cs, b.getAttribute('data-f'));
+    };
+  }
+  function chooseSize(cs, fmt) {
+    var s = SH.sheet('<h2>' + T('Khổ thật của giấy', 'Real paper size', '用紙の実寸') + '</h2><div class="wl-menu">' +
+      SIZES.map(function (z) { return '<button data-z="' + z.id + '">' + esc(T(z.vi, z.en, z.ja)) + '</button>'; }).join('') + '</div>');
+    s.onclick = function (e) {
+      var b = e.target.closest('[data-z]'); if (!b) return; s.close();
+      var z = SIZES.filter(function (x) { return x.id === b.getAttribute('data-z'); })[0];
+      process(cs, fmt, z);
+    };
+  }
+  // cắt giữa theo đúng tỉ lệ khổ thật (xoay theo chiều ảnh chụp), xuất cạnh dài 1600 px
+  function fitCanvas(c, z) {
+    if (!z.w) return c;
+    var rw = z.w, rh = z.h;
+    if ((c.width > c.height) !== (rw > rh)) { var t = rw; rw = rh; rh = t; }
+    var r = rw / rh, sw = c.width, sh = c.height;
+    if (c.width / c.height > r) sw = c.height * r; else sh = c.width / r;
+    var out = document.createElement('canvas'), k = 1600 / Math.max(rw, rh);
+    out.width = Math.round(rw * k); out.height = Math.round(rh * k);
+    out.getContext('2d').drawImage(c, (c.width - sw) / 2, (c.height - sh) / 2, sw, sh, 0, 0, out.width, out.height);
+    return out;
+  }
+  function process(cs, fmt, z) {
+    var outs = [];
+    cs.reduce(function (p, c) { return p.then(function () { outs.push(fitCanvas(c, z)); }); }, Promise.resolve()).then(function () {
+      var s = SH.sheet('<h2>' + T('Đã căng phẳng', 'Flattened', '平らにしました') + '</h2><div class="wl-menu">' +
+        '<button data-a="go">' + svg('plus') + T('Lưu luôn', 'Save now', 'このまま保存') + '</button>' +
+        '<button data-a="ed">' + svg('edit') + T('Chỉnh thêm: cắt góc, xoay, tẩy...', 'Edit more: crop, rotate, erase...', '調整：切り抜き・回転・消しゴム…') + '</button></div>');
+      s.onclick = function (e) {
+        var b = e.target.closest('[data-a]'); if (!b) return; s.close();
+        if (b.getAttribute('data-a') === 'go') finish(outs, fmt, z);
+        else editAll(outs, 0).then(function (done) { finish(done, fmt, z); }).catch(fail);
+      };
+    }).catch(fail);
+  }
+  // mượn công cụ cắt/sửa của màn sửa trang scan, từng ảnh một
+  function editAll(outs, i) {
+    if (i >= outs.length) return Promise.resolve(outs);
+    return SH.docscan.editImage(outs[i], 'crop').then(function (r) {
+      if (r && r.page) outs[i] = r.page;
+      return editAll(outs, i + 1);
+    });
+  }
+  function finish(outs, fmt, z) {
+    if (fmt === 'img') return Promise.all(outs.map(function (c) { return encode(c, c.width, c.height); })).then(choose);
+    var list = outs.map(function (c) {
+      var pw = z.w ? z.w * 72 / 25.4 : c.width * 72 / 200, ph = z.h ? z.h * 72 / 25.4 : c.height * 72 / 200;
+      return { w: pw, h: ph, imgs: [{ c: c, m: [pw, 0, 0, ph, 0, 0] }] };
+    });
+    return SH.docscan.makePdf(list, { max: 1700, q: 0.68 }).then(function (bytes) {
+      var day = new Date().toISOString().slice(0, 10);
+      var f = new File([bytes], 'Giay-to-' + day + '.pdf', { type: 'application/pdf' });
+      choose([{ id: 'w' + uid(), file: true, name: f.name, type: f.type, size: f.size, blob: f }]);
+    });
   }
   function pickImages() { // dự phòng khi không có camera tài liệu: chọn ảnh từ máy
     return new Promise(function (res) {
@@ -750,7 +820,7 @@
   }
   function saveFiles(shots) {
     var day = new Date().toISOString().slice(0, 10);
-    var fs = shots.map(function (x, i) { return new File([x.blob], 'Giay-to-' + day + '-' + (i + 1) + '.jpg', { type: 'image/jpeg' }); });
+    var fs = shots.map(function (x, i) { return x.file ? new File([x.blob], x.name, { type: x.type }) : new File([x.blob], 'Giay-to-' + day + '-' + (i + 1) + '.jpg', { type: 'image/jpeg' }); });
     SH.files.add(fs).then(function () { SH.toast(T('Đã lưu vào Kho file', 'Saved to Files', 'ファイルに保存しました')); }).catch(fail);
   }
   function toWallet(shots) {
@@ -759,7 +829,7 @@
       '<div class="wl-fchips">' + FOLD.map(function (x) { return '<button data-fc="' + x.id + '"' + (x.id === f ? ' class="on"' : '') + '>' + esc(fname(x)) + '</button>'; }).join('') + '</div>' +
       '<div class="wl-ed" style="margin-top:12px"><span class="wl-emo"><span class="off">＋</span></span><input class="sh-in wl-nm" maxlength="40" placeholder="' + T('Tên khung, ví dụ CCCD', 'Name, e.g. ID card', '名前（例：運転免許証）') + '"></div>' +
       '<div class="wl-emos">' + EMO.map(function (e) { return '<button data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
-      '<div class="wl-ph">' + shots.map(function (x) { return '<div class="wl-p"><img alt="" src="' + esc(x.thumb) + '"></div>'; }).join('') + '</div>' +
+      '<div class="wl-ph">' + shots.map(function (x) { return x.file ? '<div class="wl-p wl-pf"><small>' + esc(x.name) + '</small></div>' : '<div class="wl-p"><img alt="" src="' + esc(x.thumb) + '"></div>'; }).join('') + '</div>' +
       '<div class="wl-act"><button class="btnp btn3d" data-a="save">' + T('Lưu', 'Save', '保存') + '</button></div>', { full: true });
     var nm = s.querySelector('.wl-nm'), show = s.querySelector('.wl-emo span');
     s.onclick = function (e) {
@@ -769,7 +839,7 @@
       if (e.target.closest('[data-a=save]')) {
         var name = nm.value.trim();
         if (!name) { nm.focus(); nm.classList.add('wl-bad'); setTimeout(function () { nm.classList.remove('wl-bad'); }, 900); return; }
-        var k = { id: 'k' + uid(), f: f, name: name, emo: emo, ord: Date.now(), created: Date.now(), used: 0, photos: shots.map(function (x) { return { id: x.id, w: x.w, h: x.h, thumb: x.thumb }; }) };
+        var k = { id: 'k' + uid(), f: f, name: name, emo: emo, ord: Date.now(), created: Date.now(), used: 0, photos: shots.map(function (x) { return x.file ? { id: x.id, name: x.name, type: x.type, size: x.size, kind: 'pdf' } : { id: x.id, w: x.w, h: x.h, thumb: x.thumb }; }) };
         put(k, shots.map(function (x) { return { id: x.id, blob: x.blob }; }), []).then(function () { s.close(); SH.toast(T('Đã lưu vào Ví', 'Saved to Wallet', 'ウォレットに保存しました')); }).catch(fail);
       }
     };
