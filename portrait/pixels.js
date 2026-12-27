@@ -448,7 +448,9 @@
   }
   function run(q) {
     if (q.op === 'cut') {
-      var n = q.w * q.h, I = planes(new Uint8ClampedArray(q.rgba), n), r = refine(I, new Float32Array(q.a0), q.w, q.h);
+      var n = q.w * q.h, I = planes(new Uint8ClampedArray(q.rgba), n), r;
+      if (q.plain) { var one = new Float32Array(n); one.fill(1); r = { F: I, a: one, B: I, S: I }; }      // ảnh thường: không tách người, giữ nguyên mọi điểm ảnh
+      else r = refine(I, new Float32Array(q.a0), q.w, q.h);
       var bm = [0, 0, 0], c = 0;
       for (var i = 0; i < n; i += 5) if (r.a[i] < 0.01) { bm[0] += r.B[0][i]; bm[1] += r.B[1][i]; bm[2] += r.B[2][i]; c++; }
       jobs = {}; jobs[q.job] = { w: q.w, h: q.h, F: r.F, a: r.a, a0: r.a.slice(), B: r.B, src: new Uint8ClampedArray(q.rgba), S8: pack(r.S, n), B8: pack(r.B, n) };
@@ -459,10 +461,11 @@
     var nn = J.w * J.h;
     if (q.op === 'beauty') {                      // đũa thần, rồi áp lại các thanh chỉnh da
       if (q.masks) { J.mk = {}; for (var mn in q.masks) J.mk[mn] = new Uint8Array(q.masks[mn]); }
+      if (!J.mk) J.mk = { oval: new Uint8Array(nn), eyes: new Uint8Array(nn) };   // ảnh không có mặt: không có vùng da
       if (q.erase) applyErase(J, q.erase);                                    // nét tẩy đã có (mở lại ảnh, đổi mức làm đẹp)
       var Fb = q.s > 0 ? beautify(J.F, J.a, J.B, J.mk.oval, J.mk.eyes, J.w, J.h, q.fs, q.s) : J.F;
-      J.ed = rgbaOf(Fb, J.a, nn); J.fx = faceBase(Fb, J.a, J.mk, J.w, J.h, q.fs, q.roi); J.lay = null; J.att = null; J.pk = null; J.gd = null;
-      if (q.fix) fix(J, q.fix, q.taps, q.paint);
+      J.ed = rgbaOf(Fb, J.a, nn); J.fx = q.roi ? faceBase(Fb, J.a, J.mk, J.w, J.h, q.fs, q.roi) : null; J.lay = null; J.att = null; J.pk = null; J.gd = null;
+      if (q.fix && J.fx) fix(J, q.fix, q.taps, q.paint);
       return { rgba: outRect(J, q.grade, 0, 0, J.w, J.h).buffer };
     }
     if (q.op === 'fix') { var p = fix(J, q.fix, q.taps, q.paint), R = J.fx.R; return { rgba: outRect(J, q.grade, R.x, R.y, R.w, R.h).buffer, used: J.lay.used }; }
