@@ -77,15 +77,16 @@
     tnr: { l: 'Times New Roman', f: 'Tinos', base: 0.8375 },
     arial: { l: 'Arial', f: 'Arimo', base: 0.8585 },
     calibri: { l: 'Calibri', f: 'Carlito', base: 0.8415 },
-    jp: { l: 'Meiryo UI · Yu Gothic', f: 'BIZUDPGothic', base: 0.88, noI: true },
+    jp: { l: 'Meiryo UI', f: 'BIZUDPGothic', base: 0.88, noI: true, cjk: true },
+    yu: { l: 'Yu Gothic', f: 'ZenKakuGothicNew', base: 0.936, noI: true, cjk: true, lat1: true },
     roboto: { l: 'Roboto', f: 'Roboto', base: 0.842, noI: true }
   };
-  var FAM_ORDER = ['tnr', 'arial', 'calibri', 'jp', 'roboto'];
+  var FAM_ORDER = ['tnr', 'arial', 'calibri', 'jp', 'yu', 'roboto'];
   function famOf(o) { return FAM[o && o.f] ? o.f : 'roboto'; }
   function fontFile(id, b, i) { var F = FAM[id], it = i && !F.noI; return F.f + '-' + (b && it ? 'BoldItalic' : b ? 'Bold' : it ? 'Italic' : 'Regular') + '.ttf'; }
   var CJK = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/;
-  function fbFam(id) { return id === 'jp' ? 'arial' : 'jp'; }        // font dự phòng cho ký tự font chính không có (chữ Nhật / dấu tiếng Việt)
-  function needsFb(id, s) { return id === 'jp' ? /[^\u0000-\u024f\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef\s]/.test(s || '') : CJK.test(s || ''); }
+  function fbFam(id) { return FAM[id].cjk ? 'arial' : 'jp'; }        // font dự phòng cho ký tự font chính không có (chữ Nhật / dấu tiếng Việt)
+  function needsFb(id, s) { return FAM[id].cjk ? (FAM[id].lat1 ? /[^\u0000-\u00ff\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef\s]/ : /[^\u0000-\u024f\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef\s]/).test(s || '') : CJK.test(s || ''); }
   // font cho màn hình (FontFace), tải khi cần
   var cssLoaded = {};
   function cssName(id) { return 'md-' + id; }
@@ -112,7 +113,8 @@
   // đoán font gốc từ tên font trong PDF (Word/Excel/PowerPoint)
   function guessFam(name, fam) {
     var n = (name || '') + ' ' + (fam || '');
-    if (/meiryo|yu ?go|yugoth|gothic|hiragino|noto ?sans ?(cjk|jp)|ms ?p?mincho|mincho|msgothic/i.test(n)) return 'jp';
+    if (/yu ?go|yugoth|游ゴシック/i.test(n)) return 'yu';
+    if (/meiryo|gothic|hiragino|noto ?sans ?(cjk|jp)|ms ?p?mincho|mincho|msgothic/i.test(n)) return 'jp';
     if (/calibri|carlito/i.test(n)) return 'calibri';
     if (/times|tinos|liberation ?serif|cambria|georgia|garamond|century|book ?antiqua|palatino/i.test(n)) return 'tnr';
     if (/arial|helvetica|arimo|verdana|tahoma|segoe|liberation ?sans/i.test(n)) return 'arial';
@@ -960,7 +962,7 @@
   function pickFont(cur, cb) {
     FAM_ORDER.forEach(function (id) { cssFont(id, false, false); });
     var sh = SH.sheet('<h2>' + T('Font chữ', 'Font', 'フォント') + '</h2><div class="pe-fl">' + FAM_ORDER.map(function (id) {
-      return '<button data-id="' + id + '"' + (id === cur ? ' class="on"' : '') + ' style="font-family:' + cssStack({ f: id }).replace(/"/g, '&quot;') + '"><b>' + FAM[id].l + '</b><small>' + (id === 'jp' ? 'あいう 日本語 · ' : '') + 'Aa Ăă Đđ Ơơ Ưư</small></button>';
+      return '<button data-id="' + id + '"' + (id === cur ? ' class="on"' : '') + ' style="font-family:' + cssStack({ f: id }).replace(/"/g, '&quot;') + '"><b>' + FAM[id].l + '</b><small>' + (FAM[id].cjk ? 'あいう 日本語 · ' : '') + 'Aa Ăă Đđ Ơơ Ưư</small></button>';
     }).join('') + '</div>');
     sh.addEventListener('click', function (e) {
       var x = e.target.closest('[data-id]'); if (!x) return;
