@@ -804,3 +804,5 @@ body.dk .pt-hr button:not(:disabled):hover{background:rgba(255,255,255,.14)}
 #dkSet .ver{flex-wrap:wrap;row-gap:10px}#dkSet .ver>img{width:44px;height:44px;border-radius:12px;flex:none}#dkSet .ver>div{flex:1 1 0;min-width:0}#dkSet .ver>div b{display:block;font-size:14px}#dkSet .ver>div span{font-size:12.5px}
 #dkSet .ver>button{flex:0 0 100%;height:38px;border-radius:19px;background:linear-gradient(#fff,#EEF2F8);box-shadow:inset 0 0 0 1px #CFD7E4;color:#D81F18;font-weight:600;font-size:13.5px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:0}
 #dkSet .ver svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+#dk .wllock{display:grid;justify-items:center;gap:14px;color:#5A4F4F}#dk .wllock svg{width:56px;height:56px;fill:none;stroke:#DA251D;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#dk .wllock b{font-size:18px;color:#2A2222}
