@@ -35,3 +35,11 @@
 
 .shrw{position:relative}.shrw .shr.pick{padding-right:84px}.shpen{position:absolute;right:46px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0;color:#8a8a8e}.shpen svg{width:20px;height:20px}
 .shlist .shrw .shr{border-radius:0;margin:0;border-top:1px solid #F3EFEF}.shlist .shrw:first-child .shr{border-radius:14px 14px 0 0;border-top:0}.shlist .shrw:last-child .shr{border-radius:0 0 14px 14px}.shlist .shrw:only-child .shr{border-radius:14px;border-top:0}
+
+/* Bản máy tính: icon trần trên dòng tiêu đề chuyến (ghi đè khung .shp của desktop) */
+.ch .shp{display:grid;place-items:center;width:30px;height:40px;padding:0;margin:0;background:none;box-shadow:none;border-radius:0;color:#C7C7CC;grid-template-columns:none}
+.ch .shp.on{color:#1E9E50}
+.ch .shp svg{width:25px;height:25px}
+.ch .tr-note{display:grid;place-items:center;width:30px;height:40px;padding:0;border:0;background:none;box-shadow:none;color:#C7C7CC;cursor:pointer}
+.ch .tr-note.on{color:#1E9E50}
+.ch .tr-note svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
