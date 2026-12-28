@@ -472,3 +472,4 @@ body .tr-sh.mid:has(.tn-card){height:auto;width:min(88vw,380px);margin:0 auto;pa
 .xv-pics.n1 .xv-w .xv-f{height:min(360px,46dvh)}
 .xv-pics.n2 .xv-w .xv-f{height:min(300px,38dvh)}
 .xv-pics.n3 .xv-w .xv-f{height:150px}
+.tr-att div{box-shadow:inset 0 0 0 2px #2F7CC0;cursor:pointer}
