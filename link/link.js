@@ -134,6 +134,7 @@
     Object.keys(pend).forEach(function (i) { o['d:' + i] = pend[i]; });
     Object.keys(docMeta).forEach(function (i) { o['d:' + i] = docMeta[i]; });
     Object.keys(sigs).forEach(function (i) { o['g:' + i] = sigs[i]; });
+    Object.keys(walMeta).forEach(function (i) { o['w:' + i] = walMeta[i]; });
     return o;
   }
   // Dò thay đổi: so chuỗi thô trước cho nhẹ máy, khác mới so từng mục
@@ -143,7 +144,7 @@
     if (!me || !leader || !paired()) return [];
     var raw = rawNow(); if (!force && raw === rawSeen) return []; rawSeen = raw;
     var first = !led; led = led || {};
-    var gone = { m: 1, d: 1 }; if (!sigReady) gone.g = 1; Object.keys(LISTS).forEach(function (g) { if (localStorage.getItem(LISTS[g].raw) === null) gone[g] = 1; });
+    var gone = { m: 1, d: 1 }; if (!sigReady) gone.g = 1; if (!walReady) gone.w = 1; Object.keys(LISTS).forEach(function (g) { if (localStorage.getItem(LISTS[g].raw) === null) gone[g] = 1; });
     Object.keys(led).forEach(function (k) { if (k.slice(0, 2) === 's:' && !led[k].d && k !== 's:tripIcons' && localStorage.getItem(SINGLES[k.slice(2)]) === null) gone.s = 1; });
     var cur = current();
     // Tài liệu PDF xoá ở máy này không xoá ở máy kia, chỉ không tải lại nữa
@@ -172,6 +173,7 @@
       var g = grp(k), id = k.slice(g.length + 1);
       if (g === 'm') { dm = true; if (v) { msgs[id] = v; run('m', 'readwrite', function (s) { s.put(v); }); if (!v.o && v.p !== 'me' || v.p === 'me' && v.did !== did) emit('sh:msg', v); } else { delete msgs[id]; run('m', 'readwrite', function (s) { s.delete(id); }); } return; }
       if (g === 'd') { if (!v) return; if (docMeta[id]) docs('readonly', function (s) { return s.get(id); }).then(function (d) { if (!d) return; d.name = v.name; d.pin = !!v.pin; return docs('readwrite', function (s) { s.put(d); }); }).then(function () { emit('sh:docs'); }); else { pend[id] = v; savePend(); } return; }
+      if (g === 'w') { if (!walSync()) return; if (v) { walMeta[id] = v; walSync().put(v); } else { delete walMeta[id]; walSync().drop(id); } return; }
       if (g === 'g') { if (v) { sigs[id] = v; SH.signatures.put(v).then(sigSaid); } else { delete sigs[id]; SH.signatures.drop(id).then(sigSaid); } return; }
       if (g === 's') { if (v === null || v === undefined || v === '' && !RAW[id]) return; if (id === 'read') { var rd = get(READ, {}); Object.keys(v).forEach(function (c) { rd[c] = Math.max(rd[c] || 0, v[c]); }); set(READ, rd); dm = true; return; } if (id === 'tripIcons') { trp().icons = v; touched.t = 1; } else if (RAW[id]) { localStorage.setItem(SINGLES[id], v); if (id === 'myName') setTimeout(hello, 0); if (id === 'geminiKey') localStorage.removeItem('saleshub.geminiModel'); } else if (SINGLES[id]) set(SINGLES[id], v); touched.s = 1; return; }
       var L = LISTS[g]; if (!L) return;
@@ -208,12 +210,14 @@
   function savePend() { return run('kv', 'readwrite', function (s) { s.put(pend, 'pend'); }); }
   function blobGet(id) {
     var g = id.slice(0, id.indexOf(':')), k = id.slice(g.length + 1);
+    if (g === 'wal') return walSync() ? walSync().blob(k) : Promise.resolve(null);
     if (g === 'note') return SH.notes.blob(k); if (g === 'card') return SH.cardFiles.get(k); if (g === 'trip') return trips('readonly', function (s) { return s.get(k); });
     if (g === 'doc') return docs('readonly', function (s) { return s.get(k); }).then(function (d) { return d && (d.blob || new Blob([d.bytes], { type: 'application/pdf' })); });
     return run('f', 'readonly', function (s) { return s.get(k); });
   }
   function blobPut(id, b) {
     var g = id.slice(0, id.indexOf(':')), k = id.slice(g.length + 1), m = {};
+    if (g === 'wal') return walSync() ? walSync().putBlob(k, b) : Promise.resolve();
     if (g === 'note') return SH.notes.putBlob(k, b); if (g === 'card') { m[k] = b; return SH.cardFiles.put(m); } if (g === 'trip') return trips('readwrite', function (s) { s.put(b, k); });
     if (g === 'doc') return Promise.resolve().then(function () {
       var p = pend[k]; if (!p) return; var d = { id: k, name: p.name, created: p.created, pages: p.pages, size: b.size, blob: b, thumbs: null, pin: !!p.pin };
@@ -221,6 +225,11 @@
     });
     return run('f', 'readwrite', function (s) { s.put(b, k); });
   }
+  // Ví giấy tờ: khung ở nhóm 'w', ảnh và file gốc lấy theo mã 'wal:' như file đính kèm khác
+  var walMeta = {}, walReady = false;
+  function walSync() { return SH.wallet && SH.wallet.sync; }
+  function loadWal() { var w = walSync(); return w ? w.frames().then(function (a) { walMeta = {}; a.forEach(function (f) { walMeta[f.id] = f; }); walReady = true; }).catch(function () { }) : Promise.resolve(); }
+  document.addEventListener('sh:wallet', function (e) { if (e.detail !== 'sync' && me && leader) loadWal().then(function () { push(scan(true)); }); });
   var docsReady = false;
   function loadDocs() {
     return docs('readonly', function (s) { return s.getAll(); }).then(function (a) { docMeta = {}; (a || []).forEach(function (d) { docMeta[d.id] = { id: d.id, name: d.name, created: d.created, pages: d.pages, pin: !!d.pin }; delete pend[d.id]; }); docsReady = true; }).catch(function () { });
@@ -230,13 +239,13 @@
   function loadSigs() { return SH.signatures ? SH.signatures.list().then(function (a) { sigs = {}; a.forEach(function (x) { sigs[x.id] = x; }); sigReady = true; }).catch(function () { }) : Promise.resolve(); }
   document.addEventListener('sh:signs', function (e) { if (e.detail !== 'sync' && me && leader) loadSigs().then(function () { push(scan(true)); }); });
   // Popup và cửa sổ lớn chung một kho file: cửa sổ này đổi thì cửa sổ kia vẽ lại, và cửa sổ đang giữ kết nối mới biết để đồng bộ
-  ['sh:docs', 'sh:signs', 'sh:portraits', 'sh:files'].forEach(function (n) { document.addEventListener(n, function (e) { if (!e.detail) tell({ t: 'ev', n: n }); }); });
+  ['sh:docs', 'sh:signs', 'sh:portraits', 'sh:files', 'sh:wallet'].forEach(function (n) { document.addEventListener(n, function (e) { if (!e.detail) tell({ t: 'ev', n: n }); }); });
   var queue = [], busyX = {}, xid = 1, tried = {}, missT;
   function missing() { clearTimeout(missT); missT = setTimeout(missingNow, 400); }
   function missingNow() {
     if (!me || !leader) return;
-    Promise.all([other('sh-cards', 2, 'f', 'readonly', function (s) { return s.getAllKeys(); }), trips('readonly', function (s) { return s.getAllKeys(); }), run('f', 'readonly', function (s) { return s.getAllKeys(); }), SH.notes.keys()]).then(function (h) {
-      var have = {}; h[0].forEach(function (k) { have['card:' + k] = 1; }); h[1].forEach(function (k) { have['trip:' + k] = 1; }); h[2].forEach(function (k) { have['msg:' + k] = 1; }); h[3].forEach(function (k) { have['note:' + k] = 1; });
+    Promise.all([other('sh-cards', 2, 'f', 'readonly', function (s) { return s.getAllKeys(); }), trips('readonly', function (s) { return s.getAllKeys(); }), run('f', 'readonly', function (s) { return s.getAllKeys(); }), SH.notes.keys(), walSync() ? walSync().keys() : []]).then(function (h) {
+      var have = {}; h[0].forEach(function (k) { have['card:' + k] = 1; }); h[1].forEach(function (k) { have['trip:' + k] = 1; }); h[2].forEach(function (k) { have['msg:' + k] = 1; }); h[3].forEach(function (k) { have['note:' + k] = 1; }); (h[4] || []).forEach(function (k) { have['wal:' + k] = 1; });
       var need = [];
       function add(id, p) { if (!have[id]) { have[id] = 1; need.push([id, p]); } }
       Object.keys(msgs).sort(function (a, b) { return msgs[b].t - msgs[a].t; }).forEach(function (i) { var m = msgs[i]; if (m.f) add('msg:' + m.f.id, m.p === 'me' || m.o ? '' : m.p); });
@@ -245,6 +254,7 @@
         trp().exps.forEach(function (e) { (e.att || []).forEach(function (f) { add('trip:' + f.id, ''); }); });
         Object.keys(SH.notes.used()).forEach(function (k) { add('note:' + k, ''); });
         Object.keys(pend).forEach(function (k) { add('doc:' + k, ''); });
+        Object.keys(walMeta).forEach(function (i) { (walMeta[i].photos || []).forEach(function (q) { add('wal:' + q.id, ''); }); });
       }
       queue = need.filter(function (x) { return !busyX[x[0]]; }); pump();
     }).catch(function () { });
@@ -362,7 +372,7 @@
 
   /* ---------- gửi file theo khối nhỏ ---------- */
   function mayRead(s, id) { // người khác chỉ lấy được file mình đã gửi cho đúng người đó
-    if (s.own) return /^(card|trip|doc|msg|note):/.test(id);
+    if (s.own) return /^(card|trip|doc|msg|note|wal):/.test(id);
     return id.slice(0, 4) === 'msg:' && Object.keys(msgs).some(function (i) { var m = msgs[i]; return m.o && m.p === s.pub && m.f && 'msg:' + m.f.id === id; });
   }
   function sendBlob(s, id) {
@@ -608,7 +618,7 @@
   window.addEventListener('online', wake);
 
   var boot = run('kv', 'readonly', function (s) { return s.get('me'); }).then(function (x) { if (x) { me = x; return; } return newMe().then(saveMe); })
-    .then(function () { return run('kv', 'readonly', function (s) { return s.get('pend'); }); }).then(function (p) { pend = p || {}; return Promise.all([loadMsgs(), loadDocs(), loadSigs()]); });
+    .then(function () { return run('kv', 'readonly', function (s) { return s.get('pend'); }); }).then(function (p) { pend = p || {}; return Promise.all([loadMsgs(), loadDocs(), loadSigs(), loadWal()]); });
   function lead() { leader = true; boot.then(function () { if (me.name && !localStorage.getItem(NAME)) localStorage.setItem(NAME, me.name); led = get(LED, null); start2(); setInterval(function () { push(scan()); }, 1500); }); }
   // Chờ các phần khác nạp xong mới dò dữ liệu, tránh tưởng nhầm là dữ liệu bị xoá
   window.addEventListener('load', function () {

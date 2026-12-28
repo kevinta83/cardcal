@@ -2,7 +2,7 @@
  * Ba thư mục cố định: Giấy tờ cá nhân, Mã QR, Giấy tờ khác. Trong mỗi thư mục là các "khung"
  * (CCCD, Bằng lái xe, QR ngân hàng...), mỗi khung có tên, một emoji và một hoặc nhiều ảnh.
  * Ảnh chân dung vẫn ở Kho file (có thể chụp cho người khác); muốn đưa vào Ví thì chọn "Từ Kho file" khi thêm ảnh.
- * IndexedDB "sh-wallet" (v1), chỉ nằm trên máy này, không đồng bộ, không vào gói sao lưu:
+ * IndexedDB "sh-wallet" (v1), nằm trên máy này; nếu đã ghép máy thì tự đồng bộ giữa các máy của chính mình (link/link.js), không vào gói sao lưu:
  *   k {id, f, name, emo, ord, created, used, photos:[{id, w, h, thumb}]}   b {id, blob}  ảnh JPEG đã thu gọn (bỏ EXIF, vị trí)
  * Khoá riêng của Ví (SH.walletLock trong settings.js): PIN và Face ID của Ví tách khỏi khoá app; mở app không hỏi, chỉ vào Ví mới hỏi.
  * Mọi thay đổi phát sự kiện document 'sh:wallet'. */
@@ -28,7 +28,7 @@
       });
     });
   }
-  function changed() { document.dispatchEvent(new CustomEvent('sh:wallet')); }
+  function changed(why) { document.dispatchEvent(new CustomEvent('sh:wallet', { detail: why === 'sync' ? 'sync' : '' })); }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function list() { return tx('readonly', function (k) { return k.getAll(); }).then(function (a) { return (a || []).sort(function (x, y) { return (x.ord - y.ord) || (x.created - y.created); }); }); }
   function getK(id) { return tx('readonly', function (k) { return k.get(id); }); }
@@ -346,7 +346,7 @@
         (on && fid ? '<div class="wl-opt"><span>' + svg('person') + '</span><b>Face ID</b><button class="sx-sw" data-o="face" role="switch" aria-checked="' + !!face + '"><span class="sx-tg"></span></button></div>' : '') +
         (on ? '<button class="sc-ghost wl-wide" data-o="chg">' + T('Đổi PIN Ví', 'Change Wallet PIN', 'ウォレットPINを変更') + '</button>' : '') +
         '<p class="wl-note">' + T('PIN này riêng cho Ví, không liên quan khoá app. Mở app không hỏi PIN, chỉ khi vào Ví.', 'This PIN is only for the Wallet, separate from the app lock. Opening the app asks nothing; only the Wallet does.', 'このPINはウォレット専用で、アプリのロックとは別です。アプリ起動時は確認せず、ウォレットを開くときだけ確認します。') + '</p>' +
-        '<p class="wl-note">' + T('Ảnh chỉ lưu trên máy này. Không đồng bộ, không vào file sao lưu.', 'Photos stay on this phone only. Not synced or backed up.', '写真はこの端末だけに保存されます。同期・バックアップはされません。') + '</p>';
+        '<p class="wl-note">' + T('Tự đồng bộ giữa các máy của anh, đi thẳng từ máy sang máy, không qua máy chủ. Không vào file sao lưu.', 'Syncs between your own devices, device to device, never through a server. Not in backups.', 'ご自身の端末間で直接同期され、サーバーは経由しません。バックアップには含まれません。') + '</p>';
     }
     function paint() { s.innerHTML = '<div class="sh-grab"></div>' + body(); }
     s = SH.sheet(body());
@@ -741,7 +741,16 @@
       var st = o.querySelector('.wl-st'), dots = o.querySelectorAll('.wl-dots i');
       r.photos.forEach(function (p, i) {
         if (isFile(p)) return;
-        blob(p.id).then(function (b) { if (vv !== me || !b) return; st.children[i].firstChild.src = me.url[p.id] = URL.createObjectURL(b); });
+        // Khung vừa đồng bộ từ máy kia: ảnh gốc về sau, trong lúc chờ hiện bản thu nhỏ kèm nhãn "Đang tải"
+        function load() {
+          blob(p.id).then(function (b) {
+            if (vv !== me) return; var sl = st.children[i]; if (!sl) return;
+            var lab = sl.querySelector('.wl-ld');
+            if (!b) { if (!lab) { sl.style.position = 'relative'; lab = document.createElement('span'); lab.className = 'wl-ld'; lab.textContent = T('Đang tải ảnh gốc từ máy kia…', 'Loading the original from your other device…', '元の画像を他の端末から読み込み中…'); sl.appendChild(lab); document.addEventListener('sh:wallet', function again() { if (vv !== me) return document.removeEventListener('sh:wallet', again); document.removeEventListener('sh:wallet', again); load(); }); } return; }
+            if (lab) lab.remove(); sl.firstChild.src = me.url[p.id] = URL.createObjectURL(b);
+          });
+        }
+        load();
       });
       function mark() { [].forEach.call(dots, function (d, i) { d.className = i === at ? 'on' : ''; }); }
       mark();
@@ -875,5 +884,16 @@
       return Promise.resolve({ id: 'w' + uid(), file: true, name: f.name, type: f.type || '', size: f.size, blob: f, kind: SH.files ? SH.files.kindOf(f.name, f.type) : 'oth' });
     })).then(function (a) { return a.filter(Boolean); });
   }
-  SH.wallet = { restoreAll: function (frames, blobs) { return tx('readwrite', function (k, b) { frames.forEach(function (f) { k.put(f); }); blobs.forEach(function (x) { b.put(x); }); }).then(changed); }, open: open, list: list, kit: { list: list, getK: getK, blob: blob, put: put, touch: touch, removeK: removeK, edit: edit, move: move, moveTo: moveTo, askDel: askDel, files: files, shareFiles: shareFiles, toWallet: toWallet, filesToShots: filesToShots, reorderTo: reorderTo, FOLD: FOLD, fname: fname, fold: fold, isFile: isFile, badge: badge, mbs: mbs, fmtD: fmtD, daysTo: daysTo, hasExp: hasExp, svg: svg, copyText: copyText, secretLabel: secretLabel, fail: fail }, count: function () { return tx('readonly', function (k) { return k.count(); }); }, FOLDERS: FOLD, art: function (id) { return ART[id]; } };
+  /* Đồng bộ giữa các máy của chính mình (link/link.js): khung đi theo nhóm 'w', ảnh gốc đi theo mã 'wal:<id>'.
+   * Giờ mở gần nhất ('used') là của riêng từng máy nên không đi theo; khi nhận khung mới thì giữ giá trị cũ ở máy này. */
+  var SYNC = {
+    frames: function () { return tx('readonly', function (k) { return k.getAll(); }).then(function (a) { return (a || []).map(function (r) { var o = JSON.parse(JSON.stringify(r)); delete o.used; return o; }); }); },
+    put: function (r) { return tx('readwrite', function (k) { var q = k.get(r.id); q.onsuccess = function () { var o = JSON.parse(JSON.stringify(r)); if (q.result && q.result.used) o.used = q.result.used; k.put(o); }; }).then(function () { changed('sync'); }); },
+    // Xoá khung ở máy khác: bỏ cả ảnh của nó. Lịch nhắc Google do máy đã xoá lo, máy này không đụng tới
+    drop: function (id) { return tx('readwrite', function (k, b) { var q = k.get(id); q.onsuccess = function () { (q.result ? q.result.photos || [] : []).forEach(function (p) { b.delete(p.id); }); k.delete(id); }; }).then(function () { changed('sync'); }); },
+    keys: function () { return tx('readonly', function (k, b) { return b.getAllKeys(); }).then(function (a) { return a || []; }); },
+    blob: function (id) { return blob(id); },
+    putBlob: function (id, bl) { return tx('readwrite', function (k, b) { b.put({ id: id, blob: bl }); }).then(function () { changed('sync'); }); }
+  };
+  SH.wallet = { sync: SYNC, restoreAll: function (frames, blobs) { return tx('readwrite', function (k, b) { frames.forEach(function (f) { k.put(f); }); blobs.forEach(function (x) { b.put(x); }); }).then(changed); }, open: open, list: list, kit: { list: list, getK: getK, blob: blob, put: put, touch: touch, removeK: removeK, edit: edit, move: move, moveTo: moveTo, askDel: askDel, files: files, shareFiles: shareFiles, toWallet: toWallet, filesToShots: filesToShots, reorderTo: reorderTo, FOLD: FOLD, fname: fname, fold: fold, isFile: isFile, badge: badge, mbs: mbs, fmtD: fmtD, daysTo: daysTo, hasExp: hasExp, svg: svg, copyText: copyText, secretLabel: secretLabel, fail: fail }, count: function () { return tx('readonly', function (k) { return k.count(); }); }, FOLDERS: FOLD, art: function (id) { return ART[id]; } };
 })();

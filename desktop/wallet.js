@@ -36,7 +36,7 @@
     var all = count(''), ex = count('exp');
     return o + '<div class="wlsep"></div><button class="wlq' + (!st.wf ? ' on' : '') + '" data-a="wf:"><span>' + T('Tất cả', 'All', 'すべて') + '</span><em>' + all + '</em></button>' +
       '<button class="wlq' + (st.wf === 'exp' ? ' on' : '') + (ex ? ' hot' : '') + '" data-a="wf:exp"><span>' + T('Sắp hết hạn', 'Expiring soon', 'もうすぐ期限') + '</span><em>' + ex + '</em></button>' +
-      '<p class="wlnote">' + ic('lock') + T('Ảnh chỉ lưu trên máy này, không đồng bộ và không vào file sao lưu.', 'Photos stay on this computer only: no sync, not in backups.', '画像はこのパソコンだけに保存され、同期やバックアップには含まれません。') + '</p>';
+      '<p class="wlnote">' + ic('lock') + T('Tự đồng bộ giữa các máy của anh, đi thẳng từ máy sang máy, không qua máy chủ. Không vào file sao lưu.', 'Syncs between your own devices, device to device, never through a server. Not in backups.', 'ご自身の端末間で直接同期され、サーバーは経由しません。バックアップには含まれません。') + '</p>';
   }
   function card(r) {
     var im = r.photos.filter(function (p) { return !K.isFile(p); })[0], fl = r.photos.filter(K.isFile)[0], n = r.photos.length;
