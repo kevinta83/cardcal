@@ -488,8 +488,14 @@
         } });
         var x = document.createElement('button'); x.className = 'sx-forgot'; x.textContent = L('Hủy', 'Cancel', 'キャンセル');
         x.onclick = function () { k.close(); rej(new Error('cancel')); }; k.el.appendChild(x);
-        k.face = function () { wFace().then(function () { k.close(); res(); }, function () { }); };
-        if (s.wface) k.face();
+        // Face ID tự bật ngay khi mở Ví. Nếu iPhone từ chối ngay lập tức (chưa kịp nhận lần chạm), thử lại một lần sau 0,3 giây
+        k.face = function (auto) {
+          var t0 = Date.now();
+          wFace().then(function () { k.close(); res(); }, function () {
+            if (auto === true && Date.now() - t0 < 800) setTimeout(function () { if (document.body.contains(k.el)) k.face(false); }, 300);
+          });
+        };
+        if (s.wface) k.face(true);
       });
     },
     // Đặt PIN mới cho Ví (nếu đang có thì phải nhập PIN cũ trước). Resolve khi xong.

@@ -70,20 +70,33 @@
 
   /* ---------- trang ---------- */
   P.wallet = function () {
+    if (SH.wallet.locked()) return lockedPage();
     var title = st.wq ? T('Kết quả tìm kiếm', 'Search results', '検索結果') : st.wf === 'exp' ? T('Sắp hết hạn', 'Expiring soon', 'もうすぐ期限') : st.wf ? folderName(st.wf) : T('Tất cả giấy tờ', 'All documents', 'すべての書類');
     if (st.wsel && WL.list && !byId(st.wsel)) st.wsel = '';
     var sd = side();
     var hd = '<header class="hd"><h1>' + T('Ví giấy tờ', 'Wallet', '書類ウォレット') + '</h1><div class="r"><div class="f" style="margin:0"><div class="in">' + ic('search') + '<input id="wlQ" type="search" value="' + esc(st.wq) + '" placeholder="' + T('Tìm tên hoặc thông tin', 'Search name or info', '名前や情報を検索') + '"></div></div>' +
-      gh('plus', T('Khung mới', 'New item', '新規'), 'wnew') + gh('down', T('Thêm file', 'Add files', 'ファイルを追加'), 'wadd') + '</div></header>';
+      gh('lock', T('Khoá Ví', 'Lock', 'ロック'), 'wlock') + gh('plus', T('Khung mới', 'New item', '新規'), 'wnew') + gh('down', T('Thêm file', 'Add files', 'ファイルを追加'), 'wadd') + '</div></header>';
     return '<div class="main h">' + hd + '<div class="main wlpc' + (sd ? '' : ' one') + '" data-drop="wallet"><section class="p wlf" id="wlF">' + left() + '</section>' +
       '<section class="p wlm"><div class="wlbar"><h3>' + esc(title) + '</h3><span>' + shownList().length + ' ' + T('khung', 'items', '件') + '</span></div><div class="scr wlg" id="wlG">' + grid() + '</div></section>' +
       '<section class="p wls" id="wlS"' + (sd ? '' : ' hidden') + '>' + sd + '</section></div></div>';
   };
   P.wallet.after = function () {
+    if (SH.wallet.locked()) { if (!unlocking) A.wunlock(); return; }
     var q = $('#wlQ'); if (q) q.oninput = function () { st.wq = q.value; var g = $('#wlG'); if (g) g.innerHTML = grid(); var h = $('#dk .wlbar'); if (h) { h.querySelector('h3').textContent = st.wq ? T('Kết quả tìm kiếm', 'Search results', '検索結果') : st.wf ? folderName(st.wf) || T('Sắp hết hạn', 'Expiring soon', 'もうすぐ期限') : T('Tất cả giấy tờ', 'All documents', 'すべての書類'); h.querySelector('span').textContent = shownList().length + ' ' + T('khung', 'items', '件'); } };
     fullImg();
     K.list().then(function (a) { var s = sigOf(a); if (WL.list && s === WL.sig) return; WL.list = a; WL.sig = s; if ($('#dk .wlpc')) D.draw(); });
   };
+  /* ---------- khoá Ví (PIN và Face ID / Windows Hello riêng của máy này) ---------- */
+  var unlocking = false;
+  function lockedPage() {
+    return '<div class="main h"><header class="hd"><h1>' + T('Ví giấy tờ', 'Wallet', '書類ウォレット') + '</h1></header><div class="main wlpc one"><section class="p wlm" style="display:grid;place-items:center"><div class="wllock">' + ic('lock') +
+      '<b>' + T('Ví đang khoá', 'Wallet is locked', 'ウォレットはロック中') + '</b><button class="b3" data-a="wunlock">' + T('Mở khoá', 'Unlock', 'ロック解除') + '</button></div></section></div></div>';
+  }
+  A.wunlock = function () {
+    if (unlocking) return; unlocking = true;
+    SH.wallet.guard().then(function () { unlocking = false; D.draw(); }, function () { unlocking = false; });
+  };
+  A.wlock = function () { SH.wallet.options(); };
   // ảnh lớn của khung đang chọn: thay ảnh thu nhỏ bằng bản đầy đủ
   function fullImg() {
     urls.forEach(function (u) { URL.revokeObjectURL(u); }); urls = [];
