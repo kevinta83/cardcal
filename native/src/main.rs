@@ -90,7 +90,9 @@ fn outside(app: &AppHandle, url: &Url) {
 fn window(app: &AppHandle, label: &str, url: String) -> tauri::Result<WebviewWindow> {
     let (nav, new) = (app.clone(), app.clone());
     let b = WebviewWindowBuilder::new(app, label, WebviewUrl::External(url.parse().expect("url")))
-        .title("MeishiDesk")
+        .title(format!("MeishiDesk {}", env!("CARGO_PKG_VERSION")))
+        // Trang đọc số bản này để biết đang chạy bản Windows nào, kể cả khi lệnh bị chặn
+        .initialization_script(format!("window.__MD_SHELL='{}';", env!("CARGO_PKG_VERSION")))
         .additional_browser_args(BROWSER_ARGS)
         .disable_drag_drop_handler() // để trang tự nhận file kéo thả
         .on_navigation(move |u| {

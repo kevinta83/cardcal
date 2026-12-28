@@ -219,7 +219,12 @@ document.addEventListener('sh:docs', function (e) { if (e.detail) st.doc = e.det
   function autoShell() {
     if (!S.native) return;
     S.call('info').then(function (i) { st.up = T('Windows ', 'Windows ', 'Windows ') + i.version; if (page === 'set') draw(); },
-        function (e) { var m = em(e); st.up = T('Windows không trả lời (' + m + '). Máy có thể đang chạy bản cũ: xem Cài đặt Windows, Ứng dụng, MeishiDesk, phải là 1.0.6', 'Windows did not answer (' + m + '). The old app may still be running: check Windows Settings, Apps, MeishiDesk, it must be 1.0.6', 'Windowsが応答しません (' + m + ')。古い版が動いている可能性があります。Windowsの設定、アプリ、MeishiDeskで1.0.6か確認してください'); if (page === 'set') draw(); });
+        function (e) {
+          var m = em(e), v = window.__MD_SHELL;
+          st.up = v ? T('Windows ' + v + ' nhưng bị chặn lệnh (' + m + ')', 'Windows ' + v + ' but its commands are blocked (' + m + ')', 'Windows ' + v + ' ですが、コマンドが拒否されました (' + m + ')')
+            : T('Windows chưa báo số bản, nên là bản cũ hơn 1.0.7 (' + m + '). Cài 1.0.7 từ file zip, tiêu đề cửa sổ sẽ ghi số bản', 'Windows did not report a version, so it is older than 1.0.7 (' + m + '). Install 1.0.7 from the zip; the window title will show the version', 'Windowsのバージョンが取得できません。1.0.7より古い版です (' + m + ')。zipから1.0.7を入れてください。ウィンドウ名に番号が出ます');
+          if (page === 'set') draw();
+        });
       setTimeout(function () { update(); }, 8000);
       function update() {
       var k = 'saleshub.desk.upd', last = Number(localStorage.getItem(k)) || 0;
