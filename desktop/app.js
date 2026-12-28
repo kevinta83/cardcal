@@ -217,14 +217,15 @@ document.addEventListener('sh:docs', function (e) { if (e.detail) st.doc = e.det
   // Phần Windows (exe) tự cập nhật: lệnh cũ thiếu thì cũng cập nhật ngay, để các sửa lỗi cửa sổ tới được máy này
   function autoShell() {
     if (!S.native) return;
-    setTimeout(function () {
-      S.call('info').then(function (i) { st.up = T('Phiên bản Windows ', 'Windows app ', 'Windows版 ') + i.version; if (page === 'set') draw(); },
+    S.call('info').then(function (i) { st.up = T('Windows ', 'Windows ', 'Windows ') + i.version; if (page === 'set') draw(); },
         function () { st.up = T('Bản Windows đã cũ, đang cập nhật', 'Windows app is out of date, updating', 'Windows版が古いため更新中'); if (page === 'set') draw(); });
+      setTimeout(function () { update(); }, 8000);
+      function update() {
       var k = 'saleshub.desk.upd', last = Number(localStorage.getItem(k)) || 0;
       if (Date.now() - last < 6 * 36e5) return;
       localStorage.setItem(k, String(Date.now()));
       S.call('update').then(function (v) { if (v) SH.toast(T('Đang cập nhật MeishiDesk cho Windows lên ' + v + ', app sẽ tự mở lại', 'Updating MeishiDesk for Windows to ' + v + ', it will reopen by itself', 'MeishiDesk for Windowsを' + v + 'に更新中です。自動で再起動します'), 8000); }, function () { });
-    }, 8000);
+      }
   }
   D.start = function () { SH.show('calendar'); load(SH.docs, 'docs'); load(SH.files, 'files'); if (S.popup) S.set({ lang: SH.lang() }); if (S.popup) return; autoShell(); var h = S.hash.split(':')[0]; if (h === 'trip' || h === 'con') st[h] = S.hash.split(':')[1] || ''; page = P[h] && h !== 'pick' ? h : 'home'; history.replaceState(null, '', location.pathname + location.search + '#' + page); draw(); if (document.fonts) document.fonts.ready.then(changed); };
 })();
