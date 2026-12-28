@@ -105,6 +105,9 @@
         var n = +v; if (isNaN(n)) return v; if (/[ymdhs]/i.test(f) && !/[#0]/.test(f.replace(/[ymdhs.]0+/gi, ''))) return dateOf(n, f, d04); if (/%/.test(f)) return (n * 100).toFixed(((/\.(0+)/.exec(f) || [])[1] || '').length) + '%';
         var dp = (/\.([0#]+)/.exec(f) || [])[1]; return n.toLocaleString(SH.lang() === 'vi' ? 'vi-VN' : 'en-US', { useGrouping: /,/.test(f), minimumFractionDigits: dp ? dp.replace(/#/g, '').length : 0, maximumFractionDigits: dp ? dp.length : /0$/.test(f) ? 0 : 10 });
       }
+      var zl = 1, zs = [0.3, 0.4, 0.5, 0.6, 0.75, 1, 1.25, 1.5], zlab = null;
+      function zoomApply() { var tb = S.body.querySelector('table'); if (tb) tb.style.zoom = zl; if (zlab) zlab.textContent = Math.round(zl * 100) + '%'; }
+      function zoomStep(d) { var i = zs.indexOf(zl); if (i < 0) i = zs.indexOf(1); zl = zs[Math.max(0, Math.min(zs.length - 1, i + d))]; zoomApply(); }
       function show(i) {
         var part = r[1][at(sh[i], 'id')]; if (!part) return; S.el.querySelectorAll('.vw-t button').forEach(function (x, k) { x.classList.toggle('on', k === i); });
         return z.xml(part.to).then(function (x) {
@@ -117,10 +120,12 @@
             t += '<tr><th>' + n + '</th>'; for (var q = 0; q < mc; q++) { if (skip[n + ':' + q]) continue; var c = m[q], s = sp[n + ':' + q], y = c && xf[+c.getAttribute('s') || 0] || {}, v = c ? val(c) : '', num = c && /^n?$/.test(c.getAttribute('t') || '') && v; t += '<td' + (s ? (s[0] > 1 ? ' rowspan="' + s[0] + '"' : '') + (s[1] > 1 ? ' colspan="' + s[1] + '"' : '') : '') + (num ? ' class="n"' : '') + (y.b || y.g ? ' style="' + (y.b ? 'font-weight:700;' : '') + (y.g ? 'background:' + y.g : '') + '"' : '') + '>' + esc(v) + '</td>'; } h += t + '</tr>';
           });
           var hd = ''; for (var q = 0; q < mc; q++) hd += '<th style="min-width:' + Math.max(44, Math.min(320, wd[q] || 72)) + 'px">' + (q > 25 ? String.fromCharCode(64 + Math.floor(q / 26)) : '') + String.fromCharCode(65 + q % 26) + '</th>';
-          S.body.innerHTML = mc ? '<table class="vw-x"><thead><tr><th></th>' + hd + '</tr></thead><tbody>' + h + '</tbody></table>' + (rows.length > MAXR ? '<p class="vw-more">' + T('Hiện ' + MAXR + ' dòng đầu trong ' + rows.length + ' dòng', 'First ' + MAXR + ' of ' + rows.length + ' rows', rows.length + '行中、最初の' + MAXR + '行を表示') + '</p>' : '') : '<p class="vw-more">' + T('Trang tính trống', 'Empty sheet', '空のシートです') + '</p>'; S.body.scrollTop = S.body.scrollLeft = 0;
+          S.body.innerHTML = mc ? '<table class="vw-x"><thead><tr><th></th>' + hd + '</tr></thead><tbody>' + h + '</tbody></table>' + (rows.length > MAXR ? '<p class="vw-more">' + T('Hiện ' + MAXR + ' dòng đầu trong ' + rows.length + ' dòng', 'First ' + MAXR + ' of ' + rows.length + ' rows', rows.length + '行中、最初の' + MAXR + '行を表示') + '</p>' : '') : '<p class="vw-more">' + T('Trang tính trống', 'Empty sheet', '空のシートです') + '</p>'; zoomApply(); S.body.scrollTop = S.body.scrollLeft = 0;
         });
       }
       if (sh.length > 1) { S.el.insertAdjacentHTML('beforeend', '<nav class="vw-t">' + sh.map(function (s, i) { return '<button data-s="' + i + '">' + esc(s.getAttribute('name')) + '</button>'; }).join('') + '</nav>'); S.el.querySelector('.vw-t').onclick = function (e) { var x = e.target.closest('button'); if (x) show(+x.dataset.s); }; }
+      S.el.insertAdjacentHTML('beforeend', '<div class="vw-z"><button data-z="-1" aria-label="' + T('Thu nhỏ', 'Zoom out', '縮小') + '">−</button><span>100%</span><button data-z="1" aria-label="' + T('Phóng to', 'Zoom in', '拡大') + '">+</button></div>');
+      zlab = S.el.querySelector('.vw-z span'); S.el.querySelector('.vw-z').onclick = function (e) { var b = e.target.closest('button'); if (b) zoomStep(+b.dataset.z); };
       return show(0);
     });
   }
