@@ -466,3 +466,9 @@ body .tr-sh.mid:has(.tn-card){height:auto;width:min(88vw,380px);margin:0 auto;pa
 /* 4 icon đầu trang Công tác đứng sát nhau bên phải; tên chuyến nhận hết khoảng trống */
 .tr-hd .tr-nm{flex:1 1 0;min-width:0}
 .tr-hd .tr-plain,.tr-hd .tr-note,.tr-hd .shp{margin-left:-8px;margin-right:0}
+.xv-w{position:relative;display:block;min-width:0}
+.xv-del{position:absolute;top:8px;right:8px;z-index:3;width:30px;height:30px;border-radius:50%;background:#DA251D;color:#fff;font-style:normal;font-size:13px;font-weight:800;display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.3);cursor:pointer}
+.xv-pics .xv-w .xv-f{width:100%}
+.xv-pics.n1 .xv-w .xv-f{height:min(360px,46dvh)}
+.xv-pics.n2 .xv-w .xv-f{height:min(300px,38dvh)}
+.xv-pics.n3 .xv-w .xv-f{height:150px}
