@@ -18,9 +18,9 @@ use tauri_plugin_updater::UpdaterExt as _;
 
 const SITE: &str = "https://kevinta83.github.io/cardcal/";
 const PAGE: &str = "https://kevinta83.github.io/cardcal/desktop/index.html";
-const POPUP: (f64, f64) = (400.0, 740.0);
+const POPUP: (f64, f64) = (320.0, 592.0);
 const TONGUE: (f64, f64) = (62.0, 210.0);
-const GAP: f64 = 12.0;
+const GAP: f64 = 0.0;
 // Chạy nền vẫn đồng bộ và nhắc giờ đúng lúc: không để WebView2 làm chậm trang đang ẩn
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
 
@@ -271,7 +271,7 @@ fn begin(app: &AppHandle) -> Option<Drag> {
                 return Some(mk(Kind::Mini, cy - r.1));
             }
             // chỉ phần đầu Popup (ngày, đồng hồ, nút) dùng để kéo
-            return (cy < r.1 + 140.0 * a.4).then(|| mk(Kind::Pop, 0.0));
+            return (cy < r.1 + 100.0 * a.4).then(|| mk(Kind::Pop, 0.0));
         }
     }
     let f = app.get_webview_window("full").filter(|_| full_open(app))?;
@@ -345,6 +345,26 @@ fn step(app: &AppHandle, d: &mut Drag) {
     }
 }
 
+/// Thu về cái lưỡi ở độ cao `ty` (0..1 dọc mép). `shrink_full`: đồng thời thu cửa sổ lớn xuống thanh tác vụ.
+fn to_mini(app: &AppHandle, mut c: Cfg, ty: f64, shrink_full: bool) {
+    c.tucked = true;
+    c.ty = ty;
+    save(app, c.clone());
+    if shrink_full {
+        if let Some(f) = app.get_webview_window("full") {
+            let _ = f.set_size(LogicalSize::new(1440.0, 900.0));
+            let _ = f.minimize();
+        }
+    }
+    HIDDEN.store(false, SeqCst);
+    if let Some(p) = app.get_webview_window("popup") {
+        if p.is_visible().unwrap_or(false) {
+            place(&p, &c, true);
+        }
+    }
+    arrange(app);
+}
+
 fn finish(app: &AppHandle, d: Drag) {
     if !d.moved {
         return;
@@ -363,22 +383,9 @@ fn finish(app: &AppHandle, d: Drag) {
             }
         }
         // Kéo cửa sổ lớn vào mép màn hình rồi thả: thu về cái lưỡi, ngang chỗ vừa thả
-        Kind::Full if !d.done && edge(&c, a, cx) < TO_MINI * a.2 => {
-            c.tucked = true;
-            c.ty = ty(cy - lh / 2.0);
-            save(app, c.clone());
-            if let Some(f) = app.get_webview_window("full") {
-                let _ = f.set_size(LogicalSize::new(1440.0, 900.0));
-                let _ = f.minimize();
-            }
-            HIDDEN.store(false, SeqCst);
-            if let Some(p) = app.get_webview_window("popup") {
-                if p.is_visible().unwrap_or(false) {
-                    place(&p, &c, true);
-                }
-            }
-            arrange(app);
-        }
+        Kind::Full if !d.done && edge(&c, a, cx) < TO_MINI * a.2 => to_mini(app, c, ty(cy - lh / 2.0), true),
+        // Kéo Popup sát mép màn hình rồi thả cũng thu về cái lưỡi (phải kéo ngang đủ xa, tránh lỡ tay khi chỉ bấm nút)
+        Kind::Pop if !d.done && edge(&c, a, cx) < TO_MINI * a.2 && (cx - d.press.0).abs() > 30.0 * a.4 => to_mini(app, c, ty(cy - lh / 2.0), false),
         _ => {}
     }
 }

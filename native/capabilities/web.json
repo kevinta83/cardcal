@@ -4,6 +4,6 @@
   "description": "Chỉ trang MeishiDesk được gọi các lệnh Windows",
   "windows": ["full", "popup"],
   "local": false,
-  "remote": { "urls": ["https://kevinta83.github.io/cardcal/*"] },
+  "remote": { "urls": ["https://kevinta83.github.io/*"] },
   "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "core:window:allow-start-dragging", "allow-apply", "allow-autostart", "allow-notify", "allow-tuck", "allow-show-full", "allow-show-popup", "allow-prefs", "allow-update", "allow-info"]
 }
