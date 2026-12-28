@@ -265,7 +265,8 @@
     return '<div class="ta"><div>' + top + '</div><div>' + rest + '</div></div>';
   }
   function listHTML() {
-    if (!S.trips.length) return '<div class="tr-empty">' + T('Chưa có chuyến công tác nào.<br>Nhấn “Tạo công tác” để tạo mới hoặc nhận lịch trình người khác gửi.', 'No trips yet.<br>Tap “New trip” to create one or import one someone sent you.', 'まだ出張はありません。<br>「出張を作成」から新規作成するか、受け取った行程を取り込めます。') + '</div>';
+    // Không có chuyến nào: vẫn giữ khung thẻ trên cùng, chỉ không có chữ
+    if (!S.trips.length) return '<div class="ta"><div><div class="ta-blank"><span class="ta-top"></span><span class="ta-cut"></span><span class="ta-bot"></span></div></div><div></div></div>';
     return statsHTML();
   }
   function openPicker() {
