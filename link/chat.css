@@ -48,3 +48,10 @@ body .lk-ov{display:flex}body .lk-ov .sc-ft{width:auto}
 @media (orientation:landscape) and (max-height:520px){#chFab{--b0:12px;bottom:calc(var(--b0) + env(safe-area-inset-bottom,0px) + var(--y,0)*(100vh - var(--b0) - 156px))}#chFab.right{right:calc(8px + env(safe-area-inset-right,0px))}#chFab.left{left:calc(80px + env(safe-area-inset-left,0px))}}
 body:has(#updateBanner) #chFab{margin-bottom:84px}
 body:has(.ct-idx) #chFab.right{right:max(34px,calc(50vw - 181px))}
+/* Cửa sổ chat đang mở: ẩn thanh menu, chiếm trọn màn hình; tin mới nhất nằm sát ô nhập */
+body .sc-ov.lk-ov.lk-talk{bottom:auto;top:var(--vt,0px);height:var(--vh,100%);box-shadow:none;z-index:26}
+body:has(> .sc-ov.lk-ov.lk-talk) .tabbar{display:none}
+body .sc-ov.lk-ov.lk-talk .lk-in{padding-bottom:calc(9px + env(safe-area-inset-bottom,0px))}
+body .sc-ov.lk-ov.lk-talk.kb .lk-in{padding-bottom:9px}
+.lk-ms{display:flex;flex-direction:column}.lk-ms>:first-child{margin-top:auto}
+@media (orientation:landscape) and (max-height:520px){body .sc-ov.lk-ov.lk-talk{left:0}}

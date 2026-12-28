@@ -201,7 +201,7 @@
 
   /* ---------- màn trên điện thoại ---------- */
   var ov = null, th = null, at = '';
-  function close() { if (th) th.close(); th = null; at = ''; if (ov) { ov.remove(); ov = null; document.removeEventListener('sh:chat', list); document.removeEventListener('sh:link', list); } }
+  function close() { if (th) th.close(); th = null; at = ''; talkOff(); if (ov) { ov.remove(); ov = null; document.removeEventListener('sh:chat', list); document.removeEventListener('sh:link', list); } }
   function shell() {
     if (ov) return; ov = document.createElement('div'); ov.className = 'sc-ov lk-ov'; document.body.appendChild(ov);
     document.addEventListener('sh:chat', list); document.addEventListener('sh:link', list);
@@ -215,14 +215,29 @@
     ov.querySelector('.sc-x').onclick = close; ov.querySelector('[data-a=name]').onclick = rename; ov.querySelector('[data-a=my]').onclick = myQr; ov.querySelector('[data-a=scan]').onclick = scan;
     ov.querySelector('.lk-list').onclick = function (e) { var b = e.target.closest('[data-conv]'); if (b) talk(b.dataset.conv); };
   }
+  // Khung chat theo vùng nhìn thấy thật (bàn phím iPhone đẩy trang lên): luôn thấy đầu khung và ô nhập, tin mới nhất sát ô nhập
+  var vvFit = null;
+  function talkOn() {
+    ov.classList.add('lk-talk'); var v = window.visualViewport; if (!v || vvFit) return;
+    vvFit = function () {
+      if (!ov) return; var kb = innerHeight - v.height > 120;
+      ov.style.setProperty('--vh', Math.round(v.height) + 'px'); ov.style.setProperty('--vt', Math.round(v.offsetTop) + 'px'); ov.classList.toggle('kb', kb);
+      var ms = ov.querySelector('.lk-ms'); if (ms) ms.scrollTop = ms.scrollHeight;
+    };
+    v.addEventListener('resize', vvFit); v.addEventListener('scroll', vvFit); vvFit();
+  }
+  function talkOff() {
+    var v = window.visualViewport; if (v && vvFit) { v.removeEventListener('resize', vvFit); v.removeEventListener('scroll', vvFit); } vvFit = null;
+    if (ov) { ov.classList.remove('lk-talk', 'kb'); ov.style.removeProperty('--vh'); ov.style.removeProperty('--vt'); }
+  }
   function talk(id) {
-    var c = convs().filter(function (x) { return x.id === id; })[0]; if (!c) return; at = id;
+    var c = convs().filter(function (x) { return x.id === id; })[0]; if (!c) return; at = id; talkOn();
     ov.innerHTML = head(c.name, status(c), '<button class="sc-x" data-a="more" aria-label="' + T('Tùy chọn', 'Options', 'オプション') + '">' + ic('more') + '</button>') + '<div class="lk-body"></div>';
     th = thread(ov.querySelector('.lk-body'), id);
-    ov.querySelector('.sc-x').onclick = function () { th.close(); th = null; at = ''; list(); };
+    ov.querySelector('.sc-x').onclick = function () { th.close(); th = null; at = ''; talkOff(); list(); };
     ov.querySelector('[data-a=more]').onclick = function () { convMenu(id); };
   }
-  function convMenu(id) { if (id === 'me') return devices(); menu(convs().filter(function (x) { return x.id === id; })[0].name, [['del', 'bin', T('Gỡ kết nối', 'Disconnect', '接続を解除'), function () { L.act('removePeer', id).then(function () { if (at === id) { if (th) th.close(); th = null; at = ''; } list(); }); }]]); }
+  function convMenu(id) { if (id === 'me') return devices(); menu(convs().filter(function (x) { return x.id === id; })[0].name, [['del', 'bin', T('Gỡ kết nối', 'Disconnect', '接続を解除'), function () { L.act('removePeer', id).then(function () { if (at === id) { if (th) th.close(); th = null; at = ''; talkOff(); } list(); }); }]]); }
   function open(id) {
     if (window.DK) return window.DKP ? window.DKP.open('chat', id) : (id && (window.DK.st.conv = id), window.DK.go('chat')); // bản máy tính có màn chat riêng
     shell(); at = ''; list(); if (id && convs().some(function (c) { return c.id === id; })) talk(id); }
