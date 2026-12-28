@@ -15,9 +15,7 @@
     $('#dk').dataset.p = page; D.fillCal(); if (f.after) f.after();
     document.querySelectorAll('#dk .y,#dk .scr').forEach(function (e, i) { e.scrollTop = y[i] || 0; }); D.bubble(); C.badge();
   }
-  // Ví giấy tờ là lớp phủ riêng như bản điện thoại: mở lên trên trang đang xem, không đổi trang
-  function openWallet() { if (S.popup || !SH.wallet) return; SH.wallet.open(); }
-  function go(p) { if (p === 'wallet') return openWallet(); if (page === 'set' && p !== 'set') SH.show('calendar'); page = P[p] ? p : 'home'; st.rec = ''; if (!S.popup) history.replaceState(null, '', location.pathname + location.search + '#' + page); draw(); }
+  function go(p) { if (page === 'set' && p !== 'set') SH.show('calendar'); page = P[p] ? p : 'home'; st.rec = ''; if (!S.popup) history.replaceState(null, '', location.pathname + location.search + '#' + page); draw(); }
   // Vẽ lại khi dữ liệu đổi; đang gõ hay đang chat thì chỉ làm mới phần danh sách
   function changed() { if (D.hushed()) return; document.dispatchEvent(new CustomEvent('dk:data')); if (S.popup) return; clearTimeout(timer); timer = setTimeout(soft, 120); }
   function soft() {
@@ -90,7 +88,7 @@
   function addMemo(id, fs) { return SH.notes.add(id, fs).then(function () { st.note = id; draw(); }, function () { }); }
   function newMemo(fs) { var n; D.quietly(function () { n = D.putNote(D.newNote({ t: fs[0].name.replace(/\.[^.]+$/, '').slice(0, 120) })); }); st.note = n.id; st.noteF = 'all'; st.noteQ = ''; return addMemo(n.id, fs); }
   function dropped(where, fs) {
-    if (!fs.length) return; if (/\.memo$/i.test(fs[0].name)) return SH.notes.importFile(fs[0]); if (where.slice(0, 5) === 'memo:') return addMemo(where.slice(5), fs); if (where === 'newmemo') return newMemo(fs); if (where === 'conv') return C.files(st.conv, fs); if (where === 'me') return sendTo(fs); if (where === 'doc') return takeDocs(fs); if (where === 'files') return addFiles(fs); if (where === 'por') return takePor(fs); if (where === 'photo') return takePhoto(fs);
+    if (!fs.length) return; if (where === 'wallet' && SH.walletPC) return SH.walletPC.drop(fs); if (/\.memo$/i.test(fs[0].name)) return SH.notes.importFile(fs[0]); if (where.slice(0, 5) === 'memo:') return addMemo(where.slice(5), fs); if (where === 'newmemo') return newMemo(fs); if (where === 'conv') return C.files(st.conv, fs); if (where === 'me') return sendTo(fs); if (where === 'doc') return takeDocs(fs); if (where === 'files') return addFiles(fs); if (where === 'por') return takePor(fs); if (where === 'photo') return takePhoto(fs);
     if (/\.cardcal$/i.test(fs[0].name)) return SH.contacts.importFile(fs[0]); if (/\.json$/i.test(fs[0].name)) return SH.trips.importFile(fs[0]);
     if (fs.every(isImg)) return SH.scan.fromFiles(fs); go('files'); addFiles(fs);
   }

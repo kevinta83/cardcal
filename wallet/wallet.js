@@ -836,8 +836,8 @@
     var fs = shots.map(function (x, i) { return x.file ? new File([x.blob], x.name, { type: x.type }) : new File([x.blob], 'Giay-to-' + day + '-' + (i + 1) + '.jpg', { type: 'image/jpeg' }); });
     SH.files.add(fs).then(function () { SH.toast(T('Đã lưu vào Kho file', 'Saved to Files', 'ファイルに保存しました')); }).catch(fail);
   }
-  function toWallet(shots) {
-    var f = 'id', emo = '';
+  function toWallet(shots, fid) {
+    var f = fid || 'id', emo = '';
     var s = SH.sheet('<h2>' + T('Lưu vào Ví giấy tờ', 'Save to Wallet', 'ウォレットに保存') + '</h2>' +
       '<div class="wl-fchips">' + FOLD.map(function (x) { return '<button data-fc="' + x.id + '"' + (x.id === f ? ' class="on"' : '') + '>' + esc(fname(x)) + '</button>'; }).join('') + '</div>' +
       '<div class="wl-ed" style="margin-top:12px"><span class="wl-emo"><span class="off">＋</span></span><input class="sh-in wl-nm" maxlength="40" placeholder="' + T('Tên khung, ví dụ CCCD', 'Name, e.g. ID card', '名前（例：運転免許証）') + '"></div>' +
@@ -852,11 +852,28 @@
       if (e.target.closest('[data-a=save]')) {
         var name = nm.value.trim();
         if (!name) { nm.focus(); nm.classList.add('wl-bad'); setTimeout(function () { nm.classList.remove('wl-bad'); }, 900); return; }
-        var k = { id: 'k' + uid(), f: f, name: name, emo: emo, ord: Date.now(), created: Date.now(), used: 0, photos: shots.map(function (x) { return x.file ? { id: x.id, name: x.name, type: x.type, size: x.size, kind: 'pdf' } : { id: x.id, w: x.w, h: x.h, thumb: x.thumb }; }) };
+        var k = { id: 'k' + uid(), f: f, name: name, emo: emo, ord: Date.now(), created: Date.now(), used: 0, photos: shots.map(function (x) { return x.file ? { id: x.id, name: x.name, type: x.type, size: x.size, kind: x.kind || 'pdf' } : { id: x.id, w: x.w, h: x.h, thumb: x.thumb }; }) };
         put(k, shots.map(function (x) { return { id: x.id, blob: x.blob }; }), []).then(function () { s.close(); SH.toast(T('Đã lưu vào Ví', 'Saved to Wallet', 'ウォレットに保存しました')); }).catch(fail);
       }
     };
   }
 
-  SH.wallet = { restoreAll: function (frames, blobs) { return tx('readwrite', function (k, b) { frames.forEach(function (f) { k.put(f); }); blobs.forEach(function (x) { b.put(x); }); }).then(changed); }, open: open, list: list, count: function () { return tx('readonly', function (k) { return k.count(); }); }, FOLDERS: FOLD, art: function (id) { return ART[id]; } };
+  // Bản máy tính (desktop/wallet.js) dùng lại dữ liệu và các hộp thoại của bản điện thoại
+  function reorderTo(id, before) {
+    return list().then(function (all) {
+      var m = all.filter(function (x) { return x.id === id; })[0]; if (!m) return;
+      var a = all.filter(function (x) { return x.f === m.f && x.id !== id; }), at = before ? a.map(function (x) { return x.id; }).indexOf(before) : a.length; if (at < 0) at = a.length;
+      a.splice(at, 0, m);
+      var base = Math.min.apply(null, a.map(function (x) { return x.ord; }));
+      return Promise.all(a.map(function (x, i) { x.ord = base + i; return put(x); }));
+    }).catch(fail);
+  }
+  function moveTo(r, fid) { if (r.f === fid) return Promise.resolve(); r.f = fid; r.ord = Date.now(); return put(r).catch(fail); }
+  function filesToShots(fs) {   // file kéo thả từ máy tính: ảnh thu gọn như bản điện thoại, file khác giữ nguyên
+    return Promise.all([].slice.call(fs).map(function (f) {
+      if (/^image\//.test(f.type)) return shrink(f).then(function (x) { return x; }, function () { return null; });
+      return Promise.resolve({ id: 'w' + uid(), file: true, name: f.name, type: f.type || '', size: f.size, blob: f, kind: SH.files ? SH.files.kindOf(f.name, f.type) : 'oth' });
+    })).then(function (a) { return a.filter(Boolean); });
+  }
+  SH.wallet = { restoreAll: function (frames, blobs) { return tx('readwrite', function (k, b) { frames.forEach(function (f) { k.put(f); }); blobs.forEach(function (x) { b.put(x); }); }).then(changed); }, open: open, list: list, kit: { list: list, getK: getK, blob: blob, put: put, touch: touch, removeK: removeK, edit: edit, move: move, moveTo: moveTo, askDel: askDel, files: files, shareFiles: shareFiles, toWallet: toWallet, filesToShots: filesToShots, reorderTo: reorderTo, FOLD: FOLD, fname: fname, fold: fold, isFile: isFile, badge: badge, mbs: mbs, fmtD: fmtD, daysTo: daysTo, hasExp: hasExp, svg: svg, copyText: copyText, secretLabel: secretLabel, fail: fail }, count: function () { return tx('readonly', function (k) { return k.count(); }); }, FOLDERS: FOLD, art: function (id) { return ART[id]; } };
 })();
