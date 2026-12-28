@@ -150,11 +150,11 @@
     bub: function () { bub.open = !bub.open; if (bub.open) unreadFirst(); D.bubble(true); }, bubx: function () { bub.open = false; go('chat'); }, bubl: function () { st.conv = ''; bub.list = true; D.bubble(true); }, bubm: function () { C.convMenu(st.conv); }, cname: function () { C.rename(); },
     myqr: function () { C.myQr(); }, pair: function () { C.pair(); }, scan: function () { C.scan(); }, devs: function () { C.devices(); }, cvmenu: function () { C.convMenu(st.conv); }, clip: function () { pickFile('', true, function (a) { C.files(st.conv, a); }); }, sendme: function () { pickFile('', true, sendTo); }, file: function (id) { C.fileSheet(st.conv, id); },
     lang: function (l) { SH.setLang(l); }, pset: function (k) { st.pset = k; draw(); }, cfg: function (k) { var o = {}; o[k] = !S.get()[k]; if (k === 'notify' && o[k] && !S.native && window.Notification) Notification.requestPermission(); S.set(o); draw(); }, side: function (v) { S.set({ side: v }); draw(); }, h24: function (v) { S.set({ h24: !!v }); draw(); }, key: function (k) { st.rec = st.rec === k ? '' : k; draw(); }, keydef: function () { S.set({ keys: S.DEF.keys }); draw(); },
-    update: function () { function say(t) { st.up = t; draw(); } say(T('Đang kiểm tra', 'Checking', '確認中')); S.call('update').then(function (v) { say(v ? T('Đang cài bản ' + v, 'Installing ' + v, v + 'をインストール中') : T('Đang dùng bản mới nhất', 'You’re up to date', '最新版です')); }, function () { say(T('Chưa kiểm tra được, thử lại sau', 'Couldn’t check, try again later', '確認できません。後でお試しください')); }); }
+    update: function () { function say(t) { st.up = t; draw(); } say(T('Đang kiểm tra', 'Checking', '確認中')); S.call('update').then(function (v) { say(v ? T('Đang cài bản ' + v, 'Installing ' + v, v + 'をインストール中') : T('Đang dùng bản mới nhất', 'You’re up to date', '最新版です')); }, function (e) { var m = em(e); say(T('Chưa kiểm tra được: ' + m, 'Couldn’t check: ' + m, '確認できません: ' + m)); }); }
   });
 
   /* ---------- chuột, phím, kéo thả ---------- */
-  function act(e) { var b = e.target.closest && e.target.closest('#dk [data-a],#dkBub [data-a]'); if (!b || b.disabled) return; e.preventDefault(); var p = b.dataset.a.split(':'), f = A[p[0]]; if (f) f.apply(null, p.slice(1)); }
+  function act(e) { var b = e.target.closest && e.target.closest('#dk [data-a],#dkBub [data-a],#dkSet .ver [data-a]'); if (!b || b.disabled) return; e.preventDefault(); var p = b.dataset.a.split(':'), f = A[p[0]]; if (f) f.apply(null, p.slice(1)); }
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return; var r = $('.res'); if (r && !r.contains(e.target) && !e.target.closest('[data-a=find]')) r.remove();
     if (e.target.closest('#dk a[target],#dk a[href^=tel],#dk a[href^=mailto]')) return; var c = e.target.closest('#dk .lk-list [data-conv],#dkBub .lk-list [data-conv]'); if (c) { st.conv = c.dataset.conv; if (c.closest('#dkBub')) { bub.list = false; return D.bubble(true); } return draw(); } act(e);
@@ -214,11 +214,12 @@ document.addEventListener('sh:docs', function (e) { if (e.detail) st.doc = e.det
   S.on('go', function (p) { if (S.popup) return; var x = String(p).split(':'); if (x[0] === 'trip' && x[1]) return A.trip(x[1]); if (x[0] === 'con' && x[1]) return openCon(x[1]); if (x[0] === 'newnote') return A.newnote(); if (x[0]) go(x[0]); });
   S.on('update', function (v) { st.up = String(v); if (page === 'set') draw(); });
 
+  function em(e) { return String((e && e.message) || e || '?').slice(0, 140); }
   // Phần Windows (exe) tự cập nhật: lệnh cũ thiếu thì cũng cập nhật ngay, để các sửa lỗi cửa sổ tới được máy này
   function autoShell() {
     if (!S.native) return;
     S.call('info').then(function (i) { st.up = T('Windows ', 'Windows ', 'Windows ') + i.version; if (page === 'set') draw(); },
-        function () { st.up = T('Bản Windows cũ (1.0.5 trở về trước), cần cài lại 1.0.6 từ file zip', 'Old Windows app (1.0.5 or earlier), reinstall 1.0.6 from the zip file', '古いWindows版（1.0.5以前）です。zipから1.0.6を入れ直してください'); if (page === 'set') draw(); });
+        function (e) { var m = em(e); st.up = T('Windows không trả lời (' + m + '). Máy có thể đang chạy bản cũ: xem Cài đặt Windows, Ứng dụng, MeishiDesk, phải là 1.0.6', 'Windows did not answer (' + m + '). The old app may still be running: check Windows Settings, Apps, MeishiDesk, it must be 1.0.6', 'Windowsが応答しません (' + m + ')。古い版が動いている可能性があります。Windowsの設定、アプリ、MeishiDeskで1.0.6か確認してください'); if (page === 'set') draw(); });
       setTimeout(function () { update(); }, 8000);
       function update() {
       var k = 'saleshub.desk.upd', last = Number(localStorage.getItem(k)) || 0;

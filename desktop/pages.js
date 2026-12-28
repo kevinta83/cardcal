@@ -386,7 +386,7 @@
       if (!p || !S.native) return;
       var kids = [].slice.call(p.children), ver = p.querySelector('.ver');
       kids.forEach(function (k, i) { if (k === ver) return; var on = sub === 'pop' ? (i <= 6 || (i >= 9 && i <= 11)) : sub === 'menu' ? (i === 7 || i === 8) : (i >= 12); k.style.display = on ? '' : 'none'; });
-      if (ver) { ver.style.cssText = 'position:absolute;left:14px;right:14px;bottom:14px;margin:0;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px #E3E8F0,0 6px 18px rgba(20,30,60,.08)'; s.appendChild(ver); }
+      if (ver) { ver.style.cssText = 'position:absolute;left:14px;right:14px;bottom:14px;margin:0;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px #E3E8F0,0 6px 18px rgba(20,30,60,.08)'; [].forEach.call(s.querySelectorAll(':scope > .ver'), function (o) { o.remove(); }); s.appendChild(ver); }
     })();
     order($('#ord'), false, function (l) { S.set({ tabs: l }); }); order($('#navs'), true, function (l) { S.set({ nav: l }); D.draw(); });
     if (S.native) S.call('prefs').then(function (r) { var b = (r && r[1] || []).sort(), old = String(st.busy || ''); st.busy = b; if (String(b) !== old && !st.rec) D.draw(); }, function () { });
