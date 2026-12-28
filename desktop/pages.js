@@ -207,7 +207,7 @@
         var h = '<div class="xq-r"><i>' + esc(c.e) + '</i><div><b>' + esc(e.note || TR.catName(c)) + '</b>' + dm(e.date) + ', ' + (e.payer === 'me' ? T('cá nhân', 'personal', '個人') : T('công ty', 'company', '会社')) + '</div><em>' + TR.fmt(e.amount, e.cur) + '</em>' +
           '<button class="xq-pin' + (n ? ' lit' : '') + (open ? ' open' : '') + '" data-a="tpin:' + e.id + '" aria-label="' + T('Chứng từ', 'Receipts', '領収書') + '">' + QCLIP + (n ? '<b>' + n + '</b>' : '') + '</button></div>';
         if (open) {
-          var tiles = (e.att || []).map(function (a) { var pd = /pdf/.test(a.type || ''); return '<button class="xq-f ' + (pd ? 'pd' : 'ph') + '" data-a="rview:' + e.id + ':' + a.id + '" title="' + esc(a.name || '') + '">' + (pd ? 'PDF' : '') + '</button>'; }).join('');
+          var tiles = (e.att || []).map(function (a) { var pd = /pdf/.test(a.type || ''); return '<span class="xq-fw"><button class="xq-f ' + (pd ? 'pd' : 'ph') + '" data-a="rview:' + e.id + ':' + a.id + '" title="' + esc(a.name || '') + '">' + (pd ? 'PDF' : '') + '</button><button class="xq-x" data-a="rdel:' + e.id + ':' + a.id + '" aria-label="' + T('Xóa file', 'Delete file', 'ファイルを削除') + '">✕</button></span>'; }).join('');
           var slots = ''; for (var k = n; k < Math.max(4, n); k++) slots += '<button class="xq-s" data-a="rfile:' + e.id + '" aria-label="' + T('Thêm chứng từ', 'Add receipt', '領収書を追加') + '">' + QPLUS + '</button>';
           h += '<div class="xq-t" data-ex="' + e.id + '">' + tiles + slots + '<button class="xq-bp" data-a="rfile:' + e.id + '" aria-label="' + T('Thêm chứng từ', 'Add receipt', '領収書を追加') + '">' + QBIG + '</button></div>';
         }
