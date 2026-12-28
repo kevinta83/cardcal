@@ -24,8 +24,9 @@
     console.warn('shell', cmd, m);
     if (!T || innerWidth < 130 || Date.now() - failT < 4000 || !SH || !SH.toast) return;
     failT = Date.now();
-    // Bản Windows 1.0.5 trở về trước chặn mọi lệnh từ trang (lỗi quyền), và cũng không tự cập nhật được: phải cài lại bằng tay
-    if (/ACL|not allowed/i.test(m)) return SH.toast(SH.t('', 'Windows chặn nút này (' + m + '). ' + (window.__MD_SHELL ? 'Đang chạy MeishiDesk ' + window.__MD_SHELL + '.' : 'Máy đang chạy bản MeishiDesk cũ hơn 1.0.7: cài 1.0.7 từ file zip, tiêu đề cửa sổ sẽ ghi số bản.'), 'Windows blocked this button (' + m + '). ' + (window.__MD_SHELL ? 'Running MeishiDesk ' + window.__MD_SHELL + '.' : 'This PC runs a MeishiDesk older than 1.0.7: install 1.0.7 from the zip; the window title will show the version.'), 'Windowsがこのボタンを止めました (' + m + ')。' + (window.__MD_SHELL ? 'MeishiDesk ' + window.__MD_SHELL + ' が動作中です。' : '1.0.7より古いMeishiDeskが動いています。zipから1.0.7を入れてください。')), 10000);
+    // Mọi bản Windows tới 1.0.7 chặn hết lệnh từ trang (file quyền thiếu "local"), và cũng không tự cập nhật được: phải cài lại bằng tay
+    var v = window.__MD_SHELL;
+    if (/ACL|not allowed/i.test(m) && (!v || v === '1.0.7')) return SH.toast(SH.t('', 'Bản MeishiDesk cho Windows này có lỗi chặn nút. Cài 1.0.8 từ file zip, sau đó app tự cập nhật.', 'This version of MeishiDesk for Windows blocks its own buttons. Install 1.0.8 from the zip; it updates itself after that.', 'このWindows版にはボタンが使えない不具合があります。zipから1.0.8を入れてください。その後は自動で更新されます。'), 10000);
     SH.toast(SH.t('', 'Windows chưa nhận lệnh "' + cmd + '": ' + m + '. Vào Cài đặt, bấm Kiểm tra cập nhật.', 'Windows did not accept "' + cmd + '": ' + m + '. Open Settings and check for updates.', 'Windowsがコマンド「' + cmd + '」を受け付けません：' + m + '。設定で更新を確認してください。'), 8000);
   }
   function quiet(cmd, args) { call(cmd, args).catch(function (e) { fail(cmd, e); }); }

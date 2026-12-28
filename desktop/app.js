@@ -221,8 +221,9 @@ document.addEventListener('sh:docs', function (e) { if (e.detail) st.doc = e.det
     S.call('info').then(function (i) { st.up = T('Windows ', 'Windows ', 'Windows ') + i.version; if (page === 'set') draw(); },
         function (e) {
           var m = em(e), v = window.__MD_SHELL;
-          st.up = v ? T('Windows ' + v + ' nhưng bị chặn lệnh (' + m + ')', 'Windows ' + v + ' but its commands are blocked (' + m + ')', 'Windows ' + v + ' ですが、コマンドが拒否されました (' + m + ')')
-            : T('Windows chưa báo số bản, nên là bản cũ hơn 1.0.7 (' + m + '). Cài 1.0.7 từ file zip, tiêu đề cửa sổ sẽ ghi số bản', 'Windows did not report a version, so it is older than 1.0.7 (' + m + '). Install 1.0.7 from the zip; the window title will show the version', 'Windowsのバージョンが取得できません。1.0.7より古い版です (' + m + ')。zipから1.0.7を入れてください。ウィンドウ名に番号が出ます');
+          // Mọi bản Windows tới 1.0.7 đều bị chặn lệnh (kể cả lệnh tự cập nhật), nên phải cài 1.0.8 bằng tay một lần
+          st.up = /ACL|not allowed/i.test(m) && (!v || v === '1.0.7') ? T('Bản Windows ' + (v || 'này') + ' có lỗi chặn nút. Cài 1.0.8 từ file zip', 'This Windows version' + (v ? ' (' + v + ')' : '') + ' blocks its own buttons. Install 1.0.8 from the zip', 'このWindows版' + (v ? '（' + v + '）' : '') + 'はボタンが使えない不具合があります。zipから1.0.8を入れてください')
+            : T('Windows ' + (v || '') + ' báo lỗi: ' + m, 'Windows ' + (v || '') + ' error: ' + m, 'Windows ' + (v || '') + ' エラー: ' + m);
           if (page === 'set') draw();
         });
       setTimeout(function () { update(); }, 8000);
