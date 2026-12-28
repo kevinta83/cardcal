@@ -313,7 +313,7 @@
   function ready(s) {
     if (s.up) return; s.up = true; s.tries = 0; clearTimeout(s.tm); blocked = 0; Object.keys(tried).forEach(function (id) { delete tried[id][s.did]; });
     tx(s, { t: 'hello', n: myName(), dn: dname(), v: 2 });
-    if (s.own) { push(scan(true)); sendDig(s); } else flushTo(s);
+    if (s.own) { push(scan(true)); sendDig(s); } else { flushTo(s); ctlSend(s); }
     missing(); state();
   }
   function hello() { each(function (s) { tx(s, { t: 'hello', n: myName(), dn: dname(), v: 2 }); }); state(); }
@@ -333,6 +333,8 @@
     else if (o.t === 'blob') { if (busyX[o.id]) { s.inx[o.x] = { id: o.id, size: o.size, type: String(o.type || ''), got: 0, a: [] }; busyX[o.id].at = Date.now(); prog[o.id] = { p: 0, s: s.did, d: 'in' }; state(); } }
     else if (o.t === 'noblob') { delete busyX[o.id]; missing(); }
     else if (o.t === 'msg') { if (!s.own) fromPeer(s, o.m); }
+    else if (o.t === 'ctl') { if (!s.own) fromCtl(s, o); }
+    else if (o.t === 'ctla') { if (!s.own) set(CTL, get(CTL, []).filter(function (c) { return c.i !== o.i; })); }
     else if (o.t === 'got') { if (!s.own) delivered([o.id]); }
     else if (o.t === 'gotf') { fileDone(String(o.id)); }
     else if (!s.own) return; // từ đây chỉ dành cho máy của chính mình
@@ -401,18 +403,36 @@
   function fileDone(id) { delete prog[id]; state(); }
 
   /* ---------- tin nhắn ---------- */
+  // Thích / thu hồi tin: gửi như một lệnh nhỏ, nhớ lại cho tới khi máy kia báo đã nhận (máy kia chưa mở app thì gửi tiếp lần sau)
+  var CTL = 'saleshub.chatctl', GONE = 'saleshub.chatgone';
+  function cleanQ(q) { if (!q || typeof q !== 'object' || !/^[\w-]{8,40}$/.test(String(q.id))) return null; return { id: q.id, n: String(q.n || '').slice(0, 80), x: String(q.x || '').slice(0, 160) }; }
+  function ctlSend(s) { var old = Date.now() - 14 * 864e5, a = get(CTL, []).filter(function (c) { return c.t > old; }); set(CTL, a); a.filter(function (c) { return c.p === s.pub; }).forEach(function (c) { tx(s, { t: 'ctl', i: c.i, k: c.k, id: c.id, v: c.v }); }); }
+  function ctl(p, k, id, v) {
+    var a = get(CTL, []).filter(function (c) { return !(c.p === p && c.k === k && c.id === id); }); a.push({ i: rid(8), p: p, k: k, id: id, v: v ? 1 : 0, t: Date.now() }); set(CTL, a.slice(-200));
+    join(p); each(function (s) { if (s.pub === p && !s.own) ctlSend(s); });
+  }
+  function fromCtl(s, o) {
+    var p = peer(s.pub); if (!p || p.st !== 'ok' || !/^[\w-]{8,40}$/.test(String(o.id)) || !/^[\w-]{4,40}$/.test(String(o.i))) return;
+    var m = msgs[o.id];
+    if (o.k === 'like') { if (m && m.p === s.pub) { var lk = (m.lk & 1) | (o.v ? 2 : 0); if (lk !== (m.lk || 0)) { m.lk = lk; putMsg(m); push(scan()); } } }
+    else if (o.k === 'recall') { if (m) { if (m.p === s.pub && !m.o) ACT.removeMsg(o.id); } else { var g = get(GONE, []); g.push(o.id); set(GONE, g.slice(-300)); } }
+    tx(s, { t: 'ctla', i: o.i });
+  }
   function putMsg(m) { msgs[m.id] = m; msgRev++; return run('m', 'readwrite', function (s) { s.put(m); }).then(function () { emit('sh:chat'); tell({ t: 'chat' }); }); }
   function delivered(ids) { ids.forEach(function (i) { var m = msgs[i]; if (m && !m.ok) { m.ok = Date.now(); putMsg(m); } }); if (ids.length) push(scan()); }
   function fromPeer(s, m) {
     var p = peer(s.pub); if (!p || p.st !== 'ok' || !m || !/^[\w-]{8,40}$/.test(m.id)) return;
     if (msgs[m.id]) { if (msgs[m.id].p === s.pub) tx(s, { t: 'got', id: m.id }); return; }
+    if (get(GONE, []).indexOf(m.id) >= 0) { tx(s, { t: 'got', id: m.id }); return; }
     var r = { id: m.id, p: s.pub, o: 0, t: Date.now(), x: String(m.x || '').slice(0, 20000) };
+    var q = cleanQ(m.q); if (q) r.q = q;
     if (m.f && /^[\w-]{8,40}$/.test(m.f.id)) r.f = { id: m.f.id, name: String(m.f.name || 'file').slice(0, 200), size: +m.f.size || 0, type: String(m.f.type || '').slice(0, 100) }; if (r.f && m.f.n > 0) r.f.n = Math.min(999, Math.floor(m.f.n));
     putMsg(r).then(function () { tx(s, { t: 'got', id: r.id }); emit('sh:msg', r); tell({ t: 'msg', m: r }); push(scan()); missing(); });
   }
-  function flushTo(s) { Object.keys(msgs).map(function (i) { return msgs[i]; }).filter(function (m) { return m.o && m.p === s.pub && !m.ok; }).sort(function (a, b) { return a.t - b.t; }).forEach(function (m) { tx(s, { t: 'msg', m: { id: m.id, x: m.x, f: m.f } }); }); }
+  function flushTo(s) { Object.keys(msgs).map(function (i) { return msgs[i]; }).filter(function (m) { return m.o && m.p === s.pub && !m.ok; }).sort(function (a, b) { return a.t - b.t; }).forEach(function (m) { tx(s, { t: 'msg', m: { id: m.id, x: m.x, f: m.f, q: m.q } }); }); }
   function send(conv, o) { // o: {x: chữ, file: Blob}
     var m = { id: rid(12), p: conv, o: 1, did: did, t: Date.now(), x: o.x || '' }, w = Promise.resolve();
+    var cq = cleanQ(o.q); if (cq) m.q = cq;
     if (o.file) { m.f = { id: rid(12), name: o.file.name || 'file', size: o.file.size, type: o.file.type || '' }; if (o.n) m.f.n = o.n; w = blobPut('msg:' + m.f.id, o.file); }
     return w.then(function () { return putMsg(m); }).then(function () { if (conv === 'me') push(scan()); else { join(conv); each(function (s) { if (s.pub === conv && !s.own) flushTo(s); }); push(scan()); } return m; });
   }
@@ -550,6 +570,8 @@
     removeDev: function (d) { set(DEV, get(DEV, []).filter(function (x) { return x.did !== d; })); push(scan()); setTimeout(function () { if (ses[d]) hang(ses[d]); }, 1500); emit('sh:chat'); },
     removePeer: function (p) { set(PEER, peers().filter(function (x) { return x.pub !== p; })); push(scan()); if (rooms[p] && rooms[p].close) rooms[p].close(); delete rooms[p]; each(function (s) { if (s.pub === p) hang(s); }); emit('sh:chat'); },
     removeMsg: function (i) { var m = msgs[i]; if (!m) return; delete msgs[i]; msgRev++; if (led && led['m:' + i]) { led['m:' + i] = { h: '', u: Date.now(), s: 0, d: 1 }; set(LED, led); push(['m:' + i]); } if (m.f) run('f', 'readwrite', function (s) { s.delete(m.f.id); }); return run('m', 'readwrite', function (s) { s.delete(i); }).then(function () { emit('sh:chat'); tell({ t: 'chat' }); }); },
+    like: function (i, v) { var m = msgs[i]; if (!m) return; var lk = (v ? 1 : 0) | (m.lk & 2); if (lk === (m.lk || 0)) return; m.lk = lk; return putMsg(m).then(function () { if (m.p !== 'me') ctl(m.p, 'like', i, v); push(scan()); }); },
+    recall: function (i) { var m = msgs[i]; if (!m) return; if (m.p !== 'me' && m.o) ctl(m.p, 'recall', i, 1); return ACT.removeMsg(i); },
     shareSend: shareSend,
     sync: function () { wake(); push(scan(true)); each(function (s) { if (s.own) sendDig(s); }); missing(); }
   };

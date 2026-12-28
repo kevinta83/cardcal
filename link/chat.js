@@ -5,6 +5,7 @@
   var SH = window.SalesHub, L = SH.link, esc = SH.esc;
   function T(vi, en, ja) { return SH.t('', vi, en, ja); }
   var P = {
+    heart: '<path d="M12 20.500s-7.800-4.800-9.200-9.800C1.900 7.500 3.900 4.800 7 4.800c2 0 3.600 1 5 3 1.400-2 3-3 5-3 3.100 0 5.100 2.700 4.200 5.900-1.400 5-9.200 9.800-9.200 9.800z"/>', reply: '<path d="M10 8V4L3 11l7 7v-4c5.500 0 8.500 1.500 11 5-.8-6-4.500-11-11-11z"/>',
     phone: '<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>', pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
     send: '<path d="M21 3 10.500 13.500M21 3l-6.500 18-4-7.500L3 9.500z"/>', clip: '<path d="m20 11-8.200 8.200a5 5 0 0 1-7-7L13 4a3.300 3.300 0 0 1 4.700 4.700l-8.200 8.200a1.700 1.700 0 0 1-2.400-2.400L14.500 7"/>',
     doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h4"/>', img: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.800"/><path d="m21 16-4.500-4.500L7 20"/>',
@@ -55,14 +56,30 @@
   function thread(el, conv, opts) {
     opts = opts || {}; var has = {}, dead = false, n0 = -1;
     el.classList.add('lk-th');
-    el.innerHTML = '<div class="lk-ms" role="log"></div><form class="lk-in"><button type="button" class="lk-c" data-a="clip" aria-label="' + T('Gửi file', 'Send a file', 'ファイルを送る') + '">' + ic('clip') + '</button><textarea rows="1" placeholder="' + T('Nhắn tin', 'Message', 'メッセージ') + '" aria-label="' + T('Nhắn tin', 'Message', 'メッセージ') + '"></textarea><button class="lk-c red" aria-label="' + T('Gửi', 'Send', '送信') + '">' + ic('send') + '</button></form>';
-    var ms = el.querySelector('.lk-ms'), ta = el.querySelector('textarea');
-    function foot(m) {
-      if (!L.mine(m)) return hm(m.t); var pr = (L.state().prog || {})['msg:' + (m.f || {}).id];
-      return hm(m.t) + ', ' + (pr ? T('đang gửi ', 'sending ', '送信中 ') + Math.round(pr.p * 100) + '%' : m.ok ? T('đã nhận', 'received', '受信済み') : T('chờ máy kia mở app', 'waiting for the other device', '相手の起動待ち'));
+    el.innerHTML = '<div class="lk-ms" role="log"></div><div class="lk-rp" hidden></div><form class="lk-in"><button type="button" class="lk-c" data-a="clip" aria-label="' + T('Gửi file', 'Send a file', 'ファイルを送る') + '">' + ic('clip') + '</button><textarea rows="1" placeholder="' + T('Nhắn tin', 'Message', 'メッセージ') + '" aria-label="' + T('Nhắn tin', 'Message', 'メッセージ') + '"></textarea><button class="lk-c red" aria-label="' + T('Gửi', 'Send', '送信') + '">' + ic('send') + '</button></form>';
+    var ms = el.querySelector('.lk-ms'), ta = el.querySelector('textarea'), rp = el.querySelector('.lk-rp'), rep = null, byId = {};
+    function conv$() { return convs().filter(function (x) { return x.id === conv; })[0]; }
+    function who(m) { var c = conv$(); return L.mine(m) ? (L.state().name || L.name() || T('Tôi', 'Me', '自分')) : (c && c.name || ''); }
+    function snip(m) { return m.f ? (kind(m.f) === 'img' ? T('Ảnh', 'Photo', '写真') : fname(m.f)) : String(m.x || '').replace(/\s+/g, ' ').slice(0, 140); }
+    function quote(m) {
+      var o = byId[m.q.id]; return '<button type="button" class="lk-q" data-q="' + esc(m.q.id) + '"><b>' + esc(o ? who(o) : m.q.n) + '</b><span>' + esc(o ? snip(o) : m.q.x) + '</span></button>';
+    }
+    function hearts(m) {
+      var n = (m.lk & 1 ? 1 : 0) + (m.lk & 2 ? 1 : 0);
+      return '<span class="lk-hr">' + (n ? '<span class="lk-n">' + ic('heart') + n + '</span>' : '') + '<button type="button" class="lk-h' + (m.lk & 1 ? ' on' : '') + '" data-lk="' + m.id + '" aria-label="' + T('Thích', 'Like', 'いいね') + '">' + ic('heart') + '</button></span>';
+    }
+    function bar() {
+      if (!rep) { rp.hidden = true; rp.innerHTML = ''; return; }
+      rp.hidden = false; rp.innerHTML = '<i></i><span><b>' + esc(rep.n) + '</b><small>' + esc(rep.x) + '</small></span><button type="button" class="lk-rx" aria-label="' + T('Hủy trả lời', 'Cancel reply', '返信をやめる') + '">×</button>';
+      rp.querySelector('.lk-rx').onclick = function () { rep = null; bar(); };
+    }
+    function reply(id) { var m = byId[id] || msgById(id); if (!m) return; rep = { id: m.id, n: who(m), x: snip(m) }; bar(); ta.focus(); ms.scrollTop = ms.scrollHeight; }
+    function stat(m) { // dòng trạng thái dưới tin của mình
+      var pr = (L.state().prog || {})['msg:' + (m.f || {}).id];
+      return pr ? T('Đang gửi ', 'Sending ', '送信中 ') + Math.round(pr.p * 100) + '%' : m.ok ? '✓✓ ' + T('Đã nhận', 'Received', '受信済み') : T('Chờ máy kia mở app', 'Waiting for the other device', '相手の起動待ち');
     }
     function body(m) {
-      if (!m.f) return '<div class="lk-b">' + esc(m.x).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') + '</div>';
+      if (!m.f) return '<div class="lk-b">' + (m.q ? quote(m) : '') + '<span class="lk-t">' + esc(m.x).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') + '</span><small class="lk-tm">' + hm(m.t) + '</small></div>';
       var k = kind(m.f), pr = (L.state().prog || {})['msg:' + m.f.id], ready = has[m.f.id];
       if (k === 'img' && ready) return '<button class="lk-b pic" data-f="' + m.id + '"><img alt="' + esc(m.f.name) + '" data-src="' + m.f.id + '"></button>';
       return '<button class="lk-b file" data-f="' + m.id + '"><span class="lk-fi">' + ic(k) + '</span><span class="lk-tx"><b>' + esc(fname(m.f)) + '</b><small>' + (pr ? Math.round(pr.p * 100) + '%' : what(m.f) + (ready || L.mine(m) ? '' : ', ' + T('chờ tải', 'waiting', '受信待ち'))) + '</small>' + (pr ? '<i class="lk-pr"><i style="width:' + Math.round(pr.p * 100) + '%"></i></i>' : '') + '</span></button>';
@@ -71,26 +88,36 @@
       if (dead) return; var a = L.msgs(conv), d = '', low = ms.scrollHeight - ms.scrollTop - ms.clientHeight < 80;
       Promise.all(a.filter(function (m) { return m.f && !has[m.f.id]; }).map(function (m) { return L.file(m.f.id).then(function (b) { if (b) has[m.f.id] = 1; }); })).then(function () {
         if (dead) return;
-        ms.innerHTML = a.map(function (m) { var x = day(m.t), h = x !== d ? '<div class="lk-day">' + x + '</div>' : ''; d = x; return h + '<div class="lk-m' + (L.mine(m) ? ' me' : '') + '" data-m="' + m.id + '">' + body(m) + '<small>' + foot(m) + '</small></div>'; }).join('') || (opts.empty || '');
+        byId = {}; var lastMine = ''; a.forEach(function (m) { byId[m.id] = m; if (L.mine(m)) lastMine = m.id; });
+        ms.innerHTML = a.map(function (m) {
+          var x = day(m.t), h = x !== d ? '<div class="lk-day"><span>' + x + '</span></div>' : '', mine = L.mine(m), tail = '';
+          d = x; if (mine && (m.id === lastMine || !m.ok)) tail = '<span class="lk-st">' + stat(m) + '</span>'; else if (m.f) tail = '<small class="lk-tm">' + hm(m.t) + '</small>';
+          return h + '<div class="lk-m' + (mine ? ' me' : '') + '" data-m="' + m.id + '"><div class="lk-w">' + (m.f && m.q ? quote(m) : '') + body(m) + hearts(m) + '</div>' + tail + '</div>';
+        }).join('') || (opts.empty || '');
         ms.querySelectorAll('img[data-src]').forEach(function (i) { url(i.dataset.src).then(function (u) { i.onload = function () { if (low) ms.scrollTop = ms.scrollHeight; }; i.src = u; }); });
         if (low || a.length !== n0 && a.length && L.mine(a[a.length - 1]) || n0 < 0) ms.scrollTop = ms.scrollHeight; n0 = a.length;
         if (!document.hidden) L.read(conv);
       });
     }
     function grow() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; }
-    function go() { var x = ta.value.trim(); if (!x) return; ta.value = ''; grow(); L.act('send', conv, { x: x }).catch(fail); }
+    function go() { var x = ta.value.trim(); if (!x) return; ta.value = ''; grow(); var o = { x: x }; if (rep) { o.q = rep; rep = null; bar(); } L.act('send', conv, o).catch(fail); }
     el.querySelector('form').onsubmit = function (e) { e.preventDefault(); go(); ta.focus(); };
     ta.oninput = grow; ta.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); go(); } };
     ta.onpaste = function (e) { var f = [].slice.call(e.clipboardData.files); if (f.length) { e.preventDefault(); files(conv, f); } };
     el.querySelector('[data-a=clip]').onclick = function () { attach(conv); };
-    ms.onclick = function (e) { var b = e.target.closest('[data-f]'); if (b) fileSheet(conv, b.dataset.f); };
-    var hold; ms.addEventListener('contextmenu', function (e) { var m = e.target.closest('.lk-m'); if (m) { e.preventDefault(); msgSheet(m.dataset.m); } });
-    ms.addEventListener('touchstart', function (e) { var m = e.target.closest('.lk-m'); clearTimeout(hold); if (m) hold = setTimeout(function () { msgSheet(m.dataset.m); }, 550); }, { passive: true });
+    ms.onclick = function (e) {
+      var h = e.target.closest('[data-lk]'); if (h) { var o = byId[h.dataset.lk]; if (o) L.act('like', o.id, !(o.lk & 1)).catch(fail); return; }
+      var q = e.target.closest('[data-q]'); if (q) { var t = ms.querySelector('[data-m="' + q.dataset.q + '"]'); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(function () { t.classList.remove('flash'); }, 1500); } return; }
+      var b = e.target.closest('[data-f]'); if (b) fileSheet(conv, b.dataset.f);
+    };
+    var hold; ms.addEventListener('contextmenu', function (e) { var m = e.target.closest('.lk-m'); if (m) { e.preventDefault(); msgSheet(m.dataset.m, api); } });
+    ms.addEventListener('touchstart', function (e) { var m = e.target.closest('.lk-m'); clearTimeout(hold); if (m) hold = setTimeout(function () { msgSheet(m.dataset.m, api); }, 550); }, { passive: true });
     ['touchend', 'touchmove'].forEach(function (n) { ms.addEventListener(n, function () { clearTimeout(hold); }, { passive: true }); });
     el.addEventListener('dragover', function (e) { e.preventDefault(); el.classList.add('drop'); }); el.addEventListener('dragleave', function () { el.classList.remove('drop'); });
     el.addEventListener('drop', function (e) { e.preventDefault(); el.classList.remove('drop'); files(conv, [].slice.call(e.dataTransfer.files)); });
     var evs = ['sh:chat', 'sh:link']; evs.forEach(function (n) { document.addEventListener(n, draw); }); document.addEventListener('visibilitychange', draw); draw();
-    return { close: function () { dead = true; evs.forEach(function (n) { document.removeEventListener(n, draw); }); document.removeEventListener('visibilitychange', draw); }, focus: function () { ta.focus(); } };
+    var api = { reply: reply, close: function () { dead = true; evs.forEach(function (n) { document.removeEventListener(n, draw); }); document.removeEventListener('visibilitychange', draw); }, focus: function () { ta.focus(); } };
+    return api;
   }
   function fail(e) { SH.toast(e && e.message || T('Không gửi được', 'Couldn’t send', '送信できません')); }
   function files(conv, a) { return a.reduce(function (p, f) { return p.then(function () { return L.act('send', conv, { file: f, n: f.items }); }); }, Promise.resolve()).catch(fail); }
@@ -120,10 +147,16 @@
     s.querySelector('.lk-list').onclick = function (e) { var b = e.target.closest('[data-conv]'); if (b) { s.close(); run(b.dataset.conv); } };
   }
   function msgById(id) { return L.msgs().filter(function (m) { return m.id === id; })[0]; }
-  function msgSheet(id) {
-    var m = msgById(id); if (!m) return; var r = [];
+  function msgSheet(id, api) {
+    var m = msgById(id); if (!m) return; var r = [], mine = L.mine(m);
+    if (api && api.reply) r.push(['reply', 'reply', T('Trả lời', 'Reply', '返信'), function () { api.reply(id); }]);
     if (m.x) r.push(['copy', 'doc', T('Sao chép', 'Copy', 'コピー'), function () { navigator.clipboard.writeText(m.x).then(function () { SH.toast(T('Đã sao chép', 'Copied', 'コピーしました')); }, function () { }); }]);
-    r.push(['del', 'bin', T('Xóa', 'Delete', '削除'), function () { L.act('removeMsg', id); }]); menu('', r);
+    if (m.f) r.push(['save', 'save', matchMedia('(pointer:coarse)').matches ? T('Lưu hoặc chia sẻ', 'Save or share', '保存・共有') : T('Lưu', 'Save', '保存'), function () { L.file(m.f.id).then(function (b) { if (b) save(b, m.f.name); else SH.toast(T('File chưa tải xong', 'Not downloaded yet', 'まだ受信していません')); }); }]);
+    if (mine) r.push(['del', 'bin', T('Thu hồi', 'Unsend', '送信取消'), function () {
+      menu(T('Thu hồi tin nhắn này?', 'Unsend this message?', 'このメッセージの送信を取り消しますか？'), [['del', 'bin', m.p === 'me' ? T('Thu hồi ở mọi máy của tôi', 'Unsend on all my devices', 'すべての自分の端末で取り消す') : T('Thu hồi ở cả hai bên', 'Unsend for both of us', '双方で取り消す'), function () { L.act('recall', id).catch(fail); }]]);
+    }]);
+    else r.push(['del', 'bin', T('Xóa ở máy này', 'Delete on this device', 'この端末で削除'), function () { L.act('removeMsg', id); }]);
+    menu('', r);
   }
   function save(b, name) {
     var f = new File([b], name, { type: b.type || 'application/octet-stream' });
