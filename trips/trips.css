@@ -442,3 +442,15 @@ body .tr-sh.mid.xv{height:auto;max-height:calc(100dvh - 24px);padding:10px}
 /* màn hẹp và màn ngang không đủ chỗ cho cả chữ tiêu đề */
 @media (max-width:350px){.hero .top:has(#hTrG:not([hidden])) .t{visibility:hidden}}
 @media (orientation:landscape) and (max-height:520px){body .hero .top:has(#hTrG:not([hidden])) .t{visibility:hidden}}
+
+/* Ghi chú riêng của chuyến */
+.tr-note{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.14);display:grid;place-items:center;cursor:pointer;padding:0;opacity:.4}
+.tr-note.on{opacity:1;background:#FFE066}
+.tr-note svg{width:22px;height:22px;fill:none;stroke:#8a8a8e;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tr-note.on svg{stroke:#6b4f00}
+.tn-card{background:#FFF4BF;border-radius:20px;padding:12px 16px 18px;margin-top:4px}
+.tn-bar{display:flex;justify-content:flex-end;gap:10px}
+.tn-ic{width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.75);display:grid;place-items:center;cursor:pointer;padding:0}
+.tn-ic svg{width:20px;height:20px;fill:none;stroke:#6b4f00;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tn-tx{font:500 17px/1.5 Inter,system-ui,sans-serif;color:#2b2200;white-space:pre-wrap;margin-top:8px;min-height:120px}
+.tn-ta{width:100%;box-sizing:border-box;min-height:220px;border:0;background:transparent;font:500 16px/1.5 Inter,system-ui,sans-serif;color:#2b2200;resize:none;margin-top:8px;outline:none}

@@ -299,7 +299,7 @@
   function looseEv(t) { return window.SalesHub.meet.loose(t).filter(function (e) { return (t.skipEv || []).indexOf(e.id) < 0; }); }
   function detailHTML(t) {
     var head = '<div class="tr-hd"><button class="tr-back" data-a="back" aria-label="' + T('Về List công tác', 'Back to trips', '出張一覧に戻る') + '"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' +
-      '<button class="tr-nm" data-a="edittrip" aria-label="' + T('Sửa tên và ngày', 'Edit name and dates', '名前と日付を編集') + '"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button>' + (window.SalesHub.share && !DEMO ? window.SalesHub.share.pill(t) : '') + '</div>';
+      '<button class="tr-nm" data-a="edittrip" aria-label="' + T('Sửa tên và ngày', 'Edit name and dates', '名前と日付を編集') + '"><b>' + esc(t.name) + '</b><span>' + (t.name.indexOf(dm(t.start)) >= 0 ? '' : dm(t.start) + ' – ' + dm(t.end)) + '</span></button>' + '<button class="tr-note' + (t.note ? ' on' : '') + '" data-a="tnote" data-id="' + t.id + '" aria-label="' + T('Ghi chú chuyến', 'Trip note', '出張メモ') + '" title="' + T('Ghi chú chuyến', 'Trip note', '出張メモ') + '"><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6"/></svg></button>' + (window.SalesHub.share && !DEMO ? window.SalesHub.share.pill(t) : '') + '</div>';
     return head + (R.mode === 'sch' ? schHTML(t) : expHTML(t));
   }
 
@@ -552,6 +552,7 @@
     var a = el.dataset.a, t = R.trip && trip(R.trip);
     if (a === 'tag') runTag(el);
     else if (a === 'back') { R.trip = null; render(); }
+    else if (a === 'tnote') tripNote(trip(el.dataset.id));
     else if (a === 'deltrip') delTrip(trip(el.dataset.id));
     else if (a === 'newtrip') newTrip();
     else if (a === 'opentrip') { R.trip = el.dataset.id; R.mode = 'sch'; R.near = false; R.first = 0; R.selDay = null; R.open = {}; R.pos = null; render(); }
@@ -615,6 +616,27 @@
     }
     $('#tsv', s).onclick = create;
     if (t) $('#tdl', s).onclick = function () { delTrip(t); };
+  }
+  // Ghi chú riêng của chuyến: nền vàng nhạt, bút để sửa (đổi thành dấu tick khi đang sửa), sọt rác để xoá
+  function tripNote(t) {
+    if (!t) return;
+    var P = { pen: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>', bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', tick: '<path d="M5 12l5 5 9-10"/>' };
+    var edit = !t.note, draft = t.note || '';
+    function ic(p) { return '<svg viewBox="0 0 24 24">' + p + '</svg>'; }
+    function draw() {
+      var s = sheet('<div class="tn-card"><div class="tn-bar"><button class="tn-ic" data-k="' + (edit ? 'save' : 'edit') + '" aria-label="' + (edit ? T('Lưu', 'Save', '保存') : T('Sửa', 'Edit', '編集')) + '">' + ic(edit ? P.tick : P.pen) + '</button>' +
+        (t.note ? '<button class="tn-ic" data-k="del" aria-label="' + T('Xoá ghi chú', 'Delete note', 'メモを削除') + '">' + ic(P.bin) + '</button>' : '') + '</div>' +
+        (edit ? '<textarea class="tn-ta" id="tnTa" placeholder="' + T('Người tham gia, lưu ý của chuyến…', 'People, reminders for this trip…', '参加者、この出張の注意…') + '">' + esc(draft) + '</textarea>'
+              : '<div class="tn-tx">' + esc(t.note) + '</div>') + '</div>');
+      s.addEventListener('click', function (ev) {
+        var b = ev.target.closest('.tn-ic'); if (!b) return;
+        if (b.dataset.k === 'edit') { edit = true; draft = t.note || ''; draw(); $('#tnTa').focus(); }
+        else if (b.dataset.k === 'save') { var ta = $('#tnTa'); t.note = ta ? ta.value.trim() : ''; save(); edit = false; closeSheet(); render(); }
+        else if (b.dataset.k === 'del') { if (!confirm(T('Xoá ghi chú của chuyến này?', 'Delete this trip note?', 'この出張のメモを削除しますか？'))) return; delete t.note; save(); closeSheet(); render(); }
+      });
+      if (edit) { var ta2 = $('#tnTa'); if (ta2) ta2.addEventListener('input', function () { draft = ta2.value; }); }
+    }
+    draw();
   }
   function delTrip(t) {
     if (!t || !confirm(T('Xóa chuyến này cùng lịch trình và chi phí?', 'Delete this trip with its itinerary and expenses?', 'この出張を行程・経費ごと削除しますか？') + (itemsOf(t.id).some(function (i) { return i.gcalId; }) ? T('\nCác mục trên Google Calendar cũng bị xóa.', '\nMatching Google Calendar events will also be deleted.', '\nGoogleカレンダーの予定も削除されます。') : ''))) return;
