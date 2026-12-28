@@ -17,7 +17,16 @@
     return r;
   }
   function call(cmd, args) { return T && T.core ? T.core.invoke(cmd, args || {}) : Promise.reject(new Error('web')); }
-  function quiet(cmd, args) { call(cmd, args).catch(function (e) { if (T) console.warn('shell', cmd, e); }); }
+  // Windows không nhận lệnh thì báo rõ thay vì im lặng (cửa sổ Popup thu gọn quá nhỏ để hiện thông báo)
+  var failT = 0;
+  function fail(cmd, e) {
+    var m = String((e && e.message) || e || ''), SH = window.SalesHub;
+    console.warn('shell', cmd, m);
+    if (!T || innerWidth < 130 || Date.now() - failT < 4000 || !SH || !SH.toast) return;
+    failT = Date.now();
+    SH.toast(SH.t('', 'Windows chưa nhận lệnh "' + cmd + '": ' + m + '. Vào Cài đặt, bấm Kiểm tra cập nhật.', 'Windows did not accept "' + cmd + '": ' + m + '. Open Settings and check for updates.', 'Windowsがコマンド「' + cmd + '」を受け付けません：' + m + '。設定で更新を確認してください。'), 8000);
+  }
+  function quiet(cmd, args) { call(cmd, args).catch(function (e) { fail(cmd, e); }); }
   function set(p) {
     var o = Object.assign(get(), p); localStorage.setItem(KEY, JSON.stringify(o));
     // Windows giữ một bản của mọi cài đặt, để cài lại app hay xoá bộ nhớ trang vẫn còn như cũ
@@ -44,5 +53,5 @@
   }
   // Bảng chia sẻ của Windows trong app không mở được: các nút Chia sẻ đều tải file về máy
   try { Object.defineProperty(navigator, 'canShare', { value: function () { return false; }, configurable: true }); } catch (e) { }
-  window.DKS = { ready: restore(), hash: location.hash.slice(1), native: !!T, popup: /[?&]popup\b/.test(location.search), tuck: /[?&]tuck\b/.test(location.search), DEF: DEF, get: get, set: set, call: call, quiet: quiet, on: on, notify: notify };
+  window.DKS = { ready: restore(), hash: location.hash.slice(1), native: !!T, popup: /[?&]popup\b/.test(location.search), tuck: /[?&]tuck\b/.test(location.search), DEF: DEF, get: get, set: set, call: call, quiet: quiet, fail: fail, on: on, notify: notify };
 })();

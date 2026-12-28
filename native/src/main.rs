@@ -3,7 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::{Deserialize, Serialize};
-use std::{collections::HashMap, fs, path::PathBuf, str::FromStr, sync::{atomic::{AtomicU64, Ordering::SeqCst}, Mutex}, time::Duration};
+use std::{collections::HashMap, fs, path::PathBuf, str::FromStr, sync::{atomic::{AtomicBool, AtomicU64, Ordering::SeqCst}, Mutex}, time::Duration};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
@@ -34,6 +34,8 @@ struct Cfg {
     side: String,
     lang: String,
     tucked: bool,
+    /// Vị trí cái lưỡi dọc theo mép màn hình: 0 = trên cùng, 1 = dưới cùng.
+    ty: f64,
     /// Các cài đặt chỉ trang web hiểu: giữ nguyên để trả lại khi bộ nhớ của trang bị xoá.
     #[serde(flatten)]
     web: serde_json::Map<String, serde_json::Value>,
@@ -42,7 +44,7 @@ struct Cfg {
 impl Default for Cfg {
     fn default() -> Self {
         let keys = [("popup", "Ctrl+Alt+7"), ("tuck", "Ctrl+Alt+8"), ("full", "Ctrl+Alt+9"), ("chat", "Ctrl+Alt+C"), ("note", "Ctrl+Alt+N"), ("find", "Ctrl+Alt+F"), ("top", "Ctrl+Alt+T")];
-        Cfg { keys: keys.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(), top: false, autotuck: false, side: "right".into(), lang: "vi".into(), tucked: false, web: Default::default() }
+        Cfg { keys: keys.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect(), top: false, autotuck: false, side: "right".into(), lang: "vi".into(), tucked: false, ty: 0.5, web: Default::default() }
     }
 }
 
@@ -112,6 +114,12 @@ fn window(app: &AppHandle, label: &str, url: String) -> tauri::Result<WebviewWin
 }
 
 fn full(app: &AppHandle, page: &str) {
+    // Mở cửa sổ lớn thì Popup nhường chỗ: lần sau hiện lại sẽ là cái lưỡi
+    let mut c = cfg(app);
+    if !c.tucked {
+        c.tucked = true;
+        save(app, c);
+    }
     if let Some(w) = app.get_webview_window("full") {
         let _ = w.unminimize();
         let _ = w.show();
@@ -121,6 +129,30 @@ fn full(app: &AppHandle, page: &str) {
         }
     } else if let Err(e) = window(app, "full", format!("{PAGE}#{page}")) {
         eprintln!("full: {e}");
+    }
+    arrange(app);
+}
+
+/// Người dùng tự ẩn Popup (phím tắt, khay, Alt+F4): không tự hiện lại cho tới khi họ mở nó.
+static HIDDEN: AtomicBool = AtomicBool::new(false);
+
+/// Cửa sổ lớn đang hiện trước mặt (không bị thu xuống thanh tác vụ).
+fn full_open(app: &AppHandle) -> bool {
+    app.get_webview_window("full").is_some_and(|w| w.is_visible().unwrap_or(false) && !w.is_minimized().unwrap_or(false))
+}
+
+/// Quy tắc hiển thị duy nhất của Popup: Popup đủ hiện khi người dùng mở nó; cái lưỡi chỉ hiện khi cửa sổ lớn không hiện.
+/// Gọi sau mọi lệnh và 3 lần mỗi giây, nên cửa sổ lớn tự thu, tự đóng hay tự mở lại đều không làm lệch.
+fn arrange(app: &AppHandle) {
+    let Some(p) = app.get_webview_window("popup") else { return };
+    let c = cfg(app);
+    let want = !HIDDEN.load(SeqCst) && !(c.tucked && full_open(app));
+    let now = p.is_visible().unwrap_or(false);
+    if want && !now {
+        place(&p, &c, true);
+        let _ = p.show();
+    } else if !want && now {
+        let _ = p.hide();
     }
 }
 
@@ -134,7 +166,7 @@ fn place(w: &WebviewWindow, c: &Cfg, slide: bool) {
     let (aw, ah) = (area.size.width as f64 / k, area.size.height as f64 / k);
     let (ax, ay) = (area.position.x as f64 / k, area.position.y as f64 / k);
     let (lw, lh) = if c.tucked { TONGUE } else { (POPUP.0, POPUP.1.min(ah - 2.0 * GAP)) };
-    let y = if c.tucked { ay + (ah - lh) / 2.0 } else { ay + ah - lh - GAP };
+    let y = if c.tucked { ay + (ah - lh) * c.ty.clamp(0.0, 1.0) } else { ay + ah - lh - GAP };
     let gap = if c.tucked { 0.0 } else { GAP };
     let left = c.side == "left";
     let x = if left { ax + gap } else { ax + aw - lw - gap };
@@ -172,14 +204,217 @@ fn place(w: &WebviewWindow, c: &Cfg, slide: bool) {
     });
 }
 
+/// Chuột trái đang được giữ ở bất kỳ đâu trên máy.
+#[cfg(windows)]
+fn mouse_down() -> bool {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetAsyncKeyState(vkey: i32) -> i16;
+    }
+    unsafe { (GetAsyncKeyState(0x01) as u16) & 0x8000 != 0 }
+}
+#[cfg(not(windows))]
+fn mouse_down() -> bool {
+    false
+}
+
+/// Vùng làm việc (x, y, rộng, cao, độ phóng) của màn hình đang có con trỏ, tính bằng điểm ảnh thật.
+fn area_at(app: &AppHandle, x: f64, y: f64) -> Option<(f64, f64, f64, f64, f64)> {
+    let m = app.monitor_from_point(x, y).ok().flatten().or_else(|| app.primary_monitor().ok().flatten())?;
+    let a = m.work_area();
+    Some((a.position.x as f64, a.position.y as f64, a.size.width as f64, a.size.height as f64, m.scale_factor()))
+}
+
+/// Khoảng cách từ con trỏ tới mép màn hình mà Popup đang nép vào.
+fn edge(c: &Cfg, a: (f64, f64, f64, f64, f64), x: f64) -> f64 {
+    if c.side == "left" { x - a.0 } else { a.0 + a.2 - x }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Mini,
+    Pop,
+    Full,
+}
+
+/// Một lần giữ chuột bắt đầu trên cái lưỡi, Popup hay thanh tiêu đề cửa sổ lớn.
+struct Drag {
+    kind: Kind,
+    press: (f64, f64),
+    /// Con trỏ cách mép trên của cái lưỡi bao xa lúc bắt đầu kéo.
+    grab: f64,
+    /// Con trỏ cách mép màn hình bao xa lúc bắt đầu kéo.
+    edge0: f64,
+    moved: bool,
+    done: bool,
+}
+
+// Kéo cái lưỡi vào giữa thì thành Popup, kéo Popup vào giữa thì thành cửa sổ lớn, kéo cửa sổ lớn vào mép thì về cái lưỡi
+const TO_POPUP: f64 = 0.12;
+const TO_FULL: f64 = 0.40;
+const TO_MINI: f64 = 0.03;
+
+fn rect(w: &WebviewWindow) -> Option<(f64, f64, f64, f64)> {
+    let (p, s) = (w.outer_position().ok()?, w.outer_size().ok()?);
+    Some((p.x as f64, p.y as f64, s.width as f64, s.height as f64))
+}
+
+fn begin(app: &AppHandle) -> Option<Drag> {
+    let cur = app.cursor_position().ok()?;
+    let (cx, cy, c) = (cur.x, cur.y, cfg(app));
+    let hit = |r: (f64, f64, f64, f64)| cx >= r.0 && cx < r.0 + r.2 && cy >= r.1 && cy < r.1 + r.3;
+    let a = area_at(app, cx, cy)?;
+    let mk = |kind, grab| Drag { kind, press: (cx, cy), grab, edge0: edge(&c, a, cx), moved: false, done: false };
+    if let Some(p) = app.get_webview_window("popup").filter(|w| w.is_visible().unwrap_or(false)) {
+        if let Some(r) = rect(&p).filter(|r| hit(*r)) {
+            if c.tucked {
+                return Some(mk(Kind::Mini, cy - r.1));
+            }
+            // chỉ phần đầu Popup (ngày, đồng hồ, nút) dùng để kéo
+            return (cy < r.1 + 140.0 * a.4).then(|| mk(Kind::Pop, 0.0));
+        }
+    }
+    let f = app.get_webview_window("full").filter(|_| full_open(app))?;
+    let r = rect(&f).filter(|r| hit(*r))?;
+    (cy < r.1 + 40.0 * f.scale_factor().unwrap_or(1.0)).then(|| mk(Kind::Full, 0.0))
+}
+
+/// Popup đủ hiện ngay dưới con trỏ, rồi để Windows tiếp tục việc kéo.
+fn pop_at(app: &AppHandle, cx: f64, cy: f64) {
+    HIDDEN.store(false, SeqCst);
+    let mut c = cfg(app);
+    c.tucked = false;
+    save(app, c.clone());
+    let (Some(w), Some(a)) = (app.get_webview_window("popup"), area_at(app, cx, cy)) else { return };
+    place(&w, &c, false);
+    let (pw, ph) = (POPUP.0 * a.4, POPUP.1.min(a.3 / a.4 - 2.0 * GAP) * a.4);
+    let x = (cx - pw / 2.0).max(a.0).min(a.0 + a.2 - pw);
+    let y = (cy - 40.0 * a.4).max(a.1).min(a.1 + a.3 - ph);
+    let _ = w.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    let _ = w.show();
+    // cho cửa sổ kịp đổi cỡ rồi mới để hệ thống kéo tiếp
+    std::thread::sleep(Duration::from_millis(80));
+    let _ = w.start_dragging();
+}
+
+/// Cửa sổ lớn hiện dưới con trỏ (nếu đã có thì kéo tiếp luôn), Popup ẩn đi.
+fn full_at(app: &AppHandle, cx: f64, cy: f64) {
+    full(app, "");
+    let (Some(f), Some(a)) = (app.get_webview_window("full"), area_at(app, cx, cy)) else { return };
+    if let Some(r) = rect(&f) {
+        let x = (cx - r.2 / 2.0).max(a.0).min((a.0 + a.2 - r.2).max(a.0));
+        let y = (cy - 16.0 * a.4).max(a.1).min((a.1 + a.3 - r.3).max(a.1));
+        let _ = f.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    }
+    std::thread::sleep(Duration::from_millis(80));
+    let _ = f.start_dragging();
+}
+
+fn step(app: &AppHandle, d: &mut Drag) {
+    let Ok(cur) = app.cursor_position() else { return };
+    let (cx, cy) = (cur.x, cur.y);
+    if !d.moved && ((cx - d.press.0).powi(2) + (cy - d.press.1).powi(2)).sqrt() > 6.0 {
+        d.moved = true;
+    }
+    if !d.moved || d.done {
+        return;
+    }
+    let (c, Some(a)) = (cfg(app), area_at(app, cx, cy)) else { return };
+    let e = edge(&c, a, cx);
+    match d.kind {
+        Kind::Mini if e > TO_POPUP * a.2 => {
+            pop_at(app, cx, cy);
+            d.kind = Kind::Pop;
+            d.edge0 = e;
+        }
+        Kind::Mini => {
+            // trượt dọc theo mép, không rời mép
+            let Some(w) = app.get_webview_window("popup") else { return };
+            let (lw, lh) = (TONGUE.0 * a.4, TONGUE.1 * a.4);
+            let y = (cy - d.grab).max(a.1).min(a.1 + a.3 - lh);
+            let x = if c.side == "left" { a.0 } else { a.0 + a.2 - lw };
+            TURN.fetch_add(1, SeqCst);
+            let _ = w.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+            let _ = app.emit_to("popup", "dragging", ());
+        }
+        Kind::Pop if d.edge0 <= TO_FULL * a.2 && e > TO_FULL * a.2 => {
+            full_at(app, cx, cy);
+            d.done = true;
+        }
+        _ => {}
+    }
+}
+
+fn finish(app: &AppHandle, d: Drag) {
+    if !d.moved {
+        return;
+    }
+    let Ok(cur) = app.cursor_position() else { return };
+    let (cx, cy, mut c) = (cur.x, cur.y, cfg(app));
+    let Some(a) = area_at(app, cx, cy) else { return };
+    let lh = TONGUE.1 * a.4;
+    let ty = |y: f64| ((y - a.1) / (a.3 - lh).max(1.0)).clamp(0.0, 1.0);
+    match d.kind {
+        // Thả cái lưỡi ở đâu thì lần sau nó nằm ở đó
+        Kind::Mini if c.tucked => {
+            if let Some(r) = app.get_webview_window("popup").and_then(|w| rect(&w)) {
+                c.ty = ty(r.1);
+                save(app, c);
+            }
+        }
+        // Kéo cửa sổ lớn vào mép màn hình rồi thả: thu về cái lưỡi, ngang chỗ vừa thả
+        Kind::Full if !d.done && edge(&c, a, cx) < TO_MINI * a.2 => {
+            c.tucked = true;
+            c.ty = ty(cy - lh / 2.0);
+            save(app, c.clone());
+            if let Some(f) = app.get_webview_window("full") {
+                let _ = f.set_size(LogicalSize::new(1440.0, 900.0));
+                let _ = f.minimize();
+            }
+            HIDDEN.store(false, SeqCst);
+            if let Some(p) = app.get_webview_window("popup") {
+                if p.is_visible().unwrap_or(false) {
+                    place(&p, &c, true);
+                }
+            }
+            arrange(app);
+        }
+        _ => {}
+    }
+}
+
+fn watch(app: AppHandle) {
+    let (mut was, mut drag) = (false, None::<Drag>);
+    loop {
+        std::thread::sleep(Duration::from_millis(if was { 16 } else { 40 }));
+        let down = mouse_down();
+        if down && !was {
+            drag = begin(&app);
+        } else if down {
+            if let Some(d) = drag.as_mut() {
+                step(&app, d);
+            }
+        } else if was {
+            if let Some(d) = drag.take() {
+                finish(&app, d);
+            }
+        }
+        was = down;
+    }
+}
+
 fn set_tucked(app: &AppHandle, on: bool) {
     let mut c = cfg(app);
     c.tucked = on;
     save(app, c.clone());
+    HIDDEN.store(false, SeqCst);
     if let Some(w) = app.get_webview_window("popup") {
-        place(&w, &c, true);
-        let _ = w.show();
-        if !on {
+        let shown = w.is_visible().unwrap_or(false);
+        if shown {
+            place(&w, &c, true);
+        }
+        arrange(app);
+        if !on && w.is_visible().unwrap_or(false) {
             front(&w, &c);
         }
     }
@@ -214,6 +449,7 @@ fn popup(app: &AppHandle, tab: &str) {
 fn toggle_popup(app: &AppHandle, front: bool) {
     let Some(w) = app.get_webview_window("popup") else { return };
     if w.is_visible().unwrap_or(false) && !cfg(app).tucked && !(front && !w.is_focused().unwrap_or(true)) {
+        HIDDEN.store(true, SeqCst);
         let _ = w.hide();
     } else {
         popup(app, "open");
@@ -223,9 +459,16 @@ fn toggle_popup(app: &AppHandle, front: bool) {
 fn run_key(app: &AppHandle, name: &str) {
     match name {
         "popup" => toggle_popup(app, true),
+        // Cửa sổ lớn đang hiện thì "thu gọn" nghĩa là thu nó xuống và hiện cái lưỡi
+        "tuck" if full_open(app) => {
+            let _ = app.emit("popup", "tuck");
+            minimize_full(app, Some(true));
+            set_tucked(app, true);
+        }
         "tuck" if cfg(app).tucked => popup(app, "open"),
         "tuck" => {
             let _ = app.emit("popup", "tuck");
+            minimize_full(app, Some(true));
             set_tucked(app, true);
         }
         "full" => full(app, ""),
@@ -274,11 +517,20 @@ fn show_popup(app: AppHandle, tab: String, min: Option<bool>) {
     popup(&app, if tab.is_empty() { "open" } else { &tab });
 }
 
+/// Bản của phần Windows và trạng thái các cửa sổ, để trang báo đúng khi có lỗi.
+#[tauri::command]
+fn info(app: AppHandle) -> serde_json::Value {
+    let c = cfg(&app);
+    let shown = app.get_webview_window("popup").is_some_and(|w| w.is_visible().unwrap_or(false));
+    serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "full": full_open(&app), "popup": shown, "tucked": c.tucked })
+}
+
 #[tauri::command]
 fn apply(app: AppHandle, cfg: String) -> Result<Vec<String>, String> {
     let old = self::cfg(&app);
     let mut c: Cfg = serde_json::from_str(&cfg).map_err(|e| e.to_string())?;
     c.tucked = old.tucked;
+    c.ty = old.ty;
     save(&app, c.clone());
     if let Some(w) = app.get_webview_window("popup") {
         if c.side != old.side {
@@ -311,8 +563,9 @@ fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
 // Lệnh tạo hoặc đổi cửa sổ phải chạy ngoài luồng chính, nếu không WebView2 trên Windows bị treo
 #[tauri::command(async)]
 fn tuck(app: AppHandle, on: bool, min: Option<bool>) {
-    set_tucked(&app, on);
+    // Thu cửa sổ lớn trước, rồi mới hiện cái lưỡi: không có lúc cả hai cùng hiện
     minimize_full(&app, min);
+    set_tucked(&app, on);
 }
 
 #[tauri::command(async)]
@@ -376,6 +629,14 @@ fn setup(app: &AppHandle) -> tauri::Result<()> {
             }
         }
     });
+    // Cửa sổ lớn tự thu xuống, đóng hay mở lại (kể cả từ thanh tác vụ): Popup theo kịp trong chưa tới nửa giây
+    let app4 = app.clone();
+    std::thread::spawn(move || watch(app4));
+    let app3 = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(300));
+        arrange(&app3);
+    });
     let icon = app.default_window_icon().cloned().expect("icon");
     TrayIconBuilder::with_id("main")
         .icon(icon)
@@ -407,7 +668,7 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![apply, autostart, notify, tuck, show_full, show_popup, prefs, update])
+        .invoke_handler(tauri::generate_handler![apply, autostart, notify, tuck, show_full, show_popup, prefs, update, info])
         .on_window_event(|w, e| {
             if w.label() != "popup" {
                 return;
@@ -416,12 +677,13 @@ fn main() {
                 // Alt+F4 trên Popup chỉ ẩn, app vẫn chạy ở khay
                 WindowEvent::CloseRequested { api, .. } => {
                     api.prevent_close();
+                    HIDDEN.store(true, SeqCst);
                     let _ = w.hide();
                 }
                 WindowEvent::Focused(false) => {
                     let (app, c) = (w.app_handle(), cfg(w.app_handle()));
                     if c.autotuck && !c.tucked && w.is_visible().unwrap_or(false) {
-                        run_key(app, "tuck");
+                        set_tucked(app, true);
                     }
                 }
                 _ => {}

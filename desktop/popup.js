@@ -4,7 +4,7 @@
   var S = window.DKS, D = window.DK, SH = window.SalesHub, K = SH.calendar.kit, CK = SH.contacts.kit, C = SH.chat, A = D.A, st = D.st, V = D.V, T = D.T, ic = D.ic, esc = SH.esc, $ = D.$, none = D.none, b3 = D.ui.b3, gh = D.ui.gh, nv = D.ui.nv;
   if (!S.popup) return D.start();
   document.body.classList.add('dkp');
-  var tab = S.get().keep ? S.get().tab : 'today', sel = D.today(), q = '', edit = false, conv = '', tuck = S.native ? innerWidth < 130 : S.tuck, timer, fixT, real = function () { return S.native ? innerWidth < 130 : tuck; }; // vẽ theo cỡ cửa sổ thật, để không bao giờ có Popup đủ nằm trong khung của cái lưỡi
+  var tab = S.get().keep ? S.get().tab : 'today', sel = D.today(), q = '', edit = false, conv = '', tuck = S.native ? innerWidth < 130 : S.tuck, timer, real = function () { return S.native ? innerWidth < 130 : tuck; }; // vẽ theo cỡ cửa sổ thật, để không bao giờ có Popup đủ nằm trong khung của cái lưỡi
   function ag(e) { return '<button class="ag ' + (D.over(e) ? 'old' : D.isMeet(e) ? 'ev' : '') + '" data-a="' + (e.goog ? 'day:' + e.date : 'ev:' + e.id) + '"><b>' + (e.start || T('Cả ngày', 'All day', '終日')) + '</b><div><strong>' + esc(e.title) + '</strong>' + esc(e.loc || SH.meet.names(e) || '') + '</div></button>'; }
   function soon(e) {
     if (e.date !== D.today() || !e.start) return D.left(e.date).toLowerCase(); var m = Math.ceil((new Date(e.date + 'T' + e.start) - Date.now()) / 60000), h = Math.floor(m / 60), r = m % 60;
@@ -48,12 +48,14 @@
     var d = new Date(), h = d.getHours(), h24 = S.get().h24, x = D.p2(h24 ? h : h % 12 || 12) + ':' + D.p2(d.getMinutes()); if ($('#tck')) $('#tck').textContent = x; if (!$('#ckh')) return;
     var j = D.clockAt('Asia/Tokyo'); $('#ckh').textContent = x; $('#cks').textContent = D.p2(d.getSeconds()); $('#ckj').textContent = h24 ? j : D.p2(+j.slice(0, 2) % 12 || 12) + j.slice(2);
   }
+  // Phần Windows báo mỗi lần nó kéo cái lưỡi: kéo xong thì lần nhả chuột đó không tính là bấm mở Popup
+  var dragT = 0; S.on('dragging', function () { dragT = Date.now(); });
   function tongue() {
     var g = S.get(), un = 0; try { un = SH.link.unread(); } catch (e) { console.warn(e); }
     $('#dk').innerHTML = '<button class="tong ' + g.side + '" data-a="untuck" aria-label="' + T('Mở Popup', 'Open popup', 'ポップアップを開く') + '"><img alt="" src="icons/icon-192.png"><b id="tck"></b>' + (un ? '<s>' + un + '</s>' : '') + ic(g.side === 'left' ? 'r' : 'l') + '</button>'; tick();
   }
   // Cửa sổ và hình vẽ phải khớp nhau. Windows có lúc đổi cỡ mà không báo cho trang, nên mỗi giây tự xem lại
-  function fit() { if (S.native && !!$('#dk .tong') !== real()) draw(); if (wish && !real()) { var f = wish; wish = null; f(); } }
+  function fit() { if (S.native) tuck = real(); if (S.native && !!$('#dk .tong') !== real()) draw(); if (wish && !real()) { var f = wish; wish = null; f(); } }
   function draw() {
     if (D.thread) { var th = D.thread; D.thread = null; try { th.close(); } catch (e) { console.warn(e); } }
     if (real()) return tongue();
@@ -83,8 +85,8 @@
     b.onkeydown = function (e) { var t = e.target.closest('[data-t]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); open(t.dataset.t); } };
   }
   function shift(n) { var d = D.dt(V.d); V.d = D.ymd(new Date(d.getFullYear(), d.getMonth() + n, 1)); sel = V.d.slice(0, 7) === D.today().slice(0, 7) ? D.today() : V.d; draw(); }
-  // Windows đôi khi bỏ qua lệnh đổi cỡ (vừa bật máy, đổi màn hình): kiểm tra lại rồi gọi lần nữa
-  function ensure() { clearTimeout(fixT); if (!S.native) return; var n = 0; (function chk() { fixT = setTimeout(function () { if (real() === tuck || n++ > 2) return; S.quiet('tuck', { on: tuck }); chk(); }, 600 + n * 700); })(); }
+  // Việc đặt cỡ cửa sổ do phần Windows lo và tự kiểm tra lại; trang chỉ vẽ theo cỡ thật, không giành quyền với nó
+  function ensure() { }
   function setTuck(on) { tuck = on; S.quiet('tuck', { on: on }); draw(); ensure(); }
   // Việc cần làm ngay khi Popup đã mở đủ (con trỏ vào ô tìm): lệnh tới trước, cửa sổ đổi cỡ sau một nhịp
   var wish = null; function want(f) { if (real()) wish = f; else f(); }
@@ -92,7 +94,7 @@
   S.renew = function (go) { var a = document.activeElement; if (!real() && a && /INPUT|TEXTAREA/.test(a.tagName)) return setTimeout(function () { S.renew(go); }, 60000); go(); };
   function full(p) { if (S.native) S.quiet('show_full', { page: p || '' }); else window.open('desktop/index.html' + (p ? '#' + p.split(':')[0] : ''), 'saleshub-full'); }
   Object.assign(A, {
-    sel: function (s) { sel = s; draw(); }, mprev: function () { shift(-1); }, mnext: function () { shift(1); }, trip: function (id) { full('trip:' + id); }, pfull: function () { full(); }, ptop: function () { S.set({ top: !S.get().top }); draw(); }, ptuck: function () { setTuck(true); }, untuck: function () { setTuck(false); }, noteback: function () { edit = false; draw(); }, pcon: function (id) { st.con = st.con === id ? '' : id; $('#pcl').innerHTML = rows(); }, convs: function () { conv = ''; draw(); }
+    sel: function (s) { sel = s; draw(); }, mprev: function () { shift(-1); }, mnext: function () { shift(1); }, trip: function (id) { full('trip:' + id); }, pfull: function () { full(); }, ptop: function () { S.set({ top: !S.get().top }); draw(); }, ptuck: function () { setTuck(true); }, untuck: function () { if (Date.now() - dragT < 400) return; setTuck(false); }, noteback: function () { edit = false; draw(); }, pcon: function (id) { st.con = st.con === id ? '' : id; $('#pcl').innerHTML = rows(); }, convs: function () { conv = ''; draw(); }
   });
   window.DKP = { open: open, draw: draw, note: function (id) { st.note = id; edit = true; open('note'); } };
   $('#dk').addEventListener('click', function (e) { var c = e.target.closest('.lk-list [data-conv]'); if (c) conv = c.dataset.conv; });
