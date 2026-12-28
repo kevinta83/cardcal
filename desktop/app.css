@@ -799,3 +799,7 @@ body.dk .pt-hr button:not(:disabled):hover{background:rgba(255,255,255,.14)}
 .wln{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;flex:none}.wln:hover{background:rgba(255,255,255,.3)}.wln svg{width:22px;height:22px}
 .wlbox .wlfb{color:#fff}.wlbox .wlfb.big{gap:12px;padding:30px}.wlbox .wlfb small{color:#B9C3D6}
 .wlbox svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.wlbox button{border:0;box-shadow:none}
+/* Cài đặt máy tính: khung kiểm tra cập nhật dưới cùng cột giữa */
+#dkSet .ver{flex-wrap:wrap;row-gap:10px}#dkSet .ver>img{width:44px;height:44px;border-radius:12px;flex:none}#dkSet .ver>div{flex:1 1 0;min-width:0}#dkSet .ver>div b{display:block;font-size:14px}#dkSet .ver>div span{font-size:12.5px}
+#dkSet .ver>button{flex:0 0 100%;height:38px;border-radius:19px;background:linear-gradient(#fff,#EEF2F8);box-shadow:inset 0 0 0 1px #CFD7E4;color:#D81F18;font-weight:600;font-size:13.5px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:0}
+#dkSet .ver svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}

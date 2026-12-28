@@ -180,8 +180,8 @@
       (window.DKS ? row('sx-green', 'chat', L('Chat và file', 'Chat and files', 'チャットとファイル'), '<span data-unread></span>' + CHEV, 'data-a="chat"') : '') +
       row('sx-purple', 'key', L('Tích hợp AI', 'AI setup', 'AI連携'), '<small>' + aiShort() + '</small>' + CHEV, 'data-a="ai"' + line) +
       shortcutRow() +
-      '</div><div class="sx-sec">' + L('Tuỳ chỉnh', 'Preferences', '設定') + '</div><div class="sx-g">' +
-      (window.DKS ? row('sx-red', 'menu', L('Quản lý menu', 'Edit menu', 'メニューを編集'), undefined, 'data-a="menu"') : '') + offTabs() +
+      '</div>' + (window.DKS ? '<div class="sx-sec">' + L('Máy tính này', 'This computer', 'このパソコン') + '</div><div class="sx-g">' + row('sx-orange', 'cal', L('Cài đặt cho Popup', 'Popup settings', 'ポップアップの設定'), CHEV, 'data-a="pset:pop"') + row('sx-red', 'menu', L('Cài đặt cho thanh Menu', 'Side menu settings', 'サイドメニューの設定'), CHEV, 'data-a="pset:menu" style="border-top:1px solid #F3EFEF"') + row('sx-purple', 'key', L('Cài đặt cho phím tắt', 'Shortcut settings', 'ショートカットの設定'), CHEV, 'data-a="pset:keys" style="border-top:1px solid #F3EFEF"') + '</div>' : '') + '<div class="sx-sec">' + L('Tuỳ chỉnh', 'Preferences', '設定') + '</div><div class="sx-g">' +
+      (window.DKS ? '' : offTabs()) +
       row('sx-blue', 'lock', L('Khóa app', 'App lock', 'アプリロック'), '<small>' + lockShort() + '</small>' + CHEV, 'data-a="lock"') +
       row('sx-blue', 'link', L('Thiết bị của tôi', 'My devices', '自分の端末'), '<span data-devs></span>' + CHEV, 'data-a="link" style="border-top:1px solid #F3EFEF"') +
       '</div>';
@@ -763,6 +763,7 @@
     view.querySelector('.sx').addEventListener('click', function (e) {
       var b = e.target.closest('[data-a]'); if (!b) return;
       var a = b.getAttribute('data-a');
+      if (a.indexOf('pset:') === 0) return window.DK && window.DK.A && window.DK.A.pset(a.slice(5));
       if (a === 'google-page') return go('google');
       if (a.indexOf('tab:') === 0) { document.querySelector('#tabs .tab[data-view="' + a.slice(4) + '"]').click(); return; }
       if (a === 'drive-auto') { var x = sh().drive.status(); if (x.auto && x.dirty && !x.live) return sh().drive.resume().catch(function (er) { toast(er.message); }); sh().drive.setAuto(!x.auto); return render(host); }
