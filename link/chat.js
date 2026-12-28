@@ -158,6 +158,11 @@
     else r.push(['del', 'bin', T('Xóa ở máy này', 'Delete on this device', 'この端末で削除'), function () { L.act('removeMsg', id); }]);
     menu('', r);
   }
+  // Sao chép ảnh vào bộ nhớ tạm: chuyển sang PNG vì Windows và Safari chỉ nhận PNG
+  function copyImg(b) {
+    var png = createImageBitmap(b).then(function (m) { var c = document.createElement('canvas'); c.width = m.width; c.height = m.height; c.getContext('2d').drawImage(m, 0, 0); return new Promise(function (r) { c.toBlob(r, 'image/png'); }); });
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]).then(function () { SH.toast(T('Đã sao chép ảnh', 'Image copied', '画像をコピーしました')); }, function () { SH.toast(T('Không sao chép được', 'Couldn’t copy', 'コピーできません')); });
+  }
   function save(b, name) {
     var f = new File([b], name, { type: b.type || 'application/octet-stream' });
     if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function (e) { if (e && e.name === 'NotAllowedError') SH.toast(T('Bấm Chia sẻ lần nữa', 'Tap Share again', 'もう一度共有をタップ')); });
@@ -173,7 +178,7 @@
       if (k === 'card') r.push(['c', 'card', T('Thêm vào Danh bạ', 'Add to Contacts', '連絡先に追加'), function () { SH.contacts.importFile(new File([b], m.f.name)); }]);
       if (k === 'plane') r.push(['t', 'plane', T('Thêm vào Công tác', 'Add to Trips', '出張に追加'), function () { close(); SH.show('trips'); SH.trips.importFile(new File([b], m.f.name)); }]);
       if (pdf) r.push(['p', 'pen', T('Ký và sửa', 'Sign and edit', '署名・編集'), function () { b.arrayBuffer().then(function (a) { var u = new Uint8Array(a), nm = SH.docs.cleanName(m.f.name); return SH.docs.list().then(function (l) { return l.filter(function (d) { return d.id === 'dc' + m.f.id; })[0] || l.filter(function (d) { return d.name === nm && d.size === b.size; })[0]; }).then(function (d) { return SH.pdfEditor.open({ id: d && d.id, name: nm, bytes: u }); }); }).catch(fail); }]);
-      if (k === 'img' && SH.scan && SH.scan.fromFile) r.push(['s', 'card', T('Đọc danh thiếp', 'Read business card', '名刺を読み取る'), function () { SH.scan.fromFile(new File([b], m.f.name, { type: b.type })); }]);
+      if (k === 'img') r.push(['cp', 'copy', T('Sao chép', 'Copy', 'コピー'), function () { copyImg(b); }]);
       r.push(['s', 'save', matchMedia('(pointer:coarse)').matches ? T('Lưu hoặc chia sẻ', 'Save or share', '保存・共有') : T('Tải về máy', 'Download', 'ダウンロード'), function () { save(b, m.f.name); }]);
       r.push(['del', 'bin', T('Xóa', 'Delete', '削除'), function () { L.act('removeMsg', id); }]);
       var s = menu(fname(m.f), r);
