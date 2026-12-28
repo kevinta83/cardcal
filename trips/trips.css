@@ -442,3 +442,22 @@ body .tr-sh.mid.xv{height:auto;max-height:calc(100dvh - 24px);padding:10px}
 /* màn hẹp và màn ngang không đủ chỗ cho cả chữ tiêu đề */
 @media (max-width:350px){.hero .top:has(#hTrG:not([hidden])) .t{visibility:hidden}}
 @media (orientation:landscape) and (max-height:520px){body .hero .top:has(#hTrG:not([hidden])) .t{visibility:hidden}}
+
+/* Ghi chú riêng của chuyến: icon trần, cam khi có ghi chú, xám nhạt khi chưa có */
+.tr-note{flex:none;margin-left:auto;margin-right:-2px;width:30px;height:40px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0;color:#C7C7CC}
+.tr-note.on{color:#1E9E50}
+.tr-note svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tn-card{background:#FFF4BF;border-radius:22px;padding:16px 18px 18px;width:100%;box-sizing:border-box}
+.tn-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tn-t{font:800 17px/1.2 Inter,system-ui,sans-serif;color:#2b2200}
+.tn-acts{display:flex;gap:6px;flex:none}
+.tn-ic{width:36px;height:36px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0}
+.tn-ic svg{width:22px;height:22px;fill:none;stroke:#6b4f00;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tn-tx{font:500 16px/1.5 Inter,system-ui,sans-serif;color:#2b2200;white-space:pre-wrap;margin-top:12px;min-height:120px}
+.tn-ta{width:100%;box-sizing:border-box;min-height:200px;border:0;background:transparent;font:500 16px/1.5 Inter,system-ui,sans-serif;color:#2b2200;resize:none;margin-top:12px;outline:none}
+/* Tên chuyến dài: chạy ngang để đọc hết */
+.tr-hd .tr-nm{min-width:0;flex:1 1 auto}
+.tr-hd .tr-nm b{display:block;max-width:100%;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.tr-hd .tr-nm b::-webkit-scrollbar{display:none}
+body .tr-sh.mid:has(.tn-card){height:auto;width:min(88vw,380px);margin:0 auto;padding:0;background:none;box-shadow:none;max-height:none;overflow:visible}
+.tr-sh.mid:has(.tn-card) .grab{display:none}

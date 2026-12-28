@@ -1,7 +1,7 @@
 /* Công tác chung: nút "Chung", đồng hồ lịch sử, cửa sổ chọn người, lời mời, danh sách lịch sử */
-.shp{flex:none;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 12px 0 10px;border:0;border-radius:18px;background:#fff;box-shadow:0 1px 4px rgba(40,12,12,.14);font:700 13px Inter,system-ui,sans-serif;color:var(--ink,#2B1A1A);cursor:pointer}
-.shp svg{width:18px;height:18px;color:var(--brand,#DA251D)}
-.shp.on{padding:0 8px}.shp.on i{font-style:normal;margin-left:-8px}.shp.on i.w .shav{opacity:.55}
+.shp{flex:none;width:30px;height:40px;display:grid;place-items:center;padding:0;border:0;background:none;box-shadow:none;color:#C7C7CC;cursor:pointer}
+.shp svg{width:25px;height:25px;color:inherit;stroke-width:1.8}
+.shp.on{color:#1E9E50}
 .shav{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;color:#fff;font:700 11px Inter,system-ui,sans-serif;border:2px solid #fff;flex:none;box-sizing:border-box}
 .shav.l{width:40px;height:40px;font-size:14px;border:0}
 .shc{position:absolute;right:6px;bottom:4px;width:34px;height:34px;display:grid;place-items:center;border:0;background:transparent;padding:0;color:#C4BBBB;cursor:pointer;z-index:6}
@@ -31,4 +31,7 @@
 .shi-two{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:14px}
 .shi-no{min-height:48px;border-radius:12px;background:#fff;border:1px solid #E6DEDE;color:#C01D16;font:700 14px Inter,system-ui,sans-serif;text-transform:uppercase;cursor:pointer}
 .shi-two .btn3d{min-height:48px;border-radius:12px;font:700 14px Inter,system-ui,sans-serif;text-transform:uppercase}
-.tr-hd .shp{margin-left:auto}
+.tr-hd .shp{margin-left:-8px}
+
+.shrw{position:relative}.shrw .shr.pick{padding-right:84px}.shpen{position:absolute;right:46px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0;color:#8a8a8e}.shpen svg{width:20px;height:20px}
+.shlist .shrw .shr{border-radius:0;margin:0;border-top:1px solid #F3EFEF}.shlist .shrw:first-child .shr{border-radius:14px 14px 0 0;border-top:0}.shlist .shrw:last-child .shr{border-radius:0 0 14px 14px}.shlist .shrw:only-child .shr{border-radius:14px;border-top:0}

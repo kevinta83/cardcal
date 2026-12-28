@@ -211,6 +211,14 @@
     var r = s.querySelector('[data-a=reset]'); if (r) r.onclick = function () { save(''); };
     i.focus(); i.select();
   }
+  function askNick(pub) { // sau khi quét QR: hỏi có muốn đặt tên hiển thị khác không, nếu không mới dùng tên app lấy từ tài khoản kia
+    var p = L.peers().filter(function (x) { return x.pub === pub; })[0]; if (!p) return;
+    var nm = p.name || '';
+    var s = SH.sheet('<h2>' + T('Đổi tên hiển thị cho tài khoản này?', 'Rename this account?', 'このアカウントの表示名を変更しますか？') + '</h2><form><input class="sh-in" maxlength="60" aria-label="' + T('Tên hiển thị', 'Display name', '表示名') + '" value="' + esc(nm) + '"><button class="btnp btn3d" style="margin-top:12px;width:100%;height:50px">' + T('Lưu tên', 'Save name', '名前を保存') + '</button><button type="button" class="sc-ghost" data-close style="width:100%;margin-top:8px">' + T('Dùng tên “' + esc(nm) + '”', 'Keep “' + esc(nm) + '”', '「' + esc(nm) + '」のまま使う') + '</button></form>');
+    var i = s.querySelector('input');
+    s.querySelector('form').onsubmit = function (e) { e.preventDefault(); var v = i.value.trim(); L.act('nick', pub, !v || v === nm ? '' : v).then(function () { s.close(); document.dispatchEvent(new CustomEvent('sh:chat')); }, fail); };
+    i.focus(); i.select();
+  }
   function noRelay() { if (L.state().relay) return false; SH.toast(T('Chưa có trạm kết nối', 'The connection relay isn’t set up yet', '中継サーバーが未設定です')); return true; }
   function pair() { // hiện mã dùng một lần để máy khác của mình quét
     if (noRelay()) return;
@@ -223,7 +231,10 @@
     if (noRelay()) return Promise.resolve();
     return L.act('accept', txt).then(function (k) {
       if (k === 'device') { SH.toast(T('Đang ghép…', 'Pairing…', 'ペアリング中…')); document.addEventListener('sh:paired', function f() { document.removeEventListener('sh:paired', f); SH.toast(T('Đã ghép thiết bị', 'Device paired', 'ペアリングしました')); }); }
-      else SH.toast(T('Đã gửi lời mời kết nối', 'Request sent', '接続をリクエストしました'));
+      else {
+        SH.toast(T('Đã gửi lời mời kết nối', 'Request sent', '接続をリクエストしました'));
+        var pm = /link=p\.([\w-]+)/.exec(String(txt)); if (pm) askNick(pm[1]);
+      }
       if (ov) list();
     }).catch(fail);
   }
@@ -347,5 +358,5 @@
     else setTimeout(function () { accept(window.SH_LINK); }, 800);
   } });
 
-  SH.chat = { fab: fabGet, setFab: function (v) { fabSet({ on: !!v }); }, sendText: sendText, open: open, rename: rename, sendTo: sendTo, what: what, close: close, devices: devices, thread: thread, convs: convs, status: status, listHTML: listHTML, avatar: avatar, convMenu: convMenu, files: files, attach: attach, fileSheet: fileSheet, save: save, kind: kind, fname: fname, mb: mb, day: day, hm: hm, ic: ic, myQr: myQr, pair: pair, scan: scan, accept: accept, badge: badge };
+  SH.chat = { nick: nick, askNick: askNick, fab: fabGet, setFab: function (v) { fabSet({ on: !!v }); }, sendText: sendText, open: open, rename: rename, sendTo: sendTo, what: what, close: close, devices: devices, thread: thread, convs: convs, status: status, listHTML: listHTML, avatar: avatar, convMenu: convMenu, files: files, attach: attach, fileSheet: fileSheet, save: save, kind: kind, fname: fname, mb: mb, day: day, hm: hm, ic: ic, myQr: myQr, pair: pair, scan: scan, accept: accept, badge: badge };
 })();
