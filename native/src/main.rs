@@ -468,6 +468,11 @@ fn toggle_popup(app: &AppHandle, front: bool) {
 
 fn run_key(app: &AppHandle, name: &str) {
     match name {
+        // Cửa sổ lớn đang hiện thì Popup thay chỗ nó: không để hai cửa sổ cùng hiện
+        "popup" if full_open(app) => {
+            minimize_full(app, Some(true));
+            popup(app, "open");
+        }
         "popup" => toggle_popup(app, true),
         // Cửa sổ lớn đang hiện thì "thu gọn" nghĩa là thu nó xuống và hiện cái lưỡi
         "tuck" if full_open(app) => {
