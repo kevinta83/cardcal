@@ -6,18 +6,21 @@
   document.body.classList.add('dkp');
   var tab = S.get().keep ? S.get().tab : 'today', sel = D.today(), q = '', edit = false, conv = '', tuck = S.native ? innerWidth < 130 : S.tuck, timer, real = function () { return S.native ? innerWidth < 130 : tuck; }; // vẽ theo cỡ cửa sổ thật, để không bao giờ có Popup đủ nằm trong khung của cái lưỡi
   function ag(e) { return '<button class="ag ' + (D.over(e) ? 'old' : D.isMeet(e) ? 'ev' : '') + '" data-a="' + (e.goog ? 'day:' + e.date : 'ev:' + e.id) + '"><b>' + (e.start || T('Cả ngày', 'All day', '終日')) + '</b><div><strong>' + esc(e.title) + '</strong>' + esc(e.loc || SH.meet.names(e) || '') + '</div></button>'; }
-  // Popup luôn hiện âm lịch, lục diệu và ngày nghỉ Nhật, không phụ thuộc nút bật tắt lớp của tab Lịch
-  var LUNAR = { lu: 1, jp: 1 };
   function soon(e) {
     if (e.date !== D.today() || !e.start) return D.left(e.date).toLowerCase(); var m = Math.ceil((new Date(e.date + 'T' + e.start) - Date.now()) / 60000), h = Math.floor(m / 60), r = m % 60;
     return m <= 0 ? T('đang diễn ra', 'now', '進行中') : T('còn ' + (h ? h + ' giờ ' : '') + (r ? r + ' phút' : ''), 'in ' + (h ? h + ' h ' : '') + (r ? r + ' min' : ''), 'あと' + (h ? h + '時間' : '') + (r ? r + '分' : '')).trim();
   }
   function quick(k, ph) { return '<form class="ad1" data-q="' + k + '"><input placeholder="' + ph + '" aria-label="' + ph + '"><button class="b3" aria-label="' + T('Thêm', 'Add', '追加') + '">' + ic('plus') + '</button></form>'; }
+  // Chi tiết ngày đang chọn, giống tab Lịch: dòng ghi chú lớp, sự kiện trong ngày
+  function dayDetail() {
+    var o = D.info(sel), l = D.onDay(sel), tx = o.tx.map(function (x) { return '<div class="tx ' + x[0] + '">' + esc(x[1]) + '</div>'; }).join('');
+    return '<h3>' + D.longDay(sel) + '</h3>' + tx + (l.map(ag).join('') || (o.tx.length ? '' : none(T('Chưa có lịch', 'Nothing scheduled', '予定なし'))));
+  }
   // Tháng đang xem: tên tháng + nút trước/sau, hàng bật tắt loại lịch, lưới ngày. Dùng cho tab Lịch và mục Hôm nay
   function month() {
     var d = D.dt(V.d), y = d.getFullYear(), m = d.getMonth(), s0 = D.weekStart(y + '-' + D.p2(m + 1) + '-01'), h = '', i, dot = function (c) { return '<i style="background:' + c + '"></i>'; };
     for (i = 0; i < 7; i++) { var w = D.dt(D.add(s0, i)); h += '<b class="' + (w.getDay() % 6 ? '' : 'r') + '">' + D.dow(w) + '</b>'; }
-    for (i = 0; i < D.weeksIn(y, m) * 7; i++) { var s = D.add(s0, i), n = D.info(s, LUNAR); h += '<button data-a="sel:' + s + '" class="' + [n.red ? 'we' : '', n.hol ? 'ho' : '', n.jph ? 'jh' : '', n.sp ? 'sp' : '', n.lv ? 'le' : '', n.d.getMonth() !== m ? 'ou' : '', s === D.today() ? 'td' : '', s === sel ? 'sel' : ''].join(' ') + '">' + n.d.getDate() + '<small>' + (n.rk ? '<span lang="ja">' + n.rk + '</span>' : '') + (n.lu ? ' ' + n.lu : '') + '</small><u>' + (n.trip.length ? dot('#1D62A6') : '') + (n.ev.some(D.isMeet) ? dot('#EE8431') : '') + (n.ev.some(function (e) { return !D.isMeet(e); }) ? dot('#8794AC') : '') + (n.bd ? dot('#B8336F') : '') + '</u></button>'; }
+    for (i = 0; i < D.weeksIn(y, m) * 7; i++) { var s = D.add(s0, i), n = D.info(s); h += '<button data-a="sel:' + s + '" class="' + [n.red ? 'we' : '', n.hol ? 'ho' : '', n.jph ? 'jh' : '', n.sp ? 'sp' : '', n.lv ? 'le' : '', n.d.getMonth() !== m ? 'ou' : '', s === D.today() ? 'td' : '', s === sel ? 'sel' : ''].join(' ') + '">' + n.d.getDate() + '<small>' + (n.rk ? '<span lang="ja">' + n.rk + '</span>' : '') + (n.lu ? ' ' + n.lu : '') + '</small><u>' + (n.trip.length ? dot('#1D62A6') : '') + (n.ev.some(D.isMeet) ? dot('#EE8431') : '') + (n.ev.some(function (e) { return !D.isMeet(e); }) ? dot('#8794AC') : '') + (n.bd ? dot('#B8336F') : '') + '</u></button>'; }
     return {
       head: '<div class="ch"><h1 style="font-size:19px;flex:1">' + D.monthName(y, m) + '</h1>' + nv('l', 'mprev', T('Trước', 'Previous', '前へ')) + nv('r', 'mnext', T('Sau', 'Next', '次へ')) + '</div>',
       ly: '<div class="ly">' + D.layers().map(function (l) { return '<button class="' + (l[1] ? '' : 'off') + '" data-a="layer:' + l[0] + '" title="' + l[3] + '" aria-label="' + l[3] + '" aria-pressed="' + !!l[1] + '">' + l[2] + '</button>'; }).join('') + '</div>',
@@ -26,17 +29,11 @@
   }
   var B = {
     today: function () {
-      var t = D.today(), n = D.upcoming()[0], tr = D.nextTrip(), c = n && SH.meet.people(n)[0], m = month(), o = D.info(sel, LUNAR), l = D.onDay(sel).filter(function (e) { return sel !== t || !n || e.id !== n.id; }), tx = o.tx.map(function (x) { return '<div class="tx ' + x[0] + '">' + esc(x[1]) + '</div>'; }).join('');
-      // Lịch tháng ngay dưới đồng hồ, rồi sự kiện (nếu có) và việc cần theo dõi; nhiều thì cuộn
-      return '<div class="tdm">' + m.head + m.ly + m.grid + '</div>' +
-        (n ? '<div class="nx"><p>' + [n.start, soon(n)].filter(Boolean).join(', ') + '</p><h2 data-a="ev:' + n.id + '">' + esc(n.title) + '</h2>' + esc([c && SH.contactName(c), n.loc].filter(Boolean).join(', ')) + (c ? '<div class="ac">' + D.contactBtns(c) + '</div>' : '') + '</div>' : '') +
-        (l.length || tx || sel !== t ? '<h3>' + (sel === t ? T('Sự kiện hôm nay', "Today's events", '今日の予定') : D.longDay(sel)) + '</h3>' + tx + (l.map(ag).join('') || (tx ? '' : none(T('Chưa có lịch', 'Nothing scheduled', '予定なし')))) : '') +
-        '<h3>' + T('Cần theo dõi', 'Follow up', 'フォロー') + '</h3>' + D.followHTML(8) +
-        (tr ? '<button class="tr" data-a="trip:' + tr.id + '">' + ic('plane') + '<div><b>' + esc(tr.name) + '</b>' + D.range(tr.start, tr.end) + '</div><span>' + (tr.start <= t ? T('Đang đi', 'Now', '出張中') : D.left(tr.start)) + '</span></button>' : '');
+      // Hôm nay chỉ có lịch tháng, theo đúng cài đặt lớp và ngày chọn của tab Lịch
+      return '<div class="tdm">' + month().head + month().ly + month().grid + '</div>' + dayDetail();
     },
     cal: function () {
-      var m = month(), o = D.info(sel, LUNAR), l = D.onDay(sel);
-      return '<div class="scr">' + m.head + m.ly + m.grid + '<h3>' + D.longDay(sel) + '</h3>' + o.tx.map(function (x) { return '<div class="tx ' + x[0] + '">' + esc(x[1]) + '</div>'; }).join('') + (l.map(ag).join('') || (o.tx.length ? '' : none(T('Chưa có lịch', 'Nothing scheduled', '予定なし')))) + '</div>' + quick('event', T('Thêm sự kiện, ví dụ 14:00 Gặp khách', 'Add an event, e.g. 14:00 Meeting', '予定を追加（例：14:00 打合せ）'));
+      return '<div class="scr">' + month().head + month().ly + month().grid + dayDetail() + '</div>' + quick('event', T('Thêm sự kiện, ví dụ 14:00 Gặp khách', 'Add an event, e.g. 14:00 Meeting', '予定を追加（例：14:00 打合せ）'));
     },
     note: function () {
       var n = edit && D.noteOf(st.note);
@@ -77,7 +74,7 @@
     K.refresh(); var g = S.get(), tb = D.TBS(), t = D.today(), d = D.dt(t), l = K.lunar(d), e = $('#dk .scr') || $('#dk .bd'), y = e && $('#dk').dataset.t === tab ? e.scrollTop : 0, on = tab === 'chat' && conv, un = SH.link.unread();
     var body = B[tab](); on = tab === 'chat' && !!conv;
     function hb(a, i, t, x, c) { return '<i role="button" tabindex="0" class="' + (c || '') + '" data-a="' + a + '" title="' + t + '" aria-label="' + t + '">' + ic(i) + (x || '') + '</i>'; }
-    $('#dk').innerHTML = '<section class="pop p2' + (S.native ? '' : ' web') + (g.clock ? '' : ' noc') + '"><header data-tauri-drag-region><div data-tauri-drag-region><b>' + D.longDay(t) + '</b>' + T('Âm lịch ', 'Lunar ', '旧暦') + l.d + '/' + l.m + ', <span lang="ja">' + K.rokuyo(d) + '</span>' + (K.jp(t) ? ' · <span lang="ja" class="hj">' + K.jp(t) + '</span>' : '') + '</div>' + hb('ptop', 'pinb', T('Luôn nổi', 'Always on top', '常に前面'), g.top ? T('Luôn nổi', 'On top', '前面') : '', g.top ? 'tp' : '') + hb('pfull', 'exp', T('Mở cửa sổ lớn', 'Open the main window', 'メイン画面')) + hb('ptuck', g.side === 'left' ? 'l' : 'r', T('Thu gọn vào cạnh màn hình', 'Tuck into the edge', '端に収納')) +
+    $('#dk').innerHTML = '<section class="pop p2' + (S.native ? '' : ' web') + (g.clock ? '' : ' noc') + '"><header data-tauri-drag-region><div data-tauri-drag-region><b>' + D.longDay(t) + '</b>' + T('Âm lịch ', 'Lunar ', '旧暦') + l.d + '/' + l.m + ', <span lang="ja">' + K.rokuyo(d) + '</span>' + '</div>' + hb('ptop', 'pinb', T('Luôn nổi', 'Always on top', '常に前面'), g.top ? T('Luôn nổi', 'On top', '前面') : '', g.top ? 'tp' : '') + hb('pfull', 'exp', T('Mở cửa sổ lớn', 'Open the main window', 'メイン画面')) + hb('ptuck', g.side === 'left' ? 'l' : 'r', T('Thu gọn vào cạnh màn hình', 'Tuck into the edge', '端に収納')) +
       (g.clock ? '<div class="ck" data-tauri-drag-region><b><span id="ckh" style="all:unset"></span><small id="cks"></small></b><span>' + T('Nhật Bản', 'Japan', '日本') + '<em id="ckj"></em></span></div>' : '') + '</header><div class="bd' + (tab !== 'today' && (tab !== 'chat' || on) ? ' fx' : '') + (on ? ' c0' : '') + '">' + body + '</div><footer id="ptb">' + g.tabs.map(function (k) { return '<button class="' + (k === tab ? 'on' : '') + '" data-t="' + k + '">' + ic(tb[k][0]) + tb[k][1] + (k === 'chat' ? '<span data-unread></span>' : '') + '</button>'; }).join('') + '</footer></section>';
     $('#dk').dataset.t = tab; e = $('#dk .scr') || $('#dk .bd'); e.scrollTop = y; tick(); C.badge(); if (on) { D.thread = C.thread($('#pt'), conv); chatState(); } wire();
   }
