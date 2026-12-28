@@ -218,7 +218,7 @@ document.addEventListener('sh:docs', function (e) { if (e.detail) st.doc = e.det
   function autoShell() {
     if (!S.native) return;
     S.call('info').then(function (i) { st.up = T('Windows ', 'Windows ', 'Windows ') + i.version; if (page === 'set') draw(); },
-        function () { st.up = T('Bản Windows đã cũ, đang cập nhật', 'Windows app is out of date, updating', 'Windows版が古いため更新中'); if (page === 'set') draw(); });
+        function () { st.up = T('Bản Windows cũ (1.0.5 trở về trước), cần cài lại 1.0.6 từ file zip', 'Old Windows app (1.0.5 or earlier), reinstall 1.0.6 from the zip file', '古いWindows版（1.0.5以前）です。zipから1.0.6を入れ直してください'); if (page === 'set') draw(); });
       setTimeout(function () { update(); }, 8000);
       function update() {
       var k = 'saleshub.desk.upd', last = Number(localStorage.getItem(k)) || 0;

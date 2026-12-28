@@ -31,7 +31,7 @@
     today: function () {
       // Hôm nay chỉ có lịch tháng, theo đúng cài đặt lớp và ngày chọn của tab Lịch
       var mn = !!S.get().tmin, mo = month(mn);
-      return '<div class="tdm' + (mn ? ' min' : '') + '">' + mo.grid + '<button class="tdm-tog" data-a="tmin" aria-expanded="' + !mn + '" aria-label="' + (mn ? T('Mở rộng lịch', 'Expand calendar', 'カレンダーを広げる') : T('Thu gọn lịch', 'Collapse calendar', 'カレンダーを縮める')) + '"><svg viewBox="0 0 24 24" width="16" height="16"><path d="' + (mn ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6') + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="hn-s">' + dayDetail() + '</div>';
+      return '<div class="tdm' + (mn ? ' min' : '') + '">' + mo.grid + '<button class="tdm-tog" data-a="tmin" aria-expanded="' + !mn + '" aria-label="' + (mn ? T('Mở rộng lịch', 'Expand calendar', 'カレンダーを広げる') : T('Thu gọn lịch', 'Collapse calendar', 'カレンダーを縮める')) + '"><svg viewBox="0 0 24 24" width="16" height="16"><path d="' + (mn ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6') + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="hn-s">' + dayDetail() + '<h3>' + T('Cần theo dõi', 'Follow up', 'フォロー') + '</h3>' + D.followHTML(8) + '</div>';
     },
     cal: function () {
       return '<div class="scr">' + month().head + month().ly + month().grid + dayDetail() + '</div>' + quick('event', T('Thêm sự kiện, ví dụ 14:00 Gặp khách', 'Add an event, e.g. 14:00 Meeting', '予定を追加（例：14:00 打合せ）'));

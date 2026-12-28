@@ -631,7 +631,7 @@ body.dkp{background:transparent}
 #dk .tdm-tog{display:grid;place-items:center;width:100%;height:16px;margin:0;padding:0;color:var(--mut);background:none;border:0;cursor:pointer}
 #dk .tdm.min .ch{margin-bottom:4px}#dk .tdm{margin:0 0 4px}#dk .tdm .ch{margin-bottom:7px}#dk .tdm .ch h1{font-size:17px!important}#dk .tdm .ly{margin-bottom:8px}
 /* Popup gọn: thu nhỏ 20% (zoom), đồng hồ thấp hơn, viền rõ để không lẫn với nền cửa sổ khác */
-body.dkp #dk .pop:not(.web){zoom:.8}
+body.dkp #dk .pop:not(.web){zoom:.8;border-radius:15px}
 #dk .pop.p2>header{height:108px;row-gap:8px}#dk .pop.p2.noc>header{height:72px}
 #dk .p2>header .ck{height:46px;border-radius:13px;padding:0 14px}
 #dk .p2>header .ck b{font-size:30px!important;gap:7px}#dk .p2>header .ck small{font-size:15px}

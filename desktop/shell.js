@@ -24,6 +24,8 @@
     console.warn('shell', cmd, m);
     if (!T || innerWidth < 130 || Date.now() - failT < 4000 || !SH || !SH.toast) return;
     failT = Date.now();
+    // Bản Windows 1.0.5 trở về trước chặn mọi lệnh từ trang (lỗi quyền), và cũng không tự cập nhật được: phải cài lại bằng tay
+    if (/ACL|not allowed/i.test(m)) return SH.toast(SH.t('', 'Bản MeishiDesk cho Windows trên máy này đã cũ nên chặn nút này. Cài lại bản 1.0.6 từ file zip, sau đó app tự cập nhật.', 'The Windows app on this PC is out of date and blocks this button. Reinstall version 1.0.6 from the zip file; it updates itself after that.', 'このPCのWindows版は古いため、このボタンが使えません。zipファイルから1.0.6を入れ直してください。その後は自動で更新されます。'), 10000);
     SH.toast(SH.t('', 'Windows chưa nhận lệnh "' + cmd + '": ' + m + '. Vào Cài đặt, bấm Kiểm tra cập nhật.', 'Windows did not accept "' + cmd + '": ' + m + '. Open Settings and check for updates.', 'Windowsがコマンド「' + cmd + '」を受け付けません：' + m + '。設定で更新を確認してください。'), 8000);
   }
   function quiet(cmd, args) { call(cmd, args).catch(function (e) { fail(cmd, e); }); }
