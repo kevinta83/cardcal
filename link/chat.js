@@ -76,7 +76,7 @@
     function reply(id) { var m = byId[id] || msgById(id); if (!m) return; rep = { id: m.id, n: who(m), x: snip(m) }; bar(); ta.focus(); ms.scrollTop = ms.scrollHeight; }
     function stat(m) { // dòng trạng thái dưới tin của mình
       var pr = (L.state().prog || {})['msg:' + (m.f || {}).id];
-      return pr ? T('Đang gửi ', 'Sending ', '送信中 ') + Math.round(pr.p * 100) + '%' : m.ok ? '✓✓ ' + T('Đã nhận', 'Received', '受信済み') : T('Chờ máy kia mở app', 'Waiting for the other device', '相手の起動待ち');
+      return pr ? T('Đang gửi ', 'Sending ', '送信中 ') + Math.round(pr.p * 100) + '%' : m.ok ? '✓✓ ' + T('Đã nhận', 'Received', '受信済み') : L.boxed(m.id) && !(m.f && m.f.size > 15000) ? '✓ ' + T('Đã gửi', 'Sent', '送信済み') : T('Chờ máy kia mở app', 'Waiting for the other device', '相手の起動待ち');
     }
     function body(m) {
       if (!m.f) return '<div class="lk-b">' + (m.q ? quote(m) : '') + '<span class="lk-t">' + esc(m.x).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>') + '</span><small class="lk-tm">' + hm(m.t) + '</small></div>';

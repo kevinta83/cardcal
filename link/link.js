@@ -85,27 +85,32 @@
   /* ---------- trạm kết nối ---------- */
   function relay() { return localStorage.getItem('saleshub.relay') || window.SH_RELAY || ''; }
   function Room(id, h) {
-    var ws, dead = false, wait = 1000, ping, self = { id: id, on: {}, up: false };
+    var ws, dead = false, wait = 1000, ping, slow, again, heard = 0, self = { id: id, on: {}, up: false };
     function connect() {
-      if (dead || !relay()) return;
-      try { ws = new WebSocket(relay().replace(/\/$/, '') + '/r/' + id + '?d=' + did + (h.owner ? '&o=1' : '')); } catch (e) { return; }
-      ws.onopen = function () { wait = 1000; self.up = true; ping = setInterval(function () { if (ws.readyState === 1) ws.send('ping'); }, 45000); if (h.up) h.up(); state(); };
-      ws.onmessage = function (e) {
-        if (e.data === 'pong') return; var o; try { o = JSON.parse(e.data); } catch (x) { return; }
-        if (o.t === 'peers') { self.on = {}; o.l.forEach(function (d) { self.on[d] = 1; }); if (h.peers) h.peers(o.l); }
+      clearTimeout(again); if (dead || !relay()) return; var w;
+      try { w = ws = new WebSocket(relay().replace(/\/$/, '') + '/r/' + id + '?d=' + did + (h.owner ? '&o=1' : '')); } catch (e) { return; }
+      clearTimeout(slow); slow = setTimeout(function () { if (w === ws && w.readyState === 0) lost(w); }, 8000);
+      w.onopen = function () { if (w !== ws) return; wait = 1000; self.up = true; clearInterval(ping); ping = setInterval(function () { check(); }, 25000); if (h.up) h.up(); state(); };
+      w.onmessage = function (e) {
+        if (w !== ws) return; heard = Date.now(); if (e.data === 'pong') return; var o; try { o = JSON.parse(e.data); } catch (x) { return; }
+        if (o.t === 'peers') { self.on = {}; o.l.forEach(function (d) { self.on[d] = 1; }); if (h.peers) h.peers(o.l); state(); }
         else if (o.t === 'join') { self.on[o.d] = 1; if (h.join) h.join(o.d); }
-        else if (o.t === 'leave') { delete self.on[o.d]; state(); }
+        else if (o.t === 'leave') { delete self.on[o.d]; if (ses[o.d]) probe(ses[o.d]); state(); }
         else if (o.t === 'msg') h.msg(o.d, o.m);
         else if (o.t === 'box') { if (h.box) h.box(o.l); } else if (o.t === 'ok') { if (h.ok) h.ok(o.i); }
       };
-      ws.onclose = function (e) { clearInterval(ping); self.up = false; self.on = {}; state(); if (dead || e.code === 4001) return; setTimeout(connect, wait); wait = Math.min(wait * 2, 60000); };
+      w.onclose = function (e) { if (w !== ws) return; off(); if (dead || e.code === 4001) return; again = setTimeout(connect, wait); wait = Math.min(wait * 2, document.hidden ? 60000 : 8000); };
     }
+    function off() { clearInterval(ping); clearTimeout(slow); self.up = false; self.on = {}; state(); }
+    function lost(w) { ws = null; off(); try { w.close(); } catch (e) { } wait = 1000; connect(); }
+    // iPhone khoá màn hình làm kết nối chết mà không báo: hỏi thử, không trả lời thì nối lại
+    function check(ms) { var w = ws, at = Date.now(); if (!w || w.readyState !== 1) return; w.send('ping'); setTimeout(function () { if (!dead && w === ws && heard < at) lost(w); }, ms || 4000); }
     // Hộp thư tạm của trạm: gói đã mã hoá nằm lại đến khi chủ phòng mở app và báo đã nhận
     self.box = function (i, m) { if (!ws || ws.readyState !== 1) return false; ws.send(JSON.stringify({ q: 1, i: i, m: m })); return true; };
     self.ack = function (a) { if (ws && ws.readyState === 1 && a.length) ws.send(JSON.stringify({ a: a })); };
     self.send = function (m, to) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ m: m, to: to || '' })); };
-    self.close = function () { dead = true; if (ws) ws.close(); };
-    self.wake = function () { if (!dead && (!ws || ws.readyState > 1)) { wait = 1000; connect(); } };
+    self.close = function () { dead = true; clearTimeout(again); off(); if (ws) ws.close(); };
+    self.wake = function (hard) { if (dead) return; if (!ws || ws.readyState > 1) { wait = 1000; connect(); } else if (hard && ws.readyState === 1) lost(ws); else check(1500); };
     connect(); return self;
   }
 
@@ -322,30 +327,31 @@
   function flushIce(s) { return Promise.all(s.ice.splice(0).map(function (c) { return s.pc.addIceCandidate(c).catch(function () { }); })); }
   function ready(s) {
     if (s.up) return; s.up = true; s.tries = 0; clearTimeout(s.tm); blocked = 0; Object.keys(tried).forEach(function (id) { delete tried[id][s.did]; });
-    tx(s, { t: 'hello', n: myName(), dn: dname(), v: 2 });
+    tx(s, { t: 'hello', n: myName(), dn: dname(), v: 3 });
     if (s.own) { push(scan(true)); sendDig(s); } else { flushTo(s); ctlSend(s); }
     missing(); state();
   }
-  function hello() { each(function (s) { tx(s, { t: 'hello', n: myName(), dn: dname(), v: 2 }); }); state(); }
+  function hello() { each(function (s) { tx(s, { t: 'hello', n: myName(), dn: dname(), v: 3 }); }); state(); }
   function tx(s, o) {
     if (!s.c || s.c.readyState !== 'open') return; var str = JSON.stringify(o);
     if (str.length < 50000) return s.c.send(str);
     var id = rid(6), n = Math.ceil(str.length / 50000); for (var i = 0; i < n; i++) s.c.send(JSON.stringify({ t: 'part', id: id, i: i, n: n, s: str.slice(i * 50000, (i + 1) * 50000) }));
   }
+  // Phiên nối thẳng có thể đã chết sau khi khoá màn hình: hỏi thử, không trả lời thì bỏ để nối lại
+  function probe(s) { if (!s.up || !(s.v >= 3)) return; var at = Date.now(); tx(s, { t: 'pi' }); setTimeout(function () { if (!s.dead && !(s.heard >= at)) hang(s); }, 3000); }
   function recv(s, str) {
+    s.heard = Date.now();
     var o; try { o = JSON.parse(str); } catch (e) { return; }
     if (o.t === 'part') {
       if (!(o.n > 0 && o.n < 4000)) return; var p = s.parts[o.id] = s.parts[o.id] || []; p[o.i] = o.s;
       if (p.filter(function (x) { return x !== undefined; }).length === o.n) { delete s.parts[o.id]; recv(s, p.join('')); } return;
     }
-    if (o.t === 'hello') { s.name = String(o.n || '').slice(0, 80); s.dname = String(o.dn || '').slice(0, 60); if (!s.own) nameIt(s.pub, s.name); else if (o.v >= 2 && !s.sigs) { s.sigs = true; sendDig(s, 1); } state(); }
+    if (o.t === 'pi') return tx(s, { t: 'po' }); if (o.t === 'po') return;
+    if (o.t === 'hello') { s.v = +o.v || 0; s.name = String(o.n || '').slice(0, 80); s.dname = String(o.dn || '').slice(0, 60); if (!s.own) nameIt(s.pub, s.name); else if (o.v >= 2 && !s.sigs) { s.sigs = true; sendDig(s, 1); } state(); }
     else if (o.t === 'want') return sendBlob(s, String(o.id));
     else if (o.t === 'blob') { if (busyX[o.id]) { s.inx[o.x] = { id: o.id, size: o.size, type: String(o.type || ''), got: 0, a: [] }; busyX[o.id].at = Date.now(); prog[o.id] = { p: 0, s: s.did, d: 'in' }; state(); } }
     else if (o.t === 'noblob') { delete busyX[o.id]; missing(); }
-    else if (o.t === 'msg') { if (!s.own) fromPeer(s, o.m); }
-    else if (o.t === 'ctl') { if (!s.own) fromCtl(s, o); }
-    else if (o.t === 'ctla') { if (!s.own) set(CTL, get(CTL, []).filter(function (c) { return c.i !== o.i; })); }
-    else if (o.t === 'got') { if (!s.own) delivered([o.id]); }
+    else if (['msg', 'ctl', 'ctla', 'got'].indexOf(o.t) >= 0) { if (!s.own) chatIn(s, o); }
     else if (o.t === 'gotf') { fileDone(String(o.id)); }
     else if (!s.own) return; // từ đây chỉ dành cho máy của chính mình
     else if (o.t === 'have') { if (tried[o.id]) delete tried[o.id][s.did]; missing(); }
@@ -420,31 +426,59 @@
   function ctl(p, k, id, v) {
     var a = get(CTL, []).filter(function (c) { return !(c.p === p && c.k === k && c.id === id); }); a.push({ i: rid(8), p: p, k: k, id: id, v: v ? 1 : 0, t: Date.now() }); set(CTL, a.slice(-200));
     join(p); each(function (s) { if (s.pub === p && !s.own) ctlSend(s); });
+    setTimeout(function () { get(CTL, []).forEach(function (c) { if (c.p === p && c.id === id && c.k === k) post(p, { t: 'ctl', i: c.i, k: k, id: id, v: c.v }).catch(function () { }); }); }, direct(p) ? 1200 : 0);
   }
   function fromCtl(s, o) {
     var p = peer(s.pub); if (!p || p.st !== 'ok' || !/^[\w-]{8,40}$/.test(String(o.id)) || !/^[\w-]{4,40}$/.test(String(o.i))) return;
     var m = msgs[o.id];
     if (o.k === 'like') { if (m && m.p === s.pub) { var lk = (m.lk & 1) | (o.v ? 2 : 0); if (lk !== (m.lk || 0)) { m.lk = lk; putMsg(m); push(scan()); } } }
     else if (o.k === 'recall') { if (m) { if (m.p === s.pub && !m.o) ACT.removeMsg(o.id); } else { var g = get(GONE, []); g.push(o.id); set(GONE, g.slice(-300)); } }
-    tx(s, { t: 'ctla', i: o.i });
+    back(s, { t: 'ctla', i: o.i });
   }
   function putMsg(m) { msgs[m.id] = m; msgRev++; return run('m', 'readwrite', function (s) { s.put(m); }).then(function () { emit('sh:chat'); tell({ t: 'chat' }); }); }
   function delivered(ids) { ids.forEach(function (i) { var m = msgs[i]; if (m && !m.ok) { m.ok = Date.now(); putMsg(m); } }); if (ids.length) push(scan()); }
+  // Tin, thích, thu hồi đi theo hai đường: nối thẳng khi được, còn không thì qua hộp thư của trạm (đã mã hoá, trạm không đọc được)
+  var BX = 'saleshub.chatbox', SMALL = 15000; // BX: {mã tin: {t: lúc gửi vào hộp thư, ok: trạm đã giữ}}
+  function direct(pub) { return Object.keys(ses).some(function (d) { return ses[d].up && ses[d].pub === pub; }); }
+  function post(pub, o, mid) { return shareSend(pub, { k: 'c', o: o }, mid); }
+  function back(s, o) { if (s.box) post(s.pub, o).catch(function () { }); else tx(s, o); }
+  function chatIn(s, o) {
+    if (o.t === 'msg') return fromPeer(s, o.m);
+    if (o.t === 'ctl') return fromCtl(s, o);
+    if (o.t === 'ctla') return set(CTL, get(CTL, []).filter(function (c) { return !(c.i === o.i && c.p === s.pub); }));
+    if (o.t === 'got' && msgs[o.id] && msgs[o.id].p === s.pub) delivered([o.id]);
+  }
+  function b64(b) { return b.arrayBuffer().then(function (a) { return b64u(new Uint8Array(a)); }); }
+  function boxMsg(m) {
+    var f = m.f && m.f.size <= SMALL ? blobGet('msg:' + m.f.id).then(function (b) { return b ? b64(b) : ''; }) : Promise.resolve('');
+    var bx = get(BX, {}); Object.keys(bx).forEach(function (i) { if (!msgs[i] || msgs[i].ok) delete bx[i]; }); bx[m.id] = { t: Date.now() }; set(BX, bx);
+    return f.then(function (b) { if (!msgs[m.id] || m.ok) return; var o = { id: m.id, x: m.x, f: m.f, q: m.q }; if (b) o.b = b; return post(m.p, { t: 'msg', m: o }, m.id); })
+      .catch(function (e) { var l = get(BX, {}); delete l[m.id]; set(BX, l); console.warn('link: tin chỉ gửi được khi nối thẳng', e); });
+  }
+  // Gửi vào hộp thư các tin của máy này còn chờ; old: tin đã nằm trong hộp thư lâu mà chưa có hồi âm cũng gửi lại (máy kia vừa lên bản mới)
+  function boxAll(pub, old) {
+    var bx = get(BX, {}), now = Date.now();
+    Object.keys(msgs).map(function (i) { return msgs[i]; }).filter(function (m) { return m.o && !m.ok && m.did === did && m.p !== 'me' && (!pub || m.p === pub) && (peer(m.p) || {}).st === 'ok' && (!bx[m.id] || old && now - bx[m.id].t > 60000); })
+      .sort(function (a, b) { return a.t - b.t; }).reduce(function (p, m) { return p.then(function () { return boxMsg(m); }); }, Promise.resolve());
+  }
   function fromPeer(s, m) {
     var p = peer(s.pub); if (!p || p.st !== 'ok' || !m || !/^[\w-]{8,40}$/.test(m.id)) return;
-    if (msgs[m.id]) { if (msgs[m.id].p === s.pub) tx(s, { t: 'got', id: m.id }); return; }
-    if (get(GONE, []).indexOf(m.id) >= 0) { tx(s, { t: 'got', id: m.id }); return; }
+    if (msgs[m.id]) { if (msgs[m.id].p === s.pub) back(s, { t: 'got', id: m.id }); return; }
+    if (get(GONE, []).indexOf(m.id) >= 0) { back(s, { t: 'got', id: m.id }); return; }
     var r = { id: m.id, p: s.pub, o: 0, t: Date.now(), x: String(m.x || '').slice(0, 20000) };
     var q = cleanQ(m.q); if (q) r.q = q;
     if (m.f && /^[\w-]{8,40}$/.test(m.f.id)) r.f = { id: m.f.id, name: String(m.f.name || 'file').slice(0, 200), size: +m.f.size || 0, type: String(m.f.type || '').slice(0, 100) }; if (r.f && m.f.n > 0) r.f.n = Math.min(999, Math.floor(m.f.n));
-    putMsg(r).then(function () { tx(s, { t: 'got', id: r.id }); emit('sh:msg', r); tell({ t: 'msg', m: r }); push(scan()); missing(); });
+    var pre = r.f && typeof m.b === 'string' && m.b.length < SMALL * 1.4 ? Promise.resolve().then(function () { return blobPut('msg:' + r.f.id, new Blob([unb(m.b)], { type: r.f.type })); }) : null;
+    if (pre) msgs[r.id] = r; // giữ chỗ để gói trùng không ghi hai lần
+    return (pre || Promise.resolve()).catch(function () { }).then(function () { return putMsg(r); }).then(function () { back(s, { t: 'got', id: r.id }); emit('sh:msg', r); tell({ t: 'msg', m: r }); push(scan()); missing(); });
   }
   function flushTo(s) { Object.keys(msgs).map(function (i) { return msgs[i]; }).filter(function (m) { return m.o && m.p === s.pub && !m.ok; }).sort(function (a, b) { return a.t - b.t; }).forEach(function (m) { tx(s, { t: 'msg', m: { id: m.id, x: m.x, f: m.f, q: m.q } }); }); }
   function send(conv, o) { // o: {x: chữ, file: Blob}
     var m = { id: rid(12), p: conv, o: 1, did: did, t: Date.now(), x: o.x || '' }, w = Promise.resolve();
     var cq = cleanQ(o.q); if (cq) m.q = cq;
     if (o.file) { m.f = { id: rid(12), name: o.file.name || 'file', size: o.file.size, type: o.file.type || '' }; if (o.n) m.f.n = o.n; w = blobPut('msg:' + m.f.id, o.file); }
-    return w.then(function () { return putMsg(m); }).then(function () { if (conv === 'me') push(scan()); else { join(conv); each(function (s) { if (s.pub === conv && !s.own) flushTo(s); }); push(scan()); } return m; });
+    return w.then(function () { return putMsg(m); }).then(function () { if (conv === 'me') push(scan()); else { join(conv); each(function (s) { if (s.pub === conv && !s.own) flushTo(s); }); push(scan());
+      if ((peer(conv) || {}).st === 'ok') { if (direct(conv)) setTimeout(function () { if (msgs[m.id] && !m.ok) { boxAll(conv); each(function (s) { if (s.pub === conv) probe(s); }); } }, 1200); else boxAll(conv); } } return m; });
   }
 
   /* ---------- phòng của mình và phòng của người khác ---------- */
@@ -457,9 +491,16 @@
       if (x.k === 'hi') { if (p) { savePeer(o.f, { st: 'ok', name: p.name || x.n }); answer(room, d, o.f); } else askPeer(room, d, o.f, String(x.n || '').slice(0, 80)); return; }
       if (!p) return;
       if (x.k === 'ok') { savePeer(o.f, { st: 'ok', name: x.n || p.name }); emit('sh:paired', p); call(room, d, o.f); return; }
-      if (p.st === 'ok') gotSig(room, d, o.f, x);
+      if (p.st !== 'ok') return; saw(o.f, d, room);
+      if (x.k === 'hey') return whisper(room, d, o.f, { k: 'yo' }); if (x.k === 'yo') return;
+      gotSig(room, d, o.f, x);
     }).catch(function () { });
   }
+  // Người kia có đang mở app không: hỏi qua trạm, không cần nối thẳng được
+  var seen = {}; // {người: {máy: {r: phòng, at: lần cuối nghe thấy}}}
+  function whisper(room, d, pub, o) { return keyFor(pub).then(function (k) { return seal(k, o); }).then(function (c) { room.send(JSON.stringify({ f: me.pub, c: c }), d); }); }
+  function near(pub) { var l = seen[pub] || {}; return Object.keys(l).some(function (d) { return l[d].r.up && l[d].r.on[d] && Date.now() - l[d].at < 40000; }); }
+  function saw(pub, d, room) { var was = near(pub); (seen[pub] = seen[pub] || {})[d] = { r: room, at: Date.now() }; if (!was) { state(); boxAll(pub, true); } }
   function answer(room, d, pub) { keyFor(pub).then(function (k) { return seal(k, { k: 'ok', n: myName() }); }).then(function (c) { room.send(JSON.stringify({ f: me.pub, c: c }), d); }); }
   var asking = {};
   function askPeer(room, d, pub, n) {
@@ -483,41 +524,50 @@
   function join(pub) { // vào phòng của người khác để tìm máy đang mở của họ
     var p = peer(pub); if (!p || rooms[pub]) return; rooms[pub] = 'wait';
     roomOf(pub).then(function (id) {
-      function knock(d) { var q = peer(pub); if (!q || knows(d)) return; /* máy của chính mình cũng đang tìm người này: hai máy gặp nhau ở phòng riêng */ if (q.st === 'ok') return call(r, d, pub); keyFor(pub).then(function (k) { return seal(k, { k: 'hi', n: myName() }); }).then(function (c) { r.send(JSON.stringify({ f: me.pub, c: c }), d); }); }
+      function knock(d) { var q = peer(pub); if (!q || knows(d)) return; /* máy của chính mình cũng đang tìm người này: hai máy gặp nhau ở phòng riêng */ if (q.st === 'ok') { whisper(r, d, pub, { k: 'hey' }); return call(r, d, pub); } keyFor(pub).then(function (k) { return seal(k, { k: 'hi', n: myName() }); }).then(function (c) { r.send(JSON.stringify({ f: me.pub, c: c }), d); }); }
       var r = rooms[pub] = Room(id, { up: function () { flushOut(); }, ok: function (i) { outDone(i); }, peers: function (l) { l.forEach(knock); }, join: function (d) { fresh(r, d); knock(d); }, msg: function (d, m) { incoming(r, d, m); } });
     });
   }
   function knows(d) { return get(DEV, []).some(function (x) { return x.did === d; }); }
-  setInterval(function () { if (!leader || !me) return; joinAll(); if (own$ && own$.on) Object.keys(own$.on).forEach(function (d) { if (did < d && !ses[d] && knows(d)) call(own$, d, me.pub, 1); }); }, 12000);
+  setInterval(function () { if (!leader || !me) return; joinAll(); if (own$ && own$.on) Object.keys(own$.on).forEach(function (d) { if (did < d && !ses[d] && knows(d)) call(own$, d, me.pub, 1); });
+    if (document.hidden) return; beat++;
+    Object.keys(rooms).forEach(function (pub) { var r = rooms[pub], l = seen[pub] || {}; if (r === 'wait' || !r.up || direct(pub)) return; Object.keys(l).forEach(function (d) { if (!r.on[d]) return; whisper(r, d, pub, { k: 'hey' }); if (beat % 5 === 0 && did < d && !ses[d]) call(r, d, pub, 3); }); });
+    state();
+  }, 12000);
+  var beat = 0;
   function joinAll() { peers().forEach(function (p) { join(p.pub); }); flushOut(); }
 
-  /* ---------- hộp thư tạm cho Công tác chung ---------- */
+  /* ---------- hộp thư tạm cho Công tác chung và Chat ---------- */
   // Gói gửi người khác đã mã hoá bằng khoá chung của hai người; nằm trong outbox đến khi trạm báo đã lưu
   function outList() { return get(OUT, []).filter(function (x) { return x && Date.now() - x.t < 14 * 864e5; }); }
   function flushOut() {
     if (!leader || !me) return; var l = outList();
     l.forEach(function (x) { var r = rooms[x.pub]; if (!peer(x.pub)) return; if (!r) join(x.pub); else if (r !== 'wait' && r.up) r.box(x.i, x.m); });
   }
-  function outDone(i) { var l = outList(), n = l.filter(function (x) { return x.i !== i; }); if (n.length !== l.length) set(OUT, n); }
-  function shareSend(pub, obj) {
+  function outDone(i) { var l = outList(), hit = l.filter(function (x) { return x.i === i; })[0]; if (hit && hit.mid) { var bx = get(BX, {}); if (bx[hit.mid]) { bx[hit.mid].ok = 1; set(BX, bx); emit('sh:chat'); tell({ t: 'chat' }); } } var n = l.filter(function (x) { return x.i !== i; }); if (n.length !== l.length) set(OUT, n); }
+  function shareSend(pub, obj, mid) {
     if (!peer(pub)) return Promise.reject(new Error(T('Chưa kết nối với người này', 'Not connected with this person', 'この人とは未接続です')));
     return keyFor(pub).then(function (k) { return seal(k, obj); }).then(function (c) {
       var m = JSON.stringify({ f: me.pub, c: c }); if (m.length > 30000) throw new Error('too big');
-      set(OUT, outList().concat({ i: rid(12), pub: pub, m: m, t: Date.now() })); flushOut(); return true;
+      var x = { i: rid(12), pub: pub, m: m, t: Date.now() }; if (mid) x.mid = mid; set(OUT, outList().concat(x)); flushOut(); return true;
     });
   }
   // Gói từ hộp thư của mình: giải mã, chuyển cho Công tác chung, xong mới báo trạm xoá
   function boxIn(room, l) {
     if (!leader || !me || !Array.isArray(l)) return;
-    l.forEach(function (x) {
-      if (!x || typeof x.i !== 'string' || typeof x.m !== 'string') return; var o; try { o = JSON.parse(x.m); } catch (e) { return room.ack([x.i]); }
-      if (!o || typeof o.f !== 'string' || o.f.length > 100 || typeof o.c !== 'string') return room.ack([x.i]);
-      var p = peer(o.f); if (!p || p.st !== 'ok') return; // chưa kết nối với người gửi: giữ lại trong hộp thư
-      keyFor(o.f).then(function (k) { return open(k, o.c); }).then(function (y) { return { y: y }; }, function () { return { bad: 1 }; }).then(function (r) {
-        if (r.bad) return room.ack([x.i]);
-        return Promise.resolve(SH.share && SH.share.recv ? SH.share.recv(o.f, r.y) : Promise.reject(new Error('no share'))).then(function () { room.ack([x.i]); });
-      }).catch(function (e) { console.warn('link: chưa nhận được gói', e); });
-    });
+    // Lần lượt theo giờ gửi, để tin không bị đảo thứ tự
+    l.slice().sort(function (a, b) { return (a && a.t || 0) - (b && b.t || 0); }).forEach(function (x) { boxQ = boxQ.then(function () { return boxOne(room, x); }); });
+  }
+  var boxQ = Promise.resolve();
+  function boxOne(room, x) {
+    if (!x || typeof x.i !== 'string' || typeof x.m !== 'string') return; var o; try { o = JSON.parse(x.m); } catch (e) { return room.ack([x.i]); }
+    if (!o || typeof o.f !== 'string' || o.f.length > 100 || typeof o.c !== 'string') return room.ack([x.i]);
+    var p = peer(o.f); if (!p || p.st !== 'ok') return; // chưa kết nối với người gửi: giữ lại trong hộp thư
+    return keyFor(o.f).then(function (k) { return open(k, o.c); }).then(function (y) { return { y: y }; }, function () { return { bad: 1 }; }).then(function (r) {
+      if (r.bad || !r.y) return room.ack([x.i]);
+      if (r.y.k === 'c' && r.y.o) return Promise.resolve(chatIn({ pub: o.f, box: 1 }, r.y.o)).then(function () { room.ack([x.i]); });
+      return Promise.resolve(SH.share && SH.share.recv ? SH.share.recv(o.f, r.y) : Promise.reject(new Error('no share'))).then(function () { room.ack([x.i]); });
+    }).catch(function (e) { console.warn('link: chưa nhận được gói', e); });
   }
 
   /* ---------- ghép máy ---------- */
@@ -550,7 +600,7 @@
     });
   }
   function restart() { if (own$ && own$.close) own$.close(); own$ = null; Object.keys(rooms).forEach(function (k) { if (rooms[k].close) rooms[k].close(); }); rooms = {}; Object.keys(ses).forEach(function (d) { hang(ses[d]); }); led = get(LED, null); start2(); }
-  function start2() { if (!me || !leader) return; scan(true); ownRoom(); joinAll(); state(); }
+  function start2() { if (!me || !leader) return; scan(true); ownRoom(); joinAll(); boxAll(); state(); }
   function reset() { // máy này bị gỡ khỏi nhóm: dữ liệu trong máy giữ nguyên, chỉ thôi kết nối
     localStorage.removeItem(DEV); localStorage.removeItem(PEER); localStorage.removeItem(LED); led = null;
     return newMe().then(saveMe).then(function () { restart(); emit('sh:chat'); SH.toast(T('Máy này đã được gỡ khỏi nhóm đồng bộ', 'This device was removed from sync', 'この端末は同期から外されました')); });
@@ -560,7 +610,7 @@
   var leader = false, bc = window.BroadcastChannel ? new BroadcastChannel('sh-link') : null, waiting = {}, st = {}, stT;
   function tell(o) { if (bc) bc.postMessage(o); }
   function snapshot() {
-    var on = {}, how = {}; Object.keys(ses).forEach(function (d) { if (ses[d].up) { on[d] = 1; how[ses[d].pub] = 1; } });
+    var on = {}, how = {}; Object.keys(ses).forEach(function (d) { if (ses[d].up) { on[d] = 1; how[ses[d].pub] = 1; } }); peers().forEach(function (p) { if (near(p.pub)) how[p.pub] = how[p.pub] || 2; }); // 1: nối thẳng, 2: qua trạm
     return { ready: !!me, relay: !!relay(), up: !!(own$ && own$.up), on: on, how: how, prog: Object.assign({}, prog), at: lastSync, blocked: blocked, name: me ? localStorage.getItem(NAME) || me.name : '', pub: me ? me.pub : '' };
   }
   function state() { clearTimeout(stT); stT = setTimeout(function () { if (!leader) return; st = snapshot(); if (lastSync) localStorage.setItem('saleshub.link.at', lastSync); emit('sh:link', st); tell({ t: 'st', st: st }); }, 60); }
@@ -580,7 +630,7 @@
     removeDev: function (d) { set(DEV, get(DEV, []).filter(function (x) { return x.did !== d; })); push(scan()); setTimeout(function () { if (ses[d]) hang(ses[d]); }, 1500); emit('sh:chat'); },
     nick: function (p, n) { if (!peer(p)) return; savePeer(p, { nick: String(n || '').trim().slice(0, 60) }); },
     removePeer: function (p) { set(PEER, peers().filter(function (x) { return x.pub !== p; })); push(scan()); if (rooms[p] && rooms[p].close) rooms[p].close(); delete rooms[p]; each(function (s) { if (s.pub === p) hang(s); }); emit('sh:chat'); },
-    removeMsg: function (i) { var m = msgs[i]; if (!m) return; delete msgs[i]; msgRev++; if (led && led['m:' + i]) { led['m:' + i] = { h: '', u: Date.now(), s: 0, d: 1 }; set(LED, led); push(['m:' + i]); } if (m.f) run('f', 'readwrite', function (s) { s.delete(m.f.id); }); return run('m', 'readwrite', function (s) { s.delete(i); }).then(function () { emit('sh:chat'); tell({ t: 'chat' }); }); },
+    removeMsg: function (i) { var m = msgs[i]; if (!m) return; delete msgs[i]; set(OUT, outList().filter(function (x) { return x.mid !== i; })); msgRev++; if (led && led['m:' + i]) { led['m:' + i] = { h: '', u: Date.now(), s: 0, d: 1 }; set(LED, led); push(['m:' + i]); } if (m.f) run('f', 'readwrite', function (s) { s.delete(m.f.id); }); return run('m', 'readwrite', function (s) { s.delete(i); }).then(function () { emit('sh:chat'); tell({ t: 'chat' }); }); },
     like: function (i, v) { var m = msgs[i]; if (!m) return; var lk = (v ? 1 : 0) | (m.lk & 2); if (lk === (m.lk || 0)) return; m.lk = lk; return putMsg(m).then(function () { if (m.p !== 'me') ctl(m.p, 'like', i, v); push(scan()); }); },
     recall: function (i) { var m = msgs[i]; if (!m) return; if (m.p !== 'me' && m.o) ctl(m.p, 'recall', i, 1); return ACT.removeMsg(i); },
     shareSend: shareSend,
@@ -613,8 +663,10 @@
     refresh();
   });
   function loadMsgs() { return run('m', 'readonly', function (s) { return s.getAll(); }).then(function (a) { msgs = {}; a.forEach(function (m) { msgs[m.id] = m; }); }); }
-  function wake() { if (own$ && own$.wake) own$.wake(); Object.keys(rooms).forEach(function (k) { if (rooms[k].wake) rooms[k].wake(); }); if (once) once.wake(); }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) { wake(); push(scan()); } });
+  var hidAt = 0; // điện thoại ẩn quá 4 giây: kết nối cũ gần như chắc đã chết, nối lại ngay
+  function wake(hard) { hard = hard === true; if (own$ && own$.wake) own$.wake(hard); Object.keys(rooms).forEach(function (k) { if (rooms[k].wake) rooms[k].wake(hard); }); if (once) once.wake(); each(probe); }
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { hidAt = Date.now(); return; } wake(!isPC && hidAt && Date.now() - hidAt > 4000); hidAt = 0; push(scan()); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) wake(); });
   window.addEventListener('online', wake);
 
   var boot = run('kv', 'readonly', function (s) { return s.get('me'); }).then(function (x) { if (x) { me = x; return; } return newMe().then(saveMe); })
@@ -632,7 +684,7 @@
     mine: function (m) { return m.p === 'me' ? m.did === did : !!m.o; },
     unread: function (conv) { var r = get(READ, {}); return Object.keys(msgs).filter(function (i) { var m = msgs[i]; return (!conv || m.p === conv) && !SH.link.mine(m) && m.t > (r[m.p] || 0); }).length; },
     read: function (conv) { var r = get(READ, {}), n = SH.link.unread(conv); if (!n) return; r[conv] = Date.now(); set(READ, r); emit('sh:unread'); },
-    lost: function () { return get(LOST, []); },
+    lost: function () { return get(LOST, []); }, boxed: function (id) { return !!(get(BX, {})[id] || {}).ok; }, // trạm đã giữ tin, chờ máy kia nhận
     // Dành cho link/drive.js: đường đồng bộ qua Google Drive khi hai máy không cùng mở
     _: {
       active: function () { return leader && !!me && own().length > 0; }, scan: function () { return push(scan()); }, led: function () { return led || {}; },
