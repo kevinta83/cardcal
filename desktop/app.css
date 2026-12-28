@@ -525,7 +525,8 @@ body.dk .app .tabbar,body.dk #hTiles{display:none}
 #dk .sb{position:relative;left:auto;top:auto;bottom:auto;width:auto;min-height:0}
 #dk .sb a{flex:0 1 43px;min-height:30px}
 #dk .sb .br{padding-bottom:18px}#dk .sb .lk-bdg{background:#fff;color:#DA251D;margin-left:auto}#dk .sb a.on .lk-bdg{background:#DA251D;color:#fff}
-#dk .sp{flex:0 0 46px;margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:3px;background:rgba(70,0,6,.34);border-radius:16px;padding:3px}#dk .sp button{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:13px;color:#fff;font-weight:600;font-size:13px;min-width:0}#dk .sp button:hover,#dk .sp button:focus-visible{background:#fff;color:var(--red)}#dk .sp svg{width:17px;height:17px;flex:none}
+#dk .sp{flex:0 0 46px;margin-top:auto;display:grid;grid-template-columns:4fr 5fr;gap:3px;background:rgba(70,0,6,.34);border-radius:16px;padding:3px}#dk .sp button{display:flex;align-items:center;justify-content:center;gap:7px;border-radius:13px;color:#fff;font-weight:600;font-size:13px;min-width:0}#dk .sp button{position:relative;flex-direction:column;gap:3px!important;white-space:nowrap;font-size:13px!important}#dk .sp button span{line-height:1}#dk .sp button svg{width:16px!important;height:16px!important}#dk .sp button+button::before{content:'';position:absolute;left:0;top:24%;bottom:24%;width:1px;background:rgba(255,255,255,.4)}
+#dk .sp button:hover,#dk .sp button:focus-visible{background:#fff;color:var(--red)}#dk .sp svg{width:17px;height:17px;flex:none}
 #dk .main{min-width:0;min-height:0;display:grid;gap:20px;grid-template-rows:minmax(0,1fr)}
 #dk .main.h{grid-template-rows:46px minmax(0,1fr);gap:16px}
 #dk .p{position:relative;min-width:0;min-height:0}
