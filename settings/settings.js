@@ -170,7 +170,7 @@
   /* dòng phím tắt iPhone: chỉ hiện trên iPhone khi đã có link shortcut */
   function shortcutRow() {
     if (!(/iPhone|iPad/.test(navigator.userAgent) && window.SH_SHORTCUT && sh().inbox)) return '';
-    return row('sx-red', 'doc', L('Hiện shortcut trong Chia sẻ iPhone', 'Show in the iPhone Share menu', 'iPhoneの共有メニューに表示'), '<small>' + (localStorage.getItem('saleshub.inbox') ? L('Đã thêm', 'Added', '追加済み') : L('Chưa thêm', 'Not added', '未追加')) + '</small>' + CHEV, 'data-a="inbox" style="border-top:1px solid #F3EFEF"');
+    return row('sx-red', 'doc', L('Hiện shortcut trong iPhone', 'Show shortcut in iPhone', 'iPhoneの共有メニューに表示'), '<small>' + (localStorage.getItem('saleshub.inbox') ? L('Đã thêm', 'Added', '追加済み') : L('Chưa thêm', 'Not added', '未追加')) + '</small>' + CHEV, 'data-a="inbox" style="border-top:1px solid #F3EFEF"');
   }
   function mainHTML() {
     var f = window.DKS ? '' : features(), line = ' style="border-top:1px solid #F3EFEF"'; // máy tính có menu riêng cho các tính năng này
