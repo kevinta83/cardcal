@@ -124,6 +124,26 @@
         });
       }
       if (sh.length > 1) { S.el.insertAdjacentHTML('beforeend', '<nav class="vw-t">' + sh.map(function (s, i) { return '<button data-s="' + i + '">' + esc(s.getAttribute('name')) + '</button>'; }).join('') + '</nav>'); S.el.querySelector('.vw-t').onclick = function (e) { var x = e.target.closest('button'); if (x) show(+x.dataset.s); }; }
+      var tp = {}, pinch = null;
+      S.body.style.touchAction = 'none';
+      S.body.addEventListener('touchstart', function (e) {
+        Array.prototype.forEach.call(e.changedTouches, function (t) { tp[t.identifier] = { x: t.clientX, y: t.clientY }; });
+        if (e.touches.length === 2) { var a = e.touches[0], b = e.touches[1]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: zl }; }
+      }, { passive: true });
+      S.body.addEventListener('touchmove', function (e) {
+        e.preventDefault();
+        if (e.touches.length === 1) { var t = e.touches[0], o = tp[t.identifier]; if (o) { S.body.scrollLeft -= t.clientX - o.x; S.body.scrollTop -= t.clientY - o.y; } tp[t.identifier] = { x: t.clientX, y: t.clientY }; return; }
+        if (e.touches.length !== 2 || !pinch) return;
+        var a = e.touches[0], b = e.touches[1], r = S.body.getBoundingClientRect();
+        var mx = (a.clientX + b.clientX) / 2 - r.left, my = (a.clientY + b.clientY) / 2 - r.top;
+        var d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), oz = zl, nz = Math.min(1.5, Math.max(0.3, pinch.z * d / pinch.d));
+        if (nz === oz) return;
+        var cx = (S.body.scrollLeft + mx) / oz, cy = (S.body.scrollTop + my) / oz;
+        zl = nz; zoomApply();
+        S.body.scrollLeft = cx * nz - mx; S.body.scrollTop = cy * nz - my;
+      }, { passive: false });
+      function tend(e) { Array.prototype.forEach.call(e.changedTouches, function (t) { delete tp[t.identifier]; }); if (e.touches.length < 2) pinch = null; }
+      S.body.addEventListener('touchend', tend, { passive: true }); S.body.addEventListener('touchcancel', tend, { passive: true });
       S.el.insertAdjacentHTML('beforeend', '<div class="vw-z"><button data-z="-1" aria-label="' + T('Thu nhỏ', 'Zoom out', '縮小') + '">−</button><span>100%</span><button data-z="1" aria-label="' + T('Phóng to', 'Zoom in', '拡大') + '">+</button></div>');
       zlab = S.el.querySelector('.vw-z span'); S.el.querySelector('.vw-z').onclick = function (e) { var b = e.target.closest('button'); if (b) zoomStep(+b.dataset.z); };
       return show(0);
