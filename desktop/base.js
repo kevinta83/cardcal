@@ -86,11 +86,12 @@
     return '<button class="gg ' + (on ? out ? 'warn' : '' : 'off') + '" data-a="gcal" aria-pressed="' + on + '" title="' + T('Hiện lịch Google trong app', 'Show Google Calendar in the app', 'Googleカレンダーをアプリに表示') + '">' + ic('ck') + (out ? T('Đăng nhập Google', 'Sign in to Google', 'Googleにログイン') : 'Google') + '</button>';
   }
   // Màu nền, chữ và nhãn của một ngày, theo đúng lớp lịch đang bật
-  function info(s) {
-    var d = dt(s), L = ON(), o = { d: d, bg: [], tx: [], red: d.getDay() % 6 === 0, lu: '', rk: '' }, co = K.company(s), sp = K.special(s), lv = K.leave(s), jp = K.jp(s);
+  // f: bật thêm lớp cho riêng chỗ gọi (Popup luôn hiện âm lịch, lục diệu, ngày nghỉ Nhật), không đổi cài đặt lớp
+  function info(s, f) {
+    var d = dt(s), L = f ? Object.assign({}, ON(), f) : ON(), o = { d: d, bg: [], tx: [], red: d.getDay() % 6 === 0, lu: '', rk: '' }, co = K.company(s), sp = K.special(s), lv = K.leave(s), jp = K.jp(s);
     if (L.co && co) { o.bg.push(K.COLOR.co); o.tx.push(['h', co]); o.red = true; o.hol = 1; }
     if (lv.length) { o.bg.push(lv.length > 1 ? K.COLOR.lv : K.leaveBg(lv[0])); o.tx.push(['l', lv[0].type === 'unpaid' ? T('Nghỉ không phép', 'Unpaid leave', '無給休暇') : T('Nghỉ phép', 'Leave', '休暇')]); o.lv = 1; }
-    if (L.jp && jp) { o.bg.push(K.COLOR.jp); o.tx.push(['j', jp]); }
+    if (L.jp && jp) { o.bg.push(K.COLOR.jp); o.tx.push(['j', jp]); o.jph = 1; }
     if (L.co && sp) { o.bg.push(sp.c); o.tx.push(['s', sp.t]); o.sp = 1; }
     if (L.bd) K.birthdays(s).forEach(function (b) { o.bd = 1; o.tx.push(['b', T('Sinh nhật ' + b.name, b.name + ' (birthday)', b.name + 'の誕生日')]); });
     if (L.jp) { o.rk = K.rokuyo(d); var sk = K.sekki(d); if (sk) o.tx.push(['j', sk]); }
