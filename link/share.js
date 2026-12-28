@@ -20,7 +20,7 @@
   function lead() { return !!(SH.link && SH.link._ && SH.link._.leader()); }
   function link(n, a, b) { return SH.link.act(n, a, b); }
   function peerOf(pub) { return (SH.link ? SH.link.peers() : []).filter(function (p) { return p.pub === pub; })[0]; }
-  function pname(t) { var p = t.sh && peerOf(t.sh.with); return (p && p.name) || (t.sh && t.sh.name) || '?'; }
+  function pname(t) { var p = t.sh && peerOf(t.sh.with); return (p && (p.nick || p.name)) || (t.sh && t.sh.name) || '?'; }
   function curOf(t) { var s = S(); return C.cur(t, s.items.filter(function (i) { return i.tripId === t.id; }), s.exps.filter(function (e) { return e.tripId === t.id; }), t.sh.ex); }
   function touch() { SH.trips.touch(); emit('sh:share'); }
 
@@ -171,8 +171,8 @@
   var PPL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.2 19.5c.6-3.2 2.8-4.9 5.8-4.9s5.3 1.7 5.8 4.9"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.5 14.6c2.6 0 4.1 1.4 4.5 3.8"/></svg>';
   SH.share.pill = function (t, a) {
     a = a || 'tshare';
-    if (!t.sh) return '<button class="shp" data-a="' + a + '" aria-label="' + T('Công tác chung', 'Shared trip', '共同出張') + '">' + PPL + '<span>' + T('Chung', 'Share', '共同') + '</span></button>';
-    return '<button class="shp on" data-a="' + a + '" aria-label="' + T('Công tác chung', 'Shared trip', '共同出張') + '">' + av(me(), '#DA251D') + '<i' + (t.sh.inv ? ' class="w"' : '') + '>' + av(pname(t), '#3F7FD6') + '</i></button>';
+    // Icon trần hai hình người: xanh lá khi là chuyến chung, xám nhạt khi không
+    return '<button class="shp' + (t.sh ? ' on' : '') + '" data-a="' + a + '" aria-label="' + T('Công tác chung', 'Shared trip', '共同出張') + '" title="' + T('Công tác chung', 'Shared trip', '共同出張') + '">' + PPL + '</button>';
   };
   SH.share.clock = function (t, a) {
     if (!t.sh) return ''; var l = all()[t.sh.id] || {}, n = C.unseen(l.hist, l.seen);
@@ -195,17 +195,19 @@
       return '<div class="shh-r">' + av(who, mine ? '#DA251D' : '#3F7FD6', 'l') + '<div><b>' + esc(who) + '</b><span>' + line(e) + '</span><small>' + ago(e.t) + '</small></div></div>';
     }).join('') : '<div class="shh-e">' + T('Chưa có thay đổi nào', 'No changes yet', 'まだ変更はありません') + '</div>') + '</div>');
   }
+  var PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>';
+  function pen(pub) { return '<button class="shpen" data-n="' + esc(pub) + '" aria-label="' + T('Đổi tên hiển thị', 'Rename', '表示名を変更') + '">' + PEN + '</button>'; }
   function shareSheet(t) {
     var peers = SH.link ? SH.link.peers().filter(function (p) { return p.st === 'ok'; }) : [], sel = '', ex = false;
     function draw(s) {
       var h;
       if (t.sh) {
-        h = '<h2 class="shh-t">' + T('Công tác chung', 'Shared trip', '共同出張') + '</h2><div class="shr">' + av(pname(t), '#3F7FD6', 'l') + '<span class="nm"><b>' + esc(pname(t)) + '</b><small>' + (t.sh.inv ? T('Đang chờ tham gia', 'Waiting to join', '参加待ち') : T('Đang cùng chỉnh sửa', 'Editing together', '共同編集中')) + '</small></span></div>' +
+        h = '<h2 class="shh-t">' + T('Công tác chung', 'Shared trip', '共同出張') + '</h2><div class="shrw"><div class="shr">' + av(pname(t), '#3F7FD6', 'l') + '<span class="nm"><b>' + esc(pname(t)) + '</b><small>' + (t.sh.inv ? T('Đang chờ tham gia', 'Waiting to join', '参加待ち') : T('Đang cùng chỉnh sửa', 'Editing together', '共同編集中')) + '</small></span></div>' + pen(t.sh.with) + '</div>' +
           '<div class="shr"><span class="nm"><b>' + T('Chi phí', 'Expenses', '経費') + '</b></span><button class="shsw' + (t.sh.ex ? ' on' : '') + '" data-a="ex" role="switch" aria-checked="' + !!t.sh.ex + '"></button></div>' +
           '<button class="shleave" data-a="leave">' + T('Rời công tác chung', 'Leave shared trip', '共同出張を終了') + '</button>';
       } else {
         h = '<h2 class="shh-t">' + T('Công tác chung', 'Shared trip', '共同出張') + '</h2><div class="shh-s">' + T('Người cùng đi', 'Who is joining', '参加者') + '</div>' +
-          (peers.length ? '<div class="shlist">' + peers.map(function (p) { return '<button class="shr pick" data-p="' + esc(p.pub) + '">' + av(p.name, '#3F7FD6', 'l') + '<span class="nm"><b>' + esc(p.name) + '</b></span><i class="shck' + (sel === p.pub ? ' on' : '') + '"></i></button>'; }).join('') + '</div>'
+          (peers.length ? '<div class="shlist">' + peers.map(function (p) { return '<div class="shrw"><button class="shr pick" data-p="' + esc(p.pub) + '">' + av(p.nick || p.name, '#3F7FD6', 'l') + '<span class="nm"><b>' + esc(p.nick || p.name) + '</b></span><i class="shck' + (sel === p.pub ? ' on' : '') + '"></i></button>' + pen(p.pub) + '</div>'; }).join('') + '</div>'
             : '<div class="shh-e">' + T('Chưa kết nối với ai. Mở Chat, quét mã QR của người đó trước.', 'Not connected with anyone yet. Open Chat and scan their QR code first.', 'まだ誰とも接続していません。チャットで相手のQRを読み取ってください。') + '</div><button class="shopen" data-a="chat">' + T('Mở Chat', 'Open Chat', 'チャットを開く') + '</button>') +
           '<div class="shh-s">' + T('Cùng chia sẻ', 'Share', '共有する内容') + '</div><div class="shr"><span class="nm"><b>' + T('Lịch trình', 'Itinerary', '行程') + '</b><small>' + T('Ngày, giờ, địa điểm', 'Dates, times, places', '日付・時刻・場所') + '</small></span><span class="shlock">' + T('Luôn có', 'Always', '常に') + '</span></div>' +
           '<div class="shr"><span class="nm"><b>' + T('Chi phí', 'Expenses', '経費') + '</b></span><button class="shsw' + (ex ? ' on' : '') + '" data-a="ex" role="switch" aria-checked="' + ex + '"></button></div>' +
@@ -214,8 +216,14 @@
       s.innerHTML = '<div class="sh-grab"></div>' + h;
     }
     var s = SH.sheet(''); draw(s);
+    // Sau khi đổi tên hiển thị, vẽ lại danh sách người cùng đi
+    document.addEventListener('sh:chat', function again() {
+      if (!s.isConnected) return document.removeEventListener('sh:chat', again);
+      peers = SH.link ? SH.link.peers().filter(function (q) { return q.st === 'ok'; }) : []; draw(s);
+    });
     s.addEventListener('click', function (e) {
-      var p = e.target.closest('[data-p]'), b = e.target.closest('[data-a]');
+      var p = e.target.closest('[data-p]'), b = e.target.closest('[data-a]'), nb = e.target.closest('[data-n]');
+      if (nb) { if (SH.chat && SH.chat.nick) SH.chat.nick(nb.dataset.n); return; }
       if (p) { sel = p.dataset.p; return draw(s); }
       if (!b) return; var a = b.dataset.a;
       if (a === 'ex') { if (t.sh) { t.sh.ex = t.sh.ex ? 0 : 1; touch(); later(); } else ex = !ex; draw(s); }

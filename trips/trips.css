@@ -445,9 +445,9 @@ body .tr-sh.mid.xv{height:auto;max-height:calc(100dvh - 24px);padding:10px}
 
 /* Ghi chú riêng của chuyến: icon trần, cam khi có ghi chú, xám nhạt khi chưa có */
 .tr-note{flex:none;width:40px;height:40px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0;color:#C7C7CC}
-.tr-note.on{color:#F28C1B}
+.tr-note.on{color:#1E9E50}
 .tr-note svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.tn-card{background:#FFF4BF;border-radius:22px;padding:16px 18px 18px;width:min(88vw,380px);box-sizing:border-box}
+.tn-card{background:#FFF4BF;border-radius:22px;padding:16px 18px 18px;width:100%;box-sizing:border-box}
 .tn-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .tn-t{font:800 17px/1.2 Inter,system-ui,sans-serif;color:#2b2200}
 .tn-acts{display:flex;gap:6px;flex:none}
@@ -459,5 +459,5 @@ body .tr-sh.mid.xv{height:auto;max-height:calc(100dvh - 24px);padding:10px}
 .tr-hd .tr-nm{min-width:0;flex:1 1 auto}
 .tr-hd .tr-nm b{display:block;max-width:100%;overflow-x:auto;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .tr-hd .tr-nm b::-webkit-scrollbar{display:none}
-body .tr-sh.mid:has(.tn-card){height:auto;padding:0;background:none;box-shadow:none;max-height:none}
+body .tr-sh.mid:has(.tn-card){height:auto;width:min(88vw,380px);margin:0 auto;padding:0;background:none;box-shadow:none;max-height:none;overflow:visible}
 .tr-sh.mid:has(.tn-card) .grab{display:none}
