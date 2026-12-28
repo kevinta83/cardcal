@@ -136,7 +136,7 @@
     var link = window.SH_SHORTCUT || '', url = '';
     var s = SH.sheet('<h2>' + T('Nhận file từ iPhone', 'Receive from iPhone', 'iPhoneから受信') + '</h2><p class="kf-q">' + T('Tối đa 25 MB. Không gửi tài liệu mật.', 'Up to 25 MB. No confidential documents.', '最大25MB。機密文書は送らないでください。') + '</p><div class="lk-menu">' +
       '<button data-x="copy" disabled>' + SH.chat.ic('save') + '<span>' + T('Sao chép địa chỉ nhận', 'Copy my address', '受信アドレスをコピー') + '</span></button>' +
-      (link ? '<button data-x="add">' + SH.chat.ic('pin') + '<span>' + T('Thêm phím tắt', 'Add shortcut', 'ショートカットを追加') + '</span></button>' : '') +
+      (link ? '<button data-x="add">' + SH.chat.ic('pin') + '<span>' + T('Hiện shortcut trong Chia sẻ iPhone', 'Show in the iPhone Share menu', 'iPhoneの共有メニューに表示') + '</span></button>' : '') +
       '</div>');
     var copy = s.querySelector('[data-x=copy]'), fail = function () { SH.toast(T('Chưa kết nối được trạm nhận, thử lại sau', 'Can’t reach the inbox, try again later', '接続できません。後でもう一度お試しください'), 3000, true); };
     address().then(function (u) { url = u; copy.disabled = false; }, fail);
