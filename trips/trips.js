@@ -624,10 +624,10 @@
     var edit = !t.note, draft = t.note || '';
     function ic(p) { return '<svg viewBox="0 0 24 24">' + p + '</svg>'; }
     function draw() {
-      var s = sheet('<div class="tn-card"><div class="tn-bar"><button class="tn-ic" data-k="' + (edit ? 'save' : 'edit') + '" aria-label="' + (edit ? T('Lưu', 'Save', '保存') : T('Sửa', 'Edit', '編集')) + '">' + ic(edit ? P.tick : P.pen) + '</button>' +
-        (t.note ? '<button class="tn-ic" data-k="del" aria-label="' + T('Xoá ghi chú', 'Delete note', 'メモを削除') + '">' + ic(P.bin) + '</button>' : '') + '</div>' +
+      var s = sheet('<div class="tn-card"><div class="tn-bar"><b class="tn-t">' + T('Ghi chú chuyến công tác', 'Trip notes', '出張メモ') + '</b><span class="tn-acts"><button class="tn-ic" data-k="' + (edit ? 'save' : 'edit') + '" aria-label="' + (edit ? T('Lưu', 'Save', '保存') : T('Sửa', 'Edit', '編集')) + '">' + ic(edit ? P.tick : P.pen) + '</button>' +
+        (t.note ? '<button class="tn-ic" data-k="del" aria-label="' + T('Xoá ghi chú', 'Delete note', 'メモを削除') + '">' + ic(P.bin) + '</button>' : '') + '</span></div>' +
         (edit ? '<textarea class="tn-ta" id="tnTa" placeholder="' + T('Người tham gia, lưu ý của chuyến…', 'People, reminders for this trip…', '参加者、この出張の注意…') + '">' + esc(draft) + '</textarea>'
-              : '<div class="tn-tx">' + esc(t.note) + '</div>') + '</div>');
+              : '<div class="tn-tx">' + esc(t.note) + '</div>') + '</div>', true);
       s.addEventListener('click', function (ev) {
         var b = ev.target.closest('.tn-ic'); if (!b) return;
         if (b.dataset.k === 'edit') { edit = true; draft = t.note || ''; draw(); $('#tnTa').focus(); }
