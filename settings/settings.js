@@ -167,28 +167,19 @@
       return '<button class="sx-ft" ' + x[1] + '>' + (window.SXI || {})[x[0]] + '<span>' + L(x[2], x[3], x[4]) + '</span>' + '</button>';
     }).join('');
   }
-  /* Thiết lập máy này: các việc làm một lần trên máy mới, tự ẩn khi xong hoặc khi bấm Ẩn */
-  function setupSteps() {
-    var ios = /iPhone|iPad/.test(navigator.userAgent), st = [
-      { done: signedIn(), ic: 'up', t: L('Đăng nhập Google', 'Sign in to Google', 'Googleにログイン'), a: 'google-page' },
-      { done: !!localStorage.getItem(KEY_STORE), ic: 'key', t: L('Dán khóa Gemini để AI đọc danh thiếp', 'Paste a Gemini key for AI card reading', 'Geminiキーを貼り付け'), a: 'gemini' }];
-    if (ios && window.SH_SHORTCUT && sh().inbox) st.push({ done: !!localStorage.getItem('saleshub.inbox'), ic: 'doc', t: L('Hiện shortcut trong Chia sẻ iPhone', 'Show the shortcut in the iPhone Share menu', 'iPhoneの共有メニューにショートカットを表示'), a: 'inbox' });
-    return st;
-  }
-  function setupHTML() {
-    if (window.DKS || localStorage.getItem('saleshub.setupHide')) return '';
-    var st = setupSteps(), n = st.filter(function (x) { return x.done; }).length; if (n === st.length) return '';
-    return '<div class="sx-sec sx-sech">' + L('Thiết lập máy này', 'Set up this device', 'この端末の設定') + ' · ' + n + '/' + st.length + '<button class="sx-hide" data-a="setuphide">' + L('Ẩn', 'Hide', '非表示') + '</button></div><div class="sx-g">' + st.map(function (x, i) {
-      return row(x.done ? 'sx-green' : 'sx-red', x.done ? 'check' : x.ic, x.t, x.done ? '<span class="sx-dot"></span>' + CHEV : CHEV, 'data-a="' + x.a + '"' + (i ? ' style="border-top:1px solid #F3EFEF"' : ''));
-    }).join('') + '</div>';
+  /* dòng phím tắt iPhone: chỉ hiện trên iPhone khi đã có link shortcut */
+  function shortcutRow() {
+    if (!(/iPhone|iPad/.test(navigator.userAgent) && window.SH_SHORTCUT && sh().inbox)) return '';
+    return row('sx-red', 'doc', L('Hiện shortcut trong Chia sẻ iPhone', 'Show in the iPhone Share menu', 'iPhoneの共有メニューに表示'), '<small>' + (localStorage.getItem('saleshub.inbox') ? L('Đã thêm', 'Added', '追加済み') : L('Chưa thêm', 'Not added', '未追加')) + '</small>' + CHEV, 'data-a="inbox" style="border-top:1px solid #F3EFEF"');
   }
   function mainHTML() {
     var f = window.DKS ? '' : features(), line = ' style="border-top:1px solid #F3EFEF"'; // máy tính có menu riêng cho các tính năng này
-    return setupHTML() + (!window.DKS ? '<div class="sx-sec">' + L('Tính năng', 'Features', '機能') + '</div><div class="sx-g sx-fts' + (f ? (f.split('class="sx-ft"').length - 1) % 3 ? '' : ' sx-fts3' : ' sx-fts0') + '">' + f + '<button class="sx-gear" data-a="menu" aria-label="' + L('Quản lý menu', 'Edit menu', 'メニューを編集') + '">' + svg('gear2') + '</button></div>' : '') +
+    return (!window.DKS ? '<div class="sx-sec">' + L('Tính năng', 'Features', '機能') + '</div><div class="sx-g sx-fts' + (f ? (f.split('class="sx-ft"').length - 1) % 3 ? '' : ' sx-fts3' : ' sx-fts0') + '">' + f + '<button class="sx-gear" data-a="menu" aria-label="' + L('Quản lý menu', 'Edit menu', 'メニューを編集') + '">' + svg('gear2') + '</button></div>' : '') +
       '<div class="sx-sec">' + L('Tài khoản và dữ liệu', 'Account & data', 'アカウントとデータ') + '</div><div class="sx-g">' +
       row('sx-red', 'up', L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), '<small id="sxBk">' + bkShort() + '</small>' + CHEV, 'data-a="google-page"') +
       (window.DKS ? row('sx-green', 'chat', L('Chat và file', 'Chat and files', 'チャットとファイル'), '<span data-unread></span>' + CHEV, 'data-a="chat"') : '') +
       row('sx-purple', 'key', L('Tích hợp AI', 'AI setup', 'AI連携'), '<small>' + aiShort() + '</small>' + CHEV, 'data-a="ai"' + line) +
+      shortcutRow() +
       '</div><div class="sx-sec">' + L('Tuỳ chỉnh', 'Preferences', '設定') + '</div><div class="sx-g">' +
       (window.DKS ? row('sx-red', 'menu', L('Quản lý menu', 'Edit menu', 'メニューを編集'), undefined, 'data-a="menu"') : '') + offTabs() +
       row('sx-blue', 'lock', L('Khóa app', 'App lock', 'アプリロック'), '<small>' + lockShort() + '</small>' + CHEV, 'data-a="lock"') +
@@ -783,7 +774,6 @@
       if (a === 'notes') { sh().notes.open(); return; }
       if (a === 'pdf') { sh().docs.openList(); return; }
       if (a === 'inbox') { if (sh().inbox) sh().inbox.open(); return; }
-      if (a === 'setuphide') { localStorage.setItem('saleshub.setupHide', '1'); return render(host); }
       if (a === 'files') { if (sh().files) sh().files.open(); return; }
       if (a === 'photo') { sh().photoEdit.open(); return; }
       if (a === 'wallet') { if (sh().wallet) sh().wallet.open(); return; }

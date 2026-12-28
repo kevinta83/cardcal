@@ -109,4 +109,3 @@ button.sx-sync{width:100%;background:none;border:0;border-top:1px solid #F3EFEF;
 .sx-open{text-decoration:none;text-transform:none!important;margin-top:14px}
 .sx-pr{display:flex;gap:8px;align-items:flex-end}.sx-pr .sx-inp{flex:1;min-width:0}
 .sx-paste{height:46px;padding:0 16px;border:1px solid #E6DEDE;border-radius:12px;background:#fff;color:#C01D16;font:700 15px Inter,"Noto Sans JP",system-ui,sans-serif;cursor:pointer}
-.sx-sech{display:flex;align-items:center}.sx-hide{margin-left:auto;border:0;background:none;color:#C01D16;font:600 13px Inter,"Noto Sans JP",system-ui,sans-serif;padding:6px 4px;cursor:pointer;text-transform:none;letter-spacing:0}
