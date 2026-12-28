@@ -168,7 +168,7 @@
   function ini(n) { n = String(n || '?').trim().split(/\s+/); return (n.length > 1 ? n[0][0] + n[n.length - 1][0] : n[0].slice(0, 2)).toUpperCase(); }
   function av(n, c, size) { return '<span class="shav' + (size ? ' ' + size : '') + '" style="background:' + c + '">' + esc(ini(n)) + '</span>'; }
   var CLK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5"/><path d="M3.5 4v4.5H8"/><path d="M12 7.5V12l3 2"/></svg>';
-  var PPL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.2 19.5c.6-3.2 2.8-4.9 5.8-4.9s5.3 1.7 5.8 4.9"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16.5 14.6c2.6 0 4.1 1.4 4.5 3.8"/></svg>';
+  var PPL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.1"/><path d="M3.4 19.2c.5-3.2 2.6-4.9 5.6-4.9s5.1 1.7 5.6 4.9"/><circle cx="17.2" cy="9.2" r="2.4"/><path d="M16.8 14.2c2.4.1 3.8 1.4 4.2 3.8"/></svg>';
   SH.share.pill = function (t, a) {
     a = a || 'tshare';
     // Icon trần hai hình người: xanh lá khi là chuyến chung, xám nhạt khi không
