@@ -30,6 +30,7 @@ const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreen
 struct Cfg {
     keys: HashMap<String, String>,
     top: bool,
+    #[allow(dead_code)]
     autotuck: bool,
     side: String,
     lang: String,
@@ -689,12 +690,7 @@ fn main() {
                     HIDDEN.store(true, SeqCst);
                     let _ = w.hide();
                 }
-                WindowEvent::Focused(false) => {
-                    let (app, c) = (w.app_handle(), cfg(w.app_handle()));
-                    if c.autotuck && !c.tucked && w.is_visible().unwrap_or(false) {
-                        set_tucked(app, true);
-                    }
-                }
+                // Không thu gọn Popup khi mất tiêu điểm (chụp màn hình, bấm cửa sổ khác): Popup phải luôn hiện
                 _ => {}
             }
         })

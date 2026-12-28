@@ -14,7 +14,9 @@
   // Chi tiết ngày đang chọn, giống tab Lịch: dòng ghi chú lớp, sự kiện trong ngày
   function dayDetail() {
     var o = D.info(sel), l = D.onDay(sel), tx = o.tx.map(function (x) { return '<div class="tx ' + x[0] + '">' + esc(x[1]) + '</div>'; }).join('');
-    return '<h3>' + D.longDay(sel) + '</h3>' + tx + (l.map(ag).join('') || (o.tx.length ? '' : none(T('Chưa có lịch', 'Nothing scheduled', '予定なし'))));
+    // Ngày không có sự kiện thì không hiện gì: không tiêu đề, không dòng "Chưa có lịch"
+    if (!l.length) return tx;
+    return '<h3>' + D.longDay(sel) + '</h3>' + tx + l.map(ag).join('');
   }
   // Tháng đang xem: tên tháng + nút trước/sau, hàng bật tắt loại lịch, lưới ngày. Dùng cho tab Lịch và mục Hôm nay
   function month(min) {
