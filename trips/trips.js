@@ -135,7 +135,7 @@
     var gear = $('#hTrSet'); if (gear) { gear.hidden = false; gear.onclick = function () { iconSheet(R.mode === 'exp' && R.trip ? 'c' : 'k'); }; }
     renderMode(t);
     gHead(t);
-    view.innerHTML = '<div class="tr-wrap">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<div class="tr-bar"><button class="btn3d tr-b1" data-a="newtrip">' + T('＋ Tạo công tác', '＋ New trip', '＋ 出張を作成') + '</button></div>');
+    view.innerHTML = '<div class="tr-wrap' + (t ? '' : ' lst') + '">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<div class="tr-bar"><button class="btn3d tr-b1" data-a="newtrip">' + T('＋ Tạo công tác', '＋ New trip', '＋ 出張を作成') + '</button></div>');
     afterRender(t);
   }
   function renderMode(t) {
@@ -253,8 +253,7 @@
     var past = trips.filter(function (t) { return t.end < now; }).sort(byStart);
     // Điểm nhấn: chuyến đang đi, rồi chuyến sắp tới gần nhất; không có thì chuyến vừa đi gần đây nhất
     var hero = upcoming[0] || past.reduce(function (m, t) { return !m || t.end > m.end ? t : m; }, null);
-    upcoming = upcoming.filter(function (t) { return t !== hero; });
-    past = past.filter(function (t) { return t !== hero; });
+    // Danh sách dưới luôn có đủ mọi chuyến, kể cả chuyến đang ở thẻ trên cùng và chuyến được chia sẻ (có src)
     if (R.stat.sort === 'desc') past.reverse();
     var scope = (R.stat.scope === 'all' ? '' : scopeLabel()) + (pf ? (R.stat.scope === 'all' ? '' : ' · ') + (pf === 'co' ? T('Công ty', 'Company', '会社払い') : T('Cá nhân', 'Personal', '自費')) : '');
     var sortBtn = '<button class="tr-sortb" data-a="sort" aria-label="' + T('Đổi thứ tự', 'Change order', '並び替え') + '" title="' + T('Đổi thứ tự', 'Change order', '並び替え') + '"><svg viewBox="0 0 24 24"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/></svg></button>';
