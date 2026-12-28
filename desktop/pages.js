@@ -192,6 +192,10 @@
     }
     // Quản lý chứng từ: lọc Tổng / Công ty / Cá nhân, mỗi khoản có ghim kẹp giấy mở ra ô chứng từ
     function sumTxt(o) { return Object.keys(o).map(function (c) { return TR.fmt(o[c], c); }).join(' + '); }
+    function addRc(eid, files) { if (!files || !files.length) return; st.tpin = st.tpin || {}; st.tpin[eid] = true; TR.addReceipts(st.trip, eid, files).then(function () { D.draw(); }); }
+    function pickRc(eid) { var inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'image/*,application/pdf'; inp.onchange = function () { addRc(eid, inp.files); }; inp.click(); }
+    function viewRc(attId) { TR.blob(attId).then(function (b) { if (!b) return; var url = URL.createObjectURL(b), img = /image/.test(b.type || ''), o = document.createElement('div'); o.className = 'rv-ov'; o.innerHTML = (img ? '<img alt="" src="' + url + '">' : '<iframe src="' + url + '"></iframe>') + '<button class="rv-x" aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button>'; o.onclick = function (ev) { if (ev.target === o || ev.target.classList.contains('rv-x')) { o.remove(); URL.revokeObjectURL(url); } }; document.body.appendChild(o); }); }
+    D.rc = { add: addRc, pick: pickRc, view: viewRc };
     function expS() {
       var f = st.tfl || 't', pins = st.tpin = st.tpin || {};
       var list = ex.filter(function (e) { return f === 't' || (f === 'c' ? e.payer !== 'me' : e.payer === 'me'); });
@@ -203,9 +207,9 @@
         var h = '<div class="xq-r"><i>' + esc(c.e) + '</i><div><b>' + esc(e.note || TR.catName(c)) + '</b>' + dm(e.date) + ', ' + (e.payer === 'me' ? T('cá nhân', 'personal', '個人') : T('công ty', 'company', '会社')) + '</div><em>' + TR.fmt(e.amount, e.cur) + '</em>' +
           '<button class="xq-pin' + (n ? ' lit' : '') + (open ? ' open' : '') + '" data-a="tpin:' + e.id + '" aria-label="' + T('Chứng từ', 'Receipts', '領収書') + '">' + QCLIP + (n ? '<b>' + n + '</b>' : '') + '</button></div>';
         if (open) {
-          var tiles = (e.att || []).map(function (a) { var pd = /pdf/.test(a.type || ''); return '<button class="xq-f ' + (pd ? 'pd' : 'ph') + '" data-a="exp:' + e.id + '" title="' + esc(a.name || '') + '">' + (pd ? 'PDF' : '') + '</button>'; }).join('');
-          var slots = ''; for (var k = n; k < Math.max(4, n); k++) slots += '<button class="xq-s" data-a="exp:' + e.id + '" aria-label="' + T('Thêm chứng từ', 'Add receipt', '領収書を追加') + '">' + QPLUS + '</button>';
-          h += '<div class="xq-t">' + tiles + slots + '<button class="xq-bp" data-a="exp:' + e.id + '" aria-label="' + T('Thêm chứng từ', 'Add receipt', '領収書を追加') + '">' + QBIG + '</button></div>';
+          var tiles = (e.att || []).map(function (a) { var pd = /pdf/.test(a.type || ''); return '<button class="xq-f ' + (pd ? 'pd' : 'ph') + '" data-a="rview:' + e.id + ':' + a.id + '" title="' + esc(a.name || '') + '">' + (pd ? 'PDF' : '') + '</button>'; }).join('');
+          var slots = ''; for (var k = n; k < Math.max(4, n); k++) slots += '<button class="xq-s" data-a="rfile:' + e.id + '" aria-label="' + T('Thêm chứng từ', 'Add receipt', '領収書を追加') + '">' + QPLUS + '</button>';
+          h += '<div class="xq-t" data-ex="' + e.id + '">' + tiles + slots + '<button class="xq-bp" data-a="rfile:' + e.id + '" aria-label="' + T('Thêm chứng từ', 'Add receipt', '領収書を追加') + '">' + QBIG + '</button></div>';
         }
         return h;
       };
@@ -223,6 +227,7 @@
     var b = $('#tlb'), a = $('#tgAl'), id = st.trip; if (!b) return;
     b.scrollLeft = tlAt.id === id ? tlAt.x : 0; b.onscroll = function () { tlAt = { id: id, x: b.scrollLeft }; };
     if (a) SH.meet.alarmRow(a, TR.gInfo(id).alarm, function (v) { TR.gAlarm(id, v); });
+    document.querySelectorAll('.xq-t[data-ex]').forEach(function (z) { var eid = z.dataset.ex; z.ondragover = function (ev) { ev.preventDefault(); z.classList.add('drop'); }; z.ondragleave = function () { z.classList.remove('drop'); }; z.ondrop = function (ev) { ev.preventDefault(); z.classList.remove('drop'); D.rc.add(eid, ev.dataTransfer.files); }; });
   };
 
   /* ---------- danh bạ ---------- */
