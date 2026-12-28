@@ -806,3 +806,37 @@ body.dk .pt-hr button:not(:disabled):hover{background:rgba(255,255,255,.14)}
 #dkSet .ver svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 
 #dk .wllock{display:grid;justify-items:center;gap:14px;color:#5A4F4F}#dk .wllock svg{width:56px;height:56px;fill:none;stroke:#DA251D;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}#dk .wllock b{font-size:18px;color:#2A2222}
+/* Quản lý chứng từ (tab Chi phí trên máy tính): ghim kẹp giấy xanh lá, ô chứng từ mở ra */
+#dk .xq .xq-sgw{display:grid;grid-template-columns:repeat(3,1fr);background:#E3E8F0;border-radius:18px;padding:4px;box-shadow:inset 0 1px 3px rgba(25,40,75,.16);margin:8px 0 10px}
+#dk .xq-sg{height:40px;border:0;border-radius:14px;background:none;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:700;font-size:14.5px;color:#5F6B82;cursor:pointer;white-space:nowrap}
+#dk .xq-sg i{width:12px;height:8px;border-radius:3px;display:block}
+#dk .xq-sg.on{color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 4px 9px rgba(20,28,49,.28)}
+#dk .xq-sg.on.t{background:linear-gradient(140deg,#33405F,#141C31)}
+#dk .xq-sg.on.c{background:linear-gradient(140deg,#2F7CC0,#175089)}
+#dk .xq-sg.on.p{background:linear-gradient(140deg,#F29A47,#D4621A)}
+#dk .xq-sg.on i{background:#fff;opacity:.9}
+#dk .xq-am{display:flex;align-items:baseline;gap:12px;padding:0 4px 4px}
+#dk .xq-am span{font-size:13.5px;font-weight:600;color:var(--mut)}
+#dk .xq-am b{font-size:24px;font-weight:800;color:var(--ink);letter-spacing:-.3px}
+#dk .xq-d{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 6px;font-weight:700;font-size:15px;color:var(--ink);border-bottom:1px solid var(--ln);padding-bottom:6px}
+#dk .xq-d em{font-style:normal;font-weight:600;color:var(--mut);font-size:13px}
+#dk .xq-r{display:grid;grid-template-columns:40px minmax(0,1fr) auto 42px;align-items:center;gap:0 10px;padding:10px 0}
+#dk .xq-r>i{width:36px;height:36px;border-radius:12px;background:#E4EDF7;display:grid;place-items:center;font-style:normal;font-size:18px}
+#dk .xq-r>div b{display:block;font-size:14.5px;font-weight:600;color:var(--ink)}
+#dk .xq-r>div{color:var(--mut);min-width:0;font-size:12.5px}
+#dk .xq-r>em{font-style:normal;font-weight:600;color:var(--ink);white-space:nowrap}
+#dk .xq-pin{position:relative;width:42px;height:42px;border:0;background:none;border-radius:50%;display:grid;place-items:center;color:#9AA4B6;cursor:pointer}
+#dk .xq-pin svg{width:24px;height:24px}
+#dk .xq-pin.lit{color:#1E9E50}
+#dk .xq-pin.lit svg{fill:rgba(30,158,80,.14)}
+#dk .xq-pin.open{background:#EDF1F8}
+#dk .xq-pin b{position:absolute;top:0;right:-2px;min-width:17px;height:17px;border-radius:9px;background:#1E9E50;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+#dk .xq-t{display:flex;align-items:center;gap:9px;margin:0 0 10px 50px;padding:11px 13px;background:#F1F4FA;border-radius:15px;flex-wrap:wrap}
+#dk .xq-s{width:52px;height:52px;border-radius:13px;border:1.6px dashed #A9B6CB;display:grid;place-items:center;color:#8E9BB2;background:#fff;cursor:pointer}
+#dk .xq-s svg{width:20px;height:20px}
+#dk .xq-f{width:52px;height:52px;border-radius:13px;border:0;overflow:hidden;position:relative;cursor:pointer;box-shadow:0 1px 5px rgba(25,40,75,.3);font-weight:800;font-size:12px;color:#C01D16}
+#dk .xq-f.ph{background:linear-gradient(135deg,#B9C8E0,#7E93B6)}
+#dk .xq-f.pd{background:#FDECEA;display:grid;place-items:end center;padding-bottom:8px}
+#dk .xq-bp{width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 7px rgba(25,40,75,.26);display:grid;place-items:center;margin-left:auto;cursor:pointer}
+#dk .xq-bp svg{width:24px;height:24px}
+#dk .trb .xs{min-width:0}

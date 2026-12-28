@@ -114,6 +114,8 @@
 
   /* ---------- công tác ---------- */
   st.tlm = 'ev';
+  var QCLIP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
+  var QPLUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>', QBIG = '<svg viewBox="0 0 24 24" fill="none" stroke="#DA251D" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
   function mins(t) { var p = String(t || '').split(':'); return +p[0] * 60 + +(p[1] || 0); }
   function dayHeads(ds, dw) { return ds.map(function (s, i) { return '<button class="td1' + (s === st.tday ? ' on' : '') + (s === today() ? ' now' : '') + '" style="flex:' + (i === ds.length - 1 ? 1 : 0) + ' 0 ' + dw + 'px" data-a="tday:' + s + '">' + D.dow(D.dt(s)) + ' ' + dm(s) + '</button>'; }).join(''); }
   // Timeline sự kiện: mỗi ngày trải từ 5h tới 24h. Mọi dải màu nằm trên cùng một đường, dài đúng bằng thời gian diễn ra; thẻ tên ở trên và dưới, có đường dẫn tới dải
@@ -183,12 +185,37 @@
     if (ds.indexOf(st.tday) < 0) st.tday = ds.indexOf(today()) >= 0 ? today() : ds[0];
     var isX = st.tlm === 'ex', dw = Math.max(isX ? 210 : 250, Math.floor((window.innerWidth - (window.innerWidth > 1280 ? 660 : 450)) / n)), tl = isX ? tlExp(ds, dw, ex.slice().reverse()) : tlEvents(ds, dw, its), hgt = isX ? 32 + 34 + (tl.n + 1) * 36 + 12 : tl.hgt;
     var di = its.filter(function (x) { return x.date === st.tday; });
+
+    // Khối lịch trình ngày đang chọn (ô nhỏ khi xem Chi phí, ô trái khi xem Sự kiện)
+    function schedS() {
+      return '<section class="p y ' + (isX ? 'xs' : '') + '"><div class="ch"><h3>' + D.longDay(st.tday) + '</h3><div style="margin-left:auto">' + gh('plus', T('Thêm mục', 'Add item', '項目を追加'), 'titem') + '</div></div>' + (di.map(function (x) { var k = TR.kind(x.kind); return '<button class="ir" data-a="ev:' + x.id + '"><time>' + (x.start || '') + '</time><i>' + esc(k.e) + '</i><div><b>' + esc(x.title) + '</b>' + esc(x.loc || TR.kindName(k)) + '</div></button>'; }).join('') || none(T('Chưa có mục nào trong ngày này', 'Nothing planned for this day', 'この日の予定はありません'))) + '</section>';
+    }
+    // Quản lý chứng từ: lọc Tổng / Công ty / Cá nhân, mỗi khoản có ghim kẹp giấy mở ra ô chứng từ
+    function expS() {
+      var f = st.tfl || 't', pins = st.tpin = st.tpin || {};
+      var list = ex.filter(function (e) { return f === 't' || (f === 'c' ? e.payer !== 'me' : e.payer === 'me'); });
+      var lab = f === 't' ? T('Tổng chi phí', 'Total', '合計') : f === 'c' ? T('Chi phí Công ty', 'Company expenses', '会社経費') : T('Chi phí Cá nhân', 'Personal expenses', '個人経費');
+      var seg = [['t', T('Tổng', 'All', '合計')], ['c', T('Công ty', 'Company', '会社')], ['p', T('Cá nhân', 'Personal', '個人')]].map(function (x) { return '<button class="xq-sg' + (x[0] === f ? ' on ' + x[0] : '') + '" data-a="tfl:' + x[0] + '">' + (x[0] === 'c' ? '<i style="background:#2369A5"></i>' : x[0] === 'p' ? '<i style="background:#E0701A"></i>' : '') + x[1] + '</button>'; }).join('');
+      var days = {}; list.forEach(function (e) { (days[e.date] = days[e.date] || []).push(e); });
+      var row = function (e) {
+        var c = TR.cat(e.cat), n = (e.att || []).length, open = !!pins[e.id];
+        var h = '<div class="xq-r"><i>' + esc(c.e) + '</i><div><b>' + esc(e.note || TR.catName(c)) + '</b>' + dm(e.date) + ', ' + (e.payer === 'me' ? T('cá nhân', 'personal', '個人') : T('công ty', 'company', '会社')) + '</div><em>' + TR.fmt(e.amount, e.cur) + '</em>' +
+          '<button class="xq-pin' + (n ? ' lit' : '') + (open ? ' open' : '') + '" data-a="tpin:' + e.id + '" aria-label="' + T('Chứng từ', 'Receipts', '領収書') + '">' + QCLIP + (n ? '<b>' + n + '</b>' : '') + '</button></div>';
+        if (open) {
+          var tiles = (e.att || []).map(function (a) { var pd = /pdf/.test(a.type || ''); return '<button class="xq-f ' + (pd ? 'pd' : 'ph') + '" data-a="exp:' + e.id + '" title="' + esc(a.name || '') + '">' + (pd ? 'PDF' : '') + '</button>'; }).join('');
+          var slots = ''; for (var k = n; k < Math.max(4, n); k++) slots += '<button class="xq-s" data-a="exp:' + e.id + '" aria-label="' + T('Thêm chứng từ', 'Add receipt', '領収書を追加') + '">' + QPLUS + '</button>';
+          h += '<div class="xq-t">' + tiles + slots + '<button class="xq-bp" data-a="exp:' + e.id + '" aria-label="' + T('Thêm chứng từ', 'Add receipt', '領収書を追加') + '">' + QBIG + '</button></div>';
+        }
+        return h;
+      };
+      var body = Object.keys(days).sort().map(function (d) { var l = days[d]; return '<div class="xq-d"><span>' + dm(d) + '</span><em>' + sums(l) + '</em></div>' + l.map(row).join(''); }).join('') || none(T('Chưa có chi phí', 'No expenses yet', '経費なし'));
+      return '<section class="p y xq"><div class="ch"><h3>' + T('Quản lý chứng từ', 'Receipts', '領収書管理') + '</h3><div style="margin-left:auto">' + nv('img', 'trcp', T('Xuất file chứng từ', 'Export receipts', '領収書を書き出す')) + '</div></div>' +
+        '<div class="xq-sgw">' + seg + '</div><div class="xq-am"><span>' + lab + '</span><b>' + (sums(list).join(' + ') || '0') + '</b></div>' + body + '</section>';
+    }
     return h + '<div class="main trp"><section class="p"><div class="ch"><h1 class="el">' + esc(cur.name) + '</h1>' + nv('edit', 'tripedit', T('Sửa chuyến', 'Edit trip', '出張を編集')) + '<div style="margin-left:auto;display:flex;gap:9px;align-items:center">' + gh('share', T('Chia sẻ', 'Share', '共有'), 'tripshare') + '<button class="nv tnv' + (cur.sh ? ' on' : '') + '" data-a="tshare" aria-label="' + T('Công tác chung', 'Shared trip', '共同出張') + '" title="' + T('Công tác chung', 'Shared trip', '共同出張') + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.1"/><path d="M3.4 19.2c.5-3.2 2.6-4.9 5.6-4.9s5.1 1.7 5.6 4.9"/><circle cx="17.2" cy="9.2" r="2.4"/><path d="M16.8 14.2c2.4.1 3.8 1.4 4.2 3.8"/></svg></button>' + '<button class="nv tnv' + (cur.note ? ' on' : '') + '" data-a="tnote" aria-label="' + T('Ghi chú chuyến', 'Trip note', '出張メモ') + '" title="' + T('Ghi chú chuyến', 'Trip note', '出張メモ') + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11a1.5 1.5 0 0 1 1.5 1.5V13l-6 6H6.5A1.5 1.5 0 0 1 5 17.5v-12A1.5 1.5 0 0 1 6.5 4z"/><path d="M13 19v-4.2a1.2 1.2 0 0 1 1.2-1.2H19"/><path d="M8.5 8.5h7M8.5 11.5h4"/></svg></button>' + nv('trash', 'tripdel', T('Xóa chuyến', 'Delete trip', '削除')) + '</div></div>' +
       '<div class="ch tlh">' + seg('tlm', [['ev', T('Sự kiện', 'Events', '予定')], ['ex', T('Chi phí', 'Expenses', '経費')]], st.tlm) + (isX ? '<span class="lgd"><i style="background:#2369A5"></i>' + T('Công ty', 'Company', '会社') + '<i style="background:#E0701A"></i>' + T('Cá nhân', 'Personal', '個人') + '</span>' : '') + '<span style="flex:1"></span>' + (isX ? '' : gBox(cur.id)) + '</div>' +
       '<div class="tlb gan" id="tlb"><div class="in0" style="width:' + dw * n + 'px;height:' + hgt + 'px">' + dayHeads(ds, dw) + ds.map(function (s, i) { return '<s class="bd1' + (s === st.tday ? ' on' : '') + '" style="left:' + i * dw + 'px;width:' + dw + 'px"></s>'; }).join('') + tl.h + '</div></div>' + (SH.share ? SH.share.clock(cur, 'thist') : '') + '</section>' +
-      '<div class="trb"><section class="p y"><div class="ch"><h3>' + D.longDay(st.tday) + '</h3><div style="margin-left:auto">' + gh('plus', T('Thêm mục', 'Add item', '項目を追加'), 'titem') + '</div></div>' + (di.map(function (x) { var k = TR.kind(x.kind); return '<button class="ir" data-a="ev:' + x.id + '"><time>' + (x.start || '') + '</time><i>' + esc(k.e) + '</i><div><b>' + esc(x.title) + '</b>' + esc(x.loc || TR.kindName(k)) + '</div></button>'; }).join('') || none(T('Chưa có mục nào trong ngày này', 'Nothing planned for this day', 'この日の予定はありません'))) + '</section>' +
-      '<section class="p y"><h3>' + T('Chi phí', 'Expenses', '経費') + '</h3><div class="sumc"><span>' + T('Tổng chuyến này', 'Trip total', '合計') + '</span><b>' + (money(sums(ex)) || T('Chưa có khoản nào', 'No expenses yet', '経費なし')) + '</b></div><div style="display:grid;gap:9px;margin:13px 0 6px">' + b3('plus', T('Thêm chi phí', 'Add expense', '経費を追加'), 'texp', 'style="height:42px"') + '<div style="display:flex;gap:9px">' + gh('down', 'Excel', 'txls', 'style="flex:1"' + (ex.length ? '' : ' disabled')) + gh('img', T('Ảnh chứng từ', 'Receipts', '領収書'), 'trcp', 'style="flex:1.5"' + (ex.length ? '' : ' disabled')) + '</div></div>' +
-      ex.map(function (e) { var c = TR.cat(e.cat); return '<button class="ir x" data-a="exp:' + e.id + '"><i>' + esc(c.e) + '</i><div><b>' + esc(e.note || TR.catName(c)) + '</b>' + dm(e.date) + ', ' + (e.payer === 'me' ? T('cá nhân', 'personal', '個人') : T('công ty', 'company', '会社')) + '</div><em>' + TR.fmt(e.amount, e.cur) + '</em></button>'; }).join('') + '</section></div></div></div></div>';
+      '<div class="trb">' + (isX ? expS() + schedS() : schedS() + expS()) + '</div></div></div></div>';
   };
   var tlAt = {}; // vẽ lại thì timeline đứng nguyên chỗ đang cuộn
   P.trip.after = function () {
