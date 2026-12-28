@@ -34,7 +34,7 @@
   function convs() {
     var st = L.state(), o = L.own(), out = [];
     if (o.length) out.push({ id: 'me', name: o.length === 1 ? o[0].name : T('Thiết bị của tôi', 'My devices', '自分の端末'), icon: o.length === 1 ? o[0].k : 'phone', on: o.some(function (d) { return st.on && st.on[d.did]; }), sub: '' });
-    L.peers().forEach(function (p) { out.push({ id: p.pub, name: p.name, on: !!(st.how && st.how[p.pub]), wait: p.st !== 'ok' }); });
+    L.peers().forEach(function (p) { out.push({ id: p.pub, name: p.nick || p.name, orig: p.name, nick: p.nick || '', on: !!(st.how && st.how[p.pub]), wait: p.st !== 'ok' }); });
     out.forEach(function (c) { var m = L.msgs(c.id).pop(); c.last = m; c.n = L.unread(c.id); });
     return out;
   }
@@ -198,6 +198,14 @@
     s.querySelector('form').onsubmit = function (e) { e.preventDefault(); var n = i.value.trim(); if (!n) return i.focus(); L.act('rename', n).then(function () { s.close(); SH.toast(T('Đã đổi tên', 'Name changed', '名前を変更しました')); document.dispatchEvent(new CustomEvent('sh:chat')); }, fail); };
     i.focus(); i.select();
   }
+  function nick(id) { // đặt tên hiển thị riêng cho người chat cùng (chỉ thấy trên máy của mình)
+    var c = convs().filter(function (x) { return x.id === id; })[0]; if (!c) return;
+    var s = SH.sheet('<h2>' + T('Tên hiển thị của người này', 'Display name for this person', 'この人の表示名') + '</h2><form><input class="sh-in" maxlength="60" aria-label="' + T('Tên hiển thị', 'Display name', '表示名') + '" placeholder="' + esc(c.orig) + '" value="' + esc(c.nick) + '"><button class="btnp btn3d" style="margin-top:12px;width:100%;height:50px">' + T('Lưu', 'Save', '保存') + '</button>' + (c.nick ? '<button type="button" class="sc-ghost" data-a="reset" style="margin-top:10px;width:100%;height:46px">' + T('Dùng tên gốc: ', 'Use original name: ', '元の名前に戻す：') + esc(c.orig) + '</button>' : '') + '</form>'), i = s.querySelector('input');
+    function save(n) { L.act('nick', id, n).then(function () { s.close(); document.dispatchEvent(new CustomEvent('sh:chat')); }, fail); }
+    s.querySelector('form').onsubmit = function (e) { e.preventDefault(); save(i.value.trim() === c.orig ? '' : i.value); };
+    var r = s.querySelector('[data-a=reset]'); if (r) r.onclick = function () { save(''); };
+    i.focus(); i.select();
+  }
   function noRelay() { if (L.state().relay) return false; SH.toast(T('Chưa có trạm kết nối', 'The connection relay isn’t set up yet', '中継サーバーが未設定です')); return true; }
   function pair() { // hiện mã dùng một lần để máy khác của mình quét
     if (noRelay()) return;
@@ -242,7 +250,7 @@
   function head(t, sub, right) { return '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button><span class="lk-ht"><b>' + esc(t) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>' + (right || '<span></span>') + '</div>'; }
   function list() {
     if (!ov) return;
-    if (at) { var c = convs().filter(function (x) { return x.id === at; })[0], h = ov.querySelector('.lk-ht small'); if (c && h) h.textContent = status(c); return; }
+    if (at) { var c = convs().filter(function (x) { return x.id === at; })[0], h = ov.querySelector('.lk-ht small'); if (c && h) h.textContent = status(c); var hb = ov.querySelector('.lk-ht b'); if (c && hb && hb.firstChild && hb.firstChild.nodeValue !== c.name) hb.firstChild.nodeValue = c.name; return; }
     ov.innerHTML = head(T('Chat và file', 'Chat and files', 'チャットとファイル'), L.state().name || L.name(), '<button class="sc-x" data-a="name" aria-label="' + T('Đổi tên', 'Change name', '名前を変更') + '">' + ic('pen') + '</button>') + '<div class="sc-bd"><div class="lk-list">' + (listHTML() || '<div class="lk-none">' + ic('qr') + '<b>' + T('Chưa có ai để nhắn', 'No one to message yet', 'まだ相手がいません') + '</b><span>' + T('Quét mã trên máy tính hoặc mã của đồng nghiệp để bắt đầu.', 'Scan the code on your computer or a colleague’s code to start.', 'パソコンや同僚のコードを読み取って始めましょう。') + '</span></div>') + '</div></div>' +
       '<div class="sc-ft"><div class="lk-ft"><button class="sc-ghost" data-a="my">' + ic('qr') + T('Mã của tôi', 'My code', 'マイコード') + '</button><button class="btnp btn3d" data-a="scan">' + ic('scan') + T('Quét mã', 'Scan code', '読み取る') + '</button></div></div>';
     ov.querySelector('.sc-x').onclick = close; ov.querySelector('[data-a=name]').onclick = rename; ov.querySelector('[data-a=my]').onclick = myQr; ov.querySelector('[data-a=scan]').onclick = scan;
@@ -252,8 +260,11 @@
   var vvFit = null;
   function talkOn() {
     ov.classList.add('lk-talk'); var v = window.visualViewport; if (!v || vvFit) return;
+    var foc = false; // iPhone: bàn phím có thể làm cả trang co lại, nên còn xét ô gõ đang được chọn
+    ov.addEventListener('focusin', function (e) { if (e.target.tagName === 'TEXTAREA' && matchMedia('(pointer:coarse)').matches) { foc = true; vvFit && vvFit(); } });
+    ov.addEventListener('focusout', function (e) { if (e.target.tagName === 'TEXTAREA') setTimeout(function () { foc = ov && ov.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA'; vvFit && vvFit(); }, 60); });
     vvFit = function () {
-      if (!ov) return; var kb = innerHeight - v.height > 120;
+      if (!ov) return; var kb = foc || innerHeight - v.height > 120;
       ov.style.setProperty('--vh', Math.round(v.height) + 'px'); ov.style.setProperty('--vt', Math.round(v.offsetTop) + 'px'); ov.classList.toggle('kb', kb);
       var ms = ov.querySelector('.lk-ms'); if (ms) ms.scrollTop = ms.scrollHeight;
     };
@@ -267,6 +278,7 @@
     var c = convs().filter(function (x) { return x.id === id; })[0]; if (!c) return; at = id; talkOn();
     ov.innerHTML = head(c.name, status(c), '<button class="sc-x" data-a="more" aria-label="' + T('Tùy chọn', 'Options', 'オプション') + '">' + ic('more') + '</button>') + '<div class="lk-body"></div>';
     th = thread(ov.querySelector('.lk-body'), id);
+    if (id !== 'me') { var hb = ov.querySelector('.lk-ht b'); hb.classList.add('lk-nk'); hb.insertAdjacentHTML('beforeend', ic('pen')); hb.onclick = function () { nick(id); }; }
     ov.querySelector('.sc-x').onclick = function () { th.close(); th = null; at = ''; talkOff(); list(); };
     ov.querySelector('[data-a=more]').onclick = function () { convMenu(id); };
   }

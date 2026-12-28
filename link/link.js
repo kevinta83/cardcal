@@ -568,6 +568,7 @@
     rename: function (n) { me.name = String(n).trim().slice(0, 80); localStorage.setItem(NAME, me.name); return saveMe(me).then(function () { push(scan()); hello(); }); },
     renameDev: function (d, n) { var a = get(DEV, []); a.forEach(function (x) { if (x.did === d) x.name = String(n).trim().slice(0, 60) || x.name; }); set(DEV, a); push(scan()); emit('sh:chat'); },
     removeDev: function (d) { set(DEV, get(DEV, []).filter(function (x) { return x.did !== d; })); push(scan()); setTimeout(function () { if (ses[d]) hang(ses[d]); }, 1500); emit('sh:chat'); },
+    nick: function (p, n) { if (!peer(p)) return; savePeer(p, { nick: String(n || '').trim().slice(0, 60) }); },
     removePeer: function (p) { set(PEER, peers().filter(function (x) { return x.pub !== p; })); push(scan()); if (rooms[p] && rooms[p].close) rooms[p].close(); delete rooms[p]; each(function (s) { if (s.pub === p) hang(s); }); emit('sh:chat'); },
     removeMsg: function (i) { var m = msgs[i]; if (!m) return; delete msgs[i]; msgRev++; if (led && led['m:' + i]) { led['m:' + i] = { h: '', u: Date.now(), s: 0, d: 1 }; set(LED, led); push(['m:' + i]); } if (m.f) run('f', 'readwrite', function (s) { s.delete(m.f.id); }); return run('m', 'readwrite', function (s) { s.delete(i); }).then(function () { emit('sh:chat'); tell({ t: 'chat' }); }); },
     like: function (i, v) { var m = msgs[i]; if (!m) return; var lk = (v ? 1 : 0) | (m.lk & 2); if (lk === (m.lk || 0)) return; m.lk = lk; return putMsg(m).then(function () { if (m.p !== 'me') ctl(m.p, 'like', i, v); push(scan()); }); },
