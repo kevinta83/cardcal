@@ -11,17 +11,30 @@
     return m <= 0 ? T('đang diễn ra', 'now', '進行中') : T('còn ' + (h ? h + ' giờ ' : '') + (r ? r + ' phút' : ''), 'in ' + (h ? h + ' h ' : '') + (r ? r + ' min' : ''), 'あと' + (h ? h + '時間' : '') + (r ? r + '分' : '')).trim();
   }
   function quick(k, ph) { return '<form class="ad1" data-q="' + k + '"><input placeholder="' + ph + '" aria-label="' + ph + '"><button class="b3" aria-label="' + T('Thêm', 'Add', '追加') + '">' + ic('plus') + '</button></form>'; }
+  // Tháng đang xem: tên tháng + nút trước/sau, hàng bật tắt loại lịch, lưới ngày. Dùng cho tab Lịch và mục Hôm nay
+  function month() {
+    var d = D.dt(V.d), y = d.getFullYear(), m = d.getMonth(), s0 = D.weekStart(y + '-' + D.p2(m + 1) + '-01'), h = '', i, dot = function (c) { return '<i style="background:' + c + '"></i>'; };
+    for (i = 0; i < 7; i++) { var w = D.dt(D.add(s0, i)); h += '<b class="' + (w.getDay() % 6 ? '' : 'r') + '">' + D.dow(w) + '</b>'; }
+    for (i = 0; i < D.weeksIn(y, m) * 7; i++) { var s = D.add(s0, i), n = D.info(s); h += '<button data-a="sel:' + s + '" class="' + [n.red ? 'we' : '', n.hol ? 'ho' : '', n.sp ? 'sp' : '', n.lv ? 'le' : '', n.d.getMonth() !== m ? 'ou' : '', s === D.today() ? 'td' : '', s === sel ? 'sel' : ''].join(' ') + '">' + n.d.getDate() + '<small>' + (n.lu || '&nbsp;') + '</small><u>' + (n.trip.length ? dot('#1D62A6') : '') + (n.ev.some(D.isMeet) ? dot('#EE8431') : '') + (n.ev.some(function (e) { return !D.isMeet(e); }) ? dot('#8794AC') : '') + (n.bd ? dot('#B8336F') : '') + '</u></button>'; }
+    return {
+      head: '<div class="ch"><h1 style="font-size:19px;flex:1">' + D.monthName(y, m) + '</h1>' + nv('l', 'mprev', T('Trước', 'Previous', '前へ')) + nv('r', 'mnext', T('Sau', 'Next', '次へ')) + '</div>',
+      ly: '<div class="ly">' + D.layers().map(function (l) { return '<button class="' + (l[1] ? '' : 'off') + '" data-a="layer:' + l[0] + '" title="' + l[3] + '" aria-label="' + l[3] + '" aria-pressed="' + !!l[1] + '">' + l[2] + '</button>'; }).join('') + '</div>',
+      grid: '<div class="mi">' + h + '</div>'
+    };
+  }
   var B = {
     today: function () {
-      var t = D.today(), n = D.upcoming()[0], tr = D.nextTrip(), c = n && SH.meet.people(n)[0];
-      return (n ? '<div class="nx"><p>' + [n.start, soon(n)].filter(Boolean).join(', ') + '</p><h2 data-a="ev:' + n.id + '">' + esc(n.title) + '</h2>' + esc([c && SH.contactName(c), n.loc].filter(Boolean).join(', ')) + (c ? '<div class="ac">' + D.contactBtns(c) + '</div>' : '') + '</div>' : none(T('Chưa có lịch hẹn sắp tới', 'Nothing coming up', '今後の予定はありません'))) + D.onDay(t).filter(function (e) { return !n || e.id !== n.id; }).map(ag).join('') + '<h3>' + T('Cần theo dõi', 'Follow up', 'フォロー') + '</h3>' + D.followHTML(8) +
+      var t = D.today(), n = D.upcoming()[0], tr = D.nextTrip(), c = n && SH.meet.people(n)[0], m = month(), o = D.info(sel), l = D.onDay(sel).filter(function (e) { return sel !== t || !n || e.id !== n.id; }), tx = o.tx.map(function (x) { return '<div class="tx ' + x[0] + '">' + esc(x[1]) + '</div>'; }).join('');
+      // Lịch tháng ngay dưới đồng hồ, rồi sự kiện (nếu có) và việc cần theo dõi; nhiều thì cuộn
+      return '<div class="tdm">' + m.head + m.ly + m.grid + '</div>' +
+        (n ? '<div class="nx"><p>' + [n.start, soon(n)].filter(Boolean).join(', ') + '</p><h2 data-a="ev:' + n.id + '">' + esc(n.title) + '</h2>' + esc([c && SH.contactName(c), n.loc].filter(Boolean).join(', ')) + (c ? '<div class="ac">' + D.contactBtns(c) + '</div>' : '') + '</div>' : '') +
+        (l.length || tx || sel !== t ? '<h3>' + (sel === t ? T('Sự kiện hôm nay', "Today's events", '今日の予定') : D.longDay(sel)) + '</h3>' + tx + (l.map(ag).join('') || (tx ? '' : none(T('Chưa có lịch', 'Nothing scheduled', '予定なし')))) : '') +
+        '<h3>' + T('Cần theo dõi', 'Follow up', 'フォロー') + '</h3>' + D.followHTML(8) +
         (tr ? '<button class="tr" data-a="trip:' + tr.id + '">' + ic('plane') + '<div><b>' + esc(tr.name) + '</b>' + D.range(tr.start, tr.end) + '</div><span>' + (tr.start <= t ? T('Đang đi', 'Now', '出張中') : D.left(tr.start)) + '</span></button>' : '');
     },
     cal: function () {
-      var d = D.dt(V.d), y = d.getFullYear(), m = d.getMonth(), s0 = D.weekStart(y + '-' + D.p2(m + 1) + '-01'), h = '', i, o = D.info(sel), l = D.onDay(sel), dot = function (c) { return '<i style="background:' + c + '"></i>'; };
-      for (i = 0; i < 7; i++) { var w = D.dt(D.add(s0, i)); h += '<b class="' + (w.getDay() % 6 ? '' : 'r') + '">' + D.dow(w) + '</b>'; }
-      for (i = 0; i < D.weeksIn(y, m) * 7; i++) { var s = D.add(s0, i), n = D.info(s); h += '<button data-a="sel:' + s + '" class="' + [n.red ? 'we' : '', n.hol ? 'ho' : '', n.sp ? 'sp' : '', n.lv ? 'le' : '', n.d.getMonth() !== m ? 'ou' : '', s === D.today() ? 'td' : '', s === sel ? 'sel' : ''].join(' ') + '">' + n.d.getDate() + '<small>' + (n.lu || '&nbsp;') + '</small><u>' + (n.trip.length ? dot('#1D62A6') : '') + (n.ev.some(D.isMeet) ? dot('#EE8431') : '') + (n.ev.some(function (e) { return !D.isMeet(e); }) ? dot('#8794AC') : '') + (n.bd ? dot('#B8336F') : '') + '</u></button>'; }
-      return '<div class="scr"><div class="ch"><h1 style="font-size:19px;flex:1">' + D.monthName(y, m) + '</h1>' + nv('l', 'mprev', T('Trước', 'Previous', '前へ')) + nv('r', 'mnext', T('Sau', 'Next', '次へ')) + '</div><div class="ly">' + D.layers().map(function (l) { return '<button class="' + (l[1] ? '' : 'off') + '" data-a="layer:' + l[0] + '" title="' + l[3] + '" aria-label="' + l[3] + '" aria-pressed="' + !!l[1] + '">' + l[2] + '</button>'; }).join('') + '</div><div class="mi">' + h + '</div><h3>' + D.longDay(sel) + '</h3>' + o.tx.map(function (x) { return '<div class="tx ' + x[0] + '">' + esc(x[1]) + '</div>'; }).join('') + (l.map(ag).join('') || (o.tx.length ? '' : none(T('Chưa có lịch', 'Nothing scheduled', '予定なし')))) + '</div>' + quick('event', T('Thêm sự kiện, ví dụ 14:00 Gặp khách', 'Add an event, e.g. 14:00 Meeting', '予定を追加（例：14:00 打合せ）'));
+      var m = month(), o = D.info(sel), l = D.onDay(sel);
+      return '<div class="scr">' + m.head + m.ly + m.grid + '<h3>' + D.longDay(sel) + '</h3>' + o.tx.map(function (x) { return '<div class="tx ' + x[0] + '">' + esc(x[1]) + '</div>'; }).join('') + (l.map(ag).join('') || (o.tx.length ? '' : none(T('Chưa có lịch', 'Nothing scheduled', '予定なし')))) + '</div>' + quick('event', T('Thêm sự kiện, ví dụ 14:00 Gặp khách', 'Add an event, e.g. 14:00 Meeting', '予定を追加（例：14:00 打合せ）'));
     },
     note: function () {
       var n = edit && D.noteOf(st.note);
