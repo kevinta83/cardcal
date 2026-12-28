@@ -24,15 +24,33 @@
 .sh-res button small{display:block;color:var(--ink3);font-size:12.5px}
 .sh-grp{font:700 13px Inter,system-ui,sans-serif;color:var(--ink3);padding:14px 2px 6px}
 .sh-res .none{color:var(--ink3);text-align:center;padding:18px 0;font-size:14px}
+/* Popup thu gọn (cửa sổ chỉ rộng 62px): chỉ cái lưỡi được hiện, mọi thứ khác ẩn hết dù module nào thêm vào trang */
+body.dkp #syncDot{display:none!important}
+@media (max-width:129px){
+body.dkp>:not(#dk),body.dkp #dk>:not(.tong){display:none!important}
+body.dkp #dk{position:fixed;inset:0;cursor:pointer;border-radius:22px 0 0 22px;background:url(icons/icon-192.png) center 13px/36px no-repeat,radial-gradient(160% 90% at 0 0,#FF7F6E,#DE261C 50%,#B0161A)}
+body.dkp #dk:has(.tong){background:none}
+}
 </style>
 <script>
-// <base> trỏ về thư mục gốc nên "#abc" sẽ thành trang điện thoại: giữ địa chỉ luôn là trang máy tính
-(function(){var P=location.pathname,R=new URL('.',document.baseURI).pathname;['replaceState','pushState'].forEach(function(n){var f=history[n];history[n]=function(a,b,u){if(u!=null){u=new URL(u,document.baseURI);if(u.pathname===R)u.pathname=P;u=u.href;}return f.call(history,a,b,u);};});})();
+// <base> trỏ về thư mục gốc nên "#abc" sẽ thành trang điện thoại: giữ địa chỉ luôn là trang máy tính,
+// và giữ cả ?popup: mất nó thì lần tải lại sau, cửa sổ Popup sẽ vẽ nhầm giao diện của cửa sổ lớn
+(function(){var P=location.pathname,R=new URL('.',document.baseURI).pathname;['replaceState','pushState'].forEach(function(n){var f=history[n];history[n]=function(a,b,u){if(u!=null){u=new URL(u,document.baseURI);if(u.pathname===R){u.pathname=P;if(!u.search)u.search=location.search;}u=u.href;}return f.call(history,a,b,u);};});})();
+// Trong app Windows, tên cửa sổ mới là căn cứ chắc chắn, địa chỉ có sai cũng sửa lại được
+(function(){var m=(window.__TAURI_INTERNALS__||{}).metadata,l=m&&m.currentWindow&&m.currentWindow.label;if(l==='popup'&&!/[?&]popup\b/.test(location.search))history.replaceState(null,'',location.pathname+'?popup&tuck');})();
 if(/^#link=/.test(location.hash)){window.SH_LINK=location.hash;history.replaceState(null,"",location.pathname+location.search)}
 window.__ASSET=function(h){return h+"?v="+Math.floor(Date.now()/6e4)};
 ["trips/trips.css", "settings/settings.css", "calendar/calendar.css", "css/ui.css", "scan/scan.css", "meetings/meetings.css", "contacts/contacts.css", "doc/doc.css", "pdf/editor.css", "portrait/portrait.css", "link/chat.css", "link/share.css", "files/files.css", "files/preview.css", "files/receipts.css", "wallet/wallet.css", "notes/notes.css"].concat("desktop/app.css").forEach(function(h){document.write('<link rel="stylesheet" href="'+window.__ASSET(h)+'">')});</script>
 </head>
 <body class="dk">
+<script>
+if(/[?&]popup\b/.test(location.search)){document.body.classList.add('dkp');
+// Cái lưỡi luôn bấm mở được, kể cả khi phần còn lại chưa tải xong
+document.addEventListener('click',function(e){var T=window.__TAURI__;if(innerWidth<130&&T&&T.core&&!(window.DKP&&e.target.closest('.tong')))T.core.invoke('tuck',{on:false}).catch(function(){});});
+}
+// sw.js hỏi trang còn chạy bản cũ không: bản này tự cập nhật được nên trả lời
+if(navigator.serviceWorker)navigator.serviceWorker.onmessage=function(e){if(e.data==='popup?'&&e.ports[0])e.ports[0].postMessage(1);};
+</script>
 <!-- Khung của app điện thoại nằm ngoài màn hình: các cửa sổ nhập liệu có sẵn vẫn dùng chung code -->
 <div class="app">
   <header class="hero">
@@ -75,6 +93,6 @@ window.__ASSET=function(h){return h+"?v="+Math.floor(Date.now()/6e4)};
 <div id="dkSet" hidden><div class="dks-h"><div id="title"></div></div><main class="list" id="view"></main></div>
 <script>["js/version.js", "js/core.js", "js/shell.js", "calendar/lunar.js", "calendar/calendar.js", "calendar/cofile.js", "js/pkg.js", "settings/sync.js", "settings/drive.js", "settings/settings.js", "trips/itin.js", "trips/xlsx.js", "trips/trips.js", "contacts/store.js", "contacts/contacts.js", "meetings/meetings.js", "scan/vision.js", "scan/scan.js", "doc/pixels.js", "doc/docs.js", "doc/doc.js", "doc/view.js", "pdf/editor.js", "portrait/people.js", "portrait/notes.js", "portrait/portrait.js", "portrait/album.js", "portrait/studio.js", "link/config.js", "link/merge.js", "link/sharecore.js", "link/link.js", "link/drive.js", "link/share.js", "link/art.js", "link/chat.js", "wallet/wallet.js", "files/files.js", "files/folders.js", "files/browse.js", "files/preview.js", "files/receipts.js", "notes/notes.js", "js/update.js"].concat(["desktop/icons.js","desktop/shell.js"]).forEach(function(h){document.write('<script src="'+window.__ASSET(h)+'"><\/script>')});
 // Các module dùng chung mở cửa (SH.trips, SH.contacts…) ở DOMContentLoaded, giao diện máy tính nạp ngay sau đó
-document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){DKS.ready.then(function(){["base","pages","app","folders","wallet","popup"].forEach(function(n){var s=document.createElement('script');s.async=false;s.src=window.__ASSET('desktop/'+n+'.js');document.body.appendChild(s);});});},0);});</script>
+document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){DKS.ready.then(function(){["base","pages","app","folders","wallet","popup"].forEach(function(n){var s=document.createElement('script');s.async=false;s.src=window.__ASSET('desktop/'+n+'.js');if(DKS.popup)s.onerror=function(){setTimeout(function(){location.reload();},10000);};document.body.appendChild(s);});});},0);});</script>
 </body>
 </html>

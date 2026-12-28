@@ -4,7 +4,7 @@
   var S = window.DKS, D = window.DK, SH = window.SalesHub, K = SH.calendar.kit, CK = SH.contacts.kit, C = SH.chat, A = D.A, st = D.st, V = D.V, T = D.T, ic = D.ic, esc = SH.esc, $ = D.$, none = D.none, b3 = D.ui.b3, gh = D.ui.gh, nv = D.ui.nv;
   if (!S.popup) return D.start();
   document.body.classList.add('dkp');
-  var tab = S.get().keep ? S.get().tab : 'today', sel = D.today(), q = '', edit = false, conv = '', tuck = S.tuck, timer, fixT, real = function () { return S.native ? innerWidth < 130 : tuck; }; // vẽ theo cỡ cửa sổ thật, để không bao giờ có Popup đủ nằm trong khung của cái lưỡi
+  var tab = S.get().keep ? S.get().tab : 'today', sel = D.today(), q = '', edit = false, conv = '', tuck = S.native ? innerWidth < 130 : S.tuck, timer, fixT, real = function () { return S.native ? innerWidth < 130 : tuck; }; // vẽ theo cỡ cửa sổ thật, để không bao giờ có Popup đủ nằm trong khung của cái lưỡi
   function ag(e) { return '<button class="ag ' + (D.over(e) ? 'old' : D.isMeet(e) ? 'ev' : '') + '" data-a="' + (e.goog ? 'day:' + e.date : 'ev:' + e.id) + '"><b>' + (e.start || T('Cả ngày', 'All day', '終日')) + '</b><div><strong>' + esc(e.title) + '</strong>' + esc(e.loc || SH.meet.names(e) || '') + '</div></button>'; }
   function soon(e) {
     if (e.date !== D.today() || !e.start) return D.left(e.date).toLowerCase(); var m = Math.ceil((new Date(e.date + 'T' + e.start) - Date.now()) / 60000), h = Math.floor(m / 60), r = m % 60;
@@ -48,9 +48,16 @@
     var d = new Date(), h = d.getHours(), h24 = S.get().h24, x = D.p2(h24 ? h : h % 12 || 12) + ':' + D.p2(d.getMinutes()); if ($('#tck')) $('#tck').textContent = x; if (!$('#ckh')) return;
     var j = D.clockAt('Asia/Tokyo'); $('#ckh').textContent = x; $('#cks').textContent = D.p2(d.getSeconds()); $('#ckj').textContent = h24 ? j : D.p2(+j.slice(0, 2) % 12 || 12) + j.slice(2);
   }
+  function tongue() {
+    var g = S.get(), un = 0; try { un = SH.link.unread(); } catch (e) { console.warn(e); }
+    $('#dk').innerHTML = '<button class="tong ' + g.side + '" data-a="untuck" aria-label="' + T('Mở Popup', 'Open popup', 'ポップアップを開く') + '"><img alt="" src="icons/icon-192.png"><b id="tck"></b>' + (un ? '<s>' + un + '</s>' : '') + ic(g.side === 'left' ? 'r' : 'l') + '</button>'; tick();
+  }
+  // Cửa sổ và hình vẽ phải khớp nhau. Windows có lúc đổi cỡ mà không báo cho trang, nên mỗi giây tự xem lại
+  function fit() { if (S.native && !!$('#dk .tong') !== real()) draw(); if (wish && !real()) { var f = wish; wish = null; f(); } }
   function draw() {
-    if (D.thread) { D.thread.close(); D.thread = null; } K.refresh(); var g = S.get(), tb = D.TBS(), t = D.today(), d = D.dt(t), l = K.lunar(d), e = $('#dk .scr') || $('#dk .bd'), y = e && $('#dk').dataset.t === tab ? e.scrollTop : 0, on = tab === 'chat' && conv, un = SH.link.unread();
-    if (real()) { $('#dk').innerHTML = '<button class="tong ' + g.side + '" data-a="untuck" aria-label="' + T('Mở Popup', 'Open popup', 'ポップアップを開く') + '"><img alt="" src="icons/icon-192.png"><b id="tck"></b>' + (un ? '<s>' + un + '</s>' : '') + ic(g.side === 'left' ? 'r' : 'l') + '</button>'; return tick(); }
+    if (D.thread) { var th = D.thread; D.thread = null; try { th.close(); } catch (e) { console.warn(e); } }
+    if (real()) return tongue();
+    K.refresh(); var g = S.get(), tb = D.TBS(), t = D.today(), d = D.dt(t), l = K.lunar(d), e = $('#dk .scr') || $('#dk .bd'), y = e && $('#dk').dataset.t === tab ? e.scrollTop : 0, on = tab === 'chat' && conv, un = SH.link.unread();
     var body = B[tab](); on = tab === 'chat' && !!conv;
     function hb(a, i, t, x, c) { return '<i role="button" tabindex="0" class="' + (c || '') + '" data-a="' + a + '" title="' + t + '" aria-label="' + t + '">' + ic(i) + (x || '') + '</i>'; }
     $('#dk').innerHTML = '<section class="pop p2' + (S.native ? '' : ' web') + (g.clock ? '' : ' noc') + '"><header data-tauri-drag-region><div data-tauri-drag-region><b>' + D.longDay(t) + '</b>' + T('Âm lịch ', 'Lunar ', '旧暦') + l.d + '/' + l.m + ', <span lang="ja">' + K.rokuyo(d) + '</span></div>' + hb('ptop', 'pinb', T('Luôn nổi', 'Always on top', '常に前面'), g.top ? T('Luôn nổi', 'On top', '前面') : '', g.top ? 'tp' : '') + hb('pfull', 'exp', T('Mở cửa sổ lớn', 'Open the main window', 'メイン画面')) + hb('ptuck', g.side === 'left' ? 'l' : 'r', T('Thu gọn vào cạnh màn hình', 'Tuck into the edge', '端に収納')) +
@@ -81,7 +88,7 @@
   function setTuck(on) { tuck = on; S.quiet('tuck', { on: on }); draw(); ensure(); }
   // Việc cần làm ngay khi Popup đã mở đủ (con trỏ vào ô tìm): lệnh tới trước, cửa sổ đổi cỡ sau một nhịp
   var wish = null; function want(f) { if (real()) wish = f; else f(); }
-  addEventListener('resize', function () { if (S.native && ($('#dk .tong') ? 1 : 0) !== (real() ? 1 : 0)) draw(); if (wish && !real()) { var f = wish; wish = null; f(); } });
+  addEventListener('resize', fit);
   S.renew = function (go) { var a = document.activeElement; if (!real() && a && /INPUT|TEXTAREA/.test(a.tagName)) return setTimeout(function () { S.renew(go); }, 60000); go(); };
   function full(p) { if (S.native) S.quiet('show_full', { page: p || '' }); else window.open('desktop/index.html' + (p ? '#' + p.split(':')[0] : ''), 'saleshub-full'); }
   Object.assign(A, {
@@ -97,5 +104,5 @@
   // Nút Popup và Thu gọn ở cửa sổ lớn
   if (window.BroadcastChannel) new BroadcastChannel('sh-desk').onmessage = function (e) { tuck = e.data === 'tuck'; draw(); if (S.native) ensure(); };
   document.addEventListener('dk:data', function () { clearTimeout(timer); timer = setTimeout(function () { var a = document.activeElement; if (tab === 'chat' && D.thread) { chatState(); return C.badge(); } if (a && a.closest('#dk') && /INPUT|TEXTAREA/.test(a.tagName) && a.value) return C.badge(); draw(); }, 150); });
-  setInterval(tick, 1000); D.start(); draw();
+  setInterval(function () { fit(); tick(); }, 1000); D.start(); draw();
 })();

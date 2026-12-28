@@ -7,8 +7,21 @@ self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
     return Promise.all(ks.filter(function (k) { return k !== CACHE && k !== MODELS; }).map(function (k) { return caches.delete(k); }));
-  }).then(function () { return self.clients.claim(); }));
+  }).then(function () { return self.clients.claim(); }).then(function () { popups(); })); // không chờ: trang mở lại cần sw này đã chạy xong bước activate
 });
+// Popup của máy tính mở suốt nên có thể còn chạy bản rất cũ, không tự cập nhật được: không trả lời thì mở lại trang đó
+// (bản cũ làm mất ?popup trên địa chỉ, nên hỏi mọi trang máy tính)
+function popups() {
+  return self.clients.matchAll({ type: 'window' }).then(function (l) {
+    return Promise.all(l.filter(function (c) { return /\/desktop\//.test(c.url); }).map(function (c) {
+      return new Promise(function (res) {
+        var ch = new MessageChannel(), t = setTimeout(function () { var u = new URL(c.url); u.hash = ''; u.searchParams.set('v', Date.now().toString(36)); c.navigate(u.href).then(res, res); }, 4000);
+        ch.port1.onmessage = function () { clearTimeout(t); res(); };
+        c.postMessage('popup?', [ch.port2]);
+      });
+    }));
+  });
+}
 self.addEventListener('message', function (e) { if (e.data && e.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 self.addEventListener('fetch', function (e) {
   var req = e.request, url = new URL(req.url);

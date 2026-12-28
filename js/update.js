@@ -47,7 +47,8 @@
 
   function registerSW() {
     if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
-    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { });
+    // Còn trang khác đang mở thì trình duyệt giữ sw cũ dù đã gỡ: xin bản mới ngay
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (r) { return r.update(); }).catch(function () { });
   }
 
 
@@ -97,7 +98,9 @@
   // rồi mở lại trang bằng địa chỉ mới (?v=...) để chắc chắn lấy index.html mới.
   // Bản đã áp dụng (một lần bấm cho tất cả bản mới đang chờ): máy chủ trả lại bản cũ hơn hoặc bằng thì không báo nữa
   var APPLIED = 'saleshub.appliedStamp';
-  function applied() { try { return Number(localStorage.getItem(APPLIED)) || 0; } catch (e) { return 0; } }
+  // Popup của máy tính là một trang riêng: cửa sổ lớn đã cập nhật không có nghĩa là Popup cũng đã cập nhật
+  var POP = typeof location !== 'undefined' && /\/desktop\//.test(location.pathname) && /[?&]popup\b/.test(location.search);
+  function applied() { if (POP) return 0; try { return Number(localStorage.getItem(APPLIED)) || 0; } catch (e) { return 0; } }
   async function applyUpdate(remoteStamp) {
     var ui = progressUI(typeof document !== 'undefined' && document.getElementById('updateBanner'));
     var title = X('Đang tải bản mới', 'Downloading update', '新しいバージョンをダウンロード中');
@@ -119,14 +122,16 @@
     } catch (e) { }
     ui(100, X('Đã tải xong', 'Download complete', 'ダウンロード完了'), X('Đang mở bản mới…', 'Opening the new version…', '新しいバージョンを開いています…'));
     await new Promise(function (r) { setTimeout(r, 350); });
-    try { if (remoteStamp) localStorage.setItem(APPLIED, String(remoteStamp)); } catch (e) { }
+    try { if (remoteStamp && !POP) localStorage.setItem(APPLIED, String(remoteStamp)); } catch (e) { }
     var u = new URL(location.href); u.searchParams.set('v', Date.now().toString(36));
     location.replace(u.toString());
   }
   function readTry() { try { return JSON.parse(sessionStorage.getItem(SS)) || {}; } catch (e) { return {}; } }
 
+  var popT;
   function showBanner(text, onUpdate) {
-    if (window.DKS && DKS.renew) return DKS.renew(onUpdate); // Popup nhỏ quá, không hiện thanh báo: tự lấy bản mới lúc rảnh
+    // Popup nhỏ quá, không bao giờ hiện thanh báo: tự lấy bản mới lúc rảnh (popup.js chưa tải xong thì chờ)
+    if (POP) { clearTimeout(popT); return window.DKS && DKS.renew ? DKS.renew(onUpdate) : void (popT = setTimeout(function () { showBanner(text, onUpdate); }, 1000)); }
     var b = document.getElementById('updateBanner');
     if (b) { b.querySelector('span').textContent = text; return; }
     b = document.createElement('div');
@@ -185,6 +190,9 @@
     setInterval(function () { if (document.visibilityState === 'visible') check(); }, CHECK_EVERY_MS);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(); });
     window.addEventListener('pageshow', function (e) { if (e.persisted) check(); });
+    // Popup các bản trước ghi nhầm dấu "đã cập nhật" chung làm cửa sổ lớn không báo bản mới: xoá dấu đó một lần
+    if (POP) try { if (!localStorage.getItem('saleshub.popStamp')) { localStorage.setItem('saleshub.popStamp', '1'); localStorage.removeItem(APPLIED); } } catch (e) { }
+    if (POP) window.addEventListener('storage', function (e) { if (e.key === APPLIED) check(); }); // cửa sổ lớn vừa cập nhật
   }
 
   var api = { compareVersions: compareVersions, isNewer: isNewer, check: check, applyUpdate: applyUpdate, assetList: assetList, prefetch: prefetch, fetchRemoteVersion: fetchRemoteVersion };
