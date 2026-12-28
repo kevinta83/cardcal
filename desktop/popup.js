@@ -17,10 +17,10 @@
     return '<h3>' + D.longDay(sel) + '</h3>' + tx + (l.map(ag).join('') || (o.tx.length ? '' : none(T('Chưa có lịch', 'Nothing scheduled', '予定なし'))));
   }
   // Tháng đang xem: tên tháng + nút trước/sau, hàng bật tắt loại lịch, lưới ngày. Dùng cho tab Lịch và mục Hôm nay
-  function month() {
-    var d = D.dt(V.d), y = d.getFullYear(), m = d.getMonth(), s0 = D.weekStart(y + '-' + D.p2(m + 1) + '-01'), h = '', i, dot = function (c) { return '<i style="background:' + c + '"></i>'; };
+  function month(min) {
+    var d = D.dt(V.d), y = d.getFullYear(), m = d.getMonth(), s0 = D.weekStart(y + '-' + D.p2(m + 1) + '-01'), h = '', i, dot = function (c) { return '<i style="background:' + c + '"></i>'; }, wk = Math.max(0, Math.min(D.weeksIn(y, m) - 1, Math.floor(Math.round((D.dt(sel) - D.dt(s0)) / 864e5) / 7)));
     for (i = 0; i < 7; i++) { var w = D.dt(D.add(s0, i)); h += '<b class="' + (w.getDay() % 6 ? '' : 'r') + '">' + D.dow(w) + '</b>'; }
-    for (i = 0; i < D.weeksIn(y, m) * 7; i++) { var s = D.add(s0, i), n = D.info(s); h += '<button data-a="sel:' + s + '" class="' + [n.red ? 'we' : '', n.hol ? 'ho' : '', n.jph ? 'jh' : '', n.sp ? 'sp' : '', n.lv ? 'le' : '', n.d.getMonth() !== m ? 'ou' : '', s === D.today() ? 'td' : '', s === sel ? 'sel' : ''].join(' ') + '">' + n.d.getDate() + '<small>' + (n.rk ? '<span lang="ja">' + n.rk + '</span>' : '') + (n.lu ? ' ' + n.lu : '') + '</small><u>' + (n.trip.length ? dot('#1D62A6') : '') + (n.ev.some(D.isMeet) ? dot('#EE8431') : '') + (n.ev.some(function (e) { return !D.isMeet(e); }) ? dot('#8794AC') : '') + (n.bd ? dot('#B8336F') : '') + '</u></button>'; }
+    for (i = 0; i < D.weeksIn(y, m) * 7; i++) { if (min && Math.floor(i / 7) !== wk) continue; var s = D.add(s0, i), n = D.info(s); h += '<button data-a="sel:' + s + '" class="' + [n.red ? 'we' : '', n.hol ? 'ho' : '', n.jph ? 'jh' : '', n.sp ? 'sp' : '', n.lv ? 'le' : '', n.d.getMonth() !== m ? 'ou' : '', s === D.today() ? 'td' : '', s === sel ? 'sel' : ''].join(' ') + '">' + n.d.getDate() + '<small>' + (n.rk ? '<span lang="ja">' + n.rk + '</span>' : '') + (n.lu ? ' ' + n.lu : '') + '</small><u>' + (n.trip.length ? dot('#1D62A6') : '') + (n.ev.some(D.isMeet) ? dot('#EE8431') : '') + (n.ev.some(function (e) { return !D.isMeet(e); }) ? dot('#8794AC') : '') + (n.bd ? dot('#B8336F') : '') + '</u></button>'; }
     return {
       head: '<div class="ch"><h1 style="font-size:19px;flex:1">' + D.monthName(y, m) + '</h1>' + nv('l', 'mprev', T('Trước', 'Previous', '前へ')) + nv('r', 'mnext', T('Sau', 'Next', '次へ')) + '</div>',
       ly: '<div class="ly">' + D.layers().map(function (l) { return '<button class="' + (l[1] ? '' : 'off') + '" data-a="layer:' + l[0] + '" title="' + l[3] + '" aria-label="' + l[3] + '" aria-pressed="' + !!l[1] + '">' + l[2] + '</button>'; }).join('') + '</div>',
@@ -30,7 +30,8 @@
   var B = {
     today: function () {
       // Hôm nay chỉ có lịch tháng, theo đúng cài đặt lớp và ngày chọn của tab Lịch
-      return '<div class="tdm">' + month().head + month().ly + month().grid + '</div>' + dayDetail();
+      var mn = !!S.get().tmin, mo = month(mn);
+      return '<div class="tdm' + (mn ? ' min' : '') + '">' + mo.head + mo.ly + mo.grid + '<button class="tdm-tog" data-a="tmin" aria-expanded="' + !mn + '" aria-label="' + (mn ? T('Mở rộng lịch', 'Expand calendar', 'カレンダーを広げる') : T('Thu gọn lịch', 'Collapse calendar', 'カレンダーを縮める')) + '"><svg viewBox="0 0 24 24" width="16" height="16"><path d="' + (mn ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6') + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="hn-s">' + dayDetail() + '</div>';
     },
     cal: function () {
       return '<div class="scr">' + month().head + month().ly + month().grid + dayDetail() + '</div>' + quick('event', T('Thêm sự kiện, ví dụ 14:00 Gặp khách', 'Add an event, e.g. 14:00 Meeting', '予定を追加（例：14:00 打合せ）'));
@@ -71,12 +72,12 @@
   function draw() {
     if (D.thread) { var th = D.thread; D.thread = null; try { th.close(); } catch (e) { console.warn(e); } }
     if (real()) return tongue();
-    K.refresh(); var g = S.get(), tb = D.TBS(), t = D.today(), d = D.dt(t), l = K.lunar(d), e = $('#dk .scr') || $('#dk .bd'), y = e && $('#dk').dataset.t === tab ? e.scrollTop : 0, on = tab === 'chat' && conv, un = SH.link.unread();
+    K.refresh(); var g = S.get(), tb = D.TBS(), t = D.today(), d = D.dt(t), l = K.lunar(d), e = $('#dk .scr') || $('#dk .hn-s') || $('#dk .bd'), y = e && $('#dk').dataset.t === tab ? e.scrollTop : 0, on = tab === 'chat' && conv, un = SH.link.unread();
     var body = B[tab](); on = tab === 'chat' && !!conv;
     function hb(a, i, t, x, c) { return '<i role="button" tabindex="0" class="' + (c || '') + '" data-a="' + a + '" title="' + t + '" aria-label="' + t + '">' + ic(i) + (x || '') + '</i>'; }
     $('#dk').innerHTML = '<section class="pop p2' + (S.native ? '' : ' web') + (g.clock ? '' : ' noc') + '"><header data-tauri-drag-region><div data-tauri-drag-region><b>' + D.longDay(t) + '</b>' + T('Âm lịch ', 'Lunar ', '旧暦') + l.d + '/' + l.m + ', <span lang="ja">' + K.rokuyo(d) + '</span>' + '</div>' + hb('ptop', 'pinb', T('Luôn nổi', 'Always on top', '常に前面'), g.top ? T('Luôn nổi', 'On top', '前面') : '', g.top ? 'tp' : '') + hb('pfull', 'exp', T('Mở cửa sổ lớn', 'Open the main window', 'メイン画面')) + hb('ptuck', g.side === 'left' ? 'l' : 'r', T('Thu gọn vào cạnh màn hình', 'Tuck into the edge', '端に収納')) +
-      (g.clock ? '<div class="ck" data-tauri-drag-region><b><span id="ckh" style="all:unset"></span><small id="cks"></small></b><span>' + T('Nhật Bản', 'Japan', '日本') + '<em id="ckj"></em></span></div>' : '') + '</header><div class="bd' + (tab !== 'today' && (tab !== 'chat' || on) ? ' fx' : '') + (on ? ' c0' : '') + '">' + body + '</div><footer id="ptb">' + g.tabs.map(function (k) { return '<button class="' + (k === tab ? 'on' : '') + '" data-t="' + k + '">' + ic(tb[k][0]) + tb[k][1] + (k === 'chat' ? '<span data-unread></span>' : '') + '</button>'; }).join('') + '</footer></section>';
-    $('#dk').dataset.t = tab; e = $('#dk .scr') || $('#dk .bd'); e.scrollTop = y; tick(); C.badge(); if (on) { D.thread = C.thread($('#pt'), conv); chatState(); } wire();
+      (g.clock ? '<div class="ck" data-tauri-drag-region><b><span id="ckh" style="all:unset"></span><small id="cks"></small></b><span>' + T('Nhật Bản', 'Japan', '日本') + '<em id="ckj"></em></span></div>' : '') + '</header><div class="bd' + (tab === 'today' ? ' hn' : tab !== 'chat' || on ? ' fx' : '') + (on ? ' c0' : '') + '">' + body + '</div><footer id="ptb">' + g.tabs.map(function (k) { return '<button class="' + (k === tab ? 'on' : '') + '" data-t="' + k + '">' + ic(tb[k][0]) + tb[k][1] + (k === 'chat' ? '<span data-unread></span>' : '') + '</button>'; }).join('') + '</footer></section>';
+    $('#dk').dataset.t = tab; e = $('#dk .scr') || $('#dk .hn-s') || $('#dk .bd'); e.scrollTop = y; tick(); C.badge(); if (on) { D.thread = C.thread($('#pt'), conv); chatState(); } wire();
   }
   function open(k, c) { tab = B[k] ? k : 'today'; if (c) conv = c; if (S.get().tab !== tab) D.quietly(function () { S.set({ tab: tab }); }); draw(); }
   // "14:00 Gặp khách" hoặc "9h30 Họp" thành sự kiện có giờ
@@ -106,7 +107,7 @@
   S.renew = function (go) { var a = document.activeElement; if (!real() && a && /INPUT|TEXTAREA/.test(a.tagName)) return setTimeout(function () { S.renew(go); }, 60000); go(); };
   function full(p) { if (S.native) S.quiet('show_full', { page: p || '' }); else window.open('desktop/index.html' + (p ? '#' + p.split(':')[0] : ''), 'saleshub-full'); }
   Object.assign(A, {
-    sel: function (s) { sel = s; draw(); }, mprev: function () { shift(-1); }, mnext: function () { shift(1); }, trip: function (id) { full('trip:' + id); }, pfull: function () { full(); }, ptop: function () { S.set({ top: !S.get().top }); draw(); }, ptuck: function () { setTuck(true); }, untuck: function () { if (Date.now() - dragT < 400) return; setTuck(false); }, noteback: function () { edit = false; draw(); }, pcon: function (id) { st.con = st.con === id ? '' : id; $('#pcl').innerHTML = rows(); }, convs: function () { conv = ''; draw(); }
+    sel: function (s) { sel = s; draw(); }, tmin: function () { S.set({ tmin: !S.get().tmin }); draw(); }, mprev: function () { shift(-1); }, mnext: function () { shift(1); }, trip: function (id) { full('trip:' + id); }, pfull: function () { full(); }, ptop: function () { S.set({ top: !S.get().top }); draw(); }, ptuck: function () { setTuck(true); }, untuck: function () { if (Date.now() - dragT < 400) return; setTuck(false); }, noteback: function () { edit = false; draw(); }, pcon: function (id) { st.con = st.con === id ? '' : id; $('#pcl').innerHTML = rows(); }, convs: function () { conv = ''; draw(); }
   });
   window.DKP = { open: open, draw: draw, note: function (id) { st.note = id; edit = true; open('note'); } };
   $('#dk').addEventListener('click', function (e) { var c = e.target.closest('.lk-list [data-conv]'); if (c) conv = c.dataset.conv; });
