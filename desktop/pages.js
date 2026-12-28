@@ -191,6 +191,7 @@
       return '<section class="p y ' + (isX ? 'xs' : '') + '"><div class="ch"><h3>' + D.longDay(st.tday) + '</h3><div style="margin-left:auto">' + gh('plus', T('Thêm mục', 'Add item', '項目を追加'), 'titem') + '</div></div>' + (di.map(function (x) { var k = TR.kind(x.kind); return '<button class="ir" data-a="ev:' + x.id + '"><time>' + (x.start || '') + '</time><i>' + esc(k.e) + '</i><div><b>' + esc(x.title) + '</b>' + esc(x.loc || TR.kindName(k)) + '</div></button>'; }).join('') || none(T('Chưa có mục nào trong ngày này', 'Nothing planned for this day', 'この日の予定はありません'))) + '</section>';
     }
     // Quản lý chứng từ: lọc Tổng / Công ty / Cá nhân, mỗi khoản có ghim kẹp giấy mở ra ô chứng từ
+    function sumTxt(o) { return Object.keys(o).map(function (c) { return TR.fmt(o[c], c); }).join(' + '); }
     function expS() {
       var f = st.tfl || 't', pins = st.tpin = st.tpin || {};
       var list = ex.filter(function (e) { return f === 't' || (f === 'c' ? e.payer !== 'me' : e.payer === 'me'); });
@@ -208,9 +209,9 @@
         }
         return h;
       };
-      var body = Object.keys(days).sort().map(function (d) { var l = days[d]; return '<div class="xq-d"><span>' + dm(d) + '</span><em>' + sums(l) + '</em></div>' + l.map(row).join(''); }).join('') || none(T('Chưa có chi phí', 'No expenses yet', '経費なし'));
+      var body = Object.keys(days).sort().map(function (d) { var l = days[d]; return '<div class="xq-d"><span>' + dm(d) + '</span><em>' + sumTxt(sums(l)) + '</em></div>' + l.map(row).join(''); }).join('') || none(T('Chưa có chi phí', 'No expenses yet', '経費なし'));
       return '<section class="p y xq"><div class="ch"><h3>' + T('Quản lý chứng từ', 'Receipts', '領収書管理') + '</h3><div style="margin-left:auto">' + nv('img', 'trcp', T('Xuất file chứng từ', 'Export receipts', '領収書を書き出す')) + '</div></div>' +
-        '<div class="xq-sgw">' + seg + '</div><div class="xq-am"><span>' + lab + '</span><b>' + (sums(list).join(' + ') || '0') + '</b></div>' + body + '</section>';
+        '<div class="xq-sgw">' + seg + '</div><div class="xq-am"><span>' + lab + '</span><b>' + (sumTxt(sums(list)) || '0') + '</b></div>' + body + '</section>';
     }
     return h + '<div class="main trp"><section class="p"><div class="ch"><h1 class="el">' + esc(cur.name) + '</h1>' + nv('edit', 'tripedit', T('Sửa chuyến', 'Edit trip', '出張を編集')) + '<div style="margin-left:auto;display:flex;gap:9px;align-items:center">' + gh('share', T('Chia sẻ', 'Share', '共有'), 'tripshare') + '<button class="nv tnv' + (cur.sh ? ' on' : '') + '" data-a="tshare" aria-label="' + T('Công tác chung', 'Shared trip', '共同出張') + '" title="' + T('Công tác chung', 'Shared trip', '共同出張') + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.1"/><path d="M3.4 19.2c.5-3.2 2.6-4.9 5.6-4.9s5.1 1.7 5.6 4.9"/><circle cx="17.2" cy="9.2" r="2.4"/><path d="M16.8 14.2c2.4.1 3.8 1.4 4.2 3.8"/></svg></button>' + '<button class="nv tnv' + (cur.note ? ' on' : '') + '" data-a="tnote" aria-label="' + T('Ghi chú chuyến', 'Trip note', '出張メモ') + '" title="' + T('Ghi chú chuyến', 'Trip note', '出張メモ') + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4h11a1.5 1.5 0 0 1 1.5 1.5V13l-6 6H6.5A1.5 1.5 0 0 1 5 17.5v-12A1.5 1.5 0 0 1 6.5 4z"/><path d="M13 19v-4.2a1.2 1.2 0 0 1 1.2-1.2H19"/><path d="M8.5 8.5h7M8.5 11.5h4"/></svg></button>' + nv('trash', 'tripdel', T('Xóa chuyến', 'Delete trip', '削除')) + '</div></div>' +
       '<div class="ch tlh">' + seg('tlm', [['ev', T('Sự kiện', 'Events', '予定')], ['ex', T('Chi phí', 'Expenses', '経費')]], st.tlm) + (isX ? '<span class="lgd"><i style="background:#2369A5"></i>' + T('Công ty', 'Company', '会社') + '<i style="background:#E0701A"></i>' + T('Cá nhân', 'Personal', '個人') + '</span>' : '') + '<span style="flex:1"></span>' + (isX ? '' : gBox(cur.id)) + '</div>' +
