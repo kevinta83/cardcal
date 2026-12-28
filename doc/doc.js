@@ -103,7 +103,7 @@
   function srcOf(p) { return p.src ? Promise.resolve(p.src) : p.srcB ? unpack(p.srcB) : p.wait.then(function () { return p.srcB ? unpack(p.srcB) : p.src || Promise.reject(new Error('image')); }); }
   /* Mỗi trang có hai lớp: nền đã căng phẳng + làm đẹp (p.baseB), và các nét sửa tay vẽ đè lên (p.ed, xem doc/view.js).
    * Sửa tay không phải tính lại nền. Kết quả cuối ở p.outB, ảnh nhỏ ở p.thumb. */
-  function argsOf(p) { return { pts: p.pts, inf: p.inf, nofold: p.nofold, look: p.look, clean: p.clean, sharp: p.sharp, vivid: p.vivid, keep: p.keep, rot: p.rot, fit: p.fit, plain: p.plain, mild: p.mild, gr: p.gr, raw: p.magic === false }; }
+  function argsOf(p) { return { pts: p.pts, inf: p.inf, nofold: p.nofold, look: p.look, clean: p.clean, sharp: p.sharp, vivid: p.vivid, keep: p.keep, rot: p.rot, fit: p.fit, plain: p.plain, mild: p.mild, mag: p.mag, gr: p.gr, raw: p.magic === false }; }
   function ensure(p) { // có sẵn p.baseB
     if (p.baseB) return Promise.resolve();
     if (p.bjob && p.bjob.v === p.bver) return p.bjob.j;
@@ -153,14 +153,14 @@
     });
   }
   function addPage(src) {
-    var p = newPage(); p.src = src; if (cap && cap.oneShot) { p.plain = true; p.fit = 'free'; p.clean = 0; p.sharp = 0; p.vivid = 0; p.mild = true; } p.time = Date.now(); p.mini = scaled(src, src.width, src.height, 360);
+    var p = newPage(); p.src = src; if (cap && cap.oneShot) { p.plain = true; p.fit = 'free'; p.clean = 0; p.sharp = 0; p.vivid = 0; p.mild = true; p.mag = 0; } p.time = Date.now(); p.mini = scaled(src, src.width, src.height, 360);
     pages.push(p); p.wait = locate(p);
     return p;
   }
   // Ảnh trong Album: mở lần lượt từng ảnh, không mở cùng lúc cả loạt
   var line = Promise.resolve();
   function addFile(f, meta) {
-    var p = newPage(); p.time = meta.time; p.num = meta.num; if (cap && cap.oneShot) { p.plain = true; p.fit = 'free'; p.clean = 0; p.sharp = 0; p.vivid = 0; p.mild = true; } pages.push(p);
+    var p = newPage(); p.time = meta.time; p.num = meta.num; if (cap && cap.oneShot) { p.plain = true; p.fit = 'free'; p.clean = 0; p.sharp = 0; p.vivid = 0; p.mild = true; p.mag = 0; } pages.push(p);
     p.wait = line = line.then(function () {
       if (p.gone) return;
       return unpack(f).then(function (c) { p.src = c; p.mini = scaled(c, c.width, c.height, 360); if (p.onmini) p.onmini(); return locate(p); })

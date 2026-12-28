@@ -317,20 +317,23 @@
   };
   /* ---------- kho file ---------- */
   var F = SH.files;
-  // Chỉnh ảnh, Ảnh chân dung: thả ảnh vào hoặc bấm nút để chỉnh; bên dưới là các ảnh đã làm
-  function studio(o) {
-    return '<div class="main h">' + head(o.t, b3('img', o.b, o.a)) + '<section class="p pst" data-drop="' + o.drop + '"><div class="pst-in">' + (o.cells ? '<div class="pst-g">' + o.cells + '</div>' : '<button class="pst-0" data-a="' + o.a + '">' + ic('img') + '<b>' + o.none + '</b></button>') + '</div></section></div>';
-  }
-  function cell(a, pic, t, s) { return '<button data-a="' + a + '"><i>' + pic + '</i><b>' + esc(t) + '</b><small>' + s + '</small></button>'; }
+  // Chỉnh ảnh: thư mục Ảnh chân dung đứng đầu, thư mục tự tạo, rồi các ảnh đã chỉnh. Thả ảnh vào hoặc bấm nút để chỉnh; bấm chuột phải để đổi tên, chuyển, xóa
+  var PE = SH.photoEdit, pd = null;
+  function cell(a, pic, t, s, x) { return '<button data-a="' + a + '"' + (x || '') + '><i>' + pic + '</i><b>' + esc(t) + '</b><small>' + s + '</small></button>'; }
+  function pfold(id, cls, in1, t, s) { return '<button class="pfd" data-a="' + (id === 'new' ? 'pfn' : 'pfo:' + id) + '"' + (/^(por|new)$/.test(id) ? '' : ' data-pm="g:' + esc(id) + '"') + '><span class="kd' + cls + '" style="--w:92px"><i></i>' + in1 + '</span><b>' + esc(t) + '</b><small>' + (s || '&nbsp;') + '</small></button>'; }
   P.photo = function () {
-    return studio({ t: T('Chỉnh ảnh', 'Edit photos', '写真編集'), b: T('Chọn ảnh', 'Choose photo', '写真を選ぶ'), a: 'phin', drop: 'photo', none: T('Chọn ảnh hoặc kéo ảnh vào đây', 'Choose a photo or drop one here', '写真を選ぶか、ここにドロップ'),
-      cells: st.files.filter(function (r) { return r.edited; }).map(function (r) { return cell('phv:' + r.k, F.pic(r), F.title(r), F.sub(r)); }).join('') });
+    var at = st.pfo || '', por = at === 'por', d = pd && pd.at === (por ? '' : at) ? pd : { folders: [], photos: [], por: 0, name: '' }, list = por ? st.files.filter(function (r) { return r.por; }) : d.photos;
+    var t = T('Chỉnh ảnh', 'Edit photos', '写真編集'), bt = gh('img', T('Chọn ảnh để chỉnh', 'Choose photos', '写真を選ぶ'), 'phin') + b3('por', T('Ảnh chân dung', 'ID photo', '証明写真'), 'porin');
+    var hd = '<header class="hd">' + (at ? '<button class="pst-b" data-a="pfo:' + esc(por ? '' : d.up || '') + '" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button>' : '') + '<h1>' + (at ? esc(por ? PE.porName() : d.name) : t) + '</h1><div class="r">' + (por ? b3('por', T('Tạo ảnh chân dung', 'Create ID photo', '証明写真を作成'), 'porin') : bt) + '</div></header>';
+    var fo = por ? '' : (at ? '' : pfold('por', ' d-por', '<b class="kgl">' + ic('por') + '</b>', PE.porName(), PE.pics(d.por))) + d.folders.map(function (f) { return pfold(f.id, '', '', f.name, PE.pics(f.n)); }).join('') + pfold('new', ' new', '<b>+</b>', T('Thư mục mới', 'New folder', '新しいフォルダ'));
+    return '<div class="main h">' + hd + '<section class="p pst" data-drop="' + (por ? 'por' : 'photo') + '"><div class="pst-in">' + (fo ? '<div class="pst-f">' + fo + '</div>' : '') +
+      (list.length ? '<div class="pst-g">' + list.map(function (r) { return por ? cell('pov:' + r.k.slice(2), F.pic(r), F.title(r), F.sub(r)) : cell('phv:' + r.k, F.pic(r), F.title(r), F.sub(r), ' data-pm="f:' + esc(r.k) + '"'); }).join('') + '</div>' : '<button class="pst-0" data-a="' + (por ? 'porin' : 'phin') + '">' + ic('img') + '<b>' + T('Chọn ảnh hoặc kéo ảnh vào đây', 'Choose a photo or drop one here', '写真を選ぶか、ここにドロップ') + '</b></button>') + '</div></section></div>';
   };
-  P.por = function () {
-    return studio({ t: T('Ảnh chân dung', 'ID photos', '証明写真'), b: T('Tạo ảnh chân dung', 'Create ID photo', '証明写真を作成'), a: 'porin', drop: 'por', none: T('Chọn ảnh hoặc kéo ảnh vào đây', 'Choose a photo or drop one here', '写真を選ぶか、ここにドロップ'),
-      cells: st.files.filter(function (r) { return r.por; }).map(function (r) { return cell('pov:' + r.k.slice(2), F.pic(r), F.title(r), F.sub(r)); }).join('') });
+  P.photo.after = function () {
+    filePaint(); var at = st.pfo === 'por' ? '' : st.pfo || '';
+    PE.data(at).then(function (d) { var k = function (x) { return JSON.stringify([x.at, x.name, x.por, x.folders, x.photos.map(function (r) { return r.k; })]); }; if (pd && k(pd) === k(d)) return; pd = d; if (at && !d.at) st.pfo = ''; D.draw(); });
   };
-  P.photo.after = P.por.after = function () { filePaint(); };
+  document.addEventListener('contextmenu', function (e) { var b = e.target.closest('#dk [data-pm]'); if (!b) return; e.preventDefault(); var m = b.dataset.pm; PE.menu(m[0], m.slice(2), st.pfo || ''); });
   function fileHit(r) { return (!st.fk || r.kind === st.fk) && (st.fpor !== 'por' || st.fk !== 'img' || r.por) && (!st.fileQ || SH.match(st.fileQ, [F.title(r), r.name])); }
   D.fileOf = function (k) { return st.files.filter(function (r) { return r.k === k; })[0]; };
   function fileGrid() {

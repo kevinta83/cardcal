@@ -209,7 +209,7 @@
     m = gauss(m, R.w, R.h, Math.max(1, fs * 0.008));
     var fd = Math.max(4, fs * 0.22);                                          // nhạt dần về mép vùng xử lý: không để lại vạch ngang cổ
     for (i = 0; i < n; i++) { var ex = i % R.w, ey = (i / R.w) | 0, far = 1e9; if (R.y + R.h < h) far = R.h - 1 - ey; if (R.x > 0) far = Math.min(far, ex * 2); if (R.x + R.w < w) far = Math.min(far, (R.w - 1 - ex) * 2); if (R.y > 0) far = Math.min(far, ey * 2); if (far < fd) m[i] *= Math.max(ov[i], step(0, 1, far / fd)); }
-    return { R: R, fs: fs, y: y, u: u, v: v, m: m, al: al, hole: ho, my: my,
+    return { R: R, fs: fs, y: y, u: u, v: v, m: m, al: al, hole: ho, my: my, mp: mp,
       nose: crop(mk.nose, w, R, 255), eyes: gauss(crop(mk.eyes, w, R, 255), R.w, R.h, fs * 0.006), teeth: crop(mk.teeth, w, R, 255) };
   }
   /* Tìm mụn, vết thâm: đốm nhỏ, tròn, sẫm hoặc đỏ hơn da quanh nó, ở 3 cỡ. Đốm dài (nếp nhăn, gọng kính, tóc) bị loại. */
@@ -262,6 +262,27 @@
     }
   }
   // lớp tính sẵn, tính lại khi đổi mụn
+  // Vùng xét bóng nhờn: vùng da, thêm các mảng lóa trắng lọt giữa da (bị loại khỏi vùng da vì đã mất màu)
+  function shineMask(J) {
+    if (J.ms) return J.ms; var w = J.R.w, h = J.R.h, n = w * h, b = new Float32Array(n), r = Math.max(2, Math.round(J.fs * 0.1)), i, o;
+    for (i = 0; i < n; i++) b[i] = J.m[i] > 0.5 ? 1 : 0;
+    o = box(b, w, h, r); for (i = 0; i < n; i++) o[i] = o[i] > 1e-3 ? 1 : 0; o = box(o, w, h, r); for (i = 0; i < n; i++) o[i] = o[i] > 0.998 ? 1 : 0;        // nở ra rồi co lại: chỉ lấp lỗ, không lấn ra nền
+    for (i = 0; i < n; i++) o[i] = Math.max(J.m[i], o[i] * (1 - J.hole[i]) * step(0.88, 1.02, J.y[i] / Math.max(J.my, 0.1)));
+    J.holeB = gauss(J.hole, w, h, Math.max(1, J.fs * 0.03)); return J.ms = gauss(o, w, h, Math.max(1, J.fs * 0.006));
+  }
+  /* Màu da tham chiếu cho Bóng nhờn: lan từ vùng da quanh đó vào. Hai lượt: lượt sau loại hẳn các chỗ sáng hơn mức của lượt trước,
+   * nên mảng bóng lớn không tự kéo mức tham chiếu lên. Vùng đã tô tay chỉ góp rất ít, để kết quả theo màu da bên ngoài vết tô. */
+  function around(L, J, paint, s) {
+    var w = J.R.w, h = J.R.h, n = w * h, md = new Float32Array(n), i, r, k, m = shineMask(J), ho = J.holeB;
+    r = [mblur(L.y, m, w, h, s * 1.2)];
+    for (k = 0; k < 2; k++) {
+      for (i = 0; i < n; i++) md[i] = J.m[i] * (1 - step(0.0, 0.05, L.y[i] - r[0][i])) * (1 - step(0.05, 0.13, r[0][i] - L.y[i])) * (1 - step(0.82, 0.93, L.y[i])) * (1 - Math.min(1, ho[i] * 2.5)) * step(0.45, 0.75, L.u[i] / (L.y[i] + 0.05) / Math.max(0.02, J.mp)) * (paint ? 1 - 0.96 * paint[i] : 1);
+      r = spread([L.y, L.u, L.v], md, w, h, s);
+    }
+    r = r.map(function (p) { return gauss(p, w, h, s * 0.5); });
+    if (paint) for (i = 0; i < n; i++) { var lo = step(0.0, 0.025, L.wide[i] - r[0][i]); r[0][i] += (L.wide[i] - 0.008 - r[0][i]) * lo; r[1][i] += (L.uW[i] - r[1][i]) * lo; r[2][i] += (L.vW[i] - r[2][i]) * lo; }      // tô sát tóc, sát mắt: không để mức tham chiếu tối hơn hẳn da mặt
+    return r;
+  }
   function layers(J, taps, s) {
     var w = J.R.w, h = J.R.h, n = w * h, i, fs = J.fs;
     if (!J.grain) { var g0 = gauss(J.y, w, h, Math.max(1, fs * 0.005)); J.grain = new Float32Array(n); for (i = 0; i < n; i++) J.grain[i] = J.y[i] - g0[i]; }
@@ -273,31 +294,26 @@
     L.low = guided(L.y, L.y, w, h, Math.max(2, Math.round(fs * 0.03)), 0.004);
     var f = gauss(L.y, w, h, Math.max(0.8, fs * 0.004)); L.fine = new Float32Array(n); for (i = 0; i < n; i++) L.fine[i] = L.y[i] - f[i];
     L.uS = mblur(L.u, J.m, w, h, fs * 0.02); L.vS = mblur(L.v, J.m, w, h, fs * 0.02);
-    // độ sáng da xung quanh, không tính chỗ bóng: chỗ sáng hơn mức này nhiều là bóng nhờn
-    var w1 = mblur(L.y, J.m, w, h, fs * 0.13), md = new Float32Array(n);
-    for (i = 0; i < n; i++) md[i] = J.m[i] * (1 - step(0.0, 0.06, L.y[i] - w1[i])) + 1e-4;
-    L.wide = mblur(L.y, md, w, h, fs * 0.11); L.uW = mblur(L.u, md, w, h, fs * 0.11); L.vW = mblur(L.v, md, w, h, fs * 0.11);
-    L.near = mblur(L.y, J.m, w, h, fs * 0.03);
-    L.eyeB = gauss(L.y, w, h, fs * 0.02);
+    // da xung quanh, không tính chỗ bóng: chỗ sáng hơn mức này nhiều là bóng nhờn
+    var ref = around(L, J, null, fs * 0.11); L.wide = ref[0]; L.uW = ref[1]; L.vW = ref[2];
+    L.near = mblur(L.y, J.ms, w, h, Math.max(1, fs * 0.018));
     return L;
   }
-  // q: { smooth, spot, shine, eye, teeth } 0..1; pm = vùng tô tay cho Bóng nhờn
+  // q: { smooth, spot, shine, teeth } 0..1; pm = vùng tô tay cho Bóng nhờn
   function applyFix(J, L, q, pm) {
-    var pS = pm && pm.shine, n = J.R.w * J.R.h, o = new Uint8ClampedArray(n * 4), att = new Float32Array(n), i, j;
+    var pS = pm && pm.shine, ref = pS ? pm.ref : [L.wide, L.uW, L.vW], n = J.R.w * J.R.h, o = new Uint8ClampedArray(n * 4), att = new Float32Array(n), i, j;
     for (i = 0, j = 0; i < n; i++, j += 4) {
       var y0 = L.y[i], y = y0, yb = y0, u = L.u[i], v = L.v[i], m = J.m[i], t, k;
       if (m > 0.003) {
         if (q.smooth) { t = q.smooth * m; y -= (y0 - L.low[i] - L.fine[i] * 0.8) * 0.95 * t; u += (L.uS[i] - u) * 0.6 * t; v += (L.vS[i] - v) * 0.6 * t; }
-        if (q.shine) {                                                        // bóng nhờn: hạ mảng sáng về độ sáng da quanh đó, giữ vân da; đốm lóa nhỏ hạ riêng
-          var pw = pS ? pS[i] : 1;
-          if (pw > 0) {
-            t = q.shine * m * pw; var th = pS ? 0.004 : 0.03, big = L.near[i] - L.wide[i] - th, dot = y - L.near[i] - 0.012; big = big > 0 ? big : 0; dot = dot > 0 ? dot : 0;
-            if (big || dot) { k = y; y -= (big * 0.92 + dot * 0.7) * t; k = y / Math.max(k, 0.02); yb *= k; u *= k; v *= k; k = Math.min(1, (big + dot) / 0.09) * 0.9 * t; u += (L.uW[i] - u) * k; v += (L.vW[i] - v) * k; }
-          }
-        }
       }
-      if (q.eye && J.eyes[i] > 0.01) {
-        t = J.eyes[i] * q.eye; y += clamp(y0 - L.eyeB[i], -0.07, 0.07) * 0.8 * t; k = step(0.35, 0.6, y0) * t; y += 0.07 * k; u *= 1 - 0.45 * k; v *= 1 - 0.45 * k;
+      if (q.shine && J.ms[i] > 0.003) {                                         // bóng nhờn
+        var pw = pS ? pS[i] : 1, big = pw > 0 ? L.near[i] - ref[0][i] - (pS ? 0 : 0.035) : 0;
+        if (big > 0) {                                                          // hạ nền sáng về mức da bên cạnh; vân da giữ lại, đốm lóa nhỏ hạ bớt; màu bạc trở về màu da
+          t = q.shine * J.ms[i] * pw; k = y; var dt = y - L.near[i], hot = Math.min(1, big / 0.05);
+          y -= (big * (pS ? 0.96 : 0.8) + (dt > 0 ? dt * 0.65 * hot : 0)) * t; k = y / Math.max(k, 0.02); yb *= k; u *= k; v *= k;
+          k = hot * 0.92 * t; u += (ref[1][i] - u) * k; v += (ref[2][i] - v) * k;
+        }
       }
       if (q.teeth && J.teeth[i] > 0.05) {
         k = J.teeth[i] * step(0.28, 0.45, y0) * (1 - step(0.10, 0.2, u)) * q.teeth; y += (1 - y) * 0.22 * k; u *= 1 - 0.6 * k; v *= 1 - 0.75 * k;
@@ -499,13 +515,14 @@
     });
   }
   function fix(J, f, taps, paint) {
-    var ch = null, fk = JSON.stringify([f.smooth, f.spot, f.shine, f.eye, f.teeth, taps, paint || null]);
+    var ch = null, fk = JSON.stringify([f.smooth, f.spot, f.shine, f.teeth, taps, paint || null]);
     if (J.fk !== fk) {
       J.fk = fk; J.att = J.att || new Float32Array(J.w * J.h);
       J.fxs.forEach(function (fx) {
         var R = fx.R, mine = taps.filter(function (p) { return p[0] >= R.x && p[1] >= R.y && p[0] < R.x + R.w && p[1] < R.y + R.h; }), key = f.spot + '|' + JSON.stringify(mine), pk = JSON.stringify(paint || null), x, y, i, j;
         if (!fx.lay || fx.key !== key) { fx.lay = layers(fx, mine, f.spot); fx.key = key; }
         if (fx.pk !== pk) { fx.pk = pk; fx.pm = null; if (paint && paint.shine) { fx.pm = { shine: new Float32Array(R.w * R.h) }; paint.shine.forEach(function (s) { strokeCover(s, R, fx.pm.shine); }); } }   // mặt nạ vùng đã tô: tính lại khi nét vẽ đổi
+        if (fx.pm && f.shine && fx.pm.of !== fx.lay) { fx.pm.of = fx.lay; fx.pm.ref = around(fx.lay, fx, fx.pm.shine, fx.fs * 0.07); }
         var r = applyFix(fx, fx.lay, f, fx.pm);
         for (y = 0; y < R.h; y++) for (x = 0; x < R.w; x++) {
           i = y * R.w + x; if (fx.own && !fx.own[i]) continue; j = (y + R.y) * J.w + x + R.x; J.att[j] = r.att[i]; j *= 4; i *= 4;

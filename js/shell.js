@@ -69,12 +69,13 @@
 
 
   /* ---------- thanh menu đáy: Camera giữa, Cài đặt cuối, 4 mục tùy chọn (tối đa 3 bật) ---------- */
-  var MENU_OPT = ['contacts', 'calendar', 'trips', 'notes', 'pdf', 'files', 'wallet', 'photo', 'por'], MENU_DEF = { contacts: true, calendar: true, trips: true, notes: false, pdf: false, files: false, wallet: false, photo: false, por: false }, OWN = { notes: 1, pdf: 1, files: 1, wallet: 1, photo: 1, por: 1 }; // OWN: mở màn riêng, không phải một tab
+  var MENU_OPT = ['contacts', 'calendar', 'trips', 'notes', 'pdf', 'files', 'wallet', 'photo'], MENU_DEF = { contacts: true, calendar: true, trips: true, notes: false, pdf: false, files: false, wallet: false, photo: false }, OWN = { notes: 1, pdf: 1, files: 1, wallet: 1, photo: 1 }; // OWN: mở màn riêng, không phải một tab
   SH.MENU_MAX = 5; // 5 mục tùy chọn = thanh 7 ô (kèm Camera, Cài đặt); 3 mục = thanh 5 ô
   SH.menuTabs = function () {
     var saved = []; try { saved = (JSON.parse(localStorage.getItem('salesHub.settings')) || {}).menuTabs || []; } catch (e) { }
-    var out = [];
-    if (Array.isArray(saved)) saved.forEach(function (m) { if (m && MENU_OPT.indexOf(m.id) >= 0 && !out.some(function (x) { return x.id === m.id; })) out.push({ id: m.id, on: !!m.on }); });
+    var out = []; if (!Array.isArray(saved)) saved = [];
+    if (saved.some(function (m) { return m && m.id === 'por' && m.on; })) saved = saved.filter(function (m) { return m && m.id !== 'photo'; }).map(function (m) { return m.id === 'por' ? { id: 'photo', on: m.on } : m; });    // Ảnh chân dung đã gộp vào Chỉnh ảnh
+    saved.forEach(function (m) { if (m && MENU_OPT.indexOf(m.id) >= 0 && !out.some(function (x) { return x.id === m.id; })) out.push({ id: m.id, on: !!m.on }); });
     MENU_OPT.forEach(function (id) { if (!out.some(function (x) { return x.id === id; })) out.push({ id: id, on: MENU_DEF[id] }); });
     var n = 0; out.forEach(function (m) { if (m.on && ++n > SH.MENU_MAX) m.on = false; });
     return out;
@@ -127,7 +128,6 @@
     if (b.dataset.view === 'files') { closeKept(); if (SH.files) SH.files.open(); return; }
     if (b.dataset.view === 'wallet') { closeKept(); if (SH.wallet) SH.wallet.open(); return; }
     if (b.dataset.view === 'photo') { closeKept(); if (SH.photoEdit) SH.photoEdit.open(); return; }
-    if (b.dataset.view === 'por') { closeKept(); if (SH.portraits) SH.portraits.open(); return; }
     closeKept(); if (SH.docs && SH.docs.openList) SH.docs.openList();
   }, true);
   // Mục mở trên thanh menu thì sáng đỏ trong lúc màn đang mở; đóng màn thì trả về tab đang xem

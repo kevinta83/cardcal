@@ -686,16 +686,74 @@
     });
     c.mended = F; return c;
   }
-  // Làm đẹp vừa phải cho giấy tờ tuỳ thân: sáng +3%, tương phản +8%, màu +12%; không làm trắng giấy, giữ màu gốc
-  function mildTone(c) {
-    var W = c.width, H = c.height, o = cv(W, H), g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0);
-    var im = g.getImageData(0, 0, W, H), d = im.data, i, ch, l, v;
-    for (i = 0; i < d.length; i += 4) {
-      l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-      for (ch = 0; ch < 3; ch++) { v = l + (d[i + ch] - l) * 1.12; v = (v - 128) * 1.08 + 128 + 8; d[i + ch] = v < 0 ? 0 : v > 255 ? 255 : v; }
+  /* ---------- Đũa thần của Ví giấy tờ ----------
+   * Dùng đúng thuật toán làm đẹp danh thiếp (beautify, card): cân sáng, giấy sạch, chữ đậm nét, mực màu và con dấu tươi.
+   * Khác danh thiếp ở hai chỗ: vùng ảnh chân dung (mảng đặc, không phải chữ) chỉ sáng và nét thêm, không bị "scan" thành đen trắng;
+   * thẻ nền tối hoặc màu đậm thì kéo dải sáng, tăng nét. k (0..1): mức hiệu ứng, trộn với ảnh gốc. */
+  function cardTone(c, k) {
+    if (!(k > 0)) return c;
+    var W = c.width, H = c.height, o = cv(W, H), g = o.getContext('2d', { willReadFrequently: true }), s = stats(c), soft = gradeTone(lift(c, s), { c: 0.1, s: 0.55, v: 0.22 }), q;
+    g.drawImage(soft, 0, 0);
+    var m = s.pale ? solid(c) : 'all';
+    if (m !== 'all') {
+      var b = beautify(c, 'auto', 0, { sharp: 0.5, card: true }); ink(b);
+      if (m) { q = b.getContext('2d'); q.globalCompositeOperation = 'destination-out'; q.imageSmoothingEnabled = true; q.imageSmoothingQuality = 'high'; q.drawImage(m, 0, 0, W, H); q.globalCompositeOperation = 'source-over'; }
+      g.drawImage(b, 0, 0);
     }
+    if (k < 1) { g.globalAlpha = 1 - k; g.drawImage(c, 0, 0); g.globalAlpha = 1; }
+    return o;
+  }
+  function small(c, w) { var t = cv(w, Math.max(8, Math.round(w * c.height / c.width))), g = t.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, t.width, t.height); return { w: t.width, h: t.height, d: g.getImageData(0, 0, t.width, t.height).data }; }
+  // dải sáng của ảnh, và thẻ có phải nền sáng không
+  function stats(c) {
+    var t = small(c, 96), h = new Uint32Array(256), n = t.w * t.h, i, j, a = 0, lo = 0, hi = 255, pale = 0;
+    for (i = 0, j = 0; i < n; i++, j += 4) { var r = t.d[j], q = t.d[j + 1], b = t.d[j + 2], mx = Math.max(r, q, b), mn = Math.min(r, q, b); h[(r * 77 + q * 150 + b * 29) >> 8]++; }
+    for (i = 0; i < 256; i++) { a += h[i]; if (a > n * 0.01) { lo = i; break; } } for (a = 0, i = 255; i >= 0; i--) { a += h[i]; if (a > n * 0.04) { hi = i; break; } }
+    for (i = 0, j = 0; i < n; i++, j += 4) { mx = Math.max(t.d[j], t.d[j + 1], t.d[j + 2]); mn = Math.min(t.d[j], t.d[j + 1], t.d[j + 2]); if (mx > Math.max(60, hi * 0.52) && mx - mn < mx * 0.3) pale++; }      // so với chỗ sáng nhất của chính ảnh: chụp thiếu sáng vẫn nhận ra thẻ nền sáng
+    return { lo: Math.min(lo, 70), hi: Math.max(hi, 110), pale: pale > n * 0.6 };
+  }
+  function lift(c, s) { // kéo dải sáng ra đủ, giữ sắc màu
+    var W = c.width, H = c.height, o = cv(W, H), g = o.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0);
+    var im = g.getImageData(0, 0, W, H), d = im.data, L = new Uint8ClampedArray(256), lo = s.lo * (s.pale ? 0.75 : 0.3), k = Math.min(s.pale ? 1.9 : 1.6, 246 / Math.max(60, s.hi - lo)), i; for (i = 0; i < 256; i++) L[i] = (i - lo) * k + 4 * (1 - i / 255);
+    for (i = 0; i < d.length; i += 4) { d[i] = L[d[i]]; d[i + 1] = L[d[i + 1]]; d[i + 2] = L[d[i + 2]]; } g.putImageData(im, 0, 0); return o;
+  }
+  // mặt nạ (canvas nhỏ, độ trong) của các mảng đặc tối hoặc đậm màu, đủ lớn: ảnh chân dung, hình in. Chữ và hoa văn thưa không tính
+  function solid(c) {
+    var t = small(c, 240), w = t.w, h = t.h, n = w * h, a = new Float32Array(n), a2 = new Uint8Array(n), b = new Float32Array(n), i, j, x, y, z, R = 4, l = new Float32Array(n), pr = new Float32Array(h), pc = new Float32Array(w), pm = 0, near = 0;
+    // độ sáng của giấy tại từng chỗ = mức sáng của hàng x mức sáng của cột: bóng đổ một bên thẻ không bị nhầm là ảnh
+    for (i = 0, j = 0; i < n; i++, j += 4) l[i] = (t.d[j] * 77 + t.d[j + 1] * 150 + t.d[j + 2] * 29) / 256;
+    var p88 = function (v) { v.sort(function (e1, e2) { return e1 - e2; }); return v[Math.floor(v.length * 0.88)]; }, V;
+    for (y = 0; y < h; y++) pr[y] = p88(Array.prototype.slice.call(l, y * w, y * w + w));
+    for (x = 0; x < w; x++) { V = []; for (y = 0; y < h; y++) V.push(l[y * w + x] / Math.max(20, pr[y])); pc[x] = p88(V); }
+    pm = p88(Array.prototype.slice.call(pc));
+    for (i = 0, j = 0; i < n; i++, j += 4) {
+      var pa = Math.max(20, pr[(i / w) | 0] * Math.min(1, pc[i % w] / Math.max(0.2, pm))), sat = (Math.max(t.d[j], t.d[j + 1], t.d[j + 2]) - Math.min(t.d[j], t.d[j + 1], t.d[j + 2])) / pa;
+      a[i] = l[i] < pa * 0.82 || sat > 0.3 ? 1 : 0; a2[i] = l[i] < pa * 0.93 || sat > 0.3 ? 1 : 0; if (l[i] > pa * 0.9) near++;
+    }
+    if (near < n * 0.5) return 'all';      // quá nửa không phải giấy: cả trang là một tấm ảnh
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) { var sum = 0, m = 0; for (var dy = -R; dy <= R; dy++) for (var dx = -R; dx <= R; dx++) { var X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; sum += a[Y * w + X]; m++; } b[y * w + x] = sum / m > 0.72 ? 1 : 0; }
+    var seen = new Uint8Array(n), keep = new Uint8Array(n), any = false;
+    for (i = 0; i < n; i++) {
+      if (!b[i] || seen[i]) continue; var st = [i], L = [], x0 = w, x1 = 0, y0 = h, y1 = 0; seen[i] = 1;
+      while (st.length) { z = st.pop(); L.push(z); x = z % w; y = (z / w) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (x && b[z - 1] && !seen[z - 1]) { seen[z - 1] = 1; st.push(z - 1); } if (x < w - 1 && b[z + 1] && !seen[z + 1]) { seen[z + 1] = 1; st.push(z + 1); } if (y && b[z - w] && !seen[z - w]) { seen[z - w] = 1; st.push(z - w); } if (y < h - 1 && b[z + w] && !seen[z + w]) { seen[z + w] = 1; st.push(z + w); } }
+      var bw = x1 - x0 + 1, bh = y1 - y0 + 1, face = L.length > n * 0.012 && bw > w * 0.09 && bh > h * 0.16 && bw < w * 0.75 && bh / bw > 0.55 && L.length > bw * bh * 0.4; if (!face) continue; any = true;
+      // nới từng cạnh ra đúng mép ảnh, không lấn sang nền thẻ (tránh viền xám quanh ảnh)
+      var row = function (yy) { for (var c0 = 0, q0 = x0; q0 <= x1; q0++) c0 += a2[yy * w + q0]; return c0 > bw * 0.8; }, col = function (xx) { for (var c0 = 0, q0 = y0; q0 <= y1; q0++) c0 += a2[q0 * w + xx]; return c0 > bh * 0.8; }, e;
+      for (e = 0; e < 12 && y0 > 0 && row(y0 - 1); e++) y0--; for (e = 0; e < 12 && y1 < h - 1 && row(y1 + 1); e++) y1++; for (e = 0; e < bw * 0.6 && x0 > 0 && col(x0 - 1); e++) x0--; for (e = 0; e < bw * 0.6 && x1 < w - 1 && col(x1 + 1); e++) x1++;
+      for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) keep[y * w + x] = 1;      // lấy cả khung chữ nhật: nền ảnh thẻ cũng thuộc về ảnh
+    }
+    if (!any) return null;
+    var o = cv(w, h), g = o.getContext('2d'), im = g.createImageData(w, h);
+    for (i = 0; i < n; i++) im.data[i * 4 + 3] = keep[i] * 255;
     g.putImageData(im, 0, 0); return o;
   }
+  // mực màu (con dấu, tiêu đề đỏ, xanh) đậm lại sau khi nền được kéo trắng
+  function ink(c) {
+    var g = c.getContext('2d', { willReadFrequently: true }), im = g.getImageData(0, 0, c.width, c.height), d = im.data, i, q, mx, mn;
+    for (i = 0; i < d.length; i += 4) { mx = Math.max(d[i], d[i + 1], d[i + 2]); mn = Math.min(d[i], d[i + 1], d[i + 2]); if (mx - mn < 24) continue; q = 1 + 0.42 * Math.min(1, (mx - mn - 24) / 50); d[i] = 255 - (255 - d[i]) * q; d[i + 1] = 255 - (255 - d[i + 1]) * q; d[i + 2] = 255 - (255 - d[i + 2]) * q; }
+    g.putImageData(im, 0, 0);
+  }
+  function clampI(v, n) { return v < 0 ? 0 : v >= n ? n - 1 : v; }
   // Chỉnh màu của Ví giấy tờ g = {e: phơi sáng, t: nhiệt độ, s: độ nét, v: rực rỡ, c: tương phản}, mỗi giá trị -1..1
   function gradeOn(g) { return !!(g && (g.e || g.t || g.s || g.v || g.c)); }
   function gradeTone(c, g) {
@@ -734,7 +792,7 @@
   function base(src, a) {
     var pts = a.pts || fullPts(src), w = warp(src, pts, 0, a.fit) || src, m = a.raw || (w === src && !a.plain) ? w : mend(w, a.inf, a.nofold);
     var o = a.raw || (a.plain && !a.vivid) ? m : beautify(m, a.look, a.clean, { sharp: a.sharp, vivid: a.vivid, keep: a.keep });
-    if (a.mild && !a.raw) o = mildTone(o);
+    if (a.mild && !a.raw) o = cardTone(o, a.mag == null ? 1 : a.mag);
     if (a.gr && gradeOn(a.gr)) o = gradeTone(o, a.gr);   // Ví giấy tờ: các thanh Màu của người dùng, áp dụng cả khi tắt Đũa thần
     return { c: rotC(o, a.rot || 0), spk: o.boxes || [], folds: (m.mended || [0, 0, 0, 0]).map(Boolean), found: m.found || [false, false, false, false] };
   }

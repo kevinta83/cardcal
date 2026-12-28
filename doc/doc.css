@@ -442,6 +442,7 @@ body.nm-card .dc-modes [data-a=card]:not(.on),body.nm-card .dc-modes [data-m=car
 .dv-st5{display:flex;flex-direction:column;gap:2px}
 .dv-r5{display:flex;align-items:center;gap:8px;height:30px}
 .dv-r5 span{width:20px;text-align:center;font-size:17px}
+.dv-r5 span svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dv-r5 b{width:78px;font:700 13px Inter,system-ui,sans-serif;color:#2A3350}
 .dv-r5 em{width:36px;text-align:right;font:700 13px Inter,system-ui,sans-serif;font-style:normal;color:#2A3350}
 .dv-r5 input{-webkit-appearance:none;appearance:none;flex:1;min-width:0;height:28px;background:none;margin:0;padding:0}

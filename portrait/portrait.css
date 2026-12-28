@@ -156,7 +156,7 @@ body:has(.pt-pre) .sh-toast{bottom:calc(190px + env(safe-area-inset-bottom))}
 .pt-ed .pt-dock .dv-tools button{font-size:11px}
 .pt-ed .pt-dock .dv-tools i{width:40px;height:40px}
 .pt-ed .pt-dock .dv-tools i svg{width:22px;height:22px}
-@media (orientation:landscape) and (max-height:520px){body .pt-dock .dv-tools{grid-template-columns:repeat(4,1fr)}}
+@media (orientation:landscape) and (max-height:520px){body .pt-dock .dv-tools{grid-template-columns:repeat(6,1fr)}}
 @media (orientation:landscape) and (max-height:520px){
   body .pt-bs{margin-top:4px}body .pt-seg{margin-bottom:6px}body .pt-seg button{height:36px}
 }
@@ -205,3 +205,43 @@ body:has(.pt-pre) .sh-toast{bottom:calc(190px + env(safe-area-inset-bottom))}
 .pa-grid i>.kf-p{display:block;width:100%;height:100%;border-radius:0;margin:0;background:#EDE8EA}.pa-grid i>.kf-p::before,.pa-grid i>.kf-p::after{display:none}
 .pa-ov .sc-ft.pa-ft{flex-direction:row;align-items:stretch}.pa-ov .pa-ft .btnp{height:54px;min-height:54px}
 @media (orientation:landscape) and (max-height:520px){body .pa-ov .sc-ft.pa-ft{flex-direction:column}body .pa-ov .pa-ft .btnp{flex:none;width:100%}}
+/* ---- Ghi chú trên ảnh ---- */
+.pt-panel.pt-note{padding:9px 12px 9px;gap:7px}
+.pt-note .phn-t{justify-content:space-around;padding-top:2px}
+.pt-note .phn-t button{width:62px;gap:4px}
+.pt-note .phn-t i{width:40px;height:40px;border-radius:13px}.pt-note .phn-t svg{width:21px;height:21px}
+.phn-r,.phn-2{display:flex;align-items:center;gap:10px;min-height:36px}.phn-2>*{flex:1;min-width:0}
+.phn-r.off .phn-sl,.phn-r.off [data-g=ls]{opacity:.35;pointer-events:none}
+.phn-sl{flex:1;min-width:0;display:flex;align-items:center;gap:4px}
+.phn-sl b{flex:none;font:700 12.5px/1 Inter,system-ui,sans-serif;color:#4A5169;white-space:nowrap}
+.phn-sl .pt-slr{flex:1;min-width:0;padding:0 4px}.phn-sl em{flex:none;width:26px;text-align:right;font:700 13px/1 Inter,system-ui,sans-serif;color:#2A3350}
+.phn-sl .pt-slr input{height:26px}.phn-sl .pt-slr input::-webkit-slider-thumb{width:24px;height:24px;margin-top:-7px}
+.phn-c{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:2px;min-height:36px;padding:0 4px}
+.phn-c button{flex:none;width:28px;height:28px;border:0;padding:0;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.18);position:relative}
+.phn-c button::before{content:"";position:absolute;inset:-6px -3px}
+.phn-c .on{box-shadow:inset 0 0 0 1px rgba(0,0,0,.18),0 0 0 2.5px #fff,0 0 0 4.5px #DA251D}
+.phn-c .no{background:linear-gradient(to top right,#fff 46%,#DA251D 46% 54%,#fff 54%)}
+.phn-k{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px;touch-action:pan-x}.phn-k::-webkit-scrollbar{display:none}
+.phn-k button{flex:none;width:46px;height:42px;border:0;padding:0;border-radius:13px;background:#F4F1F2;display:grid;place-items:center;touch-action:pan-x!important}
+.phn-k img{width:33px;height:30px;display:block;pointer-events:none}.phn-k .on{background:#FFEAE7;box-shadow:inset 0 0 0 2px #DA251D}
+.phn-ln{display:block;width:26px;height:0;border-top:3px solid currentColor}.phn-ln.d{border-top-style:dashed}
+.phn-in{width:100%;box-sizing:border-box;min-height:44px;margin:0;padding:10px 14px;border:0;border-radius:14px;background:#F4F1F2;color:#2A3350;font:500 16px/1.4 Inter,system-ui,sans-serif;resize:none}
+.pt-note .phn-r .pe-fnt{height:36px}.pt-note .phn-r .pe-fb{height:36px;flex:none}
+.phn-add{flex:none;width:42px;height:38px;border:0;border-radius:13px;background:linear-gradient(#FF6A58,#E2261C 48%,#B5160F);color:#fff;display:grid;place-items:center;padding:0;box-shadow:inset 0 1.5px 0 rgba(255,255,255,.5),0 3px 8px rgba(190,20,15,.3)}
+.pt-kb .pt-dock,.pt-kb .phn-t{display:none!important}
+@media (orientation:landscape) and (max-height:520px){body .pt-note .phn-t button{width:56px}body .phn-c button{width:25px;height:25px}}
+/* ---- Chỉnh ảnh: thư mục, hai nút bằng nhau, camera có nút Xong ---- */
+.pa-fd{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;padding-bottom:18px;margin-bottom:18px;border-bottom:1px solid rgba(60,30,30,.1)}
+.pa-fd button{border:0;background:none;padding:0;text-align:center;color:#2A3350;min-width:0;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.pa-fd .kd{--w:74px}.pa-fd b:not(.kgl){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:650 13.5px/1.3 Inter,system-ui,sans-serif}
+.pa-fd button>b{display:block;margin-top:8px}.pa-fd small{display:block;font:500 12px/1.3 Inter,system-ui,sans-serif;color:#7A7074;margin-top:1px}
+.pa-home .pa-grid button{position:relative;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.pa-home .pa-grid .on i{box-shadow:0 0 0 3px #DA251D}
+.pa-home .kf-dock svg{width:23px;height:23px}
+.pa-ov .pa-two .btnp{flex:1 1 0;min-width:0;padding:0 8px;white-space:nowrap}
+.pt-own .pt-flip{width:44px;height:44px;border:0;border-radius:15px;background:rgba(110,0,8,.34);color:#fff;display:grid;place-items:center;padding:0;justify-self:end}
+.pt-own .pt-done{position:relative}.pt-own .pt-done.on{flex-direction:row!important;gap:8px!important;background:linear-gradient(#FF6A58,#E2261C 48%,#B5160F)!important;color:#fff!important;font-size:15px!important}
+.pt-done.on svg{display:none}.pt-done canvas{width:34px;height:42px;object-fit:cover;border-radius:8px;border:1.5px solid rgba(255,255,255,.85)}
+.pt-done em{position:absolute;right:-4px;top:-7px;min-width:22px;height:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;background:#fff;color:#DA251D;font:800 13px/22px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 2px 6px rgba(0,0,0,.3)}
+@media (orientation:landscape) and (max-height:520px){body .pa-fd{grid-template-columns:repeat(6,minmax(0,1fr))}}
+/* Màn ngang: cột công cụ giữ cố định, hàng hình khối cuộn bên trong chứ không đẩy ảnh ra ngoài */
+@media (orientation:landscape) and (max-height:520px){body .sc-ov.pt-ed:not(.pa-v){grid-template-columns:minmax(0,1fr) 372px}body .pt-ed .pt-bot,body .pt-ed .pt-bot>*{min-width:0}body .pt-dock .dv-tools i{width:36px;height:36px}}

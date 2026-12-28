@@ -738,3 +738,8 @@ body.dk #calHost{display:block!important}
   body.dk .pt-ed .dv-tools button,body.dk .pt-hr button,body.dk .pt-md button,body.dk .pt-eye{cursor:pointer}
 }
 body.dk .pt-hr button:not(:disabled):hover{background:rgba(255,255,255,.14)}
+#dk .pst-f{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:18px 12px;padding-bottom:20px;margin-bottom:20px;border-bottom:1px solid #E5EAF2}
+#dk .pfd{border:0;background:none;padding:6px 4px;border-radius:14px;color:var(--ink);cursor:pointer;min-width:0;text-align:center}#dk .pfd:hover{background:#F1F4FA}
+#dk .pfd>b,#dk .pfd>small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#dk .pfd>b{margin-top:10px;font-size:14px;font-weight:600}#dk .pfd>small{margin-top:2px;font-size:12.5px;color:var(--mut)}
+#dk .pst-b{width:40px;height:40px;border:0;border-radius:12px;background:#fff;color:var(--ink);font-size:26px;line-height:1;cursor:pointer;margin-right:10px;box-shadow:0 1px 4px rgba(30,45,80,.14)}
+#dk .pfd .kgl svg{stroke:#fff}#dk .pfd>:first-child{margin-left:auto;margin-right:auto}

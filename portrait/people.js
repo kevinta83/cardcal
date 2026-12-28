@@ -135,8 +135,8 @@
     var a = prof(LSIDE), b = prof(RSIDE), s = (lm[234][0] - e[0]) * n[0] + (lm[234][1] - e[1]) * n[1];
     return { kind: 'face', o: e, u: u, n: n, H: H, t0: -0.5, t1: 1.5, l: s < 0 ? a : b, r: s < 0 ? b : a, c: f.c, box: f.fw * 0.75, lm: lm };
   }
-  var G = { face: [[-0.75, 0], [0, 0.45], [0.35, 0.9], [0.68, 1], [1, 0.7], [1.45, 0]], body: [[0.1, 0], [0.42, 0.65], [0.68, 1], [0.95, 0.85], [1.2, 0.45], [1.6, 0]] };
-  var AMP = { face: 0.21, body: 0.19 }, POW = { face: 1.7, body: 1.15 }, FAR = { face: 2.1, body: 2.2 };
+  var G = { face: [[-0.75, 0], [0, 0.45], [0.35, 0.9], [0.68, 1], [1, 0.7], [1.45, 0]], vline: [[0.25, 0], [0.6, 0.55], [0.85, 1], [1.02, 0.95], [1.3, 0]], body: [[0.1, 0], [0.42, 0.65], [0.68, 1], [0.95, 0.85], [1.2, 0.45], [1.6, 0]] };
+  var AMP = { face: 0.21, vline: 0.26, body: 0.19 }, POW = { face: 1.7, vline: 1.25, body: 1.15 }, FAR = { face: 2.1, body: 2.2 };
   function halfW(b, t, s) { return table(s < 0 ? b.l : b.r, b.t0, b.t1, t); }
   // Người đứng sát nhau: vùng ảnh hưởng dừng trước người bên cạnh
   function reach(b, all) {
@@ -150,10 +150,11 @@
   // list: [{b: khung mặt/thân, v: 0..1}] → trường dịch chuyển; null nếu không nắn gì
   function field(list, all) {
     var I = list.filter(function (x) { return x.v > 0; }).map(function (x) {
-      var b = x.b, k = b.kind, R = reach(b, all.filter(function (q) { return q.kind === k; })), K = G[k], hi = K[K.length - 1][0], lo = K[0][0], mw = Math.max(Math.max.apply(null, b.l) * R[0], Math.max.apply(null, b.r) * R[1]), P = [];
+      var b = x.b, k = x.m || b.kind, R = reach(b, all.filter(function (q) { return q.kind === b.kind; })),      // m: 'vline' = chỉ nửa dưới mặt và cằm
+        K = G[k], hi = K[K.length - 1][0], lo = K[0][0], mw = Math.max(Math.max.apply(null, b.l) * R[0], Math.max.apply(null, b.r) * R[1]), P = [];
       [lo, hi].forEach(function (t) { [-mw, mw].forEach(function (s) { P.push([b.o[0] + b.u[0] * b.H * t + b.n[0] * s, b.o[1] + b.u[1] * b.H * t + b.n[1] * s]); }); });
       var xs = P.map(function (p) { return p[0]; }), ys = P.map(function (p) { return p[1]; }), mn = Math.min, mx = Math.max;
-      return { b: b, a: AMP[k] * x.v, p: POW[k], R: R, K: K, lo: lo, hi: hi, x0: mn.apply(null, xs), y0: mn.apply(null, ys), x1: mx.apply(null, xs), y1: mx.apply(null, ys) };
+      return { b: b, k: k, a: AMP[k] * x.v, p: POW[k], R: R, K: K, lo: lo, hi: hi, x0: mn.apply(null, xs), y0: mn.apply(null, ys), x1: mx.apply(null, xs), y1: mx.apply(null, ys) };
     });
     if (!I.length) return null;
     function d(x, y, o) {                                                       // dịch chuyển tại (x, y): điểm nguồn = (x, y) + o
@@ -168,7 +169,7 @@
       return o;
     }
     var B = I.reduce(function (a, q) { return [Math.min(a[0], q.x0), Math.min(a[1], q.y0), Math.max(a[2], q.x1), Math.max(a[3], q.y1)]; }, [1e9, 1e9, -1e9, -1e9]);
-    return { d: d, items: I, box: B, key: I.map(function (q) { return q.b.kind + q.b.c + q.a; }).join() };
+    return { d: d, items: I, box: B, key: I.map(function (q) { return q.k + q.b.c + q.a; }).join() };
   }
   // điểm trên ảnh gốc → chỗ hiện ra sau khi nắn, và ngược lại
   function toOut(f, p) { if (!f) return p; var o = [0, 0], q = [p[0], p[1]]; for (var i = 0; i < 4; i++) { f.d(q[0], q[1], o); q = [p[0] - o[0], p[1] - o[1]]; } return q; }
@@ -208,8 +209,8 @@
     });
   }
   // hai đường cong hai bên (má hoặc eo hông), theo ảnh gốc
-  function curves(b) {
-    if (b.lm) return [[234, 93, 132, 58, 172, 136, 150], [454, 323, 361, 288, 397, 365, 379]].map(function (ids) { return ids.map(function (i) { var p = b.lm[i], x = p[0] - b.o[0], y = p[1] - b.o[1], s = x * b.n[0] + y * b.n[1]; return [p[0] + b.n[0] * s * 0.05, p[1] + b.n[1] * s * 0.05]; }); });
+  function curves(b, jaw) {                      // jaw: V-line, đường cong ôm hàm và cằm
+    if (b.lm) return (jaw ? [[58, 172, 136, 150, 149, 176], [288, 397, 365, 379, 378, 400]] : [[234, 93, 132, 58, 172, 136, 150], [454, 323, 361, 288, 397, 365, 379]]).map(function (ids) { return ids.map(function (i) { var p = b.lm[i], x = p[0] - b.o[0], y = p[1] - b.o[1], s = x * b.n[0] + y * b.n[1]; return [p[0] + b.n[0] * s * 0.05, p[1] + b.n[1] * s * 0.05]; }); });
     return [-1, 1].map(function (s) { var o = []; for (var i = 0; i <= 10; i++) { var t = 0.36 + 0.8 * i / 10, w = halfW(b, t, s) * s * 1.02; o.push([b.o[0] + b.u[0] * b.H * t + b.n[0] * w, b.o[1] + b.u[1] * b.H * t + b.n[1] * w]); } return o; });
   }
   SH.people = { faces: faces, skin: skin, bodies: bodies, faceShape: faceShape, field: field, toOut: toOut, toSrc: toSrc, warp: warp, curves: curves, load: load };

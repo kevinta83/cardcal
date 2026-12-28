@@ -156,7 +156,7 @@
     var all = X.pages(); if (all.indexOf(p) < 0) return X.grid();
     var list = all.filter(function (q) { return q.sel || q === p; }), n = list.indexOf(p), slides = {};
     var G = groups();
-    function row() { return G[tab][1].map(function (t) { return '<button data-t="' + t[0] + '"' + (t[0] === 'wand' ? (list[n] && list[n].magic !== false ? ' class="mg"' : '') : t[0] === last ? ' class="on"' : '') + '><i>' + I(t[0]) + '</i><span>' + t[1] + '</span></button>'; }).join(''); }
+    function row() { return G[tab][1].map(function (t) { return '<button data-t="' + t[0] + '"' + (t[0] === 'wand' ? (list[n] && (list[n].mild ? list[n].mag !== 0 : list[n].magic !== false) ? ' class="mg"' : '') : t[0] === last ? ' class="on"' : '') + '><i>' + I(t[0]) + '</i><span>' + t[1] + '</span></button>'; }).join(''); }
     var root = X.page(' ', '<div class="dv-st"></div><div class="dv-strip"></div>', '<div class="dv-dock"><div class="dv-tabs">' +
       G.map(function (g, i) { return '<button data-g="' + i + '"' + (i === tab ? ' class="on"' : '') + '>' + g[0] + '</button>'; }).join('') +
       '</div><div class="dv-tools">' + row() + '</div></div>',
@@ -215,6 +215,7 @@
       if (k === 'del') return askDel();
       if (k === 'grid' || k === 'add' || k === 'pdf') { X.grid(); if (k !== 'grid') { var x = X.root().querySelector('[data-a=' + k + ']'); if (x && !x.disabled) x.click(); } return; }
       if (k === 'wand') { // Đũa thần: bật = làm đẹp của app; tắt = ảnh gốc (vẫn giữ cắt góc) để tự chỉnh lại
+        if (q.mild) return walletWand(q);
         q.magic = q.magic === false; X.dirty(q); X.busy(true);
         var fw = function () { X.busy(false); if (alive()) view(q); }; return X.make(q).then(fw, fw);
       }
@@ -318,6 +319,19 @@
     }
     wire();
     var c = t.q('.dv-sw input'); if (c) c.onchange = function () { every = c.checked; };
+  }
+  // Đũa thần của Ví giấy tờ: mở ra là làm đẹp hết mức như danh thiếp, kéo thanh để giảm; 0 là ảnh gốc
+  function walletWand(p) {
+    var was = p.mag, tm = 0, all = X.pages().filter(function (q) { return q.sel; }), every = false; if (!p.mag) { p.mag = 1; X.dirty(p); }
+    var t = stage(p, 'wand', '<div class="dv-gw"><div class="dv-st5"><div class="dv-r5"><span style="color:#DA251D">' + I('wand') + '</span><b>' + T('Hiệu ứng', 'Effect', '効果') + '</b><input type="range" min="0" max="100" value="' + Math.round(p.mag * 100) + '" style="--tc:' + bar(p.mag * 100) + ';--c:#DA251D"><em>' + Math.round(p.mag * 100) + '</em></div></div></div>' +
+      (all.length > 1 ? '<label class="dv-sw">' + T('Áp dụng cho ' + all.length + ' trang', 'Apply to ' + all.length + ' pages', all.length + 'ページに適用') + '<input type="checkbox"><i></i></label>' : ''),
+      { right: '', cancel: function () { clearTimeout(tm); if (p.mag !== was) { p.mag = was; X.dirty(p); } },
+        ok: function () { clearTimeout(tm); set(p, +r.value / 100); if (every) all.forEach(function (q) { if (q !== p) set(q, +r.value / 100); }); } });
+    function bar(v) { return 'linear-gradient(90deg,#DA251D ' + v + '%,#EAE3E5 ' + v + '%)'; }
+    function set(q, v) { if (q.mag !== v) { q.mag = v; X.dirty(q); } }
+    var r = t.q('.dv-r5 input'), c = t.q('.dv-sw input');
+    r.oninput = function () { r.style.setProperty('--tc', bar(r.value)); r.parentNode.querySelector('em').textContent = r.value; clearTimeout(tm); tm = setTimeout(function () { if (!t.alive()) return; set(p, +r.value / 100); t.load(); }, 180); };
+    if (c) c.onchange = function () { every = c.checked; };
   }
   function dots(list, cur) { return '<div class="dv-cols">' + list.map(function (c) { return '<button data-c="' + c + '" style="--c:' + c + '"' + (c === cur ? ' class="on"' : '') + ' aria-label="' + c + '"></button>'; }).join('') + '</div>'; }
   function bind(t, st, after) {

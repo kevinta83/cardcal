@@ -1,4 +1,4 @@
-/* MeishiDesk — tính năng Ảnh chân dung (thanh menu, Cài đặt, Kho ảnh): mọi ảnh đã bấm Lưu ảnh ở phần chân dung.
+/* MeishiDesk — thư mục Ảnh chân dung (trong Chỉnh ảnh và Kho ảnh): mọi ảnh đã bấm Lưu ảnh ở phần chân dung.
  * IndexedDB "sh-portraits" (v1), chỉ nằm trên máy, không tự xóa ảnh cũ:
  *   p {id, oid, name, created, spec, w, h, size, thumb, set}  thông tin + ảnh nhỏ (đọc nhanh cho lưới)
  *   b {id, bytes}  ảnh đã lưu (JPEG)     o {id, bytes}  ảnh gốc để Chỉnh lại; nhiều ảnh có thể chung một ảnh gốc
@@ -80,11 +80,10 @@
     ov = document.createElement('div'); ov.className = 'sc-ov dc-list pa-ov';
     ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'ID photos', '証明写真') + '</b><span></span></div>' +
       '<div class="sc-bd"><label class="pa-find" hidden>' + svg('find') + '<input type="search" placeholder="' + T('Tên, cỡ ảnh, ngày', 'Name, size, date', '名前・サイズ・日付') + '"></label><div class="pa-grid"></div></div>' +
-      '<div class="sc-ft pa-ft"><button class="pa-sq" data-a="lib">' + svg('img') + T('Thư viện', 'Library', 'ライブラリ') + '</button><button class="btnp btn3d" data-a="new">' + svg('cam') + T('Chụp ảnh mới', 'New photo', '新しく撮影') + '</button></div>';
+      '<div class="sc-ft pa-ft"><button class="btnp btn3d" data-a="new">' + svg('cam') + T('Ảnh chân dung mới', 'New ID photo', '新しい証明写真') + '</button></div>';
     document.body.appendChild(ov);
     ov.querySelector('.sc-x').onclick = close;
-    ov.querySelector('[data-a=new]').onclick = function () { SH.portrait.open(); };
-    ov.querySelector('[data-a=lib]').onclick = function () { SH.portrait.preload(); SH.portrait.pick(); };
+    ov.querySelector('[data-a=new]').onclick = function () { SH.portrait.open({ home: true }); };
     ov.querySelector('input').oninput = function () { q = this.value; draw(); };
     ov.querySelector('.pa-grid').onclick = function (e) { var b = e.target.closest('[data-id]'); if (b) view(b.getAttribute('data-id')); };
     document.addEventListener('sh:portraits', draw);
