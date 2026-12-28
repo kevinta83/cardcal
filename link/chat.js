@@ -56,8 +56,15 @@
   function thread(el, conv, opts) {
     opts = opts || {}; var has = {}, dead = false, n0 = -1;
     el.classList.add('lk-th');
-    el.innerHTML = '<div class="lk-ms" role="log"></div><div class="lk-rp" hidden></div><form class="lk-in"><button type="button" class="lk-c" data-a="clip" aria-label="' + T('Gửi file', 'Send a file', 'ファイルを送る') + '">' + ic('clip') + '</button><textarea rows="1" placeholder="' + T('Nhắn tin', 'Message', 'メッセージ') + '" aria-label="' + T('Nhắn tin', 'Message', 'メッセージ') + '"></textarea><button class="lk-c red" aria-label="' + T('Gửi', 'Send', '送信') + '">' + ic('send') + '</button></form>';
-    var ms = el.querySelector('.lk-ms'), ta = el.querySelector('textarea'), rp = el.querySelector('.lk-rp'), rep = null, byId = {};
+    el.innerHTML = '<div class="lk-ms" role="log"></div><div class="lk-rp" hidden></div><div class="lk-pf" hidden></div><form class="lk-in"><button type="button" class="lk-c" data-a="clip" aria-label="' + T('Gửi file', 'Send a file', 'ファイルを送る') + '">' + ic('clip') + '</button><textarea rows="1" placeholder="' + T('Nhắn tin', 'Message', 'メッセージ') + '" aria-label="' + T('Nhắn tin', 'Message', 'メッセージ') + '"></textarea><button class="lk-c red" aria-label="' + T('Gửi', 'Send', '送信') + '">' + ic('send') + '</button></form>';
+    var ms = el.querySelector('.lk-ms'), ta = el.querySelector('textarea'), rp = el.querySelector('.lk-rp'), rep = null, byId = {}, pf = el.querySelector('.lk-pf'), pend = [];
+    function stage(a) { a.forEach(function (f) { pend.push(f); }); paint(); }
+    function paint() {
+      if (!pend.length) { pf.hidden = true; pf.innerHTML = ''; return; }
+      pf.hidden = false; pf.innerHTML = pend.map(function (f, i) { return '<div class="lk-pc"><span class="lk-pt">' + (/^image\//.test(f.type) ? '<img alt="" data-i="' + i + '">' : ic('doc')) + '</span><span class="lk-pn"><b>' + esc(f.name) + '</b><small>' + mb(f.size) + '</small></span><button type="button" class="lk-rx" data-i="' + i + '" aria-label="' + T('Bỏ file này', 'Remove file', 'ファイルを外す') + '">×</button></div>'; }).join('');
+      pf.querySelectorAll('img[data-i]').forEach(function (im) { var f = pend[+im.dataset.i]; im.src = URL.createObjectURL(f); });
+    }
+    pf.onclick = function (e) { var b = e.target.closest('.lk-rx'); if (b) { pend.splice(+b.dataset.i, 1); paint(); } };
     function conv$() { return convs().filter(function (x) { return x.id === conv; })[0]; }
     function who(m) { var c = conv$(); return L.mine(m) ? (L.state().name || L.name() || T('Tôi', 'Me', '自分')) : (c && c.name || ''); }
     function snip(m) { return m.f ? (kind(m.f) === 'img' ? T('Ảnh', 'Photo', '写真') : fname(m.f)) : String(m.x || '').replace(/\s+/g, ' ').slice(0, 140); }
@@ -100,10 +107,16 @@
       });
     }
     function grow() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 120) + 'px'; }
-    function go() { var x = ta.value.trim(); if (!x) return; ta.value = ''; grow(); var o = { x: x }; if (rep) { o.q = rep; rep = null; bar(); } L.act('send', conv, o).catch(fail); }
+    function go() {
+      var x = ta.value.trim(), fs = pend.splice(0); if (!x && !fs.length) return;
+      var o = { x: x }; if (x && rep) { o.q = rep; rep = null; bar(); }
+      ta.value = ''; grow(); paint();
+      var first = fs.length ? files(conv, fs) : Promise.resolve();
+      if (x) first.then(function () { return L.act('send', conv, o); }).catch(fail);
+    }
     el.querySelector('form').onsubmit = function (e) { e.preventDefault(); go(); ta.focus(); };
     ta.oninput = grow; ta.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); go(); } };
-    ta.onpaste = function (e) { var f = [].slice.call(e.clipboardData.files); if (f.length) { e.preventDefault(); files(conv, f); } };
+    ta.onpaste = function (e) { var f = [].slice.call(e.clipboardData.files); if (f.length) { e.preventDefault(); stage(f); } };
     el.querySelector('[data-a=clip]').onclick = function () { attach(conv); };
     ms.onclick = function (e) {
       var h = e.target.closest('[data-lk]'); if (h) { var o = byId[h.dataset.lk]; if (o) L.act('like', o.id, !(o.lk & 1)).catch(fail); return; }
@@ -114,7 +127,7 @@
     ms.addEventListener('touchstart', function (e) { var m = e.target.closest('.lk-m'); clearTimeout(hold); if (m) hold = setTimeout(function () { msgSheet(m.dataset.m, api); }, 550); }, { passive: true });
     ['touchend', 'touchmove'].forEach(function (n) { ms.addEventListener(n, function () { clearTimeout(hold); }, { passive: true }); });
     el.addEventListener('dragover', function (e) { e.preventDefault(); el.classList.add('drop'); }); el.addEventListener('dragleave', function () { el.classList.remove('drop'); });
-    el.addEventListener('drop', function (e) { e.preventDefault(); el.classList.remove('drop'); files(conv, [].slice.call(e.dataTransfer.files)); });
+    el.addEventListener('drop', function (e) { e.preventDefault(); el.classList.remove('drop'); stage([].slice.call(e.dataTransfer.files)); });
     var evs = ['sh:chat', 'sh:link']; evs.forEach(function (n) { document.addEventListener(n, draw); }); document.addEventListener('visibilitychange', draw); draw();
     var api = { reply: reply, close: function () { dead = true; evs.forEach(function (n) { document.removeEventListener(n, draw); }); document.removeEventListener('visibilitychange', draw); }, focus: function () { ta.focus(); } };
     return api;
