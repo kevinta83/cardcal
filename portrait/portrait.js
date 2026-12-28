@@ -405,7 +405,7 @@
       '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="pt-ring" hidden></div><div class="pt-bz" hidden><i></i><input type="range" min="0" max="100" value="40" aria-label="' + T('Cỡ bút', 'Brush size', 'ブラシのサイズ') + '"><i></i></div><button class="pt-eye" hidden aria-label="' + T('Hiện vùng đã tô', 'Show painted area', '塗った範囲を表示') + '">' + svg('seen') + '</button><div class="pt-mm"></div><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
       '<div class="pt-bot"><div class="pt-panel"></div>' +
       '<div class="dv-dock pt-dock"><div class="dv-tools">' +
-      [['wand', T('Đũa thần', 'Auto', '自動補正')], ['crop', T('Cắt & xoay', 'Crop & rotate', '切り抜き')], ['face', T('Làm đẹp', 'Beauty', '美容')], ['color', T('Màu', 'Color', '色')], ['notes', T('Ghi chú', 'Notes', 'メモ')], ['erase', T('Tẩy', 'Erase', '消しゴム')], ['bg', T('Nền', 'Background', '背景')], ['size', T('Cỡ ảnh', 'Size', 'サイズ')], ['orig', T('Ảnh gốc', 'Original', '元画像')]]
+      [['wand', T('Đũa thần', 'Auto', '自動補正')], ['crop', T('Cắt & xoay', 'Crop & rotate', '切り抜き')], ['face', T('Làm đẹp', 'Beauty', '美顔')], ['color', T('Màu', 'Color', '色')], ['notes', T('Ghi chú', 'Annotate', '注釈')], ['erase', T('Tẩy', 'Erase', '消しゴム')], ['bg', T('Nền', 'Background', '背景')], ['size', T('Cỡ ảnh', 'Size', 'サイズ')], ['orig', T('Ảnh gốc', 'Original', '元画像')]]
         .filter(function (t) { return free ? ['wand', 'crop', 'face', 'color', 'notes', 'orig'].indexOf(t[0]) >= 0 : t[0] !== 'crop' && t[0] !== 'notes'; })
         .map(function (t) { return '<button data-t="' + t[0] + '"><i>' + svg(t[0]) + '</i>' + t[1] + '</button>'; }).join('') +
       '</div></div></div>';
@@ -879,7 +879,7 @@
       });
     };
   }
-  var FIX = [['smooth', T('Mịn da', 'Smooth', '美肌')], ['white', T('Trắng da', 'Whiten', '美白')], ['spot', T('Xóa mụn', 'Blemish', 'ニキビ')], ['shine', T('Bóng nhờn', 'Shine', 'テカリ')], ['slim', T('Thon mặt', 'Slim face', '小顔')], ['vline', 'V-line'], ['waist', T('Eo hông', 'Waist', 'くびれ')], ['teeth', T('Trắng răng', 'Teeth', '歯')]];
+  var FIX = [['smooth', T('Mịn da', 'Smooth', '美肌')], ['white', T('Trắng da', 'Whiten', '美白')], ['spot', T('Xóa mụn', 'Blemish', 'ニキビ消し')], ['shine', T('Bóng nhờn', 'De-shine', 'テカリ除去')], ['slim', T('Thon mặt', 'Slim face', '小顔')], ['vline', 'V-line'], ['waist', T('Eo hông', 'Waist', 'くびれ')], ['teeth', T('Trắng răng', 'Teeth', '歯の白さ')]];
   // mọi mức chỉnh về 0 (S.sl: mức thon theo thứ tự từng mặt f, từng người b)
   function zero(S) { S.fix = { smooth: 0, white: 0, spot: 0, shine: 0, teeth: 0 }; S.taps = []; S.gr = { e: 0, t: 0, v: 0, s: 0, c: 0 }; S.paint = { shine: [] }; S.pa = { shine: false }; S.sl = { f: {}, v: {}, b: {} }; S.nt = []; }
   function kit(S) { return { beau: S.beau, fix: S.fix, taps: S.taps, gr: S.gr, paint: S.paint, pa: S.pa, sl: S.sl }; }
