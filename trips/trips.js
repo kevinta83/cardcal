@@ -704,7 +704,7 @@
         }
         function hasKey() { return !!((H.geminiKey && H.geminiKey()) || (H.groqKey && H.groqKey())); }
         function askAI(f) {
-          if (!H.ai || !H.ai.extractItinerary || !hasKey()) { toast(T('Chưa có mã API cho AI. Vào Cài đặt để dán mã Gemini hoặc Groq.', 'No AI key yet. Add a Gemini or Groq key in Settings.', 'AIキーが未設定です。設定でGeminiまたはGroqのキーを入力してください。')); draw(); return; }
+          if (!H.ai || !H.ai.extractItinerary || !hasKey()) { toast(T('Chưa bật AI. Vào Cài đặt, đăng nhập Google.', 'AI isn’t on yet. Sign in with Google in Settings.', 'AIが未設定です。設定でGoogleにログインしてください。')); draw(); return; }
           toast(T('AI đang đọc ảnh...', 'AI is reading the photo…', 'AIで読み取り中…'));
           t.aiPending = true;
           if (!trip(t.id)) { if (S.draft && S.draft.id !== t.id) fdel('aipend:' + S.draft.id); S.draft = t; } // giữ bản nháp để Thử lại được cả khi đã đóng app

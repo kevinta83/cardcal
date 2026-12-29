@@ -733,7 +733,7 @@
   var GC_KEY = 'saleshub.cal.gcalShow', GC_TOK = 'saleshub.tok';
   var gc = { cache: {}, at: {}, loading: {}, err: '' }, GC_TTL = 5 * 60000;
   function gcOn() { return localStorage.getItem(GC_KEY) === '1'; }
-  function gcToken() { try { var t = JSON.parse(localStorage.getItem(GC_TOK)); return t && t.exp > Date.now() + 60000 ? t.v : null; } catch (e) { return null; } }
+  function gcToken() { return (window.SalesHub && window.SalesHub.peekToken && window.SalesHub.peekToken()) || null; }
   function knownGcalIds() {
     var ids = {};
     state.data.events.forEach(function (e) { if (e.gcalId) ids[e.gcalId] = 1; if (e.fuGcalId) ids[e.fuGcalId] = 1; });
@@ -760,7 +760,7 @@
     var r = gcRange(), known = knownGcalIds();
     var url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=' + encodeURIComponent(r[0].toISOString()) + '&timeMax=' + encodeURIComponent(r[1].toISOString()) + '&fields=items(id,summary,description,location,start,end,status)';
     fetch(url, { headers: { Authorization: 'Bearer ' + tok } }).then(function (x) {
-      if (x.status === 401) { localStorage.removeItem(GC_TOK); throw new Error(T('Phiên Google hết hạn', 'Google session expired', 'Googleのセッションが切れました')); }
+      if (x.status === 401) { window.SalesHub.dropToken(); throw new Error(T('Phiên Google hết hạn', 'Google session expired', 'Googleのセッションが切れました')); }
       if (!x.ok) throw new Error(T('Google Calendar báo lỗi ', 'Google Calendar error ', 'Googleカレンダーのエラー ') + x.status);
       return x.json();
     }).then(function (j) {

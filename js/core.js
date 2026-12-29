@@ -178,23 +178,29 @@
     });
   }
   SH.account = function () { return jget(K.acct + '.v2', null) || (localStorage.getItem(K.acct) ? { email: localStorage.getItem(K.acct) } : null); };
-  function tokenValid() { var t = jget(K.tok, null); return t && t.exp > Date.now() + 60000 ? t.v : null; }
+  var CLOUD = 'https://www.googleapis.com/auth/cloud-platform', memTok = null; // token có quyền Google Cloud không bao giờ ghi xuống máy
+  function tokenValid() { var t = memTok || jget(K.tok, null); return t && t.exp > Date.now() + 60000 ? t.v : null; }
+  SH.peekToken = tokenValid;
+  SH.dropToken = function () { memTok = null; localStorage.removeItem(K.tok); };
   SH.signIn = function (consent) {
     return loadGIS().then(function () {
       return new Promise(function (res, rej) {
         var acct = SH.account();
+        // Chưa có khóa Gemini: xin luôn quyền tạo khóa trong cùng một lần đồng ý (chỉ khi người dùng chủ động đăng nhập)
+        var need = (consent || !acct) && (!localStorage.getItem(K.key) || !!localStorage.getItem('saleshub.geminiBad'));
         var tc = google.accounts.oauth2.initTokenClient({
-          client_id: CLIENT_ID, scope: SCOPES, include_granted_scopes: false, hint: acct && acct.email && acct.email.indexOf('@') > 0 ? acct.email : undefined,
+          client_id: CLIENT_ID, scope: need ? SCOPES + ' ' + CLOUD : SCOPES, include_granted_scopes: false, hint: acct && acct.email && acct.email.indexOf('@') > 0 ? acct.email : undefined,
           callback: function (r) {
             if (r.error) return rej(new Error(r.error));
-            jset(K.tok, { v: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 });
+            var got = { v: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 }, cloud = (' ' + (r.scope || '') + ' ').indexOf(' ' + CLOUD + ' ') >= 0;
+            if (cloud) { memTok = got; localStorage.removeItem(K.tok); } else { memTok = null; jset(K.tok, got); }
             fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + r.access_token } })
               .then(function (x) { return x.json(); }).catch(function () { return {}; })
               .then(function (u) {
                 var a = { email: u.email || (acct && acct.email) || '', name: u.name || '', picture: u.picture || '' };
                 jset(K.acct + '.v2', a); if (a.email) localStorage.setItem(K.acct, a.email);
                 res(r.access_token); SH.gcal.flush();
-                document.dispatchEvent(new CustomEvent('sh:signin', { detail: { token: r.access_token, first: !!consent } }));
+                document.dispatchEvent(new CustomEvent('sh:signin', { detail: { token: r.access_token, first: !!consent, cloud: cloud } }));
               });
           },
           error_callback: function (e) { rej(new Error((e && e.type) || 'popup')); }
@@ -218,7 +224,7 @@
   };
   SH.signOut = function () {
     var t = tokenValid();
-    localStorage.removeItem(K.tok); localStorage.removeItem(K.acct + '.v2'); localStorage.removeItem(K.acct);
+    SH.dropToken(); localStorage.removeItem(K.acct + '.v2'); localStorage.removeItem(K.acct);
     try { if (t && window.google && google.accounts) google.accounts.oauth2.revoke(t, function () { }); } catch (e) { }
   };
   SH.token = function () { var t = tokenValid(); return t ? Promise.resolve(t) : SH.signIn(false); };
@@ -253,7 +259,7 @@
 
   /* ---------- Groq: AI dự phòng khi Gemini quá tải (anh Kevin xác nhận IT chấp nhận, 23/12) ---------- */
   var GROQ_MODEL = 'qwen/qwen3.8-27b', GROQ_MAX = 3;
-  SH.groqKey = function () { return localStorage.getItem('saleshub.groqKey') || ''; };
+  SH.groqKey = function () { return ''; }; // đã bỏ Groq (Kevin 29/12)
   // Thu ảnh về tối đa 1600px để gói gửi đi không quá lớn
   function smallB64(file) {
     if (!window.createImageBitmap) return fileB64(file).then(function (d) { return { t: file.type || 'image/jpeg', d: d }; });
@@ -301,7 +307,7 @@
   SH.gemini = function (prompt, file, opts) {
     opts = opts || {};
     var key = SH.geminiKey();
-    if (!key) return Promise.reject(new Error(SH.t('', 'Chưa có khóa Gemini. Vào Cài đặt để dán khóa.', 'No Gemini key yet. Add one in Settings.', 'Geminiキーが未設定です。設定で入力してください。')));
+    if (!key) return Promise.reject(new Error(SH.t('', 'Chưa bật AI. Vào Cài đặt, chạm tài khoản Google rồi Đăng nhập lại.', 'AI isn’t on yet. In Settings, tap your Google account, then Sign in again.', 'AIが未設定です。設定でGoogleアカウントをタップし、再ログインしてください。')));
     var files = !file ? [] : Array.isArray(file) ? file : [file];
     return Promise.all([pickModel(key), Promise.all(files.map(fileB64))]).then(function (a) {
       var parts = [{ text: prompt }];
@@ -323,6 +329,7 @@
       function attempt(n, mi) {
         return call(models[mi]).then(function (r) {
           if (r.ok) return r.json();
+          if (r.status === 401 || r.status === 403) localStorage.setItem('saleshub.geminiBad', '1');
           var busy = isBusy(r.status);
           if (r.status === 404 && mi === 0) localStorage.removeItem(K.model);
           if ((busy || r.status === 404) && n < WAIT.length) {
@@ -389,7 +396,7 @@
         return fetch(url, { method: it.gcalId ? 'PATCH' : 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(ev) })
           .then(function (r) {
             if ((r.status === 404 || r.status === 410) && it.gcalId) { it.gcalId = null; return SH.gcal.upsertEvent(it, trip); }
-            if (r.status === 401) { localStorage.removeItem(K.tok); throw new Error(SH.t('', 'Phiên Google hết hạn, thử lại', 'Google session expired. Please try again.', 'Googleのセッションが切れました。もう一度お試しください。')); }
+            if (r.status === 401) { SH.dropToken(); throw new Error(SH.t('', 'Phiên Google hết hạn, thử lại', 'Google session expired. Please try again.', 'Googleのセッションが切れました。もう一度お試しください。')); }
             if (!r.ok) throw new Error(SH.t('', 'Google Calendar báo lỗi ', 'Google Calendar error ', 'Googleカレンダーのエラー ') + r.status);
             return r.json().then(function (j) { return j.id; });
           });

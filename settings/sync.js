@@ -11,7 +11,7 @@
 
   function jget(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function account() { return SH.account ? SH.account() : null; }
-  function token() { var t = jget(TOK, null); return t && t.exp > Date.now() + 60000 ? t.v : null; }
+  function token() { return SH.peekToken(); }
   function s(v) { v = String(v == null ? '' : v); return v.length > 45000 ? v.slice(0, 45000) : v; }
 
   /* ---------- gom dữ liệu thành các bảng ---------- */
@@ -64,7 +64,7 @@
   function call(tok, url, body) {
     return fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(function (r) {
-        if (!r.ok) { if (r.status === 401) localStorage.removeItem(TOK); var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+        if (!r.ok) { if (r.status === 401) SH.dropToken(); var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
         return r.json();
       });
   }

@@ -1,12 +1,11 @@
-/* MeishiDesk — khóa Gemini theo tài khoản Google.
- * 1) Đã có khóa: giữ một bản trong Drive của chính người dùng (drive.file), máy mới đăng nhập Google là có ngay.
- * 2) Chưa có: người dùng bấm một nút, app xin quyền Google Cloud đúng một lần rồi tạo project MeishiDesk và khóa chỉ dùng cho Gemini.
- *    Quyền này rộng nên token chỉ nằm trong bộ nhớ, dùng xong là bỏ, không bao giờ lưu xuống máy.
+/* MeishiDesk — khóa Gemini theo tài khoản Google, không có bước dán khóa.
+ * Đăng nhập Google một lần: đã có khóa trong Drive của người dùng thì lấy về; chưa có thì tạo project MeishiDesk và khóa chỉ dùng cho Gemini.
+ * Quyền Google Cloud được xin cùng lúc đăng nhập (khi máy chưa có khóa); token đó chỉ nằm trong bộ nhớ (js/core.js).
  * Không ghi khóa hay token ra log. */
 (function () {
   'use strict';
   var SH = window.SalesHub = window.SalesHub || {};
-  var KEY = 'saleshub.geminiKey', MINE = 'saleshub.geminiKeyNew', ASKED = 'saleshub.aiKeyAsked', NAME = 'MeishiDesk-AI.json';
+  var KEY = 'saleshub.geminiKey', MINE = 'saleshub.geminiKeyNew', BAD = 'saleshub.geminiBad', NAME = 'MeishiDesk-AI.json';
   var DRIVE = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
   var CRM = 'https://cloudresourcemanager.googleapis.com/v3/', SU = 'https://serviceusage.googleapis.com/v1/', AK = 'https://apikeys.googleapis.com/v2/', GEM = 'generativelanguage.googleapis.com';
   var STEP = 2000, running = null;
@@ -30,18 +29,16 @@
     var write = function (fid) { return api(tok, UP + '/' + encodeURIComponent(fid) + '?uploadType=media', { gemini: localStorage.getItem(KEY) }, 'PATCH'); };
     return (id ? Promise.resolve(id) : api(tok, DRIVE + '?fields=id', { name: NAME, mimeType: 'application/json' }).then(function (j) { return j.id; })).then(write).then(function () { localStorage.removeItem(MINE); });
   }
-  // null = máy này chưa từng có khóa thì lấy về; '' = người dùng đã tự xóa thì tôn trọng, không lấy lại
+  function mine() { return localStorage.getItem(BAD) ? '' : localStorage.getItem(KEY) || ''; } // khóa đang dùng được
   function sync(tok) {
     if (running) return running;
-    var before = localStorage.getItem(KEY);
     return (running = find(tok).then(function (f) {
-      if (before) return !f || localStorage.getItem(MINE) ? put(tok, f && f.id) : null;
+      if (mine()) return !f || localStorage.getItem(MINE) ? put(tok, f && f.id) : null;
       if (!f) return null;
-      if (before === '') return localStorage.getItem(MINE) ? api(tok, DRIVE + '/' + encodeURIComponent(f.id), null, 'DELETE').then(function () { localStorage.removeItem(MINE); }) : null;
-      return api(tok, DRIVE + '/' + encodeURIComponent(f.id) + '?alt=media').then(function (j) { if (j.gemini && localStorage.getItem(KEY) === null) store(j.gemini); });
+      return api(tok, DRIVE + '/' + encodeURIComponent(f.id) + '?alt=media').then(function (j) { if (j.gemini && !mine() && !(localStorage.getItem(BAD) && j.gemini === localStorage.getItem(KEY))) store(j.gemini); });
     }).then(function () { running = null; }, function (e) { running = null; throw e; }));
   }
-  function store(k) { localStorage.setItem(KEY, k); localStorage.removeItem('saleshub.geminiModel'); document.dispatchEvent(new CustomEvent('sh:aikey')); }
+  function store(k) { localStorage.setItem(KEY, k); localStorage.removeItem(BAD); localStorage.removeItem('saleshub.geminiModel'); }
 
   /* ---------- tự tạo khóa ---------- */
   function done(tok, root, op) { // chờ thao tác của Google chạy xong
@@ -78,42 +75,54 @@
   }
   function why(e) {
     var m = {
-      tos: T('Tài khoản này chưa từng đồng ý điều khoản Google Cloud. Hãy lấy khóa một lần theo hướng dẫn trong Cài đặt, mục Tích hợp AI.', 'This account hasn’t accepted the Google Cloud terms yet. Get the key once with the steps in Settings, AI setup.', 'このアカウントはGoogle Cloudの規約に未同意です。設定の「AI連携」の手順で一度だけキーを取得してください。'),
+      tos: T('Tài khoản này chưa từng đồng ý điều khoản Google Cloud. Mở Google Cloud, đồng ý điều khoản rồi bấm Thử lại.', 'This account hasn’t accepted the Google Cloud terms yet. Open Google Cloud, accept the terms, then tap Try again.', 'このアカウントはGoogle Cloudの規約に未同意です。Google Cloudを開いて規約に同意し、「再試行」をタップしてください。'),
       setup: T('App chưa được bật quyền tạo khóa trên Google Cloud.', 'Key creation isn’t enabled for the app on Google Cloud yet.', 'アプリのキー作成機能がGoogle Cloudで有効になっていません。'),
       denied: T('Tài khoản này không được phép tạo khóa (thường do công ty chặn). Hãy dùng Gmail cá nhân.', 'This account isn’t allowed to create keys, often a company rule. Try a personal Gmail.', 'このアカウントではキーを作成できません（会社の制限など）。個人のGmailをお試しください。'),
       slow: T('Google xử lý lâu hơn bình thường. Thử lại sau ít phút.', 'Google is taking longer than usual. Try again in a few minutes.', '処理に時間がかかっています。数分後にお試しください。')
     };
     return m[e.why] || T('Chưa tạo được khóa: ', 'Couldn’t create the key: ', 'キーを作成できません：') + e.message;
   }
-  // Phải gọi thẳng từ một lần chạm, nếu không trình duyệt chặn cửa sổ Google
-  function auto(onStep) {
-    return SH.cloudToken().then(function (tok) { onStep(); return make(tok); }).then(function (k) {
-      localStorage.setItem(MINE, '1'); store(k);
-      var t = SH.jget('saleshub.tok', null); if (t && t.exp > Date.now() + 60000) sync(t.v).catch(function () { });
+  /* ---------- bước "Bật AI" nối tiếp đăng nhập ---------- */
+  var box = null, busy = false;
+  function sheet(html) {
+    if (!box) {
+      box = document.createElement('div'); box.className = 'sx-ov';
+      box.addEventListener('click', function (e) { if (e.target === box || e.target.closest('[data-close]')) { box.remove(); box = null; } });
+    }
+    if (!box.isConnected) document.body.appendChild(box);
+    box.innerHTML = '<div class="sx-sheet"><h3>' + T('Bật AI cho MeishiDesk', 'Turning on AI', 'AIを有効にしています') + '</h3>' + html + '</div>';
+    return box;
+  }
+  function close() { if (box) { box.remove(); box = null; } }
+  function later() { return '<button class="sx-btn btn3d ghost" data-close>' + T('Để sau', 'Later', 'あとで') + '</button>'; }
+  function fail(msg, again, label, terms) {
+    sheet('<div class="sx-msg sx-amsg" role="status"></div>' + (terms ? '<a class="sx-btn btn3d ghost sx-open" href="https://console.cloud.google.com/" target="_blank" rel="noopener">' + T('Mở Google Cloud', 'Open Google Cloud', 'Google Cloudを開く') + ' ↗</a>' : '') + '<button class="sx-btn btn3d sx-auto">' + label + '</button>' + later());
+    box.querySelector('.sx-amsg').textContent = msg;
+    box.querySelector('.sx-auto').onclick = again;
+  }
+  function create(tok) {
+    if (busy) return; busy = true;
+    sheet('<div class="sx-msg sx-amsg" role="status">' + T('Đang tạo khóa Gemini, khoảng một phút…', 'Creating your Gemini key, about a minute…', 'Geminiキーを作成中です（約1分）…') + '</div>');
+    return make(tok).then(function (k) {
+      busy = false; localStorage.setItem(MINE, '1'); store(k); close();
+      SH.toast(T('AI đã sẵn sàng', 'AI is ready', 'AIの準備ができました'));
+      sync(tok).catch(function () { });
+    }, function (e) {
+      busy = false;
+      fail(why(e), function () { create(tok); }, T('Thử lại', 'Try again', '再試行'), e.why === 'tos');
     });
   }
-  function button() { return '<button class="sx-btn btn3d sx-auto">' + T('Tạo khóa tự động', 'Create key automatically', 'キーを自動作成') + '</button><div class="sx-msg sx-amsg" role="status"></div>'; }
-  function wire(o, ok) {
-    var b = o.querySelector('.sx-auto'), m = o.querySelector('.sx-amsg'); if (!b) return;
-    b.onclick = function () {
-      b.disabled = true; m.textContent = '';
-      auto(function () { m.textContent = T('Đang tạo khóa, khoảng một phút…', 'Creating your key, about a minute…', 'キーを作成中です（約1分）…'); }).then(function () {
-        SH.toast(T('Đã có khóa Gemini', 'Gemini key is ready', 'Geminiキーを設定しました')); o.remove(); if (ok) ok();
-      }, function (e) { b.disabled = false; m.textContent = why(e); });
-    };
-  }
-  // Ngay sau khi đăng nhập: Drive không có khóa thì mời tạo, mỗi máy chỉ mời một lần
-  function offer() {
-    if (localStorage.getItem(KEY) !== null || localStorage.getItem(ASKED)) return;
-    if (document.querySelector('.sx-ov,.sh-ov')) { setTimeout(offer, 1500); return; } // đang có bảng khác (khôi phục bản sao lưu) thì đợi
-    localStorage.setItem(ASKED, '1');
-    var o = document.createElement('div'); o.className = 'sx-ov';
-    o.innerHTML = '<div class="sx-sheet"><h3>' + T('Bật AI cho MeishiDesk', 'Turn on AI for MeishiDesk', 'MeishiDeskのAIを有効にする') + '</h3>' + button() + '<button class="sx-btn btn3d ghost" data-close>' + T('Để sau', 'Later', 'あとで') + '</button></div>';
-    o.addEventListener('click', function (e) { if (e.target === o || e.target.closest('[data-close]')) o.remove(); });
-    document.body.appendChild(o); wire(o);
+  // Người dùng bỏ chọn quyền Google Cloud: xin lại, phải gọi thẳng từ một lần chạm
+  function allow() {
+    fail(T('Chưa được cấp quyền tạo khóa nên AI chưa bật.', 'AI is off because key creation wasn’t allowed.', 'キー作成が許可されていないため、AIは無効です。'),
+      function () { SH.cloudToken().then(create, function () { }); }, T('Cho phép', 'Allow', '許可する'));
   }
   document.addEventListener('sh:signin', function (e) {
-    sync(e.detail.token).then(function () { if (e.detail.first) offer(); }, function () { }); // không đọc được Drive thì không mời, tránh tạo khóa thừa
+    var d = e.detail;
+    sync(d.token).then(function () {
+      if (mine()) return;
+      if (d.cloud) create(d.token); else if (d.first) allow();
+    }, function () { }); // không đọc được Drive thì thôi, tránh tạo khóa thừa
   });
-  SH.aiKey = { sync: sync, button: button, wire: wire, saved: function () { localStorage.setItem(MINE, '1'); var t = SH.jget('saleshub.tok', null); if (t && t.exp > Date.now() + 60000) sync(t.v).catch(function () { }); }, _step: function (ms) { STEP = ms; } };
+  SH.aiKey = { sync: sync, _step: function (ms) { STEP = ms; } };
 })();

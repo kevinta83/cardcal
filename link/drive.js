@@ -7,7 +7,7 @@
   'use strict';
   var SH = window.SalesHub, X = SH.link._, API = 'https://www.googleapis.com/drive/v3/files', UP = 'https://www.googleapis.com/upload/drive/v3/files';
   var NAME = 'SalesHub-sync.json', PRE = 'SalesHub-file-', KEEP = 7 * 864e5, MAX = 25 * 1048576, seen = '', busy = false, cleaned = 0, gaveUp = {};
-  function tok() { var t = SH.jget('saleshub.tok', null); return t && t.exp > Date.now() + 60000 ? t.v : null; }
+  function tok() { return SH.peekToken(); }
   function req(t, url, opt) { opt = opt || {}; opt.headers = Object.assign({ Authorization: 'Bearer ' + t }, opt.headers); return fetch(url, opt).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r; }); }
   function query(t, q, n) { return req(t, API + '?q=' + encodeURIComponent(q + ' and trashed=false') + '&orderBy=modifiedTime%20desc&pageSize=' + n + '&fields=files(id,name,modifiedTime,version)').then(function (r) { return r.json(); }).then(function (j) { return j.files || []; }); }
   function put(t, id, name, blob) {

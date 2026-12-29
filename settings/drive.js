@@ -16,7 +16,7 @@
   function L(vi, en, ja) { var l = SH.lang ? SH.lang() : 'vi'; return l === 'en' ? en : l === 'ja' ? ja : vi; }
   function account() { return SH.account ? SH.account() : null; }
   function email() { var a = account(); return (a && a.email) || ''; }
-  function token() { var t = jget(TOK, null); return t && t.exp > Date.now() + 60000 ? t.v : null; }
+  function token() { return SH.peekToken(); }
   function auto() { return st().auto !== false; }
   // Máy này đã từng lưu lên / khôi phục từ đúng file đó thì mới được ghi đè
   function linked(file) { var s = st(); return !!file && s.fileId === file.id && s.email === email(); }
@@ -66,7 +66,7 @@
   function req(tok, url, opt) {
     opt = opt || {}; opt.headers = opt.headers || {}; opt.headers.Authorization = 'Bearer ' + tok;
     return fetch(url, opt).then(function (r) {
-      if (!r.ok) { if (r.status === 401) localStorage.removeItem(TOK); var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+      if (!r.ok) { if (r.status === 401) SH.dropToken(); var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
       return r;
     });
   }
