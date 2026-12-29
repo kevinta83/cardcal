@@ -7,6 +7,32 @@
   function T(vi, en, ja) { return SH.t('', vi, en, ja); }
   function esc(s) { return SH.esc(String(s == null ? '' : s)); }
   function cfg() { return SH.jget(KEY, {}); }
+  var DAY = 864e5; // hãng chỉ cho xuất trong 24 giờ kể từ lúc mua
+  function pend() { // vé chưa thấy trên trang hãng: tự bỏ sau 24 giờ
+    var all = cfg().pending || [], now = Date.now(), keep = all.filter(function (p) { return now - p.at < DAY; });
+    if (keep.length !== all.length) keep_({ pending: keep });
+    return keep;
+  }
+  function keep_(o) { SH.jset(KEY, Object.assign(cfg(), o)); }
+  function addPending(t, email) {
+    var old = pend().filter(function (p) { return p.ticket === t.ticket; })[0], l = pend().filter(function (p) { return p.ticket !== t.ticket; });
+    l.push({ ticket: t.ticket, name: t.name || '', email: email, at: old ? old.at : Date.now(), last: Date.now() });
+    keep_({ pending: l }); badge();
+  }
+  function donePending(ticket) { keep_({ pending: pend().filter(function (p) { return p.ticket !== ticket; }) }); badge(); }
+  // Số vé đang chờ hiện trên mọi nút Hóa đơn VAT VMB (điện thoại và máy tính)
+  function badge() {
+    var n = pend().length;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-a=vna]'), function (b) {
+      var o = b.querySelector('.vn-n');
+      if (!n) { if (o) o.remove(); return; }
+      if (!o) { o = document.createElement('span'); o.className = 'vn-n'; b.appendChild(o); }
+      if (o.textContent !== String(n)) o.textContent = n;
+    });
+  }
+  var queued = 0;
+  new MutationObserver(function () { if (queued) return; queued = setTimeout(function () { queued = 0; badge(); }, 100); }).observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(badge, 60000);
   function keep(o) { SH.jset(KEY, Object.assign(cfg(), o)); }
   function norm(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').replace(/\b(mr|mrs|ms|mstr|miss)\b\.?|\(.*?\)/gi, ' ').replace(/[^a-z]/gi, '').toLowerCase(); }
 
@@ -99,11 +125,12 @@
     return o;
   }
   // Chạy một bước trên trạm: khoá nút trong lúc chờ, lỗi thì báo và cho xem ảnh trang
-  function run(btn, path, body, then) {
+  function run(btn, path, body, then, miss) {
     var me = st, txt = btn.innerHTML; btn.disabled = true; btn.textContent = T('Đang làm trên trang của hãng…', 'Working on the airline site…', '航空会社のサイトで処理中…');
     call(path, body).then(function (j) { if (st === me) then(j); }, function (e) {
       if (st !== me) return;
       btn.disabled = false; btn.innerHTML = txt;
+      if (e.error === 'notfound' && miss) miss();
       var m = ERR[e.error] || ERR.site; SH.toast(T(m[0], m[1], m[2]) + (e.message ? ' ' + e.message : ''), 6000, true);
       if (e.shot) showShot(e.shot);
     });
@@ -113,17 +140,26 @@
     var sel = 0, done = cfg().done || {};
     st = { list: list };
     function draw() {
-      frame(null, (list.length ? '<div class="vn-lb">' + T('Vé tìm thấy (2 ngày gần nhất)', 'Tickets found (last 2 days)', '見つかった航空券（直近2日）') + '</div><div class="vn-c">' + list.map(function (r, i) {
+      var wait = pend();
+      frame(null, (wait.length ? '<div class="vn-lb">' + T('Đang chờ hãng', 'Waiting for the airline', '航空会社の反映待ち') + '</div><div class="vn-c">' + wait.map(function (p, i) {
+        return '<div class="vn-r"><span><b>' + esc(p.name || p.ticket) + '</b><small>' + p.ticket + ' · ' + T('tra cứu lúc ', 'checked at ', '確認 ') + new Date(p.last || p.at).toTimeString().slice(0, 5) + '</small></span><button class="vn-web vn-again" data-w="' + i + '">' + T('Kiểm tra lại', 'Check again', '再確認') + '</button></div>';
+      }).join('') + '</div>' : '') + (list.length ? '<div class="vn-lb">' + T('Vé tìm thấy (2 ngày gần nhất)', 'Tickets found (last 2 days)', '見つかった航空券（直近2日）') + '</div><div class="vn-c">' + list.map(function (r, i) {
         return '<button class="vn-r' + (i === sel ? ' on' : '') + '" data-i="' + i + '"><span><b>' + esc(r.name || r.ticket) + '</b><small>' + r.ticket + '</small></span>' + (done[r.ticket] ? '<span class="vn-ok">' + T('Đã đăng ký', 'Registered', '登録済み') + '</span>' : '') + '</button>';
       }).join('') + '</div>' : '') +
         '<div class="vn-lb">' + T('Chọn file khác', 'Choose another file', '別のファイルを選ぶ') + '</div><div class="vn-c"><button class="vn-r" data-src="trip"><b>🧾 ' + T('Chứng từ công tác', 'Trip receipts', '出張の領収書') + '</b>›</button><button class="vn-r" data-src="file"><b>🗂️ ' + T('Kho file', 'Files', 'ファイル') + '</b>›</button><label class="vn-r"><b>💻 ' + T('File trên thiết bị', 'File on this device', '端末のファイル') + '</b>›<input type="file" accept="application/pdf" hidden></label></div>' +
         (list.length ? go(T('Tiếp tục', 'Continue', '次へ')) : ''));
       on('[data-i]', function (b) { sel = +b.dataset.i; draw(); });
+      on('[data-w]', function (b) { again(b, wait[+b.dataset.w]); });
       on('[data-src]', function (b) { pickFrom(b.dataset.src); });
       on('[data-a=go]', function () { ask(list[sel]); });
       $('input[type=file]').onchange = function (e) { var f = e.target.files[0]; if (f) use(read(f)); };
     }
     draw();
+  }
+  function again(btn, p) { // tra cứu lại vé đang chờ, không phải nhập gì thêm
+    var list = st.list, t = { ticket: p.ticket, name: p.name };
+    st = { list: list, t: t, email: p.email };
+    run(btn, 'search', { ticket: p.ticket, email: p.email }, function (j) { donePending(p.ticket); st.row = j.row; st.shot = j.shot; result(); }, function () { addPending(t, p.email); });
   }
   function use(p) {
     var me = st;
@@ -139,7 +175,7 @@
     });
   }
   function ask(t) { // email mua vé
-    var saved = cfg().email || '';
+    var saved = t.email || cfg().email || '';
     st = { t: t };
     frame(0, '<div class="vn-c"><div class="vn-t"><small>' + T('Hành khách', 'Passenger', '搭乗者') + '</small><b>' + esc(t.name) + '</b></div>' + row(T('Số vé', 'Ticket number', '航空券番号'), t.ticket) + '</div>' +
       '<div class="vn-lb">' + T('Email mua vé', 'Purchase email', '購入時のメール') + '</div><input class="vn-in" type="email" autocomplete="email" value="' + esc(saved) + '">' +
@@ -149,7 +185,7 @@
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { SH.toast(T('Nhập email mua vé', 'Enter the purchase email', '購入時のメールを入力してください'), 3000, true); return; }
       if ($('.vn-sw').checked) keep({ email: email });
       st.email = email;
-      run(b, 'search', { ticket: t.ticket, email: email }, function (j) { st.row = j.row; st.shot = j.shot; result(); });
+      run(b, 'search', { ticket: t.ticket, email: email }, function (j) { donePending(t.ticket); st.row = j.row; st.shot = j.shot; result(); }, function () { addPending(t, email); });
     });
   }
   function passenger() { return (st.row.last + ' ' + st.row.first).trim(); }
@@ -217,7 +253,8 @@
     open: function () {
       st = {}; var me = st;
       frame(null, '<div class="vn-lb">' + T('Đang tìm vé mới…', 'Looking for new tickets…', '新しい航空券を検索中…') + '</div>');
-      recent().then(function (l) { if (st === me) choose(l); }, function () { if (st === me) choose([]); });
+      var drop = function (l) { var w = {}; pend().forEach(function (p) { w[p.ticket] = 1; }); return l.filter(function (r) { return !w[r.ticket]; }); }; // vé đang chờ đã có mục riêng
+      recent().then(function (l) { if (st === me) choose(drop(l)); }, function () { if (st === me) choose([]); });
     },
     openExpense: function (att) { // nút trong khoản chi Vé máy bay: đọc các PDF của khoản đó, dừng ở vé đầu tiên
       var k = SH.trips.kit;

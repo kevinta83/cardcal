@@ -15,3 +15,6 @@
 .vn-btn{margin-top:12px;height:48px;border-radius:14px;font-size:16px;width:100%}
 .tr-bar:has(.tr-b2){grid-template-columns:1fr 1fr;gap:10px;margin-bottom:36px}
 .tr-bar .tr-b2{padding:0 4px;font-size:14px}
+.vn-n{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:#E0301F;color:#fff;font:800 12px/20px Inter,system-ui,sans-serif;text-align:center;padding:0 5px;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+[data-a=vna]{position:relative}
+.vn .vn-again{height:36px;padding:0 12px;font-size:13.5px;flex:none}
