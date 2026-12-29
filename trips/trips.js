@@ -135,7 +135,7 @@
     var gear = $('#hTrSet'); if (gear) { gear.hidden = false; gear.onclick = function () { iconSheet(R.mode === 'exp' && R.trip ? 'c' : 'k'); }; }
     renderMode(t);
     gHead(t);
-    view.innerHTML = '<div class="tr-wrap' + (t ? '' : ' lst') + '">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<div class="tr-bar"><button class="btn3d tr-b1" data-a="newtrip">' + T('＋ Tạo công tác', '＋ New trip', '＋ 出張を作成') + '</button></div>');
+    view.innerHTML = '<div class="tr-wrap' + (t ? '' : ' lst') + '">' + (t ? detailHTML(t) : listHTML()) + '</div>' + (t ? '' : '<div class="tr-bar"><button class="btn3d tr-b1" data-a="newtrip">' + T('＋ Tạo công tác', '＋ New trip', '＋ 出張を作成') + '</button><button class="tr-btn ghost tr-b2" data-a="vna">' + T('✈ Hóa đơn VAT VMB', '✈ Flight invoice', '✈ 航空券請求書') + '</button></div>');
     afterRender(t);
   }
   function renderMode(t) {
@@ -470,7 +470,9 @@
     var n = (ex.att || []).length, c = catOf(ex.cat), di = xdays(t).indexOf(ex.date);
     var s = sheet('<div class="xv-hero"><div class="bar"><i>' + c.e + '</i><h3>' + esc(ex.note || nmC(c)) + '<small>' + (ex.note ? esc(nmC(c)) + ' · ' : '') + dmw(ex.date) + '</small></h3><button class="xv-ed" data-a="ex" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + PEN + '</button><button class="xv-x" aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button></div>' +
       '<div class="amt"><strong>' + fmt(ex.amount, ex.cur) + '</strong><em class="' + ex.payer + '"><u></u>' + (ex.payer === 'co' ? T('Công ty', 'Company', '会社払い') : T('Cá nhân', 'Personal', '自費')) + '</em></div></div>' +
-      (n ? '<div class="xv-pics n' + Math.min(n, 3) + '">' + attHTML(ex) + '</div>' : ''), true);
+      (n ? '<div class="xv-pics n' + Math.min(n, 3) + '">' + attHTML(ex) + '</div>' : '') +
+      (ex.cat === 'fly' && n ? '<button class="tr-btn vn-btn">' + T('Xuất hóa đơn VAT', 'Get VAT invoice', 'VAT請求書を発行') + '</button>' : ''), true);
+    var vb = $('.vn-btn', s); if (vb) vb.onclick = function () { closeSheet(); window.SalesHub.vna.openExpense(ex.att); };
     s.classList.add('xv'); s.style.setProperty('--c', DAYC[Math.max(0, di) % DAYC.length]); fillAtt(s, ex);
     Array.prototype.forEach.call(s.querySelectorAll('.xv-del[data-d]'), function (x) { x.onclick = function (ev) { ev.stopPropagation(); var id = x.dataset.d; ex.att = (ex.att || []).filter(function (a) { return a.id !== id; }); fdel(id); save(); closeSheet(); if (ex.att.length) expView(t, ex); }; });
     $('.xv-x', s).onclick = closeSheet;
@@ -556,6 +558,7 @@
     else if (a === 'tnote') tripNote(trip(el.dataset.id));
     else if (a === 'deltrip') delTrip(trip(el.dataset.id));
     else if (a === 'newtrip') newTrip();
+    else if (a === 'vna') window.SalesHub.vna.open();
     else if (a === 'opentrip') { R.trip = el.dataset.id; R.mode = 'sch'; R.near = false; R.first = 0; R.selDay = null; R.open = {}; R.pos = null; render(); }
     else if (a === 'edittrip') tripSheet(t);
     else if (a === 'tshare') window.SalesHub.share.open(t.id);

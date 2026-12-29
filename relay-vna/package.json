@@ -1,0 +1,8 @@
+{
+  "name": "saleshub-vna",
+  "private": true,
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy" },
+  "dependencies": { "@cloudflare/puppeteer": "^1" },
+  "devDependencies": { "wrangler": "^4" }
+}
