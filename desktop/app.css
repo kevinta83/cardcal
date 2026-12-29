@@ -848,4 +848,4 @@ body.dk .pt-hr button:not(:disabled):hover{background:rgba(255,255,255,.14)}
 
 #dk .xq-pin b{top:auto;bottom:3px;right:3px}
 
-#dk .wlc{position:relative}#dk .wlbk{position:absolute;right:10px;bottom:10px;width:30px;height:30px;display:grid;place-items:center;color:#111;background:none;border:0;padding:0;cursor:pointer;z-index:2}#dk .wlbk svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+#dk .wlc{position:relative}#dk .wlbk{position:absolute;right:10px;bottom:10px;width:30px;height:30px;display:grid;place-items:center;color:#8E8E93;background:none;border:0;padding:0;cursor:pointer;z-index:2}#dk .wlbk svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}

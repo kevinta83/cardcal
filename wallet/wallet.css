@@ -236,7 +236,7 @@
 
 /* icon sổ mở: đơn sắc đen, không nền, góc dưới bên phải khung copy nhanh */
 .wl-c{position:relative}
-.wl-bk{position:absolute;right:8px;bottom:8px;width:30px;height:30px;display:grid;place-items:center;color:#111;background:none;border:0;padding:0;cursor:pointer}
+.wl-bk{position:absolute;right:8px;bottom:8px;width:30px;height:30px;display:grid;place-items:center;color:#8E8E93;background:none;border:0;padding:0;cursor:pointer}
 .wl-bk svg{width:24px;height:24px}
 /* xem ảnh toàn trang, phóng to */
 .wl-zv{position:fixed;inset:0;z-index:5000;background:#000;display:flex;flex-direction:column;outline:none}
