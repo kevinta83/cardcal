@@ -1498,7 +1498,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
   }
   function read() {
     var job = ++busy; clearTimeout(gemT);
-    page(T('Đang đọc thẻ…', 'Reading card…', '読み取り中…'), '<div class="sc-start"><div class="sc-spin"></div><p class="sc-msg">' + T('Đang đọc chữ trên máy…', 'Reading text on the phone…', '端末で読み取り中…') + '</p></div>',
+    page(T('Đang đọc thẻ…', 'Reading card…', '読み取り中…'), '<div class="sc-start"><div class="sc-spin"></div><p class="sc-msg">' + T('Đang đọc chữ trên máy…', 'Reading text on this device…', '端末で読み取り中…') + '</p></div>',
       '<button class="sc-ghost" data-a="skip">⌨️ ' + T('Không chờ, nhập tay', 'Skip, type manually', '手入力する') + '</button>', function () { busy++; review(); });
     root.querySelector('[data-a=skip]').onclick = function () { busy++; startQueue(shots.map(function (s) { return { c: blank(), finals: [finalOf(s)] }; })); };
     var msg = root.querySelector('.sc-msg');
@@ -1518,7 +1518,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
         if (job === busy && root) go(pl.groups.filter(function (g) { return !isGem(g); }).map(local).concat(cards));
       }, function () {
         if (job !== busy || !root) return;
-        SH.toast(T('Gemini chưa đọc được, dùng kết quả trên máy', 'Gemini couldn’t read it, using on-phone text', 'Geminiで読み取れないため、端末の結果を使います'), 4000);
+        SH.toast(T('Gemini chưa đọc được, dùng kết quả trên máy', 'Gemini couldn’t read it, using on-device text', 'Geminiで読み取れないため、端末の結果を使います'), 4000);
         go(pl.groups.map(local));
       });
     });

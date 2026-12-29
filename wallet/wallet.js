@@ -679,7 +679,7 @@
 
   /* Thêm ảnh, file: Album/Camera, Tệp của máy (PDF, Word, Excel, video...), hoặc chọn từ Kho file của app */
   function pickFrom(fi, fa, got) {
-    var s = SH.sheet('<h2>' + T('Thêm vào khung', 'Add to this item', '枠に追加') + '</h2><div class="wl-menu"><button data-p="any">' + svg('img') + T('Tải file từ điện thoại', 'Upload from phone', 'スマホからアップロード') + '</button>' +
+    var s = SH.sheet('<h2>' + T('Thêm vào khung', 'Add to this item', '枠に追加') + '</h2><div class="wl-menu"><button data-p="any">' + svg('img') + T('Tải file từ thiết bị', 'Upload from device', '端末からアップロード') + '</button>' +
       (SH.files ? '<button data-p="store">' + svg('move') + T('Từ Kho file của ứng dụng', 'From the app’s Files', 'アプリのファイルから') + '</button>' : '') + '</div>');
     s.onclick = function (e) {
       var b = e.target.closest('[data-p]'); if (!b) return; s.close(); var w = b.getAttribute('data-p');

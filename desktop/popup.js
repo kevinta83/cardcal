@@ -45,7 +45,7 @@
     },
     con: function () { var p = T('Tìm tên, công ty, số điện thoại', 'Name, company, phone', '氏名・会社・電話'); return '<div class="in1">' + ic('search') + '<input id="pq" type="search" value="' + esc(q) + '" placeholder="' + p + '" aria-label="' + p + '"></div><div class="scr" id="pcl">' + rows() + '</div>'; },
     chat: function () {
-      var c = C.convs(); if (!c.length) return D.ui.empty('phn', T('Ghép điện thoại với máy tính này', 'Pair your phone', 'スマホをペアリング'), '', b3('qr', T('Hiện mã để ghép', 'Show pairing code', 'コードを表示'), 'pair'));
+      var c = C.convs(); if (!c.length) return D.ui.empty('phn', T('Ghép thiết bị với máy tính này', 'Pair a device', '端末をペアリング'), '', b3('qr', T('Hiện mã để ghép', 'Show pairing code', 'コードを表示'), 'pair'));
       if (c.length === 1) conv = c[0].id; var x = c.filter(function (k) { return k.id === conv; })[0]; if (!x) return '<div class="lk-list">' + C.listHTML() + '</div>';
       return '<div class="cs">' + (c.length > 1 ? nv('l', 'convs', T('Danh sách', 'All chats', '一覧')) : '') + '<i id="ptd"></i>' + esc(x.name) + '<em id="pts"></em></div><div id="pt" style="flex:1;min-height:0;display:flex"></div>';
     }

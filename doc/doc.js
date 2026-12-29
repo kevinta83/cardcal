@@ -824,7 +824,7 @@
       var sh = SH.sheet('<h2>' + T('Chèn ảnh lên file nào?', 'Put the photo on which file?', 'どのファイルに配置しますか？') + '</h2><div class="dc-pick">' + list.map(function (r) {
         var t = r.thumbs && r.thumbs[0];
         return '<button data-id="' + r.id + '">' + (t ? '<img src="' + t + '" alt="">' : '<i></i>') + '<span><b>' + esc(r.name) + '</b><small>' + r.pages + T(' trang', r.pages > 1 ? ' pages' : ' page', 'ページ') + '</small></span></button>';
-      }).join('') + '</div><button class="dc-other" data-a="file">' + T('Mở file PDF khác trên máy', 'Open another PDF from this phone', '端末の別のPDFを開く') + '</button><input type="file" accept="application/pdf,.pdf" hidden>');
+      }).join('') + '</div><button class="dc-other" data-a="file">' + T('Mở file PDF khác trên máy', 'Open another PDF from this device', '端末の別のPDFを開く') + '</button><input type="file" accept="application/pdf,.pdf" hidden>');
       sh.parentNode.style.zIndex = 60;
       var inp = sh.querySelector('input');
       sh.querySelector('[data-a=file]').onclick = function () { inp.click(); };

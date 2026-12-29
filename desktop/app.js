@@ -44,7 +44,7 @@
     if (bub.th) { bub.th.close(); bub.th = null; } bub.id = c ? c.id : ''; w.hidden = false;
     function n(i, a, t) { return '<button class="bn" data-a="' + a + '" title="' + t + '" aria-label="' + t + '">' + ic(i) + '</button>'; }
     w.innerHTML = '<header class="bh">' + (c && cs.length > 1 ? n('l', 'bubl', T('Danh sách', 'All chats', '一覧')) : '') + '<div><b>' + esc(c ? c.name : l) + '</b><small>' + (c ? C.status(c) : '') + '</small></div>' + (c ? n('dots', 'bubm', T('Tùy chọn', 'Options', 'オプション')) : '') + n('exp', 'bubx', T('Mở màn Chat lớn', 'Open the full chat page', '大きく表示')) + n('x', 'bub', T('Đóng', 'Close', '閉じる')) + '</header><div class="bt">' +
-      (c ? '' : cs.length ? '<div class="lk-list">' + C.listHTML() + '</div>' : '<div class="b0">' + ic('phn') + '<b>' + T('Ghép điện thoại với máy tính này', 'Pair your phone with this computer', 'スマホをペアリング') + '</b><button class="btnp btn3d" data-a="pair">' + T('Hiện mã để ghép', 'Show pairing code', 'コードを表示') + '</button></div>') + '</div>';
+      (c ? '' : cs.length ? '<div class="lk-list">' + C.listHTML() + '</div>' : '<div class="b0">' + ic('phn') + '<b>' + T('Ghép thiết bị với máy tính này', 'Pair a device with this computer', '端末をペアリング') + '</b><button class="btnp btn3d" data-a="pair">' + T('Hiện mã để ghép', 'Show pairing code', 'コードを表示') + '</button></div>') + '</div>';
     if (c) { st.conv = c.id; bub.list = false; bub.th = C.thread(w.querySelector('.bt'), c.id); if (force) bub.th.focus(); }
   };
   // Mở khung chat thì vào thẳng người vừa nhắn; nhiều người nhắn thì hiện danh sách; không ai nhắn thì vào người nói chuyện gần nhất
@@ -70,7 +70,7 @@
   /* ---------- file vào và ra ---------- */
   function pickFile(accept, multi, cb) { var i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = multi; i.style.display = 'none'; document.body.appendChild(i); i.onchange = function () { var a = [].slice.call(i.files); i.remove(); if (a.length) cb(a); }; i.addEventListener('cancel', function () { i.remove(); }); i.click(); }
   function toConv(cb) { // chọn người nhận
-    var c = C.convs(); if (!c.length) { SH.toast(T('Hãy ghép điện thoại trước', 'Pair your phone first', '先にスマホをペアリングしてください')); return S.popup ? window.DKP.open('chat') : go('chat'); }
+    var c = C.convs(); if (!c.length) { SH.toast(T('Hãy ghép thiết bị trước', 'Pair a device first', '先に端末をペアリングしてください')); return S.popup ? window.DKP.open('chat') : go('chat'); }
     function run(id) { cb(id); st.conv = id; if (S.popup) window.DKP.open('chat', id); else go('chat'); } if (c.length === 1) return run(c[0].id);
     var s = SH.sheet('<h2>' + T('Gửi cho', 'Send to', '送信先') + '</h2><div class="lk-list">' + C.listHTML() + '</div>'); s.querySelector('.lk-list').onclick = function (e) { var b = e.target.closest('[data-conv]'); if (b) { s.close(); run(b.dataset.conv); } };
   }

@@ -266,7 +266,7 @@
   };
   // Thay cho i.click() ở nút Thư viện ảnh: hỏi lấy từ máy hay từ Kho file
   SH.files.source = function (input) {
-    var s = SH.sheet('<div class="lk-menu"><button data-x="m">' + SH.chat.ic('save') + '<span>' + T('Tải file từ điện thoại', 'Upload from phone', 'スマホからアップロード') + '</span></button><button data-x="k">' + SH.chat.ic('doc') + '<span>' + T('Từ Kho file của ứng dụng', 'From the app’s Files', 'アプリのファイルから') + '</span></button></div>');
+    var s = SH.sheet('<div class="lk-menu"><button data-x="m">' + SH.chat.ic('save') + '<span>' + T('Tải file từ thiết bị', 'Upload from device', '端末からアップロード') + '</span></button><button data-x="k">' + SH.chat.ic('doc') + '<span>' + T('Từ Kho file của ứng dụng', 'From the app’s Files', 'アプリのファイルから') + '</span></button></div>');
     s.querySelector('.lk-menu').onclick = function (e) {
       var b = e.target.closest('[data-x]'); if (!b) return; s.close();
       if (b.dataset.x === 'm') return input.click();
