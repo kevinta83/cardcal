@@ -42,7 +42,7 @@
     var im = r.photos.filter(function (p) { return !K.isFile(p); })[0], fl = r.photos.filter(K.isFile)[0], n = r.photos.length;
     var cov = im ? '<img alt="" draggable="false" src="' + esc(im.thumb) + '">' : fl ? '<div class="wlfi">' + K.badge(fl) + '<span>' + esc(fl.name) + '</span></div>' : '<div class="wlfi"></div>';
     return '<div class="wlc' + (st.wsel === r.id ? ' on' : '') + '" data-w="' + esc(r.id) + '" data-a="wsel:' + esc(r.id) + '" draggable="true"><div class="wlct">' + (r.emo ? '<span>' + esc(r.emo) + '</span>' : '') + '<b>' + esc(r.name) + '</b>' + (n > 1 ? '<em>' + n + '</em>' : '') + '</div>' +
-      '<div class="wlcp">' + cov + '</div><div class="wlcf"><small>' + esc(folderName(r.f)) + '</small>' + chip(r) + '</div></div>';
+      '<div class="wlcp">' + cov + '</div><div class="wlcf"><small>' + esc(folderName(r.f)) + '</small>' + chip(r) + '</div>' + (r.fields && r.fields.length ? '<span class="wlbk" role="button" data-a="wbk:' + esc(r.id) + '" aria-label="' + T('Xem nhanh thông tin', 'Quick info', 'すばやく見る') + '">' + SH.wallet.bookIcon + '</span>' : '') + '</div>';
   }
   function grid() {
     var a = shownList(), add = '<button class="wlc wlnew" data-a="wnew"><i>' + ic('plus') + '</i><b>' + T('Khung mới', 'New item', '新規') + '</b><small>' + T('hoặc kéo file vào đây', 'or drop files here', 'ファイルをここにドロップ') + '</small></button>';
@@ -53,8 +53,8 @@
   function info(r) {
     var f = r.fields || []; if (!f.length) return '';
     return '<div class="wlin"><h4>' + T('Thông tin', 'Info', '情報') + '</h4>' + f.map(function (x, i) {
-      var sec = K.secretLabel(x.l) || x.m;
-      return '<div class="wlir"><span>' + esc(x.l) + '</span><b>' + (sec ? '••••••' : esc(x.v)) + '</b><button class="wlcp1" data-a="wcopy:' + esc(r.id) + ':' + i + '" title="' + T('Sao chép', 'Copy', 'コピー') + '" aria-label="' + T('Sao chép', 'Copy', 'コピー') + '">' + ic('cp') + '</button></div>';
+      var sec = x.secret || K.secretLabel(x.label);
+      return '<div class="wlir"><span>' + esc(x.label) + '</span><b>' + (sec ? '••••••' : esc(x.value)) + '</b><button class="wlcp1" data-a="wcopy:' + esc(r.id) + ':' + i + '" title="' + T('Sao chép', 'Copy', 'コピー') + '" aria-label="' + T('Sao chép', 'Copy', 'コピー') + '">' + ic('cp') + '</button></div>';
     }).join('') + '</div>';
   }
   function side() {
@@ -81,6 +81,8 @@
       '<section class="p wls" id="wlS"' + (sd ? '' : ' hidden') + '>' + sd + '</section></div></div>';
   };
   P.wallet.after = function () {
+    // ảnh lớn ở khung bên phải: bấm để xem toàn trang, phóng to
+    var pv = $('#dk .wlpv'); if (pv && !pv.dataset.zoomOn) { pv.dataset.zoomOn = '1'; pv.addEventListener('click', function (e) { var im = e.target.closest('img'); var rr = st.wsel && byId(st.wsel); if (im) SH.wallet.zoom(im.src, rr ? rr.name : ''); }); }
     if (SH.wallet.locked()) { if (!unlocking) A.wunlock(); return; }
     var q = $('#wlQ'); if (q) q.oninput = function () { st.wq = q.value; var g = $('#wlG'); if (g) g.innerHTML = grid(); var h = $('#dk .wlbar'); if (h) { h.querySelector('h3').textContent = st.wq ? T('Kết quả tìm kiếm', 'Search results', '検索結果') : st.wf ? folderName(st.wf) || T('Sắp hết hạn', 'Expiring soon', 'もうすぐ期限') : T('Tất cả giấy tờ', 'All documents', 'すべての書類'); h.querySelector('span').textContent = shownList().length + ' ' + T('khung', 'items', '件'); } };
     fullImg();
@@ -118,6 +120,7 @@
     function go(d) { cur = (cur + d + r.photos.length) % r.photos.length; show(); }
     function key(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === 'ArrowRight') go(1); else if (e.key === 'ArrowLeft') go(-1); }
     box.onclick = function (e) {
+      var zi = e.target.closest('.wlbi img'); if (zi) { SH.wallet.zoom(zi.src, r.name); return; }
       var b = e.target.closest('[data-x]'); if (!b) { if (!e.target.closest('.wlbi img,.wlbh,.wlfb')) close(); return; } var x = b.dataset.x;
       if (x === 'close') close(); else if (x === 'prev') go(-1); else if (x === 'next') go(1);
       else if (x === 'share') K.files(r, r.photos[cur]).then(K.shareFiles).catch(K.fail);
@@ -145,7 +148,8 @@
   A.wopen = function (id, at) { var r = byId(id); if (r && r.photos.length) lightbox(r, +at || 0); };
   A.wshare = function (id) { var r = byId(id); if (r) K.files(r).then(K.shareFiles).catch(K.fail); };
   A.wedit = function (id) { var r = byId(id); if (r) K.getK(id).then(function (x) { if (x) K.edit(x); }); };
-  A.wcopy = function (id, i) { var r = byId(id), f = r && (r.fields || [])[+i]; if (f) K.copyText(f.v); };
+  A.wbk = function (id) { K.getK(id).then(function (r) { if (r && r.fields && r.fields.length) SH.wallet.info(r); }); };
+  A.wcopy = function (id, i) { var r = byId(id), f = r && (r.fields || [])[+i]; if (f) K.copyText(f.value); };
   A.wmenu = function (id) { var b = document.querySelector('#wlS [data-a="wmenu:' + id + '"]'); if (!b) return; var q = b.getBoundingClientRect(); menu({ clientX: q.left, clientY: q.bottom + 4, preventDefault: function () { } }, id); };
   function del(id) { var r = byId(id); if (r) K.askDel(r, function () { if (st.wsel === id) st.wsel = ''; }); }
 

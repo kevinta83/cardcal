@@ -266,7 +266,8 @@
       home.querySelector('.sc-bd').innerHTML = '<div class="wl-body"></div>';
       si.oninput = function () { q = this.value; drawHome(); };
       home.querySelector('.wl-body').onclick = function (e) {
-        var f = e.target.closest('[data-f]'), k = e.target.closest('[data-k]');
+        var f = e.target.closest('[data-f]'), k = e.target.closest('[data-k]'), bk = e.target.closest('[data-bk]');
+        if (bk) { e.stopPropagation(); quick(bk.getAttribute('data-bk')); return; }
         if (f) folder(f.getAttribute('data-f')); else if (k) view(k.getAttribute('data-k'));
       };
       hold(home.querySelector('.wl-body'));
@@ -282,12 +283,49 @@
   }
   function redraw() { drawHome(); drawFolder(); }
   function count(n) { return n ? n + ' ' + T('mục', n > 1 ? 'items' : 'item', '件') : T('Chưa có', 'Empty', 'まだありません'); }
+  // Icon sổ mở đơn sắc (không nền): bấm để xem nhanh các mục copy nhanh, không cần mở khung
+  var BOOK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5z"/><path d="M12 6.5V20"/></svg>';
+  // Xem ảnh toàn trang, phóng to bằng hai ngón tay, chụm/giãn bằng chuột, nhấp đúp để phóng to/thu về
+  function zoom(src, title) {
+    var o = document.createElement('div'); o.className = 'wl-zv'; o.tabIndex = -1;
+    o.innerHTML = '<button class="wl-zx" aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + svg('back') + '</button>' + (title ? '<b class="wl-zt">' + esc(title) + '</b>' : '') + '<div class="wl-zs"><img alt="" draggable="false" src="' + esc(src) + '"></div>';
+    var box = o.querySelector('.wl-zs'), img = o.querySelector('img'), st = { s: 1, x: 0, y: 0 }, pts = {}, d0 = 0, s0 = 1, drag = null, moved = 0, lastTap = 0, tgt = null;
+    function paint() { img.style.transform = 'translate(' + st.x + 'px,' + st.y + 'px) scale(' + st.s + ')'; }
+    function clamp() { st.s = Math.max(1, Math.min(6, st.s)); if (st.s === 1) { st.x = 0; st.y = 0; } }
+    function dist() { var a = Object.keys(pts).map(function (k) { return pts[k]; }); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; }
+    box.addEventListener('pointerdown', function (e) {
+      if (!Object.keys(pts).length) tgt = e.target;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY }; try { box.setPointerCapture(e.pointerId); } catch (x) { } moved = 0;
+      if (Object.keys(pts).length === 2) { d0 = dist(); s0 = st.s; drag = null; }
+      else drag = { x: e.clientX - st.x, y: e.clientY - st.y };
+    });
+    box.addEventListener('pointermove', function (e) {
+      if (!pts[e.pointerId]) return; pts[e.pointerId] = { x: e.clientX, y: e.clientY }; var n = Object.keys(pts).length;
+      if (n === 2) { st.s = s0 * dist() / d0; clamp(); paint(); moved = 9; }
+      else if (drag && st.s > 1) { st.x = e.clientX - drag.x; st.y = e.clientY - drag.y; moved = 9; paint(); }
+      else if (drag) moved = Math.max(moved, Math.abs(e.clientX - drag.x - st.x) + Math.abs(e.clientY - drag.y - st.y));
+    });
+    function up(e) {
+      var was = Object.keys(pts).length; delete pts[e.pointerId];
+      if (was === 1 && !Object.keys(pts).length) {
+        var now = Date.now(); if (now - lastTap < 320 && moved < 9) { st.s = st.s > 1 ? 1 : 2.5; st.x = 0; st.y = 0; clamp(); paint(); lastTap = 0; }
+        else { lastTap = now; if (moved < 9 && st.s === 1 && tgt === box) close(); }
+      }
+      if (!Object.keys(pts).length) drag = null; else { var k = Object.keys(pts)[0]; drag = { x: pts[k].x - st.x, y: pts[k].y - st.y }; }
+    }
+    box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+    box.addEventListener('wheel', function (e) { e.preventDefault(); st.s *= Math.exp(-e.deltaY * 0.0015); clamp(); paint(); }, { passive: false });
+    function key(e) { if (e.key === 'Escape') close(); else if (e.key === '+' || e.key === '=') { st.s = Math.min(6, st.s * 1.25); paint(); } else if (e.key === '-') { st.s = Math.max(1, st.s / 1.25); clamp(); paint(); } }
+    function close() { document.removeEventListener('keydown', key, true); o.remove(); }
+    o.querySelector('.wl-zx').onclick = close;
+    document.addEventListener('keydown', key, true); document.body.appendChild(o); o.focus();
+  }
   // khung = thẻ: emoji + tên ở cạnh trên, dưới là ảnh đầu tiên hiện đủ theo chiều rộng
   function card(r) {
     var n = r.photos.length, im = r.photos.filter(function (p) { return !isFile(p); })[0], fl = r.photos.filter(isFile)[0];
     var cov = im ? '<img alt="" src="' + esc(im.thumb) + '"' + (im.w && im.h ? ' style="aspect-ratio:' + im.w + '/' + im.h + '"' : '') + '>' : fl ? '<div class="wl-fi">' + badge(fl) + '<span>' + esc(fl.name) + '</span></div>' : '';
     return '<button class="wl-c" data-k="' + esc(r.id) + '"><div class="wl-ct">' + (r.emo ? '<span>' + esc(r.emo) + '</span>' : '') + '<b>' + esc(r.name) + '</b>' + (n > 1 ? '<em>' + n + '</em>' : '') + '</div>' +
-      '<div class="wl-cp">' + cov + '</div>' + expChip(r) + '</button>';
+      '<div class="wl-cp">' + cov + '</div>' + expChip(r) + (r.fields && r.fields.length ? '<span class="wl-bk" role="button" data-bk="' + esc(r.id) + '" aria-label="' + T('Xem nhanh thông tin', 'Quick info', 'すばやく見る') + '">' + BOOK + '</span>' : '') + '</button>';
   }
   // Xếp kiểu masonry: hai cột, khung kế tiếp rơi vào cột đang ngắn hơn, nên không để khoảng trống. Chiều cao ước tính từ tỉ lệ ảnh đầu tiên.
   function hOf(r) { var p = r && r.photos.filter(function (x) { return !isFile(x); })[0]; return 38 + (p && p.w && p.h ? p.h / p.w : 0.6) * 160 + (r && r.exp && r.exp.on ? 24 : 0); }
@@ -373,7 +411,8 @@
     o.querySelector('.sc-x').onclick = function () { o.remove(); fv = null; };
     o.querySelector('[data-a=add]').onclick = function () { edit(null, fid); };
     o.querySelector('.sc-bd').onclick = function (e) {
-      var k = e.target.closest('[data-k]'), s = e.target.closest('[data-s]');
+      var k = e.target.closest('[data-k]'), s = e.target.closest('[data-s]'), bk = e.target.closest('[data-bk]');
+      if (bk) { quick(bk.getAttribute('data-bk')); return; }
       if (k) view(k.getAttribute('data-k'));
       else if (e.target.closest('[data-new]')) edit(null, fid);
       else if (s) { var g = SUG[fid][+s.getAttribute('data-s')]; edit(null, fid, { emo: g[0], name: T(g[1], g[2], g[3]) }); }
@@ -409,6 +448,7 @@
     }
     function stop() { if (!drag) return; drag.ghost.remove(); drag.b.classList.remove('wl-lift'); mark(null); drag = null; }
     el.addEventListener('touchstart', function (e) {
+      if (e.target.closest('[data-bk]')) return;
       var b = e.target.closest('[data-k]'); if (!b) return; fired = false; st = { x: e.touches[0].clientX, y: e.touches[0].clientY };
       var can = fv && b.classList.contains('wl-c') && b.closest('.wl-cards');
       tm = setTimeout(function () {
@@ -711,6 +751,7 @@
   /* ---------- xem khung: vuốt ảnh và file, chia sẻ mục này / tất cả, thông tin có nút sao chép ---------- */
   var vv = null;
   function shutView() { if (!vv) return; Object.keys(vv.url).forEach(function (k) { URL.revokeObjectURL(vv.url[k]); }); vv.el.remove(); vv = null; }
+  function quick(id) { getK(id).then(function (r) { if (r && r.fields && r.fields.length) infoSheet(r); }); }
   function infoSheet(r) {
     var s = SH.sheet('<h2>' + esc((r.emo ? r.emo + ' ' : '') + r.name) + '</h2><div class="wl-info">' + r.fields.map(function (f, i) {
       return '<div class="wl-ir" data-r="' + i + '"><span><small>' + esc(f.label) + '</small><b class="' + (f.secret ? 'sec' : '') + '">' + (f.secret ? '••••••••' : esc(f.value)) + '</b></span>' +
@@ -757,7 +798,10 @@
       var W = st.clientWidth;
       st.onscroll = function () { W = st.clientWidth || W; var i = Math.max(0, Math.min(n - 1, Math.round(st.scrollLeft / W))); if (i !== at) { at = i; mark(); } };
       if (window.ResizeObserver) new ResizeObserver(function () { if (vv === me && st.clientWidth !== W) { W = st.clientWidth; st.scrollLeft = at * W; } }).observe(st);
-      st.onclick = function (e) { if (e.target.closest('[data-a=open]')) files(r, r.photos[at]).then(function (a) { if (a[0]) SH.view.open(a[0]); }).catch(fail); };
+      st.onclick = function (e) {
+        if (e.target.closest('[data-a=open]')) return files(r, r.photos[at]).then(function (a) { if (a[0]) SH.view.open(a[0]); }).catch(fail);
+        var im = e.target.closest('img'); if (im) zoom(im.src, (r.emo ? r.emo + ' ' : '') + r.name);
+      };
       o.querySelector('.sc-x').onclick = shutView;
       o.querySelector('[data-a=edit]').onclick = function () { getK(r.id).then(function (x) { if (x) edit(x); }); };
       o.querySelector('[data-a=all]').onclick = function () { files(r).then(shareFiles).catch(fail); };
@@ -895,5 +939,5 @@
     blob: function (id) { return blob(id); },
     putBlob: function (id, bl) { return tx('readwrite', function (k, b) { b.put({ id: id, blob: bl }); }).then(function () { changed('sync'); }); }
   };
-  SH.wallet = { guard: guard, locked: function () { var K = SH.walletLock; return !!(K && K.has() && !open_ok); }, options: options, sync: SYNC, restoreAll: function (frames, blobs) { return tx('readwrite', function (k, b) { frames.forEach(function (f) { k.put(f); }); blobs.forEach(function (x) { b.put(x); }); }).then(changed); }, open: open, list: list, kit: { list: list, getK: getK, blob: blob, put: put, touch: touch, removeK: removeK, edit: edit, move: move, moveTo: moveTo, askDel: askDel, files: files, shareFiles: shareFiles, toWallet: toWallet, filesToShots: filesToShots, reorderTo: reorderTo, FOLD: FOLD, fname: fname, fold: fold, isFile: isFile, badge: badge, mbs: mbs, fmtD: fmtD, daysTo: daysTo, hasExp: hasExp, svg: svg, copyText: copyText, secretLabel: secretLabel, fail: fail }, count: function () { return tx('readonly', function (k) { return k.count(); }); }, FOLDERS: FOLD, art: function (id) { return ART[id]; } };
+  SH.wallet = { zoom: zoom, info: infoSheet, bookIcon: BOOK, guard: guard, locked: function () { var K = SH.walletLock; return !!(K && K.has() && !open_ok); }, options: options, sync: SYNC, restoreAll: function (frames, blobs) { return tx('readwrite', function (k, b) { frames.forEach(function (f) { k.put(f); }); blobs.forEach(function (x) { b.put(x); }); }).then(changed); }, open: open, list: list, kit: { list: list, getK: getK, blob: blob, put: put, touch: touch, removeK: removeK, edit: edit, move: move, moveTo: moveTo, askDel: askDel, files: files, shareFiles: shareFiles, toWallet: toWallet, filesToShots: filesToShots, reorderTo: reorderTo, FOLD: FOLD, fname: fname, fold: fold, isFile: isFile, badge: badge, mbs: mbs, fmtD: fmtD, daysTo: daysTo, hasExp: hasExp, svg: svg, copyText: copyText, secretLabel: secretLabel, fail: fail }, count: function () { return tx('readonly', function (k) { return k.count(); }); }, FOLDERS: FOLD, art: function (id) { return ART[id]; } };
 })();
