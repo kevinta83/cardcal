@@ -61,7 +61,7 @@
 
   /* ---------- trạm ---------- */
   var ERR = {
-    notfound: ['Hãng không tìm thấy vé. Kiểm tra email mua vé.', 'The airline found no ticket. Check the purchase email.', '航空券が見つかりません。購入時のメールを確認してください。'],
+    notfound: ['Chưa thấy vé trên trang hãng. Kiểm tra email mua vé, rồi thử lại sau 15–30 phút (vé mới mua đôi khi lên chậm).', 'The airline site doesn’t show this ticket yet. Check the purchase email and try again in 15–30 minutes.', 'まだ航空会社のサイトに表示されていません。購入時のメールを確認し、15〜30分後にもう一度お試しください。'],
     registered: ['Vé này đã đăng ký hóa đơn.', 'An invoice is already registered for this ticket.', 'この航空券は登録済みです。'],
     currency: ['Hãng chỉ xuất hóa đơn cho vé thanh toán bằng VND.', 'Invoices are only issued for tickets paid in VND.', 'VND払いの航空券のみ発行できます。'],
     notax: ['Trang không tìm thấy mã số thuế này.', 'The site found no company for this tax code.', 'この税コードの会社が見つかりません。'],
