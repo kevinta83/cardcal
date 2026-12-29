@@ -150,7 +150,7 @@
     if (k && !defg) l.push(['copy', T('Sao chép', 'Copy', 'コピー'), 'Ctrl+C'], ['cut', T('Cắt', 'Cut', '切り取り'), 'Ctrl+X']);
     if (c && (!k || g)) l.push(['paste', k ? T('Dán vào thư mục này', 'Paste into folder', 'このフォルダに貼り付け') : T('Dán', 'Paste', '貼り付け'), 'Ctrl+V']);
     if (k && g && !defg) l.push(['ren', T('Đổi tên', 'Rename', '名前を変更'), 'F2']);
-    if (k && list.some(function (x) { return x.t === 'f'; })) l.push(['phone', T('Gửi sang điện thoại', 'Send to phone', 'スマホへ送信'), '']);
+    if (k && list.some(function (x) { return x.t === 'f'; })) l.push(['phone', T('Gửi sang thiết bị', 'Send to device', '端末へ送信'), '']);
     if (!k && !FD.isDef(st.fcur)) l.push(['new', T('Thư mục mới', 'New folder', '新しいフォルダ'), '']);
     if (k && !defg) l.push(['del', T('Xóa', 'Delete', '削除'), 'Del']);
     if (!l.length) return;

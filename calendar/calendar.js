@@ -825,7 +825,7 @@
     ed.innerHTML = '<div class="grab"></div><h2>' + T('Tạo lịch từ file', 'Create calendar from a file', 'ファイルから作成') + '</h2>' + fileLine(f) + '<div class="hf-b"><i></i><span></span></div><button class="save ghost">' + T('Hủy', 'Cancel', 'キャンセル') + '</button>';
     var msg = ed.querySelector('.hf-b span'), alive = function () { return !gone && ed.isConnected; };
     ed.querySelector('.save').onclick = function () { gone = true; openCompany(); };
-    SalesHub.coFile.read(f, { ai: ai, busy: function (k) { msg.textContent = k === 'ai' ? T('Gemini đang đọc…', 'Gemini is reading…', 'Geminiで読み取り中…') : T('Đang đọc trên máy…', 'Reading on this phone…', '端末で読み取り中…'); } }).then(function (r) {
+    SalesHub.coFile.read(f, { ai: ai, busy: function (k) { msg.textContent = k === 'ai' ? T('Gemini đang đọc…', 'Gemini is reading…', 'Geminiで読み取り中…') : T('Đang đọc trên máy…', 'Reading on this device…', '端末で読み取り中…'); } }).then(function (r) {
       if (alive()) reviewCo(f, r);
     }).catch(function (e) {
       if (!alive()) return;

@@ -265,7 +265,7 @@
   function clean(v) { return v.replace(/[^\x21-\x7E]/g, ''); }
   var KEYS = {
     gemini: { store: KEY_STORE, link: 'https://aistudio.google.com/apikey', get title() { return L('Gemini API Key', 'Gemini API key', 'Gemini APIキー'); },
-      get why() { return L('Để app đọc danh thiếp bằng AI khi máy không đọc rõ.', 'Lets the app read business cards with AI when the phone can’t.', '端末で読み取れない名刺をAIで読み取ります。'); },
+      get why() { return L('Để app đọc danh thiếp bằng AI khi máy không đọc rõ.', 'Lets the app read business cards with AI when the device can’t.', '端末で読み取れない名刺をAIで読み取ります。'); },
       get steps() { return [L('Chạm nút bên dưới để mở trang lấy khóa, đăng nhập bằng tài khoản Google.', 'Tap the button below to open the key page and sign in with Google.', '下のボタンでキー取得ページを開き、Googleでログインします。'),
         L('Bấm “Create API key” (Tạo khóa API), chọn một project bất kỳ.', 'Tap “Create API key” and pick any project.', '「Create API key」をタップし、プロジェクトを選びます。'),
         L('Chạm “Copy” cạnh khóa vừa tạo (chuỗi dài bắt đầu bằng AIza hoặc AQ.).', 'Tap “Copy” next to the new key (a long text starting with AIza or AQ.).', '作成されたキー（AIzaまたはAQ.で始まる長い文字列）の横の「Copy」をタップします。'),
