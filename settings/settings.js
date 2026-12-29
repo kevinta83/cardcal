@@ -231,6 +231,7 @@
     var o = sheet('<h3>' + L('Mật khẩu gói', 'File password', 'ファイルのパスワード') + '</h3><p class="sx-note">' + L('Quên mật khẩu thì không mở được bản lưu.', 'If you forget it, the backup can’t be opened.', 'パスワードを忘れるとバックアップを開けません。') + '</p><input class="sx-inp" type="password" autocomplete="new-password"><button class="sx-btn btn3d" data-x="ok">OK</button>');
     o.querySelector('[data-x=ok]').onclick = function () { var v = o.querySelector('input').value; if (!v) return; o.remove(); sh().drive.setPassword(v); render(host); };
   }
+  document.addEventListener('sh:aikey', function () { if (host && host.isConnected && !document.querySelector('.sx-ov')) render(host); });
   document.addEventListener('sh:drive', function () {
     var el = document.getElementById('sxDrv'); if (el) el.innerHTML = driveHTML();
     el = document.getElementById('sxBk'); if (el) el.textContent = bkShort();
@@ -280,11 +281,12 @@
   };
   function keyTap(k) {
     var saved = localStorage.getItem(k.store) || '';
-    var o = sheet('<h3>' + k.title + '</h3><p class="sx-note">' + k.why + '</p>' +
+    var o = sheet('<h3>' + k.title + '</h3><p class="sx-note">' + k.why + '</p>' + (k === KEYS.gemini && !saved && signedIn() && sh().aiKey ? sh().aiKey.button() : '') +
       '<details class="sx-guide"' + (saved ? '' : ' open') + '><summary>' + L('Cách lấy khóa', 'How to get a key', 'キーの取得方法') + '</summary><ol class="sx-st">' + k.steps.map(function (t, i) { return '<li><b>' + (i + 1) + '</b><span>' + esc(t) + '</span></li>'; }).join('') + '</ol>' +
       '<a class="sx-btn btn3d ghost sx-open" href="' + k.link + '" target="_blank" rel="noopener">' + L('Mở trang lấy khóa', 'Open the key page', 'キー取得ページを開く') + ' ↗</a></details>' +
       '<div class="sx-pr"><input class="sx-inp" type="password" autocomplete="off" value="' + esc(saved) + '" placeholder="' + L('Dán khóa vào đây', 'Paste key here', 'キーを貼り付け') + '"><button type="button" class="sx-paste">' + L('Dán', 'Paste', '貼り付け') + '</button></div><button class="sx-btn btn3d sx-save"></button><div class="sx-msg"></div>');
-    var inp = o.querySelector('input'), btn = o.querySelector('.sx-save'), msg = o.querySelector('.sx-msg');
+    var inp = o.querySelector('input'), btn = o.querySelector('.sx-save'), msg = o.querySelector('.sx-msg:not(.sx-amsg)');
+    if (sh().aiKey) sh().aiKey.wire(o, function () { render(host); });
     o.querySelector('.sx-paste').onclick = function () {
       if (navigator.clipboard && navigator.clipboard.readText) navigator.clipboard.readText().then(function (t) { inp.value = clean(t || ''); inp.dispatchEvent(new Event('input')); if (!clean(inp.value)) msg.textContent = L('Chưa có gì để dán, hãy chạm Copy ở trang lấy khóa', 'Nothing to paste yet. Tap Copy on the key page.', '貼り付ける内容がありません。キー取得ページでCopyしてください'); }, function () { inp.focus(); });
       else inp.focus();
@@ -297,11 +299,11 @@
     inp.addEventListener('input', function () { msg.textContent = ''; paint(); }); paint();
     btn.onclick = function () {
       var v = clean(inp.value);
-      if (!v) { localStorage.setItem(k.store, ''); saved = ''; paint(); render(host); msg.textContent = L('Đã xóa khóa', 'Key removed', '削除しました'); return; }
+      if (!v) { localStorage.setItem(k.store, ''); if (k === KEYS.gemini && sh().aiKey) sh().aiKey.saved(); saved = ''; paint(); render(host); msg.textContent = L('Đã xóa khóa', 'Key removed', '削除しました'); return; }
       msg.textContent = L('Đang kiểm tra khóa…', 'Checking key…', '確認中…'); btn.disabled = true;
       // Khóa gửi qua header, không ghi log. Nhận mọi dạng khóa (AIza… hoặc AQ.…).
       fetch(k.url, { headers: k.head(v) }).then(function (r) {
-        if (r.ok) { localStorage.setItem(k.store, v); if (k === KEYS.gemini) localStorage.removeItem('saleshub.geminiModel'); saved = v; inp.value = v; paint(); render(host); msg.textContent = L('Khóa hợp lệ, đã lưu', 'Key is valid and saved', '有効なキーを保存しました'); }
+        if (r.ok) { localStorage.setItem(k.store, v); if (k === KEYS.gemini) { localStorage.removeItem('saleshub.geminiModel'); if (sh().aiKey) sh().aiKey.saved(); } saved = v; inp.value = v; paint(); render(host); msg.textContent = L('Khóa hợp lệ, đã lưu', 'Key is valid and saved', '有効なキーを保存しました'); }
         else { paint(); msg.textContent = L('Khóa không dùng được (mã ', 'Key rejected (code ', 'キーが無効です (コード ') + r.status + ')'; }
       }, function () { paint(); msg.textContent = L('Không kết nối được, thử lại', 'No connection. Try again.', '接続できません。もう一度お試しください'); });
     };

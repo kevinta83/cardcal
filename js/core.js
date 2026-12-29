@@ -184,7 +184,7 @@
       return new Promise(function (res, rej) {
         var acct = SH.account();
         var tc = google.accounts.oauth2.initTokenClient({
-          client_id: CLIENT_ID, scope: SCOPES, hint: acct && acct.email && acct.email.indexOf('@') > 0 ? acct.email : undefined,
+          client_id: CLIENT_ID, scope: SCOPES, include_granted_scopes: false, hint: acct && acct.email && acct.email.indexOf('@') > 0 ? acct.email : undefined,
           callback: function (r) {
             if (r.error) return rej(new Error(r.error));
             jset(K.tok, { v: r.access_token, exp: Date.now() + (r.expires_in || 3600) * 1000 });
@@ -194,11 +194,25 @@
                 var a = { email: u.email || (acct && acct.email) || '', name: u.name || '', picture: u.picture || '' };
                 jset(K.acct + '.v2', a); if (a.email) localStorage.setItem(K.acct, a.email);
                 res(r.access_token); SH.gcal.flush();
+                document.dispatchEvent(new CustomEvent('sh:signin', { detail: { token: r.access_token, first: !!consent } }));
               });
           },
           error_callback: function (e) { rej(new Error((e && e.type) || 'popup')); }
         });
         tc.requestAccessToken({ prompt: consent ? 'consent' : '' });
+      });
+    });
+  };
+  // Quyền Google Cloud: chỉ xin khi tạo khóa Gemini (settings/aikey.js). Không lưu token này.
+  SH.cloudToken = function () {
+    return loadGIS().then(function () {
+      return new Promise(function (res, rej) {
+        var a = SH.account();
+        google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID, scope: 'https://www.googleapis.com/auth/cloud-platform', include_granted_scopes: false, hint: (a && a.email) || undefined,
+          callback: function (r) { if (r.error) rej(new Error(r.error)); else res(r.access_token); },
+          error_callback: function (e) { rej(new Error((e && e.type) || 'popup')); }
+        }).requestAccessToken({ prompt: '' });
       });
     });
   };
