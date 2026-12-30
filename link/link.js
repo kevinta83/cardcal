@@ -140,6 +140,8 @@
     Object.keys(docMeta).forEach(function (i) { o['d:' + i] = docMeta[i]; });
     Object.keys(sigs).forEach(function (i) { o['g:' + i] = sigs[i]; });
     Object.keys(walMeta).forEach(function (i) { o['w:' + i] = walMeta[i]; });
+    Object.keys(kfMeta).forEach(function (i) { o['k:' + i] = kfMeta[i]; });
+    Object.keys(foMeta).forEach(function (i) { o['o:' + i] = foMeta[i]; });
     return o;
   }
   // Dò thay đổi: so chuỗi thô trước cho nhẹ máy, khác mới so từng mục
@@ -149,7 +151,7 @@
     if (!me || !leader || !paired()) return [];
     var raw = rawNow(); if (!force && raw === rawSeen) return []; rawSeen = raw;
     var first = !led; led = led || {};
-    var gone = { m: 1, d: 1 }; if (!sigReady) gone.g = 1; if (!walReady) gone.w = 1; Object.keys(LISTS).forEach(function (g) { if (localStorage.getItem(LISTS[g].raw) === null) gone[g] = 1; });
+    var gone = { m: 1, d: 1 }; if (!sigReady) gone.g = 1; if (!walReady) gone.w = 1; if (!kfReady) { gone.k = 1; gone.o = 1; } Object.keys(LISTS).forEach(function (g) { if (localStorage.getItem(LISTS[g].raw) === null) gone[g] = 1; });
     Object.keys(led).forEach(function (k) { if (k.slice(0, 2) === 's:' && !led[k].d && k !== 's:tripIcons' && localStorage.getItem(SINGLES[k.slice(2)]) === null) gone.s = 1; });
     var cur = current();
     // Tài liệu PDF xoá ở máy này không xoá ở máy kia, chỉ không tải lại nữa
@@ -172,12 +174,14 @@
     };
   }
   function apply(r) {
-    var touched = {}, dm = false; function sigSaid() { emit('sh:signs', 'sync'); tell({ t: 'ev', n: 'sh:signs' }); }
+    var touched = {}, dm = false, kfSaid = false; function sigSaid() { emit('sh:signs', 'sync'); tell({ t: 'ev', n: 'sh:signs' }); }
     function grp(k) { return k.slice(0, k.indexOf(':')); }
     function edit(k, v) {
       var g = grp(k), id = k.slice(g.length + 1);
       if (g === 'm') { dm = true; if (v) { msgs[id] = v; run('m', 'readwrite', function (s) { s.put(v); }); if (!v.o && v.p !== 'me' || v.p === 'me' && v.did !== did) emit('sh:msg', v); } else { delete msgs[id]; run('m', 'readwrite', function (s) { s.delete(id); }); } return; }
       if (g === 'd') { if (!v) return; if (docMeta[id]) docs('readonly', function (s) { return s.get(id); }).then(function (d) { if (!d) return; d.name = v.name; d.pin = !!v.pin; return docs('readwrite', function (s) { s.put(d); }); }).then(function () { emit('sh:docs'); }); else { pend[id] = v; savePend(); } return; }
+      if (g === 'k') { if (!kfSync()) return; kfSaid = true; if (v) { kfMeta[id] = v; kfSync().put(v); } else { delete kfMeta[id]; kfSync().drop(id); } return; }
+      if (g === 'o') { if (!foSync()) return; kfSaid = true; if (v) { foMeta[id] = v; foSync().put(v); } else { delete foMeta[id]; foSync().drop(id); } return; }
       if (g === 'w') { if (!walSync()) return; if (v) { walMeta[id] = v; walSync().put(v); } else { delete walMeta[id]; walSync().drop(id); } return; }
       if (g === 'g') { if (v) { sigs[id] = v; SH.signatures.put(v).then(sigSaid); } else { delete sigs[id]; SH.signatures.drop(id).then(sigSaid); } return; }
       if (g === 's') { if (v === null || v === undefined || v === '' && !RAW[id]) return; if (id === 'read') { var rd = get(READ, {}); Object.keys(v).forEach(function (c) { rd[c] = Math.max(rd[c] || 0, v[c]); }); set(READ, rd); dm = true; return; } if (id === 'tripIcons') { trp().icons = v; touched.t = 1; } else if (RAW[id]) { localStorage.setItem(SINGLES[id], v); if (id === 'myName') setTimeout(hello, 0); if (id === 'geminiKey') localStorage.removeItem('saleshub.geminiModel'); } else if (SINGLES[id]) set(SINGLES[id], v); touched.s = 1; return; }
@@ -194,6 +198,7 @@
     if (r.lost.length) set(LOST, r.lost.map(function (x) { return { k: x.k, v: x.v, at: Date.now() }; }).concat(get(LOST, [])).slice(0, 50));
     if (r.del.indexOf('v:' + did) >= 0) { reset(); return; }
     if (dm) msgRev++;
+    if (kfSaid) setTimeout(function () { tell({ t: 'ev', n: 'sh:files' }); }, 300);
     set(LED, led); rawSeen = rawNow();
     if (dm) { emit('sh:chat'); tell({ t: 'chat' }); }
     if (Object.keys(touched).length) refresh();
@@ -216,6 +221,7 @@
   function blobGet(id) {
     var g = id.slice(0, id.indexOf(':')), k = id.slice(g.length + 1);
     if (g === 'wal') return walSync() ? walSync().blob(k) : Promise.resolve(null);
+    if (g === 'kf') return kfSync() ? kfSync().blob(k) : Promise.resolve(null);
     if (g === 'note') return SH.notes.blob(k); if (g === 'card') return SH.cardFiles.get(k); if (g === 'trip') return trips('readonly', function (s) { return s.get(k); });
     if (g === 'doc') return docs('readonly', function (s) { return s.get(k); }).then(function (d) { return d && (d.blob || new Blob([d.bytes], { type: 'application/pdf' })); });
     return run('f', 'readonly', function (s) { return s.get(k); });
@@ -223,6 +229,7 @@
   function blobPut(id, b) {
     var g = id.slice(0, id.indexOf(':')), k = id.slice(g.length + 1), m = {};
     if (g === 'wal') return walSync() ? walSync().putBlob(k, b) : Promise.resolve();
+    if (g === 'kf') return kfSync() ? kfSync().putBlob(k, b) : Promise.resolve();
     if (g === 'note') return SH.notes.putBlob(k, b); if (g === 'card') { m[k] = b; return SH.cardFiles.put(m); } if (g === 'trip') return trips('readwrite', function (s) { s.put(b, k); });
     if (g === 'doc') return Promise.resolve().then(function () {
       var p = pend[k]; if (!p) return; var d = { id: k, name: p.name, created: p.created, pages: p.pages, size: b.size, blob: b, thumbs: null, pin: !!p.pin };
@@ -235,6 +242,15 @@
   function walSync() { return SH.wallet && SH.wallet.sync; }
   function loadWal() { var w = walSync(); return w ? w.frames().then(function (a) { walMeta = {}; a.forEach(function (f) { walMeta[f.id] = f; }); walReady = true; }).catch(function () { }) : Promise.resolve(); }
   document.addEventListener('sh:wallet', function (e) { if (e.detail !== 'sync' && me && leader) loadWal().then(function () { push(scan(true)); }); });
+  // Kho file kiểu OneDrive: danh sách, ảnh nhỏ và thư mục đi theo nhóm 'k' và 'o'; file gốc ('kf:') chỉ tải khi chạm mở
+  var kfMeta = {}, foMeta = {}, kfReady = false, kfT;
+  function kfSync() { return SH.files && SH.files.sync; }
+  function foSync() { return SH.folders && SH.folders.sync; }
+  function loadKf() {
+    if (!kfSync() || !foSync()) return Promise.resolve();
+    return Promise.all([kfSync().recs(did), foSync().recs()]).then(function (a) { kfMeta = {}; foMeta = {}; a[0].forEach(function (f) { kfMeta[f.id] = f; }); a[1].forEach(function (r) { foMeta[r.id] = r; }); kfReady = true; }).catch(function () { });
+  }
+  document.addEventListener('sh:files', function (e) { if (e.detail === 'sync' || !me || !leader) return; clearTimeout(kfT); kfT = setTimeout(function () { loadKf().then(function () { push(scan(true)); }); }, 300); });
   var docsReady = false;
   function loadDocs() {
     return docs('readonly', function (s) { return s.getAll(); }).then(function (a) { docMeta = {}; (a || []).forEach(function (d) { docMeta[d.id] = { id: d.id, name: d.name, created: d.created, pages: d.pages, pin: !!d.pin }; delete pend[d.id]; }); docsReady = true; }).catch(function () { });
@@ -327,11 +343,11 @@
   function flushIce(s) { return Promise.all(s.ice.splice(0).map(function (c) { return s.pc.addIceCandidate(c).catch(function () { }); })); }
   function ready(s) {
     if (s.up) return; s.up = true; s.tries = 0; clearTimeout(s.tm); blocked = 0; Object.keys(tried).forEach(function (id) { delete tried[id][s.did]; });
-    tx(s, { t: 'hello', n: myName(), dn: dname(), v: 3 });
+    tx(s, { t: 'hello', n: myName(), dn: dname(), v: 4 });
     if (s.own) { push(scan(true)); sendDig(s); } else { flushTo(s); ctlSend(s); }
     missing(); state();
   }
-  function hello() { each(function (s) { tx(s, { t: 'hello', n: myName(), dn: dname(), v: 3 }); }); state(); }
+  function hello() { each(function (s) { tx(s, { t: 'hello', n: myName(), dn: dname(), v: 4 }); }); state(); }
   function tx(s, o) {
     if (!s.c || s.c.readyState !== 'open') return; var str = JSON.stringify(o);
     if (str.length < 50000) return s.c.send(str);
@@ -347,7 +363,7 @@
       if (p.filter(function (x) { return x !== undefined; }).length === o.n) { delete s.parts[o.id]; recv(s, p.join('')); } return;
     }
     if (o.t === 'pi') return tx(s, { t: 'po' }); if (o.t === 'po') return;
-    if (o.t === 'hello') { s.v = +o.v || 0; s.name = String(o.n || '').slice(0, 80); s.dname = String(o.dn || '').slice(0, 60); if (!s.own) nameIt(s.pub, s.name); else if (o.v >= 2 && !s.sigs) { s.sigs = true; sendDig(s, 1); } state(); }
+    if (o.t === 'hello') { s.v = +o.v || 0; s.name = String(o.n || '').slice(0, 80); s.dname = String(o.dn || '').slice(0, 60); if (!s.own) nameIt(s.pub, s.name); else if (o.v >= 2 && (!s.sigs || o.v >= 4 && !s.kf)) { s.sigs = true; s.kf = o.v >= 4; sendDig(s, 1); } state(); }
     else if (o.t === 'want') return sendBlob(s, String(o.id));
     else if (o.t === 'blob') { if (busyX[o.id]) { s.inx[o.x] = { id: o.id, size: o.size, type: String(o.type || ''), got: 0, a: [] }; busyX[o.id].at = Date.now(); prog[o.id] = { p: 0, s: s.did, d: 'in' }; state(); } }
     else if (o.t === 'noblob') { delete busyX[o.id]; missing(); }
@@ -371,14 +387,15 @@
   var lastSync = +localStorage.getItem('saleshub.link.at') || 0;
   function clean(d) { var o = {}; if (d && typeof d === 'object') Object.keys(d).forEach(function (k) { if (Array.isArray(d[k])) o[k] = d[k]; }); return o; }
   // Máy còn chạy bản cũ không biết mục chữ ký (g:) và sẽ hiểu nhầm là đã xoá: chỉ gửi cho máy báo v >= 2
-  function plain(k) { return k.slice(0, 2) !== 'g:'; }
-  function sendDig(s, re) { if (!led) return; var d = M.digest(led); if (!s.sigs) Object.keys(d).forEach(function (k) { if (!plain(k)) delete d[k]; }); tx(s, { t: 'dig', d: d, re: re ? 1 : 0 }); }
-  function sendRecs(s, ks) { if (!s.sigs) ks = ks.filter(plain); var cur = current(); for (var i = 0; i < ks.length; i += 200) tx(s, { t: 'recs', l: M.pack(led, cur, ks.slice(i, i + 200)) }); }
+  // Tương tự, nhóm Kho file (k:, o:) chỉ gửi cho máy báo v >= 4
+  function okFor(s) { return function (k) { var g = k.slice(0, 2); return g === 'g:' ? !!s.sigs : g === 'k:' || g === 'o:' ? !!s.kf : true; }; }
+  function sendDig(s, re) { if (!led) return; var d = M.digest(led), ok = okFor(s); Object.keys(d).forEach(function (k) { if (!ok(k)) delete d[k]; }); tx(s, { t: 'dig', d: d, re: re ? 1 : 0 }); }
+  function sendRecs(s, ks) { ks = ks.filter(okFor(s)); var cur = current(); for (var i = 0; i < ks.length; i += 200) tx(s, { t: 'recs', l: M.pack(led, cur, ks.slice(i, i + 200)) }); }
   function push(ks) { if (ks && ks.length) each(function (s) { if (s.own) sendRecs(s, ks); }); return ks; }
 
   /* ---------- gửi file theo khối nhỏ ---------- */
   function mayRead(s, id) { // người khác chỉ lấy được file mình đã gửi cho đúng người đó
-    if (s.own) return /^(card|trip|doc|msg|note|wal):/.test(id);
+    if (s.own) return /^(card|trip|doc|msg|note|wal|kf):/.test(id);
     return id.slice(0, 4) === 'msg:' && Object.keys(msgs).some(function (i) { var m = msgs[i]; return m.o && m.p === s.pub && m.f && 'msg:' + m.f.id === id; });
   }
   function sendBlob(s, id) {
@@ -634,6 +651,8 @@
     like: function (i, v) { var m = msgs[i]; if (!m) return; var lk = (v ? 1 : 0) | (m.lk & 2); if (lk === (m.lk || 0)) return; m.lk = lk; return putMsg(m).then(function () { if (m.p !== 'me') ctl(m.p, 'like', i, v); push(scan()); }); },
     recall: function (i) { var m = msgs[i]; if (!m) return; if (m.p !== 'me' && m.o) ctl(m.p, 'recall', i, 1); return ACT.removeMsg(i); },
     shareSend: shareSend,
+    // Kho file: máy này muốn file gốc ngay. true = đang nối thẳng với máy khác của mình nên đã xin
+    want: function (id) { if (!/^kf:[\w-]{3,40}$/.test(id) || !Object.keys(ses).some(function (d) { return ses[d].up && ses[d].own; })) return false; delete tried[id]; queue = queue.filter(function (x) { return x[0] !== id; }); if (!busyX[id]) queue.unshift([id, '']); pump(); return true; },
     sync: function () { wake(); push(scan(true)); each(function (s) { if (s.own) sendDig(s); }); missing(); }
   };
   function act(n) {
@@ -670,8 +689,8 @@
   window.addEventListener('online', wake);
 
   var boot = run('kv', 'readonly', function (s) { return s.get('me'); }).then(function (x) { if (x) { me = x; return; } return newMe().then(saveMe); })
-    .then(function () { return run('kv', 'readonly', function (s) { return s.get('pend'); }); }).then(function (p) { pend = p || {}; return Promise.all([loadMsgs(), loadDocs(), loadSigs(), loadWal()]); });
-  function lead() { leader = true; boot.then(function () { if (me.name && !localStorage.getItem(NAME)) localStorage.setItem(NAME, me.name); led = get(LED, null); start2(); setInterval(function () { push(scan()); }, 1500); }); }
+    .then(function () { return run('kv', 'readonly', function (s) { return s.get('pend'); }); }).then(function (p) { pend = p || {}; return Promise.all([loadMsgs(), loadDocs(), loadSigs(), loadWal(), loadKf()]); });
+  function lead() { leader = true; boot.then(function () { if (!kfReady) return loadKf(); }).then(function () { if (me.name && !localStorage.getItem(NAME)) localStorage.setItem(NAME, me.name); led = get(LED, null); start2(); setInterval(function () { push(scan()); }, 1500); }); }
   // Chờ các phần khác nạp xong mới dò dữ liệu, tránh tưởng nhầm là dữ liệu bị xoá
   window.addEventListener('load', function () {
     if (navigator.locks) { navigator.locks.request('sh-link', function () { lead(); return new Promise(function () { }); }); tell({ t: 'ask' }); } else lead();
@@ -692,7 +711,7 @@
       take: function (l) { push(scan()); var r = M.merge(led, current(), l); apply(r); if (!me) return; var ks = Object.keys(r.put).concat(r.del); if (ks.length) push(ks); lastSync = Date.now(); state(); },
       saved: function (l) { l.forEach(function (x) { var q = led[x.k]; if (q && q.u === x.u) q.s = q.u; }); set(LED, led); lastSync = Date.now(); state(); },
       leader: function () { return leader && !!me; }, key: function () { return keyFor(me.pub); }, seal: seal, open: open, pub: function () { return me.pub; }, up: function () { return Object.keys(ses).some(function (d) { return ses[d].up && ses[d].own; }); },
-      msgs: function () { return msgs; }, blobGet: blobGet, blobPut: function (id, b) { return blobPut(id, b).then(function () { emit('sh:blob', id); emit('sh:chat'); tell({ t: 'blob', id: id }); }); }
+      msgs: function () { return msgs; }, walUsed: function () { var u = {}; if (!walReady) return null; Object.keys(walMeta).forEach(function (i) { (walMeta[i].photos || []).forEach(function (q) { u[q.id] = { type: q.type || 'image/jpeg' }; }); }); return u; }, blobGet: blobGet, blobPut: function (id, b) { return blobPut(id, b).then(function () { emit('sh:blob', id); emit('sh:chat'); tell({ t: 'blob', id: id }); }); }
     }
   };
 })();

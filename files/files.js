@@ -26,7 +26,7 @@
       });
     });
   }
-  function changed() { document.dispatchEvent(new CustomEvent('sh:files')); }
+  function changed(why) { document.dispatchEvent(new CustomEvent('sh:files', { detail: why === 'sync' ? 'sync' : '' })); }
 
   /* ---------- phân loại ---------- */
   function extOf(n) { var m = /\.([a-z0-9]{1,5})$/i.exec(n || ''); return m ? m[1].toLowerCase() : ''; }
@@ -56,14 +56,14 @@
     return Promise.all([SH.docs.list(), SH.portraits.list(), tx('f', 'readonly', function (s) { return s.getAll(); }), got()]).then(function (r) {
       var out = r[0].map(function (d) { return { k: 'd:' + d.id, name: d.name + '.pdf', type: 'application/pdf', size: d.size, created: d.created, pages: d.pages, pin: d.pin, kind: 'pdf', thumb: d.thumbs && d.thumbs[0] || '' }; });
       r[1].forEach(function (p) { out.push({ k: 'p:' + p.id, name: (p.name || T('Ảnh chân dung', 'ID photo', '証明写真')) + '.jpg', type: 'image/jpeg', size: p.size, created: p.created, kind: 'img', por: true, thumb: p.thumb }); });
-      (r[2] || []).forEach(function (f) { out.push({ k: 'f:' + f.id, name: f.name, type: f.type, size: f.size, created: f.created, kind: kindOf(f.name, f.type), edited: !!f.edited }); });
+      (r[2] || []).forEach(function (f) { var o = { k: 'f:' + f.id, name: f.name, type: f.type, size: f.size, created: f.created, kind: kindOf(f.name, f.type), edited: !!f.edited, h: f.h || '' }; if (!(f.blob instanceof Blob)) { o.cloud = true; o.thumb = f.th || ''; } out.push(o); });
       return out.concat(r[3]).sort(function (a, b) { return b.created - a.created; });
     });
   }
   function id(r) { return r.k.slice(2); }
   function file(r) { // File để mở, gửi, tải về
     var p = r.k[0] === 'd' ? SH.docs.get(id(r)).then(function (d) { return d && d.bytes; }) : r.k[0] === 'p' ? SH.portraits.bytes(id(r)) :
-      r.k[0] === 'm' ? SH.link.file(r.bid) : r.k[0] === 'n' ? SH.notes.blob(id(r)) : tx('f', 'readonly', function (s) { return s.get(id(r)); }).then(function (f) { return f && f.blob; });
+      r.k[0] === 'm' ? SH.link.file(r.bid) : r.k[0] === 'n' ? SH.notes.blob(id(r)) : tx('f', 'readonly', function (s) { return s.get(id(r)); }).then(function (f) { return f && (f.blob instanceof Blob ? f.blob : fetch(f)); });
     return p.then(function (b) { if (!b) throw new Error('gone'); return new File([b], r.name, { type: r.type || 'application/octet-stream' }); });
   }
   function remove(r) {
@@ -104,6 +104,52 @@
   ['sh:docs', 'sh:portraits'].forEach(function (n) { document.addEventListener(n, changed); });
   window.addEventListener('load', function () { setTimeout(intake, 1500); });
 
+  /* ---------- file chỉ có ở máy khác (đồng bộ kiểu OneDrive) ----------
+   * Máy kia chỉ gửi tên, cỡ và ảnh nhỏ (th). Chạm vào mới tải file thật: nối thẳng nếu máy giữ file đang mở app,
+   * không thì lấy bản tạm trên Google Drive (giữ 7 ngày). Không được thì báo mở MeishiDesk ở máy kia. */
+  var getting = {};
+  function holder(f) { return SH.link && SH.link.devices().filter(function (x) { return x.did === f.h; })[0] || null; }
+  function holderName(f) { var d = holder(f); return d ? d.name : T('máy kia', 'your other device', '他の端末'); }
+  function quiet() { document.querySelectorAll('.sh-toast').forEach(function (n) { n.remove(); }); }
+  function fetch(f) {
+    if (getting[f.id]) return getting[f.id];
+    var key = 'kf:' + f.id, done = false, t0 = Date.now(), tm, tick, nm = esc(holderName(f));
+    var p = new Promise(function (res, rej) {
+      function have() { return tx('f', 'readonly', function (s) { return s.get(f.id); }).then(function (x) { return x && x.blob instanceof Blob ? x.blob : null; }); }
+      function finish(b) { if (done) return; done = true; clearTimeout(tm); clearInterval(tick); document.removeEventListener('sh:blob', on); delete getting[f.id]; quiet(); if (b) { changed(); res(b); } else rej(new Error('off')); }
+      function on(e) { if (e.detail === key) have().then(function (b) { if (b) finish(b); }); }
+      document.addEventListener('sh:blob', on);
+      SH.toast(T('Đang tải về từ ' + holderName(f) + '…', 'Downloading from ' + holderName(f) + '…', holderName(f) + 'からダウンロード中…'), 60000);
+      function viaDrive() { return SH.link && SH.link.driveGet ? SH.link.driveGet(key, f.type).then(function (b) { if (b) finish(b); return !!b; }, function () { return false; }) : Promise.resolve(false); }
+      (SH.link ? SH.link.act('want', key).catch(function () { return false; }) : Promise.resolve(false)).then(function (up) {
+        if (done) return;
+        if (!up) return viaDrive().then(function (ok) { if (!ok) finish(null); });
+        // Đang nối thẳng: chờ file về; 25 giây không thấy chạy thì thử Drive
+        tick = setInterval(function () { var pr = ((SH.link.state() || {}).prog || {})[key]; if (pr) t0 = Date.now(); else if (Date.now() - t0 > 25000) { clearInterval(tick); viaDrive().then(function (ok) { if (!ok) finish(null); }); } }, 1000);
+        tm = setTimeout(function () { finish(null); }, 10 * 60000);
+      });
+    }).catch(function (e) { offSheet(f); throw e; });
+    return getting[f.id] = p;
+  }
+  // Mẫu đã duyệt (27/12): ảnh nhỏ, tên, giờ và cỡ, máy đang giữ file, lý do chưa tải được
+  function offSheet(f) {
+    quiet();
+    var old = Date.now() - f.created > 7 * 864e5, d = holder(f), nm = esc(holderName(f)), r = { k: 'f:' + f.id, name: f.name, type: f.type, size: f.size, created: f.created, kind: kindOf(f.name, f.type), thumb: f.th || '', cloud: true, h: f.h }, map = {};
+    map[r.k] = r;
+    var s = SH.sheet('<div class="kf-off"><span class="kf-offp">' + pic(r, true) + '</span><h2>' + esc(r.name) + '</h2><p class="kf-q">' + sub(r) + '<br>' + devIc(d) + T('Chỉ có trên ' + nm, 'Only on ' + nm, nm + 'にのみあります') + '</p>' +
+      '<div class="kf-why"><i>i</i><span><b>' + (old ? T('File đã quá 7 ngày nên không tải tự động được', 'This file is over 7 days old, so it can’t download by itself', '7日を過ぎたため自動でダウンロードできません') : T('Chưa tải được file này', 'This file couldn’t be downloaded yet', 'まだダウンロードできません')) + '</b>' +
+      T('Bật MeishiDesk trên ' + nm + ' để tải về.', 'Open MeishiDesk on ' + nm + ' to download it.', nm + 'でMeishiDeskを開くとダウンロードできます。') + '</span></div>' +
+      '<button class="btnp btn3d" data-close>' + T('Đã hiểu', 'Got it', '了解') + '</button></div>');
+    fill(s, map);
+  }
+  var PCI = '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="11" rx="1.6"/><path d="M9 19.5h6M12 15.5v4"/></svg>', PHI = '<svg viewBox="0 0 24 24"><rect x="7" y="2.8" width="10" height="18.4" rx="2.2"/><path d="M11 18h2"/></svg>';
+  function devIc(d) { return '<span class="kf-dv">' + (d && d.k === 'phone' ? PHI : PCI) + '</span>'; }
+  // Dấu nhỏ góc ảnh: tích xanh = đã có ở máy này, hình máy = chỉ có ở máy kia (chạm để tải). Chỉ hiện khi đã ghép máy khác.
+  function mark(r, no) {
+    if (no || !SH.link || !SH.link.own().length || r.k.slice(0, 2) !== 'f:') return '';
+    return r.cloud ? '<i class="kf-st off">' + devIc(holder(r)) + '</i>' : '<i class="kf-st ok"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></i>';
+  }
+
   /* ---------- ảnh nhỏ ---------- */
   function shrink(src, w, h) { var k = Math.min(1, 420 / Math.min(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .8); }
   function videoShot(b) {
@@ -116,7 +162,7 @@
   }
   var mem = {}, line = Promise.resolve();
   function thumb(r) {
-    if (r.thumb) return Promise.resolve(r.thumb); var key = r.bid || r.k; if (key in mem) return Promise.resolve(mem[key]);
+    if (r.thumb || r.cloud) return Promise.resolve(r.thumb || ''); var key = r.bid || r.k; if (key in mem) return Promise.resolve(mem[key]);
     if (r.kind === 'oth') return Promise.resolve('');
     if (r.kind === 'pdf') return file(r).then(function (f) { return f.arrayBuffer(); }).then(function (b) { return SH.pdfEditor.thumbs(new Uint8Array(b), 1); }).then(function (l) { return mem[key] = l[0] || ''; }, function () { return mem[key] = ''; });
     // Vẽ lần lượt từng file: mở nhiều ảnh lớn cùng lúc làm iPhone hết bộ nhớ
@@ -126,12 +172,12 @@
         .then(function (u) { if (u) tx('t', 'readwrite', function (s) { s.put({ id: key, u: u }); }).catch(function () { }); return u; });
     }).catch(function () { return ''; }).then(function (u) { return mem[key] = u; });
   }
-  function fill(root, map) { root.querySelectorAll('[data-kt]').forEach(function (e) { var r = map[e.dataset.kt]; if (r) thumb(r).then(function (u) { if (u) e.innerHTML = '<img alt="" src="' + esc(u) + '">'; }); }); }
+  function fill(root, map) { root.querySelectorAll('[data-kt]').forEach(function (e) { var r = map[e.dataset.kt]; if (r) thumb(r).then(function (u) { if (u) { var m = e.querySelector('.kf-st'); e.innerHTML = '<img alt="" src="' + esc(u) + '">'; if (m) e.appendChild(m); } }); }); }
 
   /* ---------- hình của từng loại ---------- */
   var COL = { xls: '#1F7A4D', xlsx: '#1F7A4D', csv: '#1F7A4D', doc: '#245FA8', docx: '#245FA8', ppt: '#C2542A', pptx: '#C2542A', zip: '#6B5B95', rar: '#6B5B95', '7z': '#6B5B95', dwg: '#5A6678', dxf: '#5A6678', mp3: '#A03A6B', m4a: '#A03A6B', pdf: '#C9261C', cardcal: '#2369A5', memo: '#B7791F' };
   function badge(r) { var x = extOf(r.name), o = own(r), s = o === 'card' ? T('Danh bạ', 'Contacts', '連絡先') : o === 'trip' ? T('Lịch', 'Trip', '行程') : o === 'memo' ? T('Ghi chú', 'Note', 'メモ') : { docx: 'DOC', xlsx: 'XLS', pptx: 'PPT' }[x] || x.toUpperCase().slice(0, 4) || 'FILE'; return '<span class="kf-x' + (o ? ' o' : '') + '" style="--c:' + (o === 'trip' ? '#2369A5' : COL[x] || '#5A6678') + '"><b>' + s + '</b></span>'; }
-  function pic(r) { return r.kind === 'oth' ? badge(r) : '<span class="kf-p ' + r.kind + '" data-kt="' + esc(r.k) + '">' + (r.kind === 'pdf' ? badge(r) : '') + '</span>'; }
+  function pic(r, no) { var m = mark(r, no); return r.kind === 'oth' ? badge(r).replace(/<\/span>$/, m + '</span>') : '<span class="kf-p ' + r.kind + (r.cloud ? ' cloud' : '') + '" data-kt="' + esc(r.k) + '">' + (r.kind === 'pdf' ? badge(r) : '') + m + '</span>'; }
   function mb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', SH.lang() === 'en' ? '.' : SH.lang() === 'vi' ? ',' : '.') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   function sub(r) { return SH.chat.day(r.created) + ' ' + SH.chat.hm(r.created) + ', ' + (r.n ? SH.chat.what(r) : mb(r.size)) + (r.pages ? ', ' + r.pages + ' ' + T('trang', r.pages > 1 ? 'pages' : 'page', 'ページ') : ''); }
   var KINDS = ['pdf', 'img', 'vid', 'oth'];
@@ -177,6 +223,36 @@
   }
   function gone() { SH.toast(T('Không mở được file này', 'Couldn’t open this file', 'ファイルを開けません')); }
 
+  /* ---------- cho link/link.js: danh sách file ở kho riêng, đi giữa các máy của mình (nhóm 'k') ----------
+   * Mỗi mục: tên, loại, cỡ, giờ, máy đang giữ (h) và ảnh nhỏ (th, ~160px). File gốc chỉ đi khi máy kia chạm mở (mã 'kf:'). */
+  var META = ['name', 'type', 'size', 'created', 'edited', 'h', 'th'], thBad = {};
+  function meta(f) { var o = { id: f.id }; META.forEach(function (k) { if (f[k] !== undefined && f[k] !== '') o[k] = f[k]; }); return o; }
+  function small(src, w, h) { var k = Math.min(1, 160 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', .6); }
+  function makeTh(f) {
+    var k = kindOf(f.name, f.type);
+    if (k === 'img') return createImageBitmap(f.blob).then(function (b) { var u = small(b, b.width, b.height); b.close(); return u; });
+    if (k === 'vid') return videoShot(f.blob).then(function (u) { return u ? new Promise(function (res) { var i = new Image(); i.onload = function () { res(small(i, i.naturalWidth, i.naturalHeight)); }; i.onerror = function () { res(''); }; i.src = u; }) : ''; });
+    return Promise.resolve('');
+  }
+  var SYNC = {
+    // me: mã máy này. File cũ chưa ghi máy giữ thì ghi là máy này; ảnh nhỏ vẽ lần lượt một lần rồi cất vào bản ghi
+    recs: function (me) {
+      return tx('f', 'readonly', function (s) { return s.getAll(); }).then(function (a) {
+        a = a || []; var fix = a.filter(function (f) { return f.blob instanceof Blob && (!f.h || !f.th && !thBad[f.id] && /img|vid/.test(kindOf(f.name, f.type))); });
+        return fix.reduce(function (p, f) {
+          return p.then(function () { if (!f.h) f.h = me; return f.th || !/img|vid/.test(kindOf(f.name, f.type)) ? '' : makeTh(f).catch(function () { return ''; }); })
+            .then(function (u) { if (u) f.th = u; else if (!f.th) thBad[f.id] = 1; return tx('f', 'readwrite', function (s) { s.put(f); }); });
+        }, Promise.resolve()).then(function () { return a.map(meta); });
+      });
+    },
+    put: function (m) { // giữ file gốc nếu máy này đã có
+      return tx('f', 'readwrite', function (s) { var q = s.get(m.id); q.onsuccess = function () { var o = Object.assign({}, q.result && q.result.blob instanceof Blob ? { blob: q.result.blob } : {}, m); s.put(o); }; }).then(function () { changed('sync'); });
+    },
+    drop: function (id) { if (SH.folders) SH.folders.forget('f:' + id); tx('t', 'readwrite', function (s) { s.delete('f:' + id); }).catch(function () { }); return tx('f', 'readwrite', function (s) { s.delete(id); }).then(function () { changed('sync'); }); },
+    blob: function (id) { return tx('f', 'readonly', function (s) { return s.get(id); }).then(function (f) { return f && f.blob instanceof Blob ? f.blob : null; }); },
+    putBlob: function (id, b) { return tx('f', 'readwrite', function (s) { var q = s.get(id); q.onsuccess = function () { if (q.result) { q.result.blob = b; s.put(q.result); } }; }); }
+  };
+
   // Khôi phục từ gói sao lưu: bản ghi file và file gốc (ghi đè cùng khóa)
   function restoreAll(recs, blobs) {
     return tx('f', 'readwrite', function (s) {
@@ -184,5 +260,5 @@
       blobs.forEach(function (x) { var r = recs.filter(function (q) { return q.id === x.id; })[0]; s.put(Object.assign({ id: x.id, name: x.id, type: x.blob.type, created: Date.now(), size: x.blob.size }, r || {}, { blob: x.blob })); });
     }).then(function () { changed(); });
   }
-  SH.files = { restoreAll: restoreAll, tx: tx, gone: gone, changed: changed, remove: remove, list: list, file: file, add: add, ask: ask, acts: acts, kindOf: kindOf, kname: kname, KINDS: KINDS, count: count, folders: folders, pic: pic, fill: fill, title: title, sub: sub, own: own, intake: intake, close: function () { }, open: function () { }, extOf: extOf, mb: mb, lastAdded: [] };
+  SH.files = { sync: SYNC, fetch: fetch, restoreAll: restoreAll, tx: tx, gone: gone, changed: changed, remove: remove, list: list, file: file, add: add, ask: ask, acts: acts, kindOf: kindOf, kname: kname, KINDS: KINDS, count: count, folders: folders, pic: pic, fill: fill, title: title, sub: sub, own: own, intake: intake, close: function () { }, open: function () { }, extOf: extOf, mb: mb, lastAdded: [] };
 })();

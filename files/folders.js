@@ -112,12 +112,25 @@
   }
   function sorter(a, b) { return b.created - a.created; }
   // File đã mất ở nơi khác (xóa PDF ở màn Tài liệu, chat) thì bỏ chỗ để của nó
+  // Chỉ bỏ file máy này đã từng thấy: chỗ để đồng bộ từ máy kia có thể tới trước file (PDF đang tải, ảnh chân dung không đồng bộ)
+  var SAW = 'saleshub.files.saw';
   function gc(all) {
-    var have = {}; all.forEach(function (r) { have[r.k] = 1; }); var ops = [];
-    Object.keys(C.p).forEach(function (i) { var p = C.p[i]; if (/^[dpf]:/.test(p.key) && !have[p.key]) ops.push({ del: i }); else if (!exists(p.parent)) ops.push({ del: i }); });
-    Object.keys(C.h).forEach(function (k) { if (/^[dpf]:/.test(k) && !have[k]) ops.push({ del: 'h|' + k }); });
+    var have = {}, saw = SH.jget(SAW, null), first = !saw; saw = saw || {}; all.forEach(function (r) { have[r.k] = 1; saw[r.k] = 1; }); var ops = [];
+    function lost(k) { return /^[dpf]:/.test(k) && !have[k] && !first && saw[k]; }
+    Object.keys(C.p).forEach(function (i) { var p = C.p[i]; if (lost(p.key)) ops.push({ del: i }); else if (!exists(p.parent)) ops.push({ del: i }); });
+    Object.keys(C.h).forEach(function (k) { if (lost(k)) ops.push({ del: 'h|' + k }); });
+    Object.keys(saw).forEach(function (k) { if (!have[k] && !(idx().by[k] || []).length && !C.h[k]) delete saw[k]; });
+    localStorage.setItem(SAW, JSON.stringify(saw));
     if (ops.length) save(ops);
   }
+  // Cửa sổ khác (Popup, cửa sổ lớn) hoặc máy khác vừa đổi thư mục: đọc lại từ kho
+  document.addEventListener('sh:files', function (e) { if (e.detail === 'win') { C = null; idxc = null; } });
+  // Cho link/link.js: thư mục và chỗ để file đi giữa các máy của mình (nhóm 'o')
+  var SYNC = {
+    recs: function () { return load().then(function () { var a = []; ['g', 'p'].forEach(function (t) { Object.keys(C[t]).forEach(function (i) { a.push(C[t][i]); }); }); Object.keys(C.h).forEach(function (k) { a.push(C.h[k]); }); return a.map(function (r) { return JSON.parse(JSON.stringify(r)); }); }); },
+    put: function (r) { return load().then(function () { apply([{ put: r }]); return F().tx('d', 'readwrite', function (s) { s.put(r); }); }).then(function () { F().changed('sync'); }); },
+    drop: function (id) { return load().then(function () { apply([{ del: id }]); return F().tx('d', 'readwrite', function (s) { s.delete(id); }); }).then(function () { F().changed('sync'); }); }
+  };
 
   /* ---------- tên ---------- */
   function clean(n) { return String(n || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60); }
@@ -270,6 +283,6 @@
     ready: load, loaded: function () { return !!C; }, view: view, subs: subs, files: files, count: count, khoCount: khoCount, path: path, up: up, name: nameOf, kname: kname, dname: dname,
     isDef: isDef, isKho: isKho, isMy: isMy, scope: scope, canHold: canHold, khoOf: khoOf, KHO: KHO, DEF: DEF, exists: exists,
     create: create, rename: rename, run: run, paste: paste, setClip: setClip, clip: getClip, delOne: delOne, delItems: delItems, delFolder: delFolder, forget: forget,
-    mode: mode, setMode: setMode, clean: clean, inside: inside, myPlaces: myPlaces, sorter: sorter
+    sync: SYNC, mode: mode, setMode: setMode, clean: clean, inside: inside, myPlaces: myPlaces, sorter: sorter
   };
 })();

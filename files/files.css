@@ -142,3 +142,17 @@ body.kf-drag{touch-action:none}
 .kfk-w.fresh .kfk{animation:kfsh 1.8s ease-in-out infinite;transform-origin:50% 92%}
 .kfk-w.fresh>b::after{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#E5322D;margin-left:6px;vertical-align:1px}
 @media (prefers-reduced-motion:reduce){.kfk-w.fresh .kfk{animation:none}}
+/* Đồng bộ kiểu OneDrive: tích xanh = có ở máy này, hình máy = chỉ có ở máy kia (chạm để tải) */
+.kf-st{position:absolute;right:5px;bottom:5px;width:22px;height:22px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 4px rgba(20,32,60,.25);z-index:2}
+.kf-st svg{width:14px;height:14px;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.kf-st.ok svg{stroke:#1E9E5A}.kf-st.off svg{stroke:#2369A5;stroke-width:1.9}
+.kf-st .kf-dv{display:grid;place-items:center}
+.kf-p.cloud img{filter:saturate(.35) brightness(1.06);opacity:.8}
+.kf-r .kf-st{width:18px;height:18px;right:2px;bottom:2px}.kf-r .kf-st svg{width:12px;height:12px}
+.kf-dv svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;vertical-align:-2px;margin-right:4px}
+.kf-off{text-align:center}.kf-off h2{margin:12px 0 4px;word-break:break-word}
+.kf-offp{display:block;margin:4px auto 0;width:150px;height:110px}.kf-offp .kf-p,.kf-offp .kf-x{width:100%;height:100%;border-radius:12px}
+.kf-why{display:flex;gap:12px;text-align:left;background:#fff;border-radius:14px;padding:14px;margin:14px 0;box-shadow:0 1px 6px rgba(20,32,60,.08);font-size:15px;line-height:1.4;color:var(--ink2)}
+.kf-why i{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #B7791F;color:#B7791F;font:800 14px/22px Inter,system-ui,sans-serif;font-style:normal;text-align:center;box-sizing:border-box}
+.kf-why b{display:block;color:var(--ink);margin-bottom:3px}
+.kf-off .btnp{width:100%}
