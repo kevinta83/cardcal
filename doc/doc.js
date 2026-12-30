@@ -1167,6 +1167,7 @@
 
   SH.docscan = {
     open: open, fromAlbum: fromAlbum,
+    more: take, // thêm trang vào tập đang mở
     fromFiles: function (fs) { fs = [].slice.call(fs).filter(function (f) { return /^image\//.test(f.type); }); if (!fs.length) return; close(); pages = []; if (SH.vision) SH.vision.preload(); take(fs); },
     // Dùng cho phần Sửa PDF (Chèn trang → Chụp): mở camera chế độ Tài liệu, trả về các trang đã căng phẳng (canvas)
     capture: function (o) {

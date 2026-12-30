@@ -133,9 +133,7 @@
   /* ---------- việc làm ---------- */
   function defFolder() { return K.FOLD.some(function (f) { return f.id === st.wf; }) ? st.wf : 'id'; }
   function pickFiles(fid) {
-    var i = document.createElement('input'); i.type = 'file'; i.multiple = true;
-    i.onchange = function () { if (i.files.length) take([].slice.call(i.files), fid); };
-    i.click();
+    SH.add.any({ done: function (l) { take(l, fid); } });
   }
   function take(fs, fid) { K.filesToShots(fs).then(function (s) { if (s.length) K.toWallet(s, fid || defFolder()); }).catch(K.fail); }
   var phone = SH.wallet.open; SH.wallet.open = function () { return window.DKS && window.DKS.popup ? phone() : D.go('wallet'); };   // máy tính: mở trang riêng thay vì hộp thoại cỡ điện thoại

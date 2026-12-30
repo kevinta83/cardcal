@@ -5,6 +5,7 @@
  *   SH.add.panel()   bản nửa màn hình đặt dưới ô nhập của chat.
  * o: done(files), cancel(), multi (mặc định true), camera (false: không camera; 'tile': chỉ ô Chụp ảnh),
  *    kho (false: không hiện ảnh trong Kho, dùng khi đang thêm vào chính Kho file), start ('cam': mở camera đầy màn),
+ * Máy tính (SH.noCam): chỉ một nút chung cho ảnh và file, một cửa sổ SH.add.any, và kéo thả hoặc Ctrl+V vào đúng cửa sổ có nút đó (SH.add.zone).
  *    accept ('' mọi file | 'img' | 'doc' ảnh và PDF | 'pdf'), video (album nhận cả video), extra [[icon, chữ, việc]] */
 (function () {
   'use strict';
@@ -25,6 +26,8 @@
     flip: s('<path d="M20 11a8 8 0 0 0-14-4.500L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4.500l2-2.500M20 20v-5h-5"/>'),
     scan: s('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>'),
     pdf: s('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>'),
+    clip: s('<path d="m21 11.500-8.600 8.600a5.500 5.500 0 0 1-7.800-7.800l8.900-8.900a3.700 3.700 0 0 1 5.200 5.200l-8.800 8.800a1.800 1.800 0 0 1-2.600-2.600l8-8"/>'),
+    up: s('<path d="M12 16V4M7 9l5-5 5 5M4 16v3a1.500 1.500 0 0 0 1.500 1.500h13A1.500 1.500 0 0 0 20 19v-3"/>'),
     oth: s('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/>')
   };
   var W = {
@@ -143,8 +146,75 @@
   }
   function head(t) { return '<div class="ad-hd"><h2>' + t + '</h2><button type="button" class="ad-x" data-a="close" aria-label="' + W.close() + '">' + I.x + '</button></div>'; }
 
+  /* ---------- máy tính: một cửa sổ cho cả ảnh và file ---------- */
+  function any(o) {
+    o = o || {}; if (o.kho === false) return fromDevice(o, o.done);
+    var all = [], cur = '', q = '', shown = PAGE, map = {}, multi = o.multi !== false, title = o.accept === 'img' ? T('Thêm ảnh', 'Add photos', '写真の追加') : o.accept === 'pdf' ? T('Thêm PDF', 'Add PDF', 'PDFの追加') : T('Thêm ảnh, file', 'Add photos or files', '写真・ファイルの追加');
+    var w = win('<div class="ad-bot ad-pcw">' + head(title) + '<button type="button" class="ad-dzb" data-x="dev">' + I.up + '<b>' + T('Kéo thả vào đây', 'Drop here', 'ここにドロップ') + '</b><span>' + T('Chọn từ máy tính', 'Browse this computer', 'パソコンから選択') + '</span></button>' +
+      '<div class="ad-pc"><nav></nav><div class="ad-pr"><input type="search" placeholder="' + T('Tìm trong Kho file', 'Search Files', 'ファイルの検索') + '"><div class="ad-gl"></div></div></div>' +
+      '<div class="ad-ft"><span></span><button type="button" data-a="close">' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="btnp btn3d" data-x="go" disabled>' + T('Thêm', 'Add', '追加') + '</button></div></div>', o, 'ad-any');
+    var ov = w.el, nav = ov.querySelector('nav'), g = ov.querySelector('.ad-gl'), ft = ov.querySelector('.ad-ft');
+    var P = picker(o, w, function () { marks(); var n = P.n(); ft.firstChild.textContent = n ? T('Đã chọn ' + n, n + ' selected', n + '件選択') : ''; ft.lastChild.disabled = !n; });
+    function ok(r) { return o.accept === 'img' ? isPic(r, o) : kindOk(r, o); }
+    function rows() {
+      var l = !cur ? all : cur.slice(0, 2) === 'k:' ? all.filter(function (r) { return SH.folders.khoOf(r) === cur.slice(2); }) : SH.folders.files(cur, all);
+      return l.filter(ok).filter(function (r) { return !q || SH.match(q, [F().title(r)]); }).sort(newest);
+    }
+    function menu() {
+      var ld = SH.folders.loaded(), it = [['', T('Mới nhất', 'Recent', '最近'), I.file]];
+      if (ld) {
+        KHO.forEach(function (k) { if (o.accept === 'pdf' && k[0] !== 'pdf' || o.accept === 'img' && k[0] === 'pdf' || o.accept === 'img' && !o.video && k[0] === 'oth' || o.accept === 'doc' && k[0] === 'oth') return; it.push(['k:' + k[0], SH.folders.kname(k[0]), I[k[1]]]); });
+        deep('', []).filter(function (x) { return SH.folders.isMy(x.id) && SH.folders.files(x.id, all).some(ok); }).forEach(function (x) { it.push([x.id, x.name, I.file]); });
+      }
+      nav.innerHTML = it.map(function (x) { return '<button type="button" data-dir="' + esc(x[0]) + '" class="' + (cur === x[0] ? 'on' : '') + '">' + x[2] + '<span>' + esc(x[1]) + '</span></button>'; }).join('') + ((o.extra || []).length ? '<hr>' + o.extra.map(function (x, i) { return '<button type="button" data-ex="' + i + '">' + x[0] + '<span>' + esc(x[1]) + '</span></button>'; }).join('') : '');
+    }
+    function draw() {
+      var l = rows(), y = g.scrollTop; map = {};
+      g.innerHTML = l.slice(0, shown).map(function (r) { map[r.k] = r; return '<button type="button" data-k="' + esc(r.k) + '" title="' + esc(F().title(r)) + '">' + F().pic(r) + '<b>' + esc(F().title(r)) + '</b><i></i></button>'; }).join('') || '<p>' + T('Chưa có file', 'No files yet', 'ファイルがありません') + '</p>';
+      F().fill(g, map); g.scrollTop = y; marks();
+      g.onscroll = l.length > shown ? function () { if (g.scrollTop + g.clientHeight > g.scrollHeight - 400) { shown += PAGE; draw(); } } : null;
+    }
+    function marks() { g.querySelectorAll('[data-k]').forEach(function (b) { var n = P.on(b.dataset.k); b.classList.toggle('on', !!n); b.setAttribute('aria-pressed', !!n); b.querySelector('i').textContent = n && multi ? n : ''; }); }
+    ov.onclick = function (e) {
+      if (e.target === ov || e.target.closest('[data-a=close]')) return w.end();
+      var b = e.target.closest('button'); if (!b) return; var d = b.dataset;
+      if (d.x === 'dev') fromDevice(o, function (a) { P.go(a); }); else if (d.x === 'go') P.go();
+      else if (d.ex) { var x = o.extra[+d.ex]; w.end(); x[2](); } else if (d.dir !== undefined) { cur = d.dir; shown = PAGE; g.scrollTop = 0; menu(); draw(); } else if (d.k && map[d.k]) P.tap(map[d.k]);
+    };
+    ov.querySelector('input').oninput = function () { q = this.value.trim(); shown = PAGE; draw(); };
+    function esc1(e) { if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); w.end(); } }
+    document.addEventListener('keydown', esc1, true); w.onend = function () { document.removeEventListener('keydown', esc1, true); };
+    zone(ov.querySelector('.ad-bot'), Object.assign({}, o, { done: function (a) { P.go(a); } }));
+    menu(); load().then(function (a) { all = a; if (g.isConnected) { menu(); draw(); } });
+  }
+
+  /* Kéo thả từ Windows (hoặc dán Ctrl+V) vào cả cửa sổ có nút thêm file, không cần bấm nút */
+  var zones = [], hint = null;
+  function hasFiles(e) { return e.dataTransfer && [].indexOf.call(e.dataTransfer.types, 'Files') >= 0; }
+  function mark(host) {
+    if (!host) { if (hint) { hint.remove(); hint = null; } return; }
+    if (!hint) { hint = document.createElement('div'); hint.className = 'ad-hint'; hint.innerHTML = I.up + '<b>' + T('Thả file vào đây', 'Drop files here', 'ここにドロップ') + '</b>'; document.body.appendChild(hint); }
+    var r = host.getBoundingClientRect(); hint.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;border-radius:' + getComputedStyle(host).borderRadius;
+  }
+  function take(host, fs) {
+    var o = host._zo, im = fs.every(function (f) { return /^image\//.test(f.type); }), q = typeof o === 'function' ? o(im ? 'img' : 'any') : o; if (!q || !fs.length) return;
+    checked(q, function (a) { q.done(q.multi === false ? a.slice(0, 1) : a); })(fs);
+  }
+  function zone(host, o) {
+    if (!SH.noCam || !host) return; var had = host._zo; host._zo = o; if (had) return;
+    zones = zones.filter(function (z) { return z.isConnected; }).concat(host);
+    host.addEventListener('dragover', function (e) { if (!hasFiles(e)) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; mark(host); });
+    host.addEventListener('dragleave', function (e) { if (!e.relatedTarget || !host.contains(e.relatedTarget)) mark(null); });
+    host.addEventListener('drop', function (e) { if (!hasFiles(e)) return; e.preventDefault(); e.stopPropagation(); mark(null); take(host, [].slice.call(e.dataTransfer.files)); });
+  }
+  document.addEventListener('paste', function (e) {
+    var fs = [].slice.call(e.clipboardData.files), z = zones.filter(function (x) { return x.isConnected && x.offsetHeight; }).pop(), a = document.activeElement; if (!fs.length || !z) return;
+    if (a && /INPUT|TEXTAREA/.test(a.tagName) && e.clipboardData.getData('text/plain')) return;
+    e.preventDefault(); e.stopImmediatePropagation(); take(z, fs);
+  }, true);
+
   function file(o) {
-    o = o || {};
+    o = o || {}; if (SH.noCam) return any(o);
     var w = win('<div class="ad-bot"><div class="ad-gr"></div>' + head(T('Thêm file', 'Add files', 'ファイルの追加')) + '<div class="ad-f4"></div><div class="ad-ch" hidden></div><div class="ad-s"></div><div class="ad-l"></div><div class="ad-ft" hidden><button type="button" class="btnp btn3d"></button></div></div>', o, 'ad-file');
     var ov = w.el, ft = ov.querySelector('.ad-ft'), v, P = picker(o, w, function () { v.marks(); var n = P.n(); ft.hidden = !n; ft.firstChild.textContent = T('Thêm ' + n + ' file', 'Add ' + n + (n > 1 ? ' files' : ' file'), n + '件の追加'); });
     v = fileView(ov, o, { on: P.on, tap: P.tap, device: function () { fromDevice(o, function (a) { P.go(a); }); }, extra: function (x) { w.end(); x[2](); } });
@@ -154,7 +224,7 @@
   }
 
   function photo(o) {
-    o = o || {};
+    o = o || {}; if (SH.noCam) return any(Object.assign({}, o, { accept: o.accept || 'img' }));
     var canCam = o.camera !== false && o.camera !== 'tile' && !SH.noCam && touch() && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     var tile = o.camera === 'tile' && touch() && !SH.noCam, multi = o.multi !== false;
     var w = win('<div class="ad-cam"><video playsinline muted autoplay></video><button type="button" class="ad-cb l" data-a="close" aria-label="' + W.close() + '">' + I.x + '</button><button type="button" class="ad-cb r" data-x="flip" aria-label="' + T('Đổi camera', 'Switch camera', 'カメラの切り替え') + '">' + I.flip + '</button><button type="button" class="ad-shot" data-x="shot" aria-label="' + W.take() + '"></button><button type="button" class="ad-last" data-x="half" hidden></button><button type="button" class="btnp btn3d ad-ok" data-x="go" hidden>' + T('Xong', 'Done', '完了') + '</button></div>' +
@@ -269,11 +339,15 @@
   /* ---------- hai nút Ảnh và File ---------- */
   // cls: '' nút vuông chỉ có icon; 'w' nút rộng có chữ
   function btns(cls, only) {
-    return ['img', 'file'].filter(function (k) { return !only || only === k; }).map(function (k) { return '<button type="button" class="ad-b' + (cls ? ' ' + cls : '') + '" data-add="' + k + '" aria-label="' + (k === 'img' ? T('Thêm ảnh', 'Add photos', '写真の追加') : T('Thêm file', 'Add files', 'ファイルの追加')) + '">' + I[k] + (/\bw\b/.test(cls || '') ? '<span>' + W[k]() + '</span>' : '') + '</button>'; }).join('');
+    var w = /\bw\b/.test(cls || '');
+    if (SH.noCam && cls === 'w') return '<button type="button" class="ad-dzb" data-add="any">' + I.up + '<b>' + T('Kéo thả ảnh, file vào đây', 'Drop photos or files here', '写真・ファイルをここにドロップ') + '</b><span>' + T('hoặc bấm để chọn', 'or click to browse', 'またはクリックして選択') + '</span></button>';
+    if (SH.noCam) { var n = only === 'img' ? W.img() : T('Ảnh, file', 'Photo, file', '写真・ファイル'); return '<button type="button" class="ad-b' + (cls ? ' ' + cls : '') + '" data-add="any" title="' + T('Thêm ảnh, file', 'Add photos or files', '写真・ファイルの追加') + '" aria-label="' + T('Thêm ảnh, file', 'Add photos or files', '写真・ファイルの追加') + '">' + I.clip + (w ? '<span>' + n + '</span>' : '') + '</button>'; }
+    return ['img', 'file'].filter(function (k) { return !only || only === k; }).map(function (k) { return '<button type="button" class="ad-b' + (cls ? ' ' + cls : '') + '" data-add="' + k + '" aria-label="' + (k === 'img' ? T('Thêm ảnh', 'Add photos', '写真の追加') : T('Thêm file', 'Add files', 'ファイルの追加')) + '">' + I[k] + (w ? '<span>' + W[k]() + '</span>' : '') + '</button>'; }).join('');
   }
-  // o: tùy chọn, hoặc hàm (loại) trả về tùy chọn
+  // o: tùy chọn, hoặc hàm (loại) trả về tùy chọn; loại: 'img', 'file', trên máy tính là 'any'
   function bind(root, o) {
-    [].forEach.call(root.querySelectorAll('[data-add]'), function (b) { b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); var k = b.dataset.add, q = typeof o === 'function' ? o(k) : o; if (q) (k === 'img' ? photo : file)(q); }; });
+    [].forEach.call(root.querySelectorAll('[data-add]'), function (b) { b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); var k = b.dataset.add, q = typeof o === 'function' ? o(k) : o; if (q) (k === 'any' ? any : k === 'img' ? photo : file)(q); }; });
+    if (SH.noCam && root.querySelector('[data-add]')) zone(root.closest('.sh-sheet,.tr-sh,.sc-ov,#dlg') || root, o);
   }
-  SH.add = { photo: photo, file: file, device: function (o) { fromDevice(o, o.done); }, panel: panel, btns: btns, bind: bind, ic: I, native: native };
+  SH.add = { photo: photo, file: file, any: any, zone: zone, device: function (o) { fromDevice(o, o.done); }, panel: panel, btns: btns, bind: bind, ic: I, native: native };
 })();

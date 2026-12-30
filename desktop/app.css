@@ -738,10 +738,10 @@ body.dk #calHost{display:block!important}
 #dk .pst-0{width:100%;height:100%;min-height:260px;border:2px dashed #C3CDDD;border-radius:20px;background:#F6F8FC;color:var(--mut);display:grid;place-content:center;justify-items:center;gap:12px;cursor:pointer}#dk .pst-0 svg{width:46px;height:46px}#dk .pst-0 b{font-size:16px;font-weight:600}
 /* màn chỉnh ảnh rộng: ảnh bên trái, công cụ bên phải */
 @media (min-width:900px) and (min-height:521px){
-  body.dk .pt-ed:not(.pt-pre):not(.pa-v){inset:24px;max-width:1280px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr)}
-  body.dk .pt-ed:not(.pt-pre):not(.pa-v)>.sc-hd{grid-column:1/3}
-  body.dk .pt-ed:not(.pt-pre):not(.pa-v)>.pt-stage{grid-column:1;grid-row:2}
-  body.dk .pt-ed:not(.pt-pre):not(.pa-v)>.pt-bot{grid-column:2;grid-row:2;flex-direction:column-reverse;justify-content:flex-end;gap:14px;padding:18px 16px;overflow-y:auto}
+  body.dk .pt-ed:not(.pa-v){inset:24px;max-width:1280px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr)}
+  body.dk .pt-ed:not(.pa-v)>.sc-hd{grid-column:1/3}
+  body.dk .pt-ed:not(.pa-v)>.pt-stage{grid-column:1;grid-row:2}
+  body.dk .pt-ed:not(.pa-v)>.pt-bot{grid-column:2;grid-row:2;flex-direction:column-reverse;justify-content:flex-end;gap:14px;padding:18px 16px;overflow-y:auto}
   body.dk .pt-panel.pt-face{padding:16px 16px 12px;gap:14px}
   body.dk .pt-panel.pt-face .pt-fx{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 0;overflow:visible;margin:0}
   body.dk .pt-panel.pt-face .pt-fx button{width:auto;cursor:pointer}

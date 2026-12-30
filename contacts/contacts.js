@@ -684,7 +684,7 @@
     var ov = document.createElement('div'); ov.className = 'ct-qrov';
     ov.innerHTML = '<div class="ct-qrsheet"><div class="ct-grab"></div><h3>' + T('Mã QR ' + list.length + ' liên hệ', 'QR for ' + list.length + (list.length === 1 ? ' contact' : ' contacts'), 'QR ' + list.length + ' 件') + '</h3><div class="ct-qrbox"></div>' +
       '<p class="ct-qrnote">' + T('Người nhận quét bằng camera iPhone để nhập liên hệ.', 'The receiver scans it with the iPhone camera.', '受け取る人がiPhoneのカメラで読み取ります。') + '</p>' +
-      '<button class="ct-b pri" data-q="album">' + T('Lưu ảnh QR vào Thư viện ảnh', 'Save QR to Photos', 'QRコードの保存') + '</button>' +
+      '<button class="ct-b pri" data-q="album">' + T(SH.noCam ? 'Lưu ảnh QR' : 'Lưu ảnh QR vào Thư viện ảnh', SH.noCam ? 'Save QR image' : 'Save QR to Photos', 'QRコードの保存') + '</button>' +
       '<button class="ct-b sec" data-q="close">' + T('Đóng', 'Close', '閉じる') + '</button></div>';
     document.body.appendChild(ov);
     var png = null;

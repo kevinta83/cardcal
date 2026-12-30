@@ -64,7 +64,7 @@
       });
       function fin() { if (++n === fs.length) done(out.filter(Boolean)); }
     }
-    if (camera) SH.add.native('image/*', false, true, got); else SH.add.photo({ camera: false, done: got });
+    if (camera && camera.length) got(camera); else if (camera) SH.add.native('image/*', false, true, got); else SH.add.photo({ camera: false, done: got });
   }
   function fromLibrary() { pick(false, function (cs) { cs.forEach(addShot); review(); }); }
   function fromSystemCamera() { pick(true, function (cs) { cs.forEach(addShot); review(); }); }
@@ -2865,6 +2865,7 @@ var out = order(best.p.map(function (p) { return [p[0] / q, p[1] / q]; }));
     edit: function (id, d, then) { var c = d || SH.contactStore.byId(id); after = then || null; if (c) { close(); queue = null; form(splitDept(splitCert(JSON.parse(JSON.stringify(c)))), null, true); } },
     fromFiles: function (fs) { fs = [].slice.call(fs).filter(function (f) { return /^image\//.test(f.type); }).slice(0, MAXSHOTS); if (!fs.length) return; close(); Promise.all(fs.map(function (f) { return createImageBitmap(f).then(function (b) { return scaled(b, b.width, b.height); }, function () { SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません')); }); })).then(function (cs) { cs = cs.filter(Boolean); if (!cs.length) return; cs.forEach(addShot); review(); }); },
     fromFile: function (f) { SH.scan.fromFiles([f]); },
+    more: function (fs) { if (fs.length) pick(fs, function (cs) { cs.forEach(addShot); review(); }); }, // thêm ảnh vào lượt đang mở
     add: function () { close(); queue = null; form(blank(), null, false, true); },
     _test: { moveField: moveField, resumeDraft: resumeDraft, groupCards: groupCards, splitDept: splitDept, clean: clean, pretty: pretty, looking: function () { return shots.filter(function (x) { return x.pend; }).length; }, keysOf: keysOf, shotsInfo: function () { return shotGroups().map(function (g) { return g.map(function (i) { return shots[i].seq; }); }); }, splitCert: splitCert, layoutText: layoutText, layoutSegs: layoutSegs, weave: weave, mergeLines: mergeLines, startQueue: startQueue, moveOffice: moveOffice, fixLang: fixLang, warp: warp, normalize: normalize, merge: merge, findDup: findDup, blank: blank, detect: detect, parseText: parseText, groupCards: groupCards, textScore: textScore, companyMatch: companyMatch, prefillCompany: prefillCompany, uprightFlat: uprightFlat, applyPhones: applyPhones, phoneSlots: phoneSlots, phoneWith: phoneWith }
   };

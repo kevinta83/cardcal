@@ -561,7 +561,8 @@
     }
     function page(f) { return loadImg(f).then(function (im) { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); return c; }); }
     SH.add.bind(sh, function (k) {
-      return { multi: k === 'img', accept: k === 'img' ? '' : 'doc', done: function (fs) {
+      return { multi: k !== 'file', accept: k === 'img' ? '' : 'doc', done: function (fs) {
+        var pd = fs.filter(function (f) { return !/^image\//.test(f.type); }); if (k === 'any' && pd.length) fs = pd;
         if (k === 'img' || /^image\//.test(fs[0].type)) Promise.all(fs.map(page)).then(imagesToPdf).then(function (b) { loadSrc(b); }).catch(function () { toast(T('Không mở được ảnh', 'Couldn’t open the image', '画像を開けません')); });
         else fs[0].arrayBuffer().then(function (b) { loadSrc(b, fs[0].name.replace(/\.pdf$/i, '')); });
       } };

@@ -589,20 +589,21 @@
   // Tạo công tác: hỏi cách nhập trước (đọc từ ảnh, nhập tay, nhập từ file), chọn nhập tay mới hiện ô nhập
   function newTrip() {
     var held = S.draft && S.draft.aiPending, it = function (id, ic, tx) { return '<button class="tr-btn ghost tr-way" id="' + id + '"><i>' + ic + '</i><span>' + tx + '</span><em>›</em></button>'; };
-    var s = sheet('<h2>' + T('Tạo công tác', 'New trip', '出張の作成') + '</h2><div class="tr-ways">' + it('tai', '📷', T('Đọc từ ảnh', 'From a photo', '写真から読み取り')) + it('tpdf', '📄', T('Đọc từ file PDF', 'From a PDF', 'PDFから読み取り')) +
+    var PC = SalesHub.noCam, s = sheet('<h2>' + T('Tạo công tác', 'New trip', '出張の作成') + '</h2><div class="tr-ways">' + (PC ? SalesHub.add.btns('w') : it('tai', '📷', T('Đọc từ ảnh', 'From a photo', '写真から読み取り')) + it('tpdf', '📄', T('Đọc từ file PDF', 'From a PDF', 'PDFから読み取り'))) +
       (held ? it('thl', '↻', T('Thử lại với ảnh đã giữ', 'Retry with saved photo', '保存した写真で再試行')) : '') +
       it('tman', '✏️', T('Nhập tay', 'Enter manually', '手入力')) + it('trc', '📥', T('Nhập từ file', 'Import from file', 'ファイルから取り込み')) + '</div>');
-    $('#tai', s).onclick = function () { closeSheet(); tripFrom('img'); };
-    $('#tpdf', s).onclick = function () { closeSheet(); tripFrom('file'); };
+    if (PC) SalesHub.add.bind(s, { multi: false, accept: 'doc', done: function (fs) { closeSheet(); itemSheet(blank(), null, 'ai', fs[0]); } });
+    else $('#tai', s).onclick = function () { closeSheet(); tripFrom('img'); };
+    if (!PC) $('#tpdf', s).onclick = function () { closeSheet(); tripFrom('file'); };
     $('#tman', s).onclick = function () { tripSheet(); };
     $('#trc', s).onclick = function () { closeSheet(); recvTrip(); };
     if (held) $('#thl', s).onclick = function () { itemSheet(S.draft, null, 'ai'); };
   }
   // Chưa tạo chuyến, chờ xác nhận các mục đọc được
   function tripFrom(kind) {
-    var d = today(); R.mode = 'sch';
-    pickFor({ id: uid(), name: T('Chuyến công tác mới', 'New trip', '新規出張'), start: d, end: addD(d, 2), autoName: true, autoDate: true }, kind);
+    R.mode = 'sch'; pickFor(blank(), kind);
   }
+  function blank() { var d = today(); return { id: uid(), name: T('Chuyến công tác mới', 'New trip', '新規出張'), start: d, end: addD(d, 2), autoName: true, autoDate: true }; }
   function tripSheet(t) {
     var d0 = today(), d1 = addD(d0, 2);
     var s = sheet('<h2>' + (t ? T('Sửa chuyến công tác', 'Edit trip', '出張の編集') : T('Chuyến công tác mới', 'New trip', '新規出張')) + '</h2>' +
@@ -828,17 +829,25 @@
     var ed = !!ex, page = ex && cats().map(function (c) { return c.k; }).indexOf(ex.cat) >= 5 ? 1 : 0, pop = false, files = [];
     var e = ex ? JSON.parse(JSON.stringify(ex)) : { id: null, tripId: t.id, date: date, amount: '', cur: 'VND', payer: 'co', cat: '', note: '', att: [] };
     e.att = e.att || [];
-    var CUR = { VND: '₫', JPY: '¥', USD: '$' };
+    var CUR = { VND: '₫', JPY: '¥', USD: '$' }, PC = !!window.DK && !document.body.classList.contains('dkp');
     function sync(s) {
       var a = $('#ex_a', s), n = $('#ex_n', s), d = $('#ex_d', s);
       if (a) e.amount = a.value.replace(e.cur === 'USD' ? /[^\d.]/g : /\D/g, '');
       if (n) e.note = n.value; if (d && d.value) e.date = d.value;
     }
     function shown(v) { if (v === '' || v == null) return ''; if (e.cur === 'USD') return v; return (+v).toLocaleString('vi-VN'); }
-    function draw() {
+    function form() {
+      if (PC) {
+        var sg = function (l, on, k) { return '<div class="sg">' + l.map(function (x) { return '<button type="button" data-' + k + '="' + x[0] + '" class="' + (on === x[0] ? 'on' : '') + '" aria-pressed="' + (on === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div>'; }, lb = function (x) { return '<label class="l">' + x + '</label>'; };
+        return '<div class="pc2"><div><div class="f">' + lb(T('Số tiền', 'Amount', '金額')) + '<div class="am"><input id="ex_a" aria-label="' + T('Số tiền', 'Amount', '金額') + '" autocomplete="off" placeholder="0" value="' + shown(e.amount) + '">' + sg([['VND', 'VND'], ['JPY', 'JPY'], ['USD', 'USD']], e.cur, 'c') + '</div></div>' +
+          '<div class="f f2"><div>' + lb(T('Người chi', 'Paid by', '支払')) + sg([['co', T('Công ty', 'Company', '会社払い')], ['me', T('Cá nhân', 'Personal', '自費')]], e.payer, 'py') + '</div><div>' + lb(T('Ngày', 'Date', '日付')) + '<input class="in" type="date" id="ex_d" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></div></div>' +
+          '<div class="f">' + lb(T('Loại chi phí', 'Category', '費目')) + '<div class="ct">' + cats().map(function (c) { return '<button type="button" class="' + (e.cat === c.k ? 'on' : '') + '" data-cat="' + c.k + '"><i>' + esc(c.e) + '</i><span>' + esc(nmC(c)) + '</span></button>'; }).join('') + '</div></div>' +
+          '<div>' + lb(T('Ghi chú', 'Note', 'メモ')) + '<input class="in" id="ex_n" value="' + esc(e.note) + '"></div></div>' +
+          '<div>' + lb(T('Chứng từ', 'Receipts', '領収書')) + SalesHub.add.btns('w') + '<div class="tr-att" id="ex_at"></div></div></div>' +
+          '<div class="tr-save"><button class="tr-btn" id="ex_sv">' + T('Lưu', 'Save', '保存') + '</button></div>';
+      }
       var cs = cats(), pg = cs.slice(page * 5, page * 5 + 5), multi = cs.length > 5;
-      var s = sheet('<h2>' + (ed ? T('Sửa chi phí', 'Edit expense', '経費の編集') : T('Thêm chi phí', 'Add expense', '経費の追加')) + '</h2>' +
-        '<div class="tr-ex1">' +
+      return '<div class="tr-ex1">' +
         '<div class="tr-slider ' + e.payer + '" data-pay="1" role="button" tabindex="0"><i class="k"></i><span class="' + (e.payer === 'co' ? 'on' : '') + '">' + T('Công ty', 'Company', '会社払い') + '</span><span class="' + (e.payer === 'me' ? 'on' : '') + '">' + T('Cá nhân', 'Personal', '自費') + '</span></div>' +
         '<div class="tr-d"><button data-s="-1">‹</button><label class="tr-dl"><span>' + dly(e.date) + '</span><input type="date" id="ex_d" aria-label="' + T('Ngày', 'Date', '日付') + '" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></label><button data-s="1">›</button></div></div>' +
         '<div class="tr-big"><input id="ex_a" aria-label="' + T('Số tiền', 'Amount', '金額') + '" autocomplete="off" inputmode="none" placeholder="0" value="' + shown(e.amount) + '"><button class="tr-cur" data-cur="1" aria-label="' + T('Đổi loại tiền', 'Change currency', '通貨の変更') + '"><b>' + CUR[e.cur] + '</b><small>' + e.cur + ' ▾</small></button>' +
@@ -848,17 +857,21 @@
         '<div class="tr-f"><input class="tr-in" id="ex_n" placeholder="' + T('Ghi chú', 'Note', 'メモ') + '" value="' + esc(e.note) + '"></div>' +
         padHTML(e.cur === 'USD') +
         '<div class="tr-att" id="ex_at"></div>' +
-        '<div class="tr-save">' + SalesHub.add.btns() + '<button class="tr-btn' + (e.cat ? '' : ' dim') + '" id="ex_sv">' + T('Lưu', 'Save', '保存') + '</button></div>' +
+        '<div class="tr-save">' + SalesHub.add.btns() + '<button class="tr-btn' + (e.cat ? '' : ' dim') + '" id="ex_sv">' + T('Lưu', 'Save', '保存') + '</button></div>';
+    }
+    function draw() {
+      var s = sheet('<h2>' + (ed ? T('Sửa chi phí', 'Edit expense', '経費の編集') : T('Thêm chi phí', 'Add expense', '経費の追加')) + '</h2>' + form() +
         (ed ? '<button class="tr-del" id="ex_dl">' + T('Xóa khoản chi này', 'Delete expense', '経費の削除') + '</button>' : ''), true);
+      if (PC) s.classList.add('xe');
       var at = $('#ex_at', s);
-      e.att.forEach(function (f) { var d = document.createElement('div'); d.innerHTML = (f.type || '').indexOf('image') === 0 ? '' : 'PDF'; fget(f.id).then(function (b) { if (b && (f.type || '').indexOf('image') === 0) d.innerHTML = '<img src="' + URL.createObjectURL(b) + '">'; }); d.insertAdjacentHTML('beforeend', '<i data-rm="' + f.id + '">✕</i>'); d.addEventListener('click', function (ev) { if (ev.target.tagName === 'I') return; fget(f.id).then(function (b) { if (!b) return; var url = URL.createObjectURL(b); if ((f.type || '').indexOf('image') !== 0) { window.open(url, '_blank'); return; } var o = document.createElement('div'); o.className = 'xv-full'; o.innerHTML = '<img alt="" src="' + url + '"><button aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button>'; o.onclick = function () { o.remove(); }; document.body.appendChild(o); }); }); at.appendChild(d); });
-      files.forEach(function (f, i) { var d = document.createElement('div'); d.innerHTML = f.file.type.indexOf('image') === 0 ? '<img src="' + URL.createObjectURL(f.file) + '">' : 'PDF'; d.insertAdjacentHTML('beforeend', '<i data-rn="' + i + '">✕</i>'); at.appendChild(d); });
+      e.att.forEach(function (f) { var d = document.createElement('div'); d.innerHTML = (f.type || '').indexOf('image') === 0 ? '' : 'PDF'; fget(f.id).then(function (b) { if (b && (f.type || '').indexOf('image') === 0) d.insertAdjacentHTML('afterbegin', '<img src="' + URL.createObjectURL(b) + '">'); }); if (PC) d.insertAdjacentHTML('beforeend', '<b>' + esc(f.name || '') + '</b>'); d.insertAdjacentHTML('beforeend', '<i data-rm="' + f.id + '">✕</i>'); d.addEventListener('click', function (ev) { if (ev.target.tagName === 'I') return; fget(f.id).then(function (b) { if (!b) return; var url = URL.createObjectURL(b); if ((f.type || '').indexOf('image') !== 0) { window.open(url, '_blank'); return; } var o = document.createElement('div'); o.className = 'xv-full'; o.innerHTML = '<img alt="" src="' + url + '"><button aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button>'; o.onclick = function () { o.remove(); }; document.body.appendChild(o); }); }); at.appendChild(d); });
+      files.forEach(function (f, i) { var d = document.createElement('div'); d.innerHTML = f.file.type.indexOf('image') === 0 ? '<img src="' + URL.createObjectURL(f.file) + '">' : 'PDF'; if (PC) d.insertAdjacentHTML('beforeend', '<b>' + esc(f.file.name) + '</b>'); d.insertAdjacentHTML('beforeend', '<i data-rn="' + i + '">✕</i>'); at.appendChild(d); });
       var amt = $('#ex_a', s);
       // Cỡ chữ co theo độ dài để số tiền luôn hiện đủ
-      function fitAmt() { var px = 38; function set() { amt.style.setProperty('font-size', px + 'px', 'important'); } set(); while (px > 16 && amt.scrollWidth > amt.clientWidth) { px -= 2; set(); } }
+      function fitAmt() { var px = PC ? 26 : 38; function set() { amt.style.setProperty('font-size', px + 'px', 'important'); } set(); while (px > 16 && amt.scrollWidth > amt.clientWidth) { px -= 2; set(); } }
       amt.addEventListener('input', function () { var raw = amt.value.replace(e.cur === 'USD' ? /[^\d.]/g : /\D/g, ''); e.amount = raw; amt.value = shown(raw); fitAmt(); });
       fitAmt();
-      $('#ex_d', s).onchange = function () { sync(s); draw(); };
+      $('#ex_d', s).onchange = function () { sync(s); if (!PC) draw(); };
       $('#ex_d', s).onclick = function () { try { this.showPicker(); } catch (er) { } };
       SalesHub.add.bind(s, { accept: 'doc', done: function (fs) { sync(s); fs.forEach(function (f) { files.push({ id: uid(), file: f }); }); draw(); } });
       s.addEventListener('click', function (ev) {
@@ -866,6 +879,7 @@
         var ds = b.dataset;
         if (ds.key) { e.amount = padKey(e.amount, ds.key); amt.value = shown(e.amount); fitAmt(); amt.focus({ preventScroll: true }); amt.setSelectionRange(amt.value.length, amt.value.length); return; }
         if (ds.s) { sync(s); var nd = addD(e.date, +ds.s); if (nd >= t.start && nd <= t.end) e.date = nd; draw(); }
+        else if (ds.py) { sync(s); e.payer = ds.py; draw(); }
         else if (ds.pay) { sync(s); e.payer = e.payer === 'co' ? 'me' : 'co'; draw(); }
         else if (ds.cur) { sync(s); pop = !pop; draw(); }
         else if (ds.c) { sync(s); e.cur = ds.c; pop = false; if (e.cur !== 'USD') e.amount = String(e.amount).replace(/\..*$/, ''); draw(); }
@@ -874,6 +888,7 @@
         else if (ds.rm) { sync(s); e.att = e.att.filter(function (f) { return f.id !== ds.rm; }); draw(); }
         else if (ds.rn) { sync(s); files.splice(+ds.rn, 1); draw(); }
       });
+      if (PC) s.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.tagName === 'INPUT' && !ev.isComposing) $('#ex_sv', s).click(); });
       $('#ex_sv', s).onclick = function () {
         sync(s); var v = parseFloat(e.amount);
         if (!(v > 0)) { toast(T('Nhập số tiền', 'Enter an amount', '金額を入力してください')); return; }
@@ -1153,7 +1168,7 @@
       reload: function () { load(); if (active && !sheetEl) render(); },
       importFile: importTrip,
       // Dùng cho bản máy tính: các cửa sổ nhập liệu có sẵn, mở thẳng không qua màn chuyến đi
-      kit: { blob: function (id) { return fget(id); }, expView: function (tid, eid) { var ex = S.exps.filter(function (e) { return e.id === eid; })[0]; if (ex) expView(trip(tid), ex); }, addReceipts: function (tid, eid, files) { var ex = S.exps.filter(function (e) { return e.id === eid; })[0]; if (!ex || !files || !files.length) return Promise.resolve(); ex.att = ex.att || []; var puts = Array.prototype.map.call(files, function (f) { var id = uid(); ex.att.push({ id: id, name: f.name, type: f.type }); return fput(id, f); }); return Promise.all(puts).then(function () { save(); }); }, note: function (id) { tripNote(trip(id)); }, trip: function (id) { return tripSheet(id && trip(id)); }, item: function (id, it, day) { itemSheet(trip(id), it || null, null, null, day); }, exp: function (id, ex, day) { expSheet(trip(id), day || (ex && ex.date) || trip(id).start, ex); }, create: newTrip, photo: function () { tripFrom('img'); }, file: function () { tripFrom('file'); }, manual: function () { tripSheet(); }, share: function (id) { shareSheet(trip(id)); }, remove: function (id) { delTrip(trip(id)); }, icons: iconSheet, receive: recvTrip, excel: function (id) { exportExcel(trip(id)); }, receipts: function (id) { exportReceipts(trip(id)); },
+      kit: { blob: function (id) { return fget(id); }, expView: function (tid, eid) { var ex = S.exps.filter(function (e) { return e.id === eid; })[0]; if (ex) expView(trip(tid), ex); }, addReceipts: function (tid, eid, files) { var ex = S.exps.filter(function (e) { return e.id === eid; })[0]; if (!ex || !files || !files.length) return Promise.resolve(); ex.att = ex.att || []; var puts = Array.prototype.map.call(files, function (f) { var id = uid(); ex.att.push({ id: id, name: f.name, type: f.type }); return fput(id, f); }); return Promise.all(puts).then(function () { save(); }); }, note: function (id) { tripNote(trip(id)); }, trip: function (id) { return tripSheet(id && trip(id)); }, item: function (id, it, day) { itemSheet(trip(id), it || null, null, null, day); }, exp: function (id, ex, day) { expSheet(trip(id), day || (ex && ex.date) || trip(id).start, ex); }, create: newTrip, read: function (id, f, day) { itemSheet(trip(id), null, 'ai', f, day); }, photo: function () { tripFrom('img'); }, file: function () { tripFrom('file'); }, manual: function () { tripSheet(); }, share: function (id) { shareSheet(trip(id)); }, remove: function (id) { delTrip(trip(id)); }, icons: iconSheet, receive: recvTrip, excel: function (id) { exportExcel(trip(id)); }, receipts: function (id) { exportReceipts(trip(id)); },
         all: allOf, exps: expsOf, gToggle: function (id) { gToggle(trip(id)); }, gRetry: function (id) { gRetry(trip(id)); }, gAlarm: function (id, v) { gAlarm(trip(id), v); }, gInfo: function (id) { var t = trip(id), a = gAll(t); return { on: !!t.gsync, n: a.length, left: a.filter(function (x) { return !x.gcalId; }).length, busy: gBusy, alarm: typeof t.alarm === 'number' ? t.alarm : 30 }; }, legs: function (id) { return legs(allOf(id)); }, city: cityNm, kind: kindOf, cat: catOf, kindName: nmK, catName: nmC, colors: KC, fmt: fmt, day: dl, file: fget },
       pack: function (id, o) { return packTrip(trip(id), o); },
       touch: function () { save(); if (active && !sheetEl) render(); },
