@@ -60,6 +60,15 @@
     native(a, o.multi !== false, false, checked(o, cb));
   }
 
+  // iPhone: bảng 3 lựa chọn của iOS không mở thẳng Album được, nên bật sẵn nó ở nửa dưới ngay khi mở cửa sổ Ảnh.
+  // iOS neo bảng vào khung của ô chọn file, nên đặt một ô vô hình ở mép trên phần ảnh. Chạm ra ngoài thì bảng đóng, dùng camera như thường.
+  function menuBelow(ov, o, cb) {
+    var i = document.createElement('input'); i.type = 'file'; i.multiple = o.multi !== false; i.accept = o.video ? 'image/*,video/*' : 'image/*'; i.className = 'ad-ios'; i.tabIndex = -1; i.setAttribute('aria-hidden', 'true');
+    i.onchange = function () { var a = [].slice.call(i.files); i.remove(); if (a.length) checked({ accept: 'img', video: o.video }, cb)(a); };
+    i.addEventListener('cancel', function () { i.remove(); });
+    ov.appendChild(i); i.click();
+  }
+
   /* ---------- lưới ảnh và danh sách file ---------- */
   var PAGE = 60;
   function newest(a, b) { return b.created - a.created; }
@@ -271,7 +280,7 @@
       if (x === 'shot') snap(); else if (x === 'flip') { face = face === 'user' ? 'environment' : 'user'; start(); } else if (x === 'half') set(0.5, true); else if (x === 'go') P.go();
       else if (x === 'alb') fromAlbum(o, function (a) { P.go(a); }); else if (x === 'cap') fromCam(o, function (a) { P.go(a); });
     });
-    if (canCam) { set(o.start === 'cam' ? 1 : 0.5, true); start(); document.addEventListener('visibilitychange', vis); } else { ov.classList.add('nocam'); set(0, true); }
+    if (canCam) { set(o.start === 'cam' ? 1 : 0.5, true); start(); document.addEventListener('visibilitychange', vis); if (IOS && o.start !== 'cam') menuBelow(ov, o, function (a) { P.go(a); }); } else { ov.classList.add('nocam'); set(0, true); }
     pull(ov, {
       get: function () { return f; }, set: set, stops: function () { return canCam ? [0, 0.5, 1] : [0]; },
       down: function () { if (!canCam) w.end(); }, scroller: function () { return ov.querySelector('.ad-g'); }
