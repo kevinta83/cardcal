@@ -15,7 +15,7 @@
 
   /* ---------- thông báo nhỏ + bảng trượt từ dưới lên ---------- */
   // Thẻ thông báo nền xanh đêm: biểu tượng, tiêu đề, dòng phụ (phần sau dấu ":"), vạch đếm thời gian
-  var TOAST_BAD = /^(chưa|không|mất|lỗi)|chưa .*được|không (mở|đọc|lưu|sao|được)|thất bại|hết chỗ|tối đa|lần nữa|^chọn ngày|^duyệt xong|couldn|can[’']t|cannot|fail|error|not found|is gone|again|ません|できない|失敗|まで|選んでください|確認してください/i;
+  var TOAST_BAD = /^(chưa|không|mất|lỗi)|chưa .*được|không (mở|đọc|lưu|sao|được)|thất bại|hết chỗ|tối đa|lần nữa|^chọn (ngày|loại chi phí)|^duyệt xong|couldn|can[’']t|cannot|fail|error|not found|is gone|again|ません|できない|失敗|まで|選んでください|確認してください/i;
   // Chỗ hiện thông báo: ngay dưới vùng đỏ trên đầu app (Kevin 27/12, phương án 1).
   // Vùng đỏ bị che (màn quét, bảng trượt...) hoặc không có thì sát dưới tai thỏ.
   var satProbe;
