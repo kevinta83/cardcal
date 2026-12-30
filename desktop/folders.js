@@ -60,7 +60,7 @@
   }
   function status(h) {
     var n = Object.keys(pick).length, c = FD.clip();
-    return '<span>' + (n ? T(n + ' mục được chọn', n + ' selected', n + '件を選択') : T(h.subs.length + ' thư mục, ' + h.files.length + ' file', h.subs.length + ' folders, ' + h.files.length + ' files', 'フォルダ' + h.subs.length + '・ファイル' + h.files.length)) + '</span>' + (c ? '<span class="pcl">' + (c.mode === 'cut' ? T('Đã cắt ', 'Cut ', '切り取り ') : T('Đã sao chép ', 'Copied ', 'コピー ')) + c.items.length + ' · Ctrl+V</span>' : '');
+    return '<span>' + (n ? T(n + ' mục được chọn', n + ' selected', n + '件選択') : T(h.subs.length + ' thư mục, ' + h.files.length + ' file', h.subs.length + ' folders, ' + h.files.length + ' files', 'フォルダ' + h.subs.length + '・ファイル' + h.files.length)) + '</span>' + (c ? '<span class="pcl">' + (c.mode === 'cut' ? T('Đã cắt ', 'Cut ', '切り取り ') : T('Đã sao chép ', 'Copied ', 'コピー ')) + c.items.length + ' · Ctrl+V</span>' : '');
   }
 
   function body(h) {
@@ -76,12 +76,12 @@
   P.files = function () {
     if (!FD.loaded()) { FD.ready().then(function () { D.changed(); }); return '<div class="main h"><header class="hd"><h1>' + T('Kho file', 'Files', 'ファイル') + '</h1></header><div class="main files one"><section class="p"></section></div></div>'; }
     var h = here(), m = mode(), canNew = !FD.isDef(h.cur) && !h.q;
-    var hd = '<div class="main h"><header class="hd"><h1>' + T('Kho file', 'Files', 'ファイル') + '</h1><div class="r"><button class="gh" data-a="fadd">' + ic('down') + T('Thêm file', 'Add files', 'ファイルを追加') + '</button>' + (h.cur === 'k:img' || h.cur === 'dfl:por' ? '<button class="gh" data-a="porin">' + ic('photo') + T('Tạo ảnh chân dung', 'Create ID photo', '証明写真を作成') + '</button>' : '') + '<button class="b3" data-a="docimg">' + ic('img') + T('Tạo PDF từ ảnh', 'PDF from photos', '写真からPDF作成') + '</button></div></header>';
+    var hd = '<div class="main h"><header class="hd"><h1>' + T('Kho file', 'Files', 'ファイル') + '</h1><div class="r"><button class="gh" data-a="fadd">' + ic('down') + T('Thêm file', 'Add files', 'ファイルの追加') + '</button>' + (h.cur === 'k:img' || h.cur === 'dfl:por' ? '<button class="gh" data-a="porin">' + ic('photo') + T('Tạo ảnh chân dung', 'Create ID photo', '証明写真の作成') + '</button>' : '') + '<button class="b3" data-a="docimg">' + ic('img') + T('Tạo PDF từ ảnh', 'PDF from photos', '写真からPDF作成') + '</button></div></header>';
     var sd = side();
     return hd + '<div class="main files fpg' + (sd ? '' : ' one') + '" data-drop="files"><section class="p ftree" id="pfT">' + tree() + '</section><section class="p fmain"><div class="ptb"><div class="pcr">' + crumbs(h.cur) + '</div><span style="flex:1"></span>' +
-      (canNew ? '<button class="gh" data-a="pfnew">' + ic('plus') + T('Thư mục mới', 'New folder', '新しいフォルダ') + '</button>' : '') +
+      (canNew ? '<button class="gh" data-a="pfnew">' + ic('plus') + T('Thư mục mới', 'New folder', '新規フォルダ') + '</button>' : '') +
       '<div class="seg"><button class="' + (m === 'R' ? 'on' : '') + '" data-a="pfmode:R" title="' + T('Chi tiết', 'Details', '詳細') + '">' + T('Chi tiết', 'Details', '詳細') + '</button><button class="' + (m === 'S' ? 'on' : '') + '" data-a="pfmode:S">' + T('Icon nhỏ', 'Small icons', '小アイコン') + '</button><button class="' + (m === 'L' ? 'on' : '') + '" data-a="pfmode:L">' + T('Icon lớn', 'Large icons', '大アイコン') + '</button></div>' +
-      '<div class="f" style="margin:0"><div class="in">' + ic('search') + '<input id="fileQ" type="search" value="' + esc(st.fileQ || '') + '" placeholder="' + T('Tìm trong kho file', 'Search files', 'ファイルを検索') + '"></div></div></div><div class="scr" id="pfS">' + body(h) + '</div><div class="pst" id="pfSt">' + status(h) + '</div></section><section class="p y" id="pfSd"' + (sd ? '' : ' hidden') + '>' + sd + '</section></div></div>';
+      '<div class="f" style="margin:0"><div class="in">' + ic('search') + '<input id="fileQ" type="search" value="' + esc(st.fileQ || '') + '" placeholder="' + T('Tìm trong kho file', 'Search files', 'ファイルの検索') + '"></div></div></div><div class="scr" id="pfS">' + body(h) + '</div><div class="pst" id="pfSt">' + status(h) + '</div></section><section class="p y" id="pfSd"' + (sd ? '' : ' hidden') + '>' + sd + '</section></div></div>';
   };
   P.files.after = function () {
     var q = $('#fileQ'); if (q) q.oninput = function () { st.fileQ = q.value; pick = {}; st.file = ''; var h = here(); $('#pfS').innerHTML = body(h); $('#pfSt').innerHTML = status(h); paintThumbs(); };
@@ -119,8 +119,8 @@
     s.querySelector('[data-a=ok]').onclick = go; i.onkeydown = function (e) { if (e.key === 'Enter') go(); };
   }
   function err(e) { SH.toast(e && e.message === 'dup' ? T('Đã có thư mục tên này', 'A folder with this name already exists', '同じ名前のフォルダがあります') : T('Không tạo được thư mục', 'Couldn’t create the folder', 'フォルダを作成できません'), 3000, true); }
-  function newFolder(dst) { name(T('Thư mục mới', 'New folder', '新しいフォルダ'), '', T('Tạo', 'Create', '作成'), function (v, s) { FD.create(v, dst === undefined ? st.fcur : dst).then(function () { s.close(); }, err); }); }
-  function rename(id) { if (FD.isDef(id)) return; name(T('Đổi tên thư mục', 'Rename folder', 'フォルダ名を変更'), FD.name(id), T('Lưu', 'Save', '保存'), function (v, s) { FD.rename(id, v).then(function () { s.close(); }, err); }); }
+  function newFolder(dst) { name(T('Thư mục mới', 'New folder', '新規フォルダ'), '', T('Tạo', 'Create', '作成'), function (v, s) { FD.create(v, dst === undefined ? st.fcur : dst).then(function () { s.close(); }, err); }); }
+  function rename(id) { if (FD.isDef(id)) return; name(T('Đổi tên thư mục', 'Rename folder', 'フォルダ名の変更'), FD.name(id), T('Lưu', 'Save', '保存'), function (v, s) { FD.rename(id, v).then(function () { s.close(); }, err); }); }
   function items2(l) { return l.length + ' ' + T('mục', 'items', '件'); }
   function del(list) {
     if (!list.length || list.some(function (x) { return x.t === 'g' && FD.isDef(x.id); })) return;
@@ -129,7 +129,7 @@
     var s = SH.sheet('<h2>' + T('Xóa ' + items2(list) + '?', 'Delete ' + items2(list) + '?', list.length + '件を削除しますか？') + '</h2>' + (note ? '<p class="kf-q">' + note + '</p>' : '') + '<div class="dc-two"><button class="sc-ghost" data-close>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok" style="background:#C8301F">' + T('Xóa', 'Delete', '削除') + '</button></div>');
     s.querySelector('[data-a=ok]').onclick = function () { s.close(); FD.delItems(list, st.fcur).then(function () { pick = {}; refresh(); }); };
   }
-  function copy(list, m) { if (!list.length || list.some(function (x) { return x.t === 'g' && FD.isDef(x.id); })) return; FD.setClip(m, list, st.fcur); SH.toast(m === 'cut' ? T('Đã cắt ' + items2(list), 'Cut ' + list.length, list.length + '件を切り取り') : T('Đã sao chép ' + items2(list), 'Copied ' + list.length, list.length + '件をコピー')); D.changed(); }
+  function copy(list, m) { if (!list.length || list.some(function (x) { return x.t === 'g' && FD.isDef(x.id); })) return; FD.setClip(m, list, st.fcur); SH.toast(m === 'cut' ? T('Đã cắt ' + items2(list), 'Cut ' + list.length, list.length + '件を切り取りました') : T('Đã sao chép ' + items2(list), 'Copied ' + list.length, list.length + '件をコピーしました')); D.changed(); }
   function paste(dst) { if (!FD.clip()) return; FD.paste(dst === undefined ? st.fcur : dst).then(function (r) { say(r, r.mode); pick = {}; refresh(); }); }
   function open(it) {
     if (it.t === 'g') return go(it.id);
@@ -149,9 +149,9 @@
     if (k && one) l.push(['open', T('Mở', 'Open', '開く'), 'Enter']);
     if (k && !defg) l.push(['copy', T('Sao chép', 'Copy', 'コピー'), 'Ctrl+C'], ['cut', T('Cắt', 'Cut', '切り取り'), 'Ctrl+X']);
     if (c && (!k || g)) l.push(['paste', k ? T('Dán vào thư mục này', 'Paste into folder', 'このフォルダに貼り付け') : T('Dán', 'Paste', '貼り付け'), 'Ctrl+V']);
-    if (k && g && !defg) l.push(['ren', T('Đổi tên', 'Rename', '名前を変更'), 'F2']);
+    if (k && g && !defg) l.push(['ren', T('Đổi tên', 'Rename', '名前の変更'), 'F2']);
     if (k && list.some(function (x) { return x.t === 'f'; })) l.push(['phone', T('Gửi sang thiết bị', 'Send to device', '端末へ送信'), '']);
-    if (!k && !FD.isDef(st.fcur)) l.push(['new', T('Thư mục mới', 'New folder', '新しいフォルダ'), '']);
+    if (!k && !FD.isDef(st.fcur)) l.push(['new', T('Thư mục mới', 'New folder', '新規フォルダ'), '']);
     if (k && !defg) l.push(['del', T('Xóa', 'Delete', '削除'), 'Del']);
     if (!l.length) return;
     cm = document.createElement('div'); cm.className = 'pcm';

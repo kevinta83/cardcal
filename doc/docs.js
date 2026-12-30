@@ -113,7 +113,7 @@
     ov = document.createElement('div'); ov.className = 'sc-ov dc-list';
     ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button><b>' + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</b><span></span></div>' +
       '<div class="sc-bd"><div class="dc-rows"></div></div>' +
-      '<div class="sc-ft"><div class="dc-duo"><button class="dc-wb" data-a="imp">' + IC.imp + '<span>' + T('Tải PDF lên', 'Upload PDF', 'PDFをアップロード') + '</span></button>' + '<button class="btnp btn3d dc-wb" data-a="new">' + IC.cam + '<span>' + T('Chụp tạo file', 'Scan to file', 'スキャンして作成') + '</span></button></div></div>';
+      '<div class="sc-ft"><div class="dc-duo"><button class="dc-wb" data-a="imp">' + IC.imp + '<span>' + T('Tải PDF lên', 'Upload PDF', 'PDFのアップロード') + '</span></button>' + '<button class="btnp btn3d dc-wb" data-a="new">' + IC.cam + '<span>' + T('Chụp tạo file', 'Scan to file', 'スキャンで作成') + '</span></button></div></div>';
     document.body.appendChild(ov);
     ov.querySelector('.sc-x').onclick = closeList;
     ov.querySelector('[data-a=imp]').onclick = importFile;
@@ -184,7 +184,7 @@
       if (!r) return;
       if ((a === 'edit' || a === 'open') && SH.pdfEditor && SH.pdfEditor.open) return SH.pdfEditor.open({ id: r.id, name: r.name, bytes: r.bytes, tab: 'view' });
       if (a === 'edit') return actions(r);
-      share(r).catch(function () { SH.toast(T('Bấm Chia sẻ lần nữa', 'Tap Share again', 'もう一度共有をタップ')); });
+      share(r).catch(function () { SH.toast(T('Bấm Chia sẻ lần nữa', 'Tap Share again', 'もう一度「共有」をタップしてください')); });
     });
   }
   // Chưa có phần Sửa PDF: bút mở các việc đơn giản (đổi tên, xoá)
@@ -196,7 +196,7 @@
   }
   function actions(r) {
     var s = SH.sheet('<h2>' + esc(r.name) + '.pdf</h2><input class="sh-in" id="dcRen" value="' + esc(r.name) + '">' +
-      '<div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-a="del">' + T('Xóa', 'Delete', '削除') + '</button><button class="btnp btn3d" data-a="ok">' + T('Lưu tên', 'Save name', '名前を保存') + '</button></div>');
+      '<div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-a="del">' + T('Xóa', 'Delete', '削除') + '</button><button class="btnp btn3d" data-a="ok">' + T('Lưu tên', 'Save name', '名前の保存') + '</button></div>');
     s.querySelector('[data-a=ok]').onclick = function () { var n = s.querySelector('#dcRen').value; s.close(); D.rename(r.id, n); };
     s.querySelector('[data-a=del]').onclick = function () { s.close(); D.remove(r.id); };
   }

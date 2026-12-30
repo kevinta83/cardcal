@@ -430,7 +430,7 @@
   function drawPages(body) {
     var g = el('<div class="pe-grid"></div>');
     S.pages.forEach(function (p, n) { g.insertAdjacentHTML('beforeend', thumbHTML(n, S.sel.indexOf(n) >= 0)); });
-    g.insertAdjacentHTML('beforeend', '<div class="pe-tp pe-add" data-a2="insert"><div class="pe-a">' + IC.ins + T('Chèn trang', 'Insert pages', 'ページ挿入') + '</div></div>');
+    g.insertAdjacentHTML('beforeend', '<div class="pe-tp pe-add" data-a2="insert"><div class="pe-a">' + IC.ins + T('Chèn trang', 'Insert pages', 'ページの挿入') + '</div></div>');
     body.appendChild(g);
     layGrid(g);
     // đổi số trang mỗi hàng; trang ở độ cao y (đầu màn hình, hoặc giữa hai ngón tay) vẫn nằm ở đó sau khi đổi lưới
@@ -532,13 +532,13 @@
   /* ---------- chèn trang từ file khác ---------- */
   function insertSheet() {
     var hasDocs = !!(SH.docs && SH.docs.list), hasCam = !SH.noCam && !!(SH.docscan && SH.docscan.capture);
-    var sh = SH.sheet('<h2>' + T('Chèn trang', 'Insert pages', 'ページを挿入') + '</h2>' +
+    var sh = SH.sheet('<h2>' + T('Chèn trang', 'Insert pages', 'ページの挿入') + '</h2>' +
       '<div class="ad-two">' + SH.add.btns('w') + (hasCam ? '<button class="ad-b w pe-cam">' + SH.add.ic.scan + '<span>' + T('Quét', 'Scan', 'スキャン') + '</span></button>' : '') + '</div><div class="pe-srcb"></div>', { full: false });
     sh.classList.add('pe-sheet');
     (function () {
       var b = sh.querySelector('.pe-srcb');
       if (hasDocs) {
-        b.innerHTML = '<div class="pe-lb">' + T('Chọn file', 'Choose a file', 'ファイルを選択') + '</div><div class="pe-files"></div>';
+        b.innerHTML = '<div class="pe-lb">' + T('Chọn file', 'Choose a file', 'ファイルの選択') + '</div><div class="pe-files"></div>';
         SH.docs.list().then(function (l) {
           var box = b.querySelector('.pe-files'); if (!box) return;
           l = l.filter(function (d) { return d.id !== S.id; });
@@ -556,7 +556,7 @@
     })();
     function loadSrc(bytes, name, id) {
       bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-      return pdfjsOpen(bytes).then(function (doc) { sh.close(); splitView({ bytes: bytes, doc: doc, name: name || T('Trang mới', 'New pages', '新しいページ'), id: id || null }); })
+      return pdfjsOpen(bytes).then(function (doc) { sh.close(); splitView({ bytes: bytes, doc: doc, name: name || T('Trang mới', 'New pages', '新規ページ'), id: id || null }); })
         .catch(function (e) { console.error(e); toast(T('Không đọc được file này', 'Couldn’t read this file', 'このファイルを読めません')); });
     }
     function page(f) { return loadImg(f).then(function (im) { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); return c; }); }
@@ -572,7 +572,7 @@
   function splitView(src) {
     var key = 's' + uid(), depth = S.hist.length, dirty = S.dirty, pick = [], mode = 'copy';
     S.srcs[key] = { bytes: src.bytes, doc: src.doc, name: src.name };
-    var v = el('<div class="pe-split"><div class="pe-hd"><button class="pe-rb" data-q="no" aria-label="' + T('Hủy', 'Cancel', 'キャンセル') + '">‹' + '</button><div class="pe-t">' + T('Chèn trang', 'Insert pages', 'ページを挿入') + '</div>' +
+    var v = el('<div class="pe-split"><div class="pe-hd"><button class="pe-rb" data-q="no" aria-label="' + T('Hủy', 'Cancel', 'キャンセル') + '">‹' + '</button><div class="pe-t">' + T('Chèn trang', 'Insert pages', 'ページの挿入') + '</div>' +
       '<button class="pe-rb" data-q="undo" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + IC.undo + '</button><button class="pe-save" data-q="ok">' + T('Xong', 'Done', '完了') + '</button></div><div class="pe-two">' +
       '<section class="pe-half up"><div class="pe-hh">' + IC.file + '<b></b><i></i></div><div class="pe-hg"></div></section>' +
       '<div class="pe-mid"><div class="pe-seg"><button data-m="copy">' + IC.copy + 'Copy</button><button data-m="move">' + IC.mv + 'Move</button></div></div>' +
@@ -672,7 +672,7 @@
   function dock() {
     var el_ = S.root.querySelector('.pe-dock'), G = SH.docscan.toolGroups().map(function (x) { return [x[0], x[1].slice()]; }), g = S.grp || 0;
     G[2][1] = G[2][1].filter(function (t) { return t[0] !== 'pdf'; });                  // Chia sẻ đã chuyển lên thanh trên
-    G.forEach(function (x) { var i = x[1].map(function (t) { return t && t[0]; }).indexOf('txt'); if (i >= 0) { x[1][i] = ['txt', T('Thêm chữ', 'Add text', '文字を追加')]; x[1].splice(i + 1, 0, ['edt', T('Sửa chữ', 'Edit text', '文字を修正')]); } });
+    G.forEach(function (x) { var i = x[1].map(function (t) { return t && t[0]; }).indexOf('txt'); if (i >= 0) { x[1][i] = ['txt', T('Thêm chữ', 'Add text', '文字の追加')]; x[1].splice(i + 1, 0, ['edt', T('Sửa chữ', 'Edit text', '文字の修正')]); } });
     var onK = S.tab === 'text' ? 'txt' : S.tab === 'edit' ? 'edt' : S.tab === 'sign' ? 'sg' : S.tab === 'pages' ? 'grid' : S.tab === 'ink' ? S.inkK : '';
     el_.hidden = false;
     el_.innerHTML = '<div class="dv-tabs">' + G.map(function (x, i) { return '<button data-g="' + i + '"' + (i === g ? ' class="on"' : '') + '>' + x[0] + '</button>'; }).join('') + '</div><div class="dv-tools">' +
@@ -746,7 +746,7 @@
   // Chia sẻ: có thay đổi chưa lưu thì mở bảng Lưu (có nút Lưu và chia sẻ), không thì chia sẻ bản đang lưu
   function shareNow() {
     if (S.dirty || !S.id || !SH.docs || !SH.docs.get) return saveSheet();
-    SH.docs.get(S.id).then(function (r) { if (r) return SH.docs.share(r); }).catch(function () { SH.toast(T('Bấm Chia sẻ lần nữa', 'Tap Share again', 'もう一度共有をタップ')); });
+    SH.docs.get(S.id).then(function (r) { if (r) return SH.docs.share(r); }).catch(function () { SH.toast(T('Bấm Chia sẻ lần nữa', 'Tap Share again', 'もう一度「共有」をタップしてください')); });
   }
   function drawView(body) {
     var v = el('<div class="pe-view"></div>'); body.appendChild(v);
@@ -1063,7 +1063,7 @@
     S.cur = { n: n, ov: p.ov.length - 1 }; layer(w, p, n);
   }
   function fab() {
-    var b = el('<button class="pe-fab btn3d">' + IC.plus + T('Thêm chữ', 'Add text', '文字を追加') + '</button>');
+    var b = el('<button class="pe-fab btn3d">' + IC.plus + T('Thêm chữ', 'Add text', '文字の追加') + '</button>');
     b.addEventListener('click', addText); return b;
   }
   function addText() {
@@ -1189,7 +1189,7 @@
   /* ---------- chữ ký mới: Vẽ / Chụp ảnh / Ảnh có sẵn ---------- */
   function newSign(cb) { // cb: nơi khác (công cụ Chữ ký của phần quét tài liệu) nhận chữ ký vừa tạo
     var st = { mode: 'draw', color: COLORS[1], thick: 4, img: null, crop: null, tint: 'keep' };
-    var o = el('<div class="pe-new"><div class="pe-hd"><button class="pe-rb" data-x="back" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹' + '</button><div class="pe-t">' + T('Chữ ký mới', 'New signature', '新しい署名') + '</div><button class="pe-rb" data-x="undo">' + IC.undo + '</button></div>' +
+    var o = el('<div class="pe-new"><div class="pe-hd"><button class="pe-rb" data-x="back" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹' + '</button><div class="pe-t">' + T('Chữ ký mới', 'New signature', '新規署名') + '</div><button class="pe-rb" data-x="undo">' + IC.undo + '</button></div>' +
       '<div class="pe-nb"><div class="pe-seg pe-ms"><button data-m="draw">' + IC.pen + T('Vẽ', 'Draw', '手書き') + '</button><button data-m="pic">' + IC.img + T('Ảnh, file', 'Photo, file', '写真・ファイル') + '</button></div><div class="pe-mb"></div></div>' +
       '<div class="pe-nbot"></div></div>');
     document.body.appendChild(o);
@@ -1418,13 +1418,13 @@
     Object.keys(mvs).forEach(function (id) { tags.push(T('Lấy khỏi ', 'Moved from ', '移動元: ') + mvs[id].name + ': ' + mvs[id].list.length + ' ' + T('trang', 'pages', 'ページ')); });
     var canOver = !!(S.id && SH.docs && SH.docs.replace);
     var mode = 'new', suggested = /(_da ky|_signed|_署名済み)$/i.test(S.name) ? S.name : S.name + (c.sig ? T('_da ky', '_signed', '_署名済み') : T('_da sua', '_edited', '_編集済み'));
-    var sh = SH.sheet('<h2>' + T('Lưu tài liệu', 'Save document', '書類を保存') + '</h2>' +
+    var sh = SH.sheet('<h2>' + T('Lưu tài liệu', 'Save document', '書類の保存') + '</h2>' +
       '<div class="pe-sum"><div class="pe-pdfi"><b>PDF</b></div><div><b style="font-size:14px">' + S.pages.length + ' ' + T('trang', 'pages', 'ページ') + '</b><div class="pe-chg">' + tags.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') + '</div></div></div>' +
       (canOver ? '<div class="pe-opt" data-m="over"><div class="pe-rd"></div><div><b>' + T('Lưu đè', 'Overwrite', '上書き保存') + '</b><small></small></div></div>' : '') +
       '<div class="pe-opt on" data-m="new"><div class="pe-rd"></div><div style="flex:1;min-width:0"><b>' + T('Lưu thành file mới', 'Save as new file', '別名で保存') + '</b>' +
       '<div class="pe-name"><input type="text" autocomplete="off"><span>.pdf</span></div></div></div>' +
       '<div class="pe-row2"><button class="pe-btn ghost" style="flex:0 0 110px" data-g="save">' + T('Lưu', 'Save', '保存') + '</button>' +
-      '<button class="pe-btn btn3d" style="flex:1" data-g="share">' + IC.share + T('Lưu và chia sẻ', 'Save & share', '保存して共有') + '</button></div>');
+      '<button class="pe-btn btn3d" style="flex:1" data-g="share">' + IC.share + T('Lưu và chia sẻ', 'Save & share', '保存と共有') + '</button></div>');
     sh.classList.add('pe-sheet');
     if (canOver) sh.querySelector('[data-m="over"] small').textContent = S.name + '.pdf';
     var inp = sh.querySelector('.pe-name input'); inp.value = suggested;

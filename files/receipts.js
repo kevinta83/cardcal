@@ -138,7 +138,7 @@
   }
   function rename(n) {
     var m = n.kind === 'file' ? /^(.*?)(\.[^.]*)?$/.exec(n.obj.name) : null;
-    var s = SH.sheet('<h2>' + T('Đổi tên', 'Rename', '名前を変更') + '</h2><input class="sh-in" maxlength="80" value="' + esc(m ? m[1] : n.name) + '"><div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Huỷ', 'Cancel', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">' + T('Lưu', 'Save', '保存') + '</button></div>');
+    var s = SH.sheet('<h2>' + T('Đổi tên', 'Rename', '名前の変更') + '</h2><input class="sh-in" maxlength="80" value="' + esc(m ? m[1] : n.name) + '"><div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Huỷ', 'Cancel', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">' + T('Lưu', 'Save', '保存') + '</button></div>');
     s.querySelector('[data-a=ok]').onclick = function () {
       var v = s.querySelector('input').value.trim(); if (!v) return; v = clean(v); s.close();
       if (m) n.obj.name = v + (m[2] || ''); else n.obj.folder = v;
@@ -148,7 +148,7 @@
   function drop(n) {
     var fs = filesIn(n);
     if (!fs.length) return SH.toast(T('Thư mục này chưa có file', 'This folder has no files', 'このフォルダは空です'));
-    var s = SH.sheet('<h2>' + (n.kind === 'file' ? T('Xoá file này?', 'Delete this file?', 'このファイルを削除しますか？') : T('Xoá ' + fs.length + ' file trong thư mục?', 'Delete ' + fs.length + ' files in this folder?', 'フォルダ内の' + fs.length + '件を削除しますか？')) + '</h2><p class="kf-q">' + esc(n.name) + '<br>' + T('Khoản chi và số tiền vẫn giữ nguyên.', 'The expense and its amount are kept.', '経費と金額はそのまま残ります。') + '</p><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', '残す') + '</button><button class="btnp btn3d" data-a="ok">' + T('Xoá', 'Delete', '削除') + '</button></div>');
+    var s = SH.sheet('<h2>' + (n.kind === 'file' ? T('Xoá file này?', 'Delete this file?', 'このファイルを削除しますか？') : T('Xoá ' + fs.length + ' file trong thư mục?', 'Delete ' + fs.length + ' files in this folder?', 'フォルダ内の' + fs.length + '件を削除しますか？')) + '</h2><p class="kf-q">' + esc(n.name) + '<br>' + T('Khoản chi và số tiền vẫn giữ nguyên.', 'The expense and its amount are kept.', '経費と金額はそのまま残ります。') + '</p><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">' + T('Xoá', 'Delete', '削除') + '</button></div>');
     s.querySelector('[data-a=ok]').onclick = function () {
       s.close(); var ids = {}; fs.forEach(function (x) { ids[x.obj.id] = 1; });
       data().exps.forEach(function (e) { if (e.att) e.att = e.att.filter(function (f) { return !ids[f.id]; }); });
@@ -183,10 +183,10 @@
     a.push(['open', T('Mở', 'Open', '開く'), function () { go(n); }]);
     a.push(['copy', 'Copy', function () { copy(n); }]);
     if (n.kind === 'exp' && clip) a.push(['paste', T('Dán vào đây', 'Paste here', 'ここに貼り付け') + ' (' + clip.length + ')', function () { paste(n); }]);
-    if (n.kind !== 'day') a.push(['pen', T('Đổi tên', 'Rename', '名前を変更'), function () { rename(n); }]);
+    if (n.kind !== 'day') a.push(['pen', T('Đổi tên', 'Rename', '名前の変更'), function () { rename(n); }]);
     if (file) a.push(['share', T('Chia sẻ', 'Share', '共有'), function () { fileOf(n.obj).then(hand).catch(gone); }]);
     a.push(['zip', T('Chia sẻ bằng file zip', 'Share as zip', 'zipで共有'), function () { shareZip(n); }]);
-    a.push(['bin', file ? T('Xoá', 'Delete', '削除') : T('Xoá các file bên trong', 'Delete the files inside', '中のファイルを削除'), function () { drop(n); }]);
+    a.push(['bin', file ? T('Xoá', 'Delete', '削除') : T('Xoá các file bên trong', 'Delete the files inside', 'フォルダ内ファイルの削除'), function () { drop(n); }]);
     var s = SH.sheet('<h2>' + esc(n.name) + '</h2><div class="lk-menu">' + a.map(function (x, i) { return '<button data-i="' + i + '"' + (x[0] === 'bin' ? ' class="del"' : '') + '><span class="rc-mi">' + svg(x[0]) + '</span><span>' + x[1] + '</span></button>'; }).join('') + '</div>');
     s.querySelector('.lk-menu').onclick = function (e) { var b = e.target.closest('button'); if (b) { s.close(); a[+b.dataset.i][2](); } };
   }
@@ -211,7 +211,7 @@
       }).join('') || '<div class="empty"><b>' + (node.kind === 'exp' ? T('Chưa có file', 'No files yet', 'ファイルはありません') : T('Chưa có khoản chi nào', 'No expenses yet', '経費はまだありません')) + '</b></div>');
     var pasteBt = node.kind === 'exp' && clip ? '<button class="sc-ghost" data-a="paste">' + T('Dán', 'Paste', '貼り付け') + ' (' + clip.length + ')</button>' : '';
     ft.innerHTML = node.kind === 'exp' ? '<div class="rc-ft">' + pasteBt + SH.add.btns('w') + '</div>' :
-      node.kind !== 'root' && filesIn(node).length ? '<button class="btnp btn3d" data-a="zip">' + T('Chia sẻ cả thư mục (zip)', 'Share whole folder (zip)', 'フォルダを共有（zip）') + '</button>' : '';
+      node.kind !== 'root' && filesIn(node).length ? '<button class="btnp btn3d" data-a="zip">' + T('Chia sẻ cả thư mục (zip)', 'Share whole folder (zip)', 'フォルダの共有（zip）') + '</button>' : '';
     ft.hidden = !ft.innerHTML; SH.add.bind(ft, { accept: 'doc', done: function (fs) { add(node, fs); } });
     node.kids.forEach(function (k) {
       if (k.kind !== 'file' || !/^image\//.test(k.obj.type || '')) return;

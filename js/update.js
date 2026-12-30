@@ -103,7 +103,7 @@
   function applied() { if (POP) return 0; try { return Number(localStorage.getItem(APPLIED)) || 0; } catch (e) { return 0; } }
   async function applyUpdate(remoteStamp) {
     var ui = progressUI(typeof document !== 'undefined' && document.getElementById('updateBanner'));
-    var title = X('Đang tải bản mới', 'Downloading update', '新しいバージョンをダウンロード中');
+    var title = X('Đang tải bản mới', 'Downloading update', '新しいバージョンのダウンロード中');
     ui(2, title, X('Đang chuẩn bị…', 'Preparing…', '準備中…'));
     try { sessionStorage.setItem(SS, JSON.stringify({ r: remoteStamp || 0, n: ((readTry().r === remoteStamp ? readTry().n : 0) || 0) + 1 })); } catch (e) { }
     try { if (window.caches) { var ks = await caches.keys(); await Promise.all(ks.filter(function (k) { return k.indexOf('saleshub-models') !== 0; }).map(function (k) { return caches.delete(k); })); } } catch (e) { }

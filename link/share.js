@@ -141,7 +141,7 @@
     invs().forEach(function (iv) {
       if (asking[iv.sid] || trip(iv.sid)) return; asking[iv.sid] = 1; var done = false;
       var n = Object.keys(iv.recs).filter(function (k) { return k.slice(0, 2) === 'i:' && !iv.recs[k].d; }).length, who = iv.from || (peerOf(iv.pub) || {}).name || '?';
-      var s = SH.sheet('<div class="shi-who">' + av(who, '#DA251D', 'l') + '<span><b>' + T(esc(who) + ' mời bạn', esc(who) + ' invited you', esc(who) + 'さんからの招待') + '</b><small>' + T('cùng chỉnh một lịch trình', 'to edit one itinerary together', '一つの行程を共同編集') + '</small></span></div>' +
+      var s = SH.sheet('<div class="shi-who">' + av(who, '#DA251D', 'l') + '<span><b>' + T(esc(who) + ' mời bạn', esc(who) + ' invited you', esc(who) + 'さんからの招待') + '</b><small>' + T('cùng chỉnh một lịch trình', 'to edit one itinerary together', '行程の共同編集') + '</small></span></div>' +
         '<div class="shi-card"><b>' + esc(iv.name) + '</b><small>' + dmy(iv.start) + ' – ' + dmy(iv.end) + ' · ' + T(n + ' mục', n + (n === 1 ? ' item' : ' items'), n + '件') + '</small><div class="shi-ch"><span class="on">✓ ' + T('Lịch trình', 'Itinerary', '行程') + '</span><span' + (iv.ex ? ' class="on">✓ ' : '>') + T('Chi phí', 'Expenses', '経費') + '</span></div></div>' +
         '<div class="shi-two"><button class="shi-no" data-a="no">' + T('Từ chối', 'Decline', '辞退') + '</button><button class="btnp btn3d" data-a="yes">' + T('Tham gia', 'Join', '参加') + '</button></div>', { onClose: function () { delete asking[iv.sid]; } });
       s.querySelector('[data-a=yes]').onclick = function () { done = true; s.close(); accept(iv); };
@@ -182,7 +182,7 @@
   function fn(f) { var a = FN[f] || [f, f, f]; return T(a[0], a[1], a[2]); }
   function line(e, who) {
     var n = '<b>' + esc(e.n || (e.k === 'trip' ? T('chuyến', 'trip', '出張') : '')) + '</b>';
-    if (e.a === 'join') return T('Tham gia công tác chung', 'Joined the shared trip', '共同出張に参加');
+    if (e.a === 'join') return T('Tham gia công tác chung', 'Joined the shared trip', '共同出張への参加');
     if (e.a === 'add') return T('Thêm ', 'Added ', '追加：') + n;
     if (e.a === 'del') return T('Xóa ', 'Removed ', '削除：') + n;
     return T('Đổi ', 'Changed ', '変更：') + n + ' ' + (e.f || []).slice(0, 3).map(function (f) { return esc(fn(f[0])) + ' <s>' + esc(f[1] || '—') + '</s> → <em>' + esc(f[2] || '—') + '</em>'; }).join(', ');
@@ -196,7 +196,7 @@
     }).join('') : '<div class="shh-e">' + T('Chưa có thay đổi nào', 'No changes yet', 'まだ変更はありません') + '</div>') + '</div>');
   }
   var PEN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/></svg>';
-  function pen(pub) { return '<button class="shpen" data-n="' + esc(pub) + '" aria-label="' + T('Đổi tên hiển thị', 'Rename', '表示名を変更') + '">' + PEN + '</button>'; }
+  function pen(pub) { return '<button class="shpen" data-n="' + esc(pub) + '" aria-label="' + T('Đổi tên hiển thị', 'Rename', '表示名の変更') + '">' + PEN + '</button>'; }
   function shareSheet(t) {
     var peers = SH.link ? SH.link.peers().filter(function (p) { return p.st === 'ok'; }) : [], sel = '', ex = false;
     function draw(s) {
@@ -204,14 +204,14 @@
       if (t.sh) {
         h = '<h2 class="shh-t">' + T('Công tác chung', 'Shared trip', '共同出張') + '</h2><div class="shrw"><div class="shr">' + av(pname(t), '#3F7FD6', 'l') + '<span class="nm"><b>' + esc(pname(t)) + '</b><small>' + (t.sh.inv ? T('Đang chờ tham gia', 'Waiting to join', '参加待ち') : T('Đang cùng chỉnh sửa', 'Editing together', '共同編集中')) + '</small></span></div>' + pen(t.sh.with) + '</div>' +
           '<div class="shr"><span class="nm"><b>' + T('Chi phí', 'Expenses', '経費') + '</b></span><button class="shsw' + (t.sh.ex ? ' on' : '') + '" data-a="ex" role="switch" aria-checked="' + !!t.sh.ex + '"></button></div>' +
-          '<button class="shleave" data-a="leave">' + T('Rời công tác chung', 'Leave shared trip', '共同出張を終了') + '</button>';
+          '<button class="shleave" data-a="leave">' + T('Rời công tác chung', 'Leave shared trip', '共同出張の終了') + '</button>';
       } else {
         h = '<h2 class="shh-t">' + T('Công tác chung', 'Shared trip', '共同出張') + '</h2><div class="shh-s">' + T('Người cùng đi', 'Who is joining', '参加者') + '</div>' +
           (peers.length ? '<div class="shlist">' + peers.map(function (p) { return '<div class="shrw"><button class="shr pick" data-p="' + esc(p.pub) + '">' + av(p.nick || p.name, '#3F7FD6', 'l') + '<span class="nm"><b>' + esc(p.nick || p.name) + '</b></span><i class="shck' + (sel === p.pub ? ' on' : '') + '"></i></button>' + pen(p.pub) + '</div>'; }).join('') + '</div>'
-            : '<div class="shh-e">' + T('Chưa kết nối với ai. Mở Chat, quét mã QR của người đó trước.', 'Not connected with anyone yet. Open Chat and scan their QR code first.', 'まだ誰とも接続していません。チャットで相手のQRを読み取ってください。') + '</div><button class="shopen" data-a="chat">' + T('Mở Chat', 'Open Chat', 'チャットを開く') + '</button>') +
+            : '<div class="shh-e">' + T('Chưa kết nối với ai. Mở Chat, quét mã QR của người đó trước.', 'Not connected with anyone yet. Open Chat and scan their QR code first.', 'まだ誰とも接続していません。チャットで相手のQRを読み取ってください。') + '</div><button class="shopen" data-a="chat">' + T('Mở Chat', 'Open Chat', 'チャットの表示') + '</button>') +
           '<div class="shh-s">' + T('Cùng chia sẻ', 'Share', '共有する内容') + '</div><div class="shr"><span class="nm"><b>' + T('Lịch trình', 'Itinerary', '行程') + '</b><small>' + T('Ngày, giờ, địa điểm', 'Dates, times, places', '日付・時刻・場所') + '</small></span><span class="shlock">' + T('Luôn có', 'Always', '常に') + '</span></div>' +
           '<div class="shr"><span class="nm"><b>' + T('Chi phí', 'Expenses', '経費') + '</b></span><button class="shsw' + (ex ? ' on' : '') + '" data-a="ex" role="switch" aria-checked="' + ex + '"></button></div>' +
-          '<button class="btnp btn3d shgo" data-a="go"' + (sel ? '' : ' disabled') + '>' + T('Gửi lời mời', 'Send invitation', '招待を送る') + '</button>';
+          '<button class="btnp btn3d shgo" data-a="go"' + (sel ? '' : ' disabled') + '>' + T('Gửi lời mời', 'Send invitation', '招待の送信') + '</button>';
       }
       s.innerHTML = '<div class="sh-grab"></div>' + h;
     }

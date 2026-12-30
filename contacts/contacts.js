@@ -239,10 +239,10 @@
       var old = view.querySelector('.sc-draft'); if (old) old.remove();
       if (!d) return;
       var b = document.createElement('div'); b.className = 'sc-draft';
-      b.innerHTML = '<span>⚠️ ' + T('Còn ' + d.left + '/' + d.total + ' thẻ chưa duyệt', d.left + '/' + d.total + ' cards not reviewed', '未確認 ' + d.left + '/' + d.total + '枚') + '</span><button class="go">' + T('Duyệt tiếp', 'Continue', '続ける') + '</button><button class="no" aria-label="' + T('Bỏ', 'Discard', '破棄') + '">✕</button>';
+      b.innerHTML = '<span>⚠️ ' + T('Còn ' + d.left + '/' + d.total + ' thẻ chưa duyệt', d.left + '/' + d.total + ' cards not reviewed', '未確認 ' + d.left + '/' + d.total + '枚') + '</span><button class="go">' + T('Duyệt tiếp', 'Continue', '続行') + '</button><button class="no" aria-label="' + T('Bỏ', 'Discard', '破棄') + '">✕</button>';
       b.querySelector('.go').onclick = function () { SH.scan.resume(); };
       b.querySelector('.no').onclick = function () {
-        var s = SH.sheet('<h2>' + T('Bỏ ' + d.left + ' thẻ chưa duyệt?', 'Discard ' + d.left + ' pending cards?', '未確認の' + d.left + '枚を破棄しますか？') + '</h2><div class="sc-ft in"><button class="btnp" data-a="yes">' + T('Bỏ', 'Discard', '破棄') + '</button><button class="sc-ghost" data-a="no">' + T('Giữ lại', 'Keep', '残す') + '</button></div>');
+        var s = SH.sheet('<h2>' + T('Bỏ ' + d.left + ' thẻ chưa duyệt?', 'Discard ' + d.left + ' pending cards?', '未確認の' + d.left + '枚を破棄しますか？') + '</h2><div class="sc-ft in"><button class="btnp" data-a="yes">' + T('Bỏ', 'Discard', '破棄') + '</button><button class="sc-ghost" data-a="no">' + T('Giữ lại', 'Keep', 'キャンセル') + '</button></div>');
         s.querySelector('[data-a=yes]').onclick = function () { s.close(); SH.scan.dropDraft(); b.remove(); };
         s.querySelector('[data-a=no]').onclick = function () { s.close(); };
       };
@@ -363,7 +363,7 @@
   }
   function askGroup(d, name) {
     var s = SH.sheet('<h2>' + T('Gộp vào nhóm công ty?', 'Move into this company group?', 'この会社グループにまとめますか？') + '</h2><p class="ct-cd"><b>' + esc(d.label) + '</b> (' + d.ids.length + T(' thẻ', ' cards', '枚') + ')<br>→ <b>' + esc(name) + '</b></p>' +
-      '<div class="ct-two"><button type="button" class="ct-ghost" data-close>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ct-ghost ct-danger" data-yes>' + T('Gộp', 'Move', 'まとめる') + '</button></div>');
+      '<div class="ct-two"><button type="button" class="ct-ghost" data-close>' + T('Hủy', 'Cancel', 'キャンセル') + '</button><button type="button" class="ct-ghost ct-danger" data-yes>' + T('Gộp', 'Move', 'グループ化') + '</button></div>');
     s.querySelector('[data-yes]').onclick = function () { s.close(); setGroup(d.ids, name); };
   }
   function grip(get) {
@@ -503,8 +503,8 @@
       field(T('Mã số thuế', 'Tax code', '税コード'), c.tax) + field(T('Website', 'Website', 'ウェブサイト'), c.website) + '</div>' +
       '<div class="ct-note"><b>📝 ' + T('Ghi chú chung', 'Private note', '自分用メモ') + '</b><textarea id="ctNote" rows="3" aria-label="' + T('Ghi chú chung', 'Private note', '自分用メモ') + '">' + esc(c.note || '') + '</textarea></div>' +
       '<div class="ct-meet"></div>' +
-      '<div class="ct-evs"><button type="button" class="btnp" data-a="newev">＋ ' + T('Hẹn gặp', 'New meeting', '面談を追加') + '</button><button type="button" class="ct-ghost" data-a="addev">' + T('Gắn sự kiện có sẵn', 'Link an event', '予定に紐付け') + '</button></div>' +
-      '<div class="ct-dock">' + [['edit', PEN_SVG, T('Sửa', 'Edit', '編集'), ''], ['vcf', PHONE_SVG, T('Lưu iPhone', 'To iPhone', 'iPhoneへ'), ''], ['share', UP_SVG, T('Chia sẻ', 'Share', '共有'), ''], ['del', BIN_SVG, T('Xóa', 'Delete', '削除'), ' del']].map(function (b) {
+      '<div class="ct-evs"><button type="button" class="btnp" data-a="newev">＋ ' + T('Hẹn gặp', 'New meeting', '面談の追加') + '</button><button type="button" class="ct-ghost" data-a="addev">' + T('Gắn sự kiện có sẵn', 'Link an event', '予定の紐付け') + '</button></div>' +
+      '<div class="ct-dock">' + [['edit', PEN_SVG, T('Sửa', 'Edit', '編集'), ''], ['vcf', PHONE_SVG, T('Lưu iPhone', 'To iPhone', 'iPhoneに保存'), ''], ['share', UP_SVG, T('Chia sẻ', 'Share', '共有'), ''], ['del', BIN_SVG, T('Xóa', 'Delete', '削除'), ' del']].map(function (b) {
         return '<div class="ct-it"><button type="button" class="ct-round' + b[3] + '" data-a="' + b[0] + '" aria-label="' + b[2] + '">' + b[1] + '</button><em>' + b[2] + '</em></div>';
       }).join('') + '</div>';
     var s = SH.sheet(h, { full: true, onClose: function () { document.removeEventListener('sh:meet', meets); refresh(); } });
@@ -532,12 +532,12 @@
   // Hẹn gặp: mở form sự kiện, điền sẵn khách và địa chỉ của khách
   function meetNew(c) {
     var n = new Date(), z = function (x) { return (x < 10 ? '0' : '') + x; }, ad = (prefAddr(c) || {}).a;
-    SH.meet.edit({ date: n.getFullYear() + '-' + z(n.getMonth() + 1) + '-' + z(n.getDate()), title: T('Gặp ' + listName(c), 'Meeting with ' + listName(c), listName(c) + '様 面談'), loc: ad ? pick(ad).replace(/\s*\n\s*/g, ' ') : '', contactIds: [c.id] });
+    SH.meet.edit({ date: n.getFullYear() + '-' + z(n.getMonth() + 1) + '-' + z(n.getDate()), title: T('Gặp ' + listName(c), 'Meeting with ' + listName(c), listName(c) + '様との面談'), loc: ad ? pick(ad).replace(/\s*\n\s*/g, ' ') : '', contactIds: [c.id] });
   }
   // Gắn khách này vào một sự kiện đã tạo: chạm vào sự kiện là gắn ngay
   function linkExisting(id) {
     var has = SH.meet.forContact(id).map(function (e) { return e.id; }), l = SH.meet.nearest().filter(function (e) { return has.indexOf(e.id) < 0; });
-    var s = SH.sheet('<h2>' + T('Gắn vào sự kiện', 'Link to an event', '予定に紐付ける') + '</h2>' + (l.length ? '<div class="mt-list">' + l.map(function (e) {
+    var s = SH.sheet('<h2>' + T('Gắn vào sự kiện', 'Link to an event', '予定の紐付け') + '</h2>' + (l.length ? '<div class="mt-list">' + l.map(function (e) {
       return '<button type="button" class="mt-row" data-ev="' + esc(e.id) + '">' + SH.meet.dateBox(e.date) + '<span class="mt-tx"><b>' + esc(e.title) + '</b><small>' + esc([e.start, e.loc].filter(Boolean).join(' · ')) + '</small></span></button>';
     }).join('') + '</div>' : '<div class="mt-none">' + T('Chưa có sự kiện nào để gắn', 'No events to link', '紐付ける予定がありません') + '</div>'));
     s.addEventListener('click', function (e) {
@@ -568,9 +568,9 @@
   function shareSheet(list) {
     list = list.filter(Boolean); if (!list.length) return;
     var opt = function (k, ic, t, sub) { return '<button type="button" class="ct-opt" data-s="' + k + '"><i>' + ic + '</i><span><b>' + t + '</b><small>' + sub + '</small></span></button>'; };
-    var s = SH.sheet('<h2 class="ct-sht">' + T('Chia sẻ liên hệ', 'Share contact', '連絡先を共有') + '</h2>' +
+    var s = SH.sheet('<h2 class="ct-sht">' + T('Chia sẻ liên hệ', 'Share contact', '連絡先の共有') + '</h2>' +
       (list.length === 1 ? opt('qr', '▦', T('Mã QR', 'QR code', 'QRコード'), T('Nhanh, không kèm ảnh thẻ', 'Quick, no card photo', '名刺画像なし')) : '') +
-      (list.some(function (c) { return c.images && c.images.length; }) ? opt('img', '▣', T('Ảnh danh thiếp (JPG)', 'Card photos (JPG)', '名刺画像（JPG）'), SH.noCam ? T('Tải ảnh thẻ về máy', 'Download card photos', '名刺画像をダウンロード') : T('Gửi ảnh thẻ qua bảng chia sẻ', 'Send card photos via share sheet', '名刺画像を共有')) : '') +
+      (list.some(function (c) { return c.images && c.images.length; }) ? opt('img', '▣', T('Ảnh danh thiếp (JPG)', 'Card photos (JPG)', '名刺画像（JPG）'), SH.noCam ? T('Tải ảnh thẻ về máy', 'Download card photos', '名刺画像のダウンロード') : T('Gửi ảnh thẻ qua bảng chia sẻ', 'Send card photos via share sheet', '名刺画像の共有')) : '') +
       opt('pkg', '⇪', T('File Data (.cardcal)', 'Data file (.cardcal)', 'データファイル（.cardcal）'), T('Đủ thông tin và ảnh thẻ', 'All details and card photos', '全情報と名刺画像')));
     s.addEventListener('click', function (e) {
       var b = e.target.closest('[data-s]'); if (!b) return;
@@ -662,7 +662,7 @@
     var PH = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M11 18.5h2"/></svg>',
       UP = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/></svg>',
       BIN = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
-    bar.innerHTML = '<div class="ct-sel3">' + it('vcf', PH, T('Lưu iPhone', 'To iPhone', 'iPhoneへ')) + it('share', UP, T('Chia sẻ', 'Share', '共有')) + it('del', BIN, T('Xóa', 'Delete', '削除'), ' del') + '</div>';
+    bar.innerHTML = '<div class="ct-sel3">' + it('vcf', PH, T('Lưu iPhone', 'To iPhone', 'iPhoneに保存')) + it('share', UP, T('Chia sẻ', 'Share', '共有')) + it('del', BIN, T('Xóa', 'Delete', '削除'), ' del') + '</div>';
     bar.querySelector('[data-x=vcf]').onclick = function () { manyToPhone(selList()); };
     bar.querySelector('[data-x=share]').onclick = function () { shareSheet(selList()); };
     bar.querySelector('[data-x=del]').onclick = function () { var l = selList(); confirmMany(l, function () { l.forEach(function (c) { SH.contactStore.remove(c.id); }); selSet = null; render(curView || view); if (SH.setTiles) SH.setTiles(); }); };
@@ -684,7 +684,7 @@
     var ov = document.createElement('div'); ov.className = 'ct-qrov';
     ov.innerHTML = '<div class="ct-qrsheet"><div class="ct-grab"></div><h3>' + T('Mã QR ' + list.length + ' liên hệ', 'QR for ' + list.length + (list.length === 1 ? ' contact' : ' contacts'), 'QR ' + list.length + ' 件') + '</h3><div class="ct-qrbox"></div>' +
       '<p class="ct-qrnote">' + T('Người nhận quét bằng camera iPhone để nhập liên hệ.', 'The receiver scans it with the iPhone camera.', '受け取る人がiPhoneのカメラで読み取ります。') + '</p>' +
-      '<button class="ct-b pri" data-q="album">' + T('Lưu ảnh QR vào Thư viện ảnh', 'Save QR to Photos', 'QRを写真に保存') + '</button>' +
+      '<button class="ct-b pri" data-q="album">' + T('Lưu ảnh QR vào Thư viện ảnh', 'Save QR to Photos', 'QRコードの保存') + '</button>' +
       '<button class="ct-b sec" data-q="close">' + T('Đóng', 'Close', '閉じる') + '</button></div>';
     document.body.appendChild(ov);
     var png = null;
@@ -736,7 +736,7 @@
         var pre = new Set(opts.selected || []), ov = document.createElement('div'); ov.className = 'ct-qrov';
         function draw() {
           var list = SH.contactStore.all().slice().sort(function (a, b) { return cmp2(dispName(a), dispName(b)); });
-          ov.innerHTML = '<div class="ct-qrsheet ct-pick"><div class="ct-grab"></div><h3>' + esc(opts.title || T('Chọn liên hệ', 'Choose contacts', '連絡先を選択')) + '</h3><div class="ct-pl">' +
+          ov.innerHTML = '<div class="ct-qrsheet ct-pick"><div class="ct-grab"></div><h3>' + esc(opts.title || T('Chọn liên hệ', 'Choose contacts', '連絡先の選択')) + '</h3><div class="ct-pl">' +
             list.map(function (c) {
               var on = pre.has(c.id);
               return '<button class="ct-prow' + (on ? ' on' : '') + '" data-id="' + esc(c.id) + '"><span class="ct-cb' + (on ? ' on' : '') + '">' + (on ? '✓' : '') + '</span><span class="ct-tx"><b>' + esc(dispName(c)) + '</b><small>' + esc([first(c.company), first(c.title)].filter(Boolean).join(' · ')) + '</small></span></button>';

@@ -161,18 +161,18 @@
     if (o === 'trip') a.push(['use', 'plane', T('Thêm vào Công tác', 'Add to Trips', '出張に追加'), function () { file(r).then(function (x) { SH.files.close(); SH.show('trips'); SH.trips.importFile(x); }); }]);
     if (o === 'memo') a.push(['use', 'note', T('Thêm vào Ghi chú', 'Add to Notes', 'メモに追加'), function () { file(r).then(function (x) { SH.files.close(); SH.notes.importFile(x); }); }]);
     if (r.kind === 'oth' && !o && SH.view.can(r.name)) a.push(['view', 'eye', T('Mở xem', 'Open', '開く'), function () { file(r).then(SH.view.open).catch(gone); }]);
-    if (r.kind === 'pdf') a.push(['edit', 'pen', T('Chỉnh sửa', 'Edit', '編集'), function () { edit(r); }], ['sign', 'sign', T('Gắn chữ ký', 'Add signature', '署名を追加'), function () { edit(r, 'sign'); }]);
-    if (r.kind === 'img') a.push(['edit', 'pen', T('Chỉnh sửa ảnh', 'Edit photo', '写真を編集'), function () { img(r).then(function (i) { SH.portrait.editPhoto(i, { name: r.name }); }); }]);
-    if (r.kind === 'img') a.push(['pdf', 'doc', T('Tạo PDF', 'Create PDF', 'PDFを作成'), function () { file(r).then(function (x) { SH.docscan.fromFiles([x]); }); }]);
-    if (r.kind === 'img' && !r.por) a.push(['por', 'por', T('Tạo ảnh chân dung', 'Create ID photo', '証明写真を作成'), function () { img(r).then(function (i) { SH.portrait.preload(); SH.portrait.prep(i); }); }], ['scan', 'card', T('Đọc danh thiếp', 'Read business card', '名刺を読み取る'), function () { file(r).then(function (x) { SH.scan.fromFiles([x]); }); }]);
-    a.push(['chat', 'chat', T('Gửi qua chat', 'Send in chat', 'チャットで送る'), function () { send(r); }]);
+    if (r.kind === 'pdf') a.push(['edit', 'pen', T('Chỉnh sửa', 'Edit', '編集'), function () { edit(r); }], ['sign', 'sign', T('Gắn chữ ký', 'Add signature', '署名の追加'), function () { edit(r, 'sign'); }]);
+    if (r.kind === 'img') a.push(['edit', 'pen', T('Chỉnh sửa ảnh', 'Edit photo', '写真の編集'), function () { img(r).then(function (i) { SH.portrait.editPhoto(i, { name: r.name }); }); }]);
+    if (r.kind === 'img') a.push(['pdf', 'doc', T('Tạo PDF', 'Create PDF', 'PDFの作成'), function () { file(r).then(function (x) { SH.docscan.fromFiles([x]); }); }]);
+    if (r.kind === 'img' && !r.por) a.push(['por', 'por', T('Tạo ảnh chân dung', 'Create ID photo', '証明写真の作成'), function () { img(r).then(function (i) { SH.portrait.preload(); SH.portrait.prep(i); }); }], ['scan', 'card', T('Đọc danh thiếp', 'Read business card', '名刺の読み取り'), function () { file(r).then(function (x) { SH.scan.fromFiles([x]); }); }]);
+    a.push(['chat', 'chat', T('Gửi qua chat', 'Send in chat', 'チャットで送信'), function () { send(r); }]);
     a.push(['save', 'save', touch ? T('Lưu hoặc chia sẻ', 'Save or share', '保存・共有') : T('Tải về máy', 'Download', 'ダウンロード'), function () { share(r, f); }]);
     if (r.k[0] === 'd') a.push(['pin', 'pin', r.pin ? T('Bỏ ghim', 'Unpin', '固定解除') : T('Ghim', 'Pin', '固定'), function () { SH.docs.pin(id(r), !r.pin); }]);
     a.push(['del', 'bin', T('Xóa', 'Delete', '削除'), function () { if (ctx && SH.folders) SH.folders.delOne(r, ctx); else ask(r); }]);
     return a;
   }
   function ask(r, done) {
-    var s = SH.sheet('<h2>' + T('Xóa file này?', 'Delete this file?', 'このファイルを削除しますか？') + '</h2><p class="kf-q">' + esc(title(r)) + '</p><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', '残す') + '</button><button class="btnp btn3d" data-a="ok">' + T('Xóa', 'Delete', '削除') + '</button></div>');
+    var s = SH.sheet('<h2>' + T('Xóa file này?', 'Delete this file?', 'このファイルを削除しますか？') + '</h2><p class="kf-q">' + esc(title(r)) + '</p><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">' + T('Xóa', 'Delete', '削除') + '</button></div>');
     s.querySelector('[data-a=ok]').onclick = function () { s.close(); remove(r).then(done || function () { }); };
   }
   function gone() { SH.toast(T('Không mở được file này', 'Couldn’t open this file', 'ファイルを開けません')); }

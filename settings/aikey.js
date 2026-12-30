@@ -94,9 +94,9 @@
     return box;
   }
   function close() { if (box) { box.remove(); box = null; } }
-  function later() { return '<button class="sx-btn btn3d ghost" data-close>' + T('Để sau', 'Later', 'あとで') + '</button>'; }
+  function later() { return '<button class="sx-btn btn3d ghost" data-close>' + T('Để sau', 'Later', '後で') + '</button>'; }
   function fail(msg, again, label, terms) {
-    sheet('<div class="sx-msg sx-amsg" role="status"></div>' + (terms ? '<a class="sx-btn btn3d ghost sx-open" href="https://console.cloud.google.com/" target="_blank" rel="noopener">' + T('Mở Google Cloud', 'Open Google Cloud', 'Google Cloudを開く') + ' ↗</a>' : '') + '<button class="sx-btn btn3d sx-auto">' + label + '</button>' + later());
+    sheet('<div class="sx-msg sx-amsg" role="status"></div>' + (terms ? '<a class="sx-btn btn3d ghost sx-open" href="https://console.cloud.google.com/" target="_blank" rel="noopener">' + T('Mở Google Cloud', 'Open Google Cloud', 'Google Cloudの表示') + ' ↗</a>' : '') + '<button class="sx-btn btn3d sx-auto">' + label + '</button>' + later());
     box.querySelector('.sx-amsg').textContent = msg;
     box.querySelector('.sx-auto').onclick = again;
   }
@@ -115,7 +115,7 @@
   // Người dùng bỏ chọn quyền Google Cloud: xin lại, phải gọi thẳng từ một lần chạm
   function allow() {
     fail(T('Chưa được cấp quyền tạo khóa nên AI chưa bật.', 'AI is off because key creation wasn’t allowed.', 'キー作成が許可されていないため、AIは無効です。'),
-      function () { SH.cloudToken().then(create, function () { }); }, T('Cho phép', 'Allow', '許可する'));
+      function () { SH.cloudToken().then(create, function () { }); }, T('Cho phép', 'Allow', '許可'));
   }
   document.addEventListener('sh:signin', function (e) {
     var d = e.detail;

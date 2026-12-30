@@ -272,8 +272,8 @@
     if (SH.noCam) return album();
     if (C.face) facing = C.face; else facing = C.face = free ? 'environment' : 'user';
     var o = shell('dark' + (own ? ' pt-own' : ''));
-    var flipB = function (cls, t) { return '<button class="' + cls + '" data-a="flip" aria-label="' + T('Đổi camera trước, sau', 'Switch camera', 'カメラを切り替え') + '">' + svg('flip') + t + '</button>'; };
-    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">✕</button><b>' + (free ? T('Chụp ảnh', 'Take photo', '写真を撮る') : T('Ảnh chân dung', 'ID photo', '証明写真')) + '</b>' + (own ? flipB('pt-flip', '') : '<span></span>') + '</div>' +
+    var flipB = function (cls, t) { return '<button class="' + cls + '" data-a="flip" aria-label="' + T('Đổi camera trước, sau', 'Switch camera', 'カメラの切り替え') + '">' + svg('flip') + t + '</button>'; };
+    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">✕</button><b>' + (free ? T('Chụp ảnh', 'Take photo', '写真の撮影') : T('Ảnh chân dung', 'ID photo', '証明写真')) + '</b>' + (own ? flipB('pt-flip', '') : '<span></span>') + '</div>' +
       '<div class="sc-bd"><div class="sc-cam pt-cam"><video playsinline muted autoplay></video>' +
       (free ? '' : '<svg class="pt-guide" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid meet"><ellipse cx="150" cy="138" rx="66" ry="86"/><path d="M118 214c2 18 2 30-6 38-14 12-60 18-84 34-18 12-24 40-26 114M182 214c-2 18-2 30 6 38 14 12 60 18 84 34 18 12 24 40 26 114"/></svg>') +
       '<div class="sc-flash"></div></div></div>' +
@@ -325,7 +325,7 @@
    * Trong lúc xem, máy đã tách nền sẵn nên bấm Tiếp tục là vào chỉnh được ngay. */
   function turn(c, q) { q = (q % 4 + 4) % 4; if (!q) return c; var o = cv(q % 2 ? c.height : c.width, q % 2 ? c.width : c.height), g = o.getContext('2d'); g.translate(o.width / 2, o.height / 2); g.rotate(q * Math.PI / 2); g.drawImage(c, -c.width / 2, -c.height / 2); return o; }
   function bgSeg(keep, cls) {                                  // chọn: xóa phông hoặc giữ phông gốc
-    return '<div class="pt-seg ' + (cls || '') + '"><button data-k="cut"' + (keep ? '' : ' class="on"') + '>' + svg('cut') + T('Xóa phông', 'Remove background', '背景を削除') + '</button><button data-k="keep"' + (keep ? ' class="on"' : '') + '>' + svg('img') + T('Giữ phông gốc', 'Keep background', '背景を残す') + '</button></div>';
+    return '<div class="pt-seg ' + (cls || '') + '"><button data-k="cut"' + (keep ? '' : ' class="on"') + '>' + svg('cut') + T('Xóa phông', 'Remove background', '背景の削除') + '</button><button data-k="keep"' + (keep ? ' class="on"' : '') + '>' + svg('img') + T('Giữ phông gốc', 'Keep background', '背景の保持') + '</button></div>';
   }
   function level(r) { return Math.max(-0.14, Math.min(0.14, r)); }
   function rollOf(lk, c) { var r = lk.detect(c), L = r && r.faceLandmarks && r.faceLandmarks[0]; return L ? Math.atan2((L[263].y - L[33].y) * c.height, (L[263].x - L[33].x) * c.width) : null; }
@@ -400,8 +400,8 @@
     if (S.spec.bg) S.keep = false;
     if (S.spec.strict) { S.off = kit(S); S.beau = 0; zero(S); }
     if (rec) { var rs = JSON.parse(JSON.stringify(rec.set)); ['col', 'colId', 'hue', 'tone', 'beau', 'tilt', 'fix', 'taps', 'off'].forEach(function (k) { S[k] = rs[k]; }); ['keep', 'er', 'paint', 'pa', 'gr', 'sl'].forEach(function (k) { if (rs[k] !== undefined) S[k] = rs[k]; }); old(S); if (S.off) old(S.off); S.spec = SPECS.filter(function (s) { return s.id === rec.spec; })[0] || SPECS[0]; }
-    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b>' + (free ? T('Chỉnh ảnh', 'Edit photo', '写真を編集') : T('Ảnh chân dung', 'ID photo', '証明写真')) + '</b><div class="pt-hr"><button class="pt-reset" aria-label="' + T('Khôi phục ảnh ban đầu', 'Restore original', '元の写真に戻す') + '">' + svg('reset') + '</button><button class="pt-undo" disabled aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button><button class="pt-sv1" data-a="save" disabled aria-label="' + T('Lưu ảnh', 'Save photo', '保存') + '">' + svg('disk') + '</button></div></div>' +
-      '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="pt-ring" hidden></div><div class="pt-bz" hidden><i></i><input type="range" min="0" max="100" value="40" aria-label="' + T('Cỡ bút', 'Brush size', 'ブラシのサイズ') + '"><i></i></div><button class="pt-eye" hidden aria-label="' + T('Hiện vùng đã tô', 'Show painted area', '塗った範囲を表示') + '">' + svg('seen') + '</button><div class="pt-mm"></div><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
+    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b>' + (free ? T('Chỉnh ảnh', 'Edit photo', '写真の編集') : T('Ảnh chân dung', 'ID photo', '証明写真')) + '</b><div class="pt-hr"><button class="pt-reset" aria-label="' + T('Khôi phục ảnh ban đầu', 'Restore original', '元の写真に戻す') + '">' + svg('reset') + '</button><button class="pt-undo" disabled aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button><button class="pt-sv1" data-a="save" disabled aria-label="' + T('Lưu ảnh', 'Save photo', '保存') + '">' + svg('disk') + '</button></div></div>' +
+      '<div class="pt-stage"><canvas class="pt-cv"></canvas><div class="pt-ring" hidden></div><div class="pt-bz" hidden><i></i><input type="range" min="0" max="100" value="40" aria-label="' + T('Cỡ bút', 'Brush size', 'ブラシのサイズ') + '"><i></i></div><button class="pt-eye" hidden aria-label="' + T('Hiện vùng đã tô', 'Show painted area', '塗り範囲の表示') + '">' + svg('seen') + '</button><div class="pt-mm"></div><div class="dc-busy"><i class="pt-spin"></i></div></div>' +
       '<div class="pt-bot"><div class="pt-panel"></div>' +
       '<div class="dv-dock pt-dock"><div class="dv-tools">' +
       [['wand', T('Đũa thần', 'Auto', '自動補正')], ['crop', T('Cắt & xoay', 'Crop & rotate', '切り抜き')], ['face', T('Làm đẹp', 'Beauty', '美顔')], ['color', T('Màu', 'Color', '色')], ['notes', T('Ghi chú', 'Annotate', '注釈')], ['erase', T('Tẩy', 'Erase', '消しゴム')], ['bg', T('Nền', 'Background', '背景')], ['size', T('Cỡ ảnh', 'Size', 'サイズ')], ['orig', T('Ảnh gốc', 'Original', '元画像')]]
@@ -411,7 +411,7 @@
     o.querySelector('.sc-x').onclick = function () { if (rec || free) close(); else prep(src, { tilt: S.tilt }); };
     o.querySelector('.pt-reset').onclick = function () {                      // làm lại từ đầu: bỏ hết chỉnh sửa, giữ phông và cỡ ảnh đang chọn
       if (!st) return;
-      var m = SH.sheet('<h3 class="pt-rh">' + T('Làm lại từ đầu?', 'Start over?', '最初からやり直しますか？') + '</h3><p class="pt-rp">' + (free ? T('Xóa hết làm đẹp, thon gọn, chỉnh màu, ghi chú và cắt xoay.', 'Clears retouching, color changes, notes, crop and rotation.', '補正・色・メモ・切り抜きをすべて消します。') : T('Xóa hết làm đẹp, thon gọn, vùng tô, vùng tẩy và chỉnh màu. Phông và cỡ ảnh giữ nguyên.', 'Clears retouching, painted areas, erased areas and color changes. Background and size stay.', '補正・塗った範囲・消した範囲・色の調整をすべて消します。背景とサイズはそのままです。')) + '</p><button class="btn3d pt-go" data-a="ok">' + T('Làm lại từ đầu', 'Start over', '最初からやり直す') + '</button><button class="pt-no" data-a="no">' + T('Giữ nguyên', 'Keep editing', '編集を続ける') + '</button>');
+      var m = SH.sheet('<h3 class="pt-rh">' + T('Làm lại từ đầu?', 'Start over?', '最初からやり直しますか？') + '</h3><p class="pt-rp">' + (free ? T('Xóa hết làm đẹp, thon gọn, chỉnh màu, ghi chú và cắt xoay.', 'Clears retouching, color changes, notes, crop and rotation.', '補正・色・メモ・切り抜きをすべて消します。') : T('Xóa hết làm đẹp, thon gọn, vùng tô, vùng tẩy và chỉnh màu. Phông và cỡ ảnh giữ nguyên.', 'Clears retouching, painted areas, erased areas and color changes. Background and size stay.', '補正・塗った範囲・消した範囲・色の調整をすべて消します。背景とサイズはそのままです。')) + '</p><button class="btn3d pt-go" data-a="ok">' + T('Làm lại từ đầu', 'Start over', '最初からやり直し') + '</button><button class="pt-no" data-a="no">' + T('Giữ nguyên', 'Keep editing', '編集の続行') + '</button>');
       m.querySelector('[data-a=no]').onclick = function () { m.close(); };
       m.querySelector('[data-a=ok]').onclick = function () {
         m.close();
@@ -663,7 +663,7 @@
         if (!L.length) return SH.toast(k === 'f' ? T('Không thấy khuôn mặt trong ảnh', 'No face found in this photo', '顔が見つかりません') : T('Không phát hiện được hình dạng cơ thể người trong ảnh', 'No body shape was found in this photo', '写真から体の形を検出できませんでした'), 3000);
         if (S.sel[k] < 0 && L.length === 1) S.sel[k] = 0;
         if (k === 'f') nearFace(); else if (V && V.face) V = whole();
-        if (L.length > 1 && S.sel[k] < 0) SH.toast(k === 'f' ? T('Chạm vào khuôn mặt cần chỉnh', 'Tap a face to adjust', '調整する顔をタップ') : T('Chạm vào người cần thon', 'Tap a person to slim', '細くする人をタップ'), 2200);
+        if (L.length > 1 && S.sel[k] < 0) SH.toast(k === 'f' ? T('Chạm vào khuôn mặt cần chỉnh', 'Tap a face to adjust', '調整する顔をタップしてください') : T('Chạm vào người cần thon', 'Tap a person to slim', '補正する人をタップしてください'), 2200);
         tools(); lay();
       }).catch(netFail);
     }
@@ -715,13 +715,13 @@
       if (t === 'face') {
         var sm = slimMode(), kd = side(), no = sm && S.sel[kd] < 0, v = sm ? (no ? 0 : lvl()[S.sel[kd]] || 0) : S.fix[S.fk];
         h = '<div class="pt-fx">' + fixes().map(function (f) { return '<button data-f="' + f[0] + '" class="' + (S.fk === f[0] ? 'on' : '') + (isSet(f[0]) ? ' set' : '') + '"><i>' + svg(f[0]) + '</i>' + f[1] + '</button>'; }).join('') + '</div>' +
-          '<div class="pt-fr">' + (S.fk === 'shine' ? '<div class="pt-md" data-m="pa"><button data-v="0"' + (S.pa.shine ? '' : ' class="on"') + ' aria-label="' + T('Tự động cả khuôn mặt', 'Auto, whole face', '自動（顔全体）') + '">' + T('Tự động', 'Auto', '自動') + '</button><button data-v="1"' + (S.pa.shine ? ' class="on"' : '') + ' aria-label="' + T('Tô vùng', 'Paint area', '範囲を塗る') + '">' + svg('brush') + '</button></div>' : '') +
+          '<div class="pt-fr">' + (S.fk === 'shine' ? '<div class="pt-md" data-m="pa"><button data-v="0"' + (S.pa.shine ? '' : ' class="on"') + ' aria-label="' + T('Tự động cả khuôn mặt', 'Auto, whole face', '自動（顔全体）') + '">' + T('Tự động', 'Auto', '自動') + '</button><button data-v="1"' + (S.pa.shine ? ' class="on"' : '') + ' aria-label="' + T('Tô vùng', 'Paint area', '範囲の指定') + '">' + svg('brush') + '</button></div>' : '') +
           '<div class="pt-slr' + (no ? ' off' : '') + '"><input type="range" class="pt-sl-red" data-k="' + (sm ? 'sl' : 'fix') + '" min="0" max="100" value="' + v + '"' + (no ? ' disabled' : '') + '></div><b class="pt-val">' + v + '</b></div>';
       }
       bz.hidden = !paintMode(); bz.querySelector('input').value = S.bsz; eyeB.hidden = !paintMode() || !S.paint.shine.length; eyeB.classList.toggle('on', !!S.eye);
       if (t === 'crop') h = colRow(T('Xoay', 'Rotate', '回転'), 'rot', Math.round(S.rot), -45, 45, 'pt-sl-rot');
       if (t === 'color') h = colRow(T('Phơi sáng', 'Exposure', '露出'), 'ge', Math.round((S.gr.e || 0) * 100), -100, 100, 'pt-sl-e') + colRow(T('Nhiệt độ màu', 'Warmth', '色温度'), 'gt', Math.round(S.gr.t * 100), -100, 100, 'pt-sl-t') + colRow(T('Độ nét', 'Sharpness', 'シャープ'), 'gs', Math.round(S.gr.s * 100), -100, 100, 'pt-sl-s') + colRow(T('Rực rỡ', 'Vibrance', '鮮やかさ'), 'gv', Math.round(S.gr.v * 100), -100, 100, 'pt-sl-v') + colRow(T('Tương phản', 'Contrast', 'コントラスト'), 'gc', Math.round((S.gr.c || 0) * 100), -100, 100, 'pt-sl-c');
-      if (t === 'erase') h = modeSeg('em', S.em === 'r', T('Tẩy', 'Erase', '消す'), T('Khôi phục vùng tẩy', 'Restore', '元に戻す')) + brushRow(T('Cỡ tẩy', 'Size', 'サイズ'), 'bsz', S.bsz) + brushRow(T('Độ mềm', 'Softness', 'ぼかし'), 'bso', S.bso) + brushRow(T('Độ đậm', 'Strength', '強さ'), 'bst', S.bst, '<button class="pt-un" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button>');
+      if (t === 'erase') h = modeSeg('em', S.em === 'r', T('Tẩy', 'Erase', '消去'), T('Khôi phục vùng tẩy', 'Restore', '元に戻す')) + brushRow(T('Cỡ tẩy', 'Size', 'サイズ'), 'bsz', S.bsz) + brushRow(T('Độ mềm', 'Softness', 'ぼかし'), 'bso', S.bso) + brushRow(T('Độ đậm', 'Strength', '強さ'), 'bst', S.bst, '<button class="pt-un" aria-label="' + T('Hoàn tác', 'Undo', '元に戻す') + '">' + svg('undo') + '</button>');
       if (t === 'bg') h = bgSeg(S.keep, 'pt-bgs') + (S.keep ? '' : '<div class="pt-sw">' + COLORS.map(function (c) { return sw(c.id, c.c, c.l); }).join('') + sw('wall', wallCol(), T('Màu tường', 'Wall', '壁の色')) + sw('custom', null, T('Tùy chọn', 'Custom', 'カスタム')) + '</div>' +
         (S.colId === 'custom' ? slider('hue', 0, 360, S.hue, 'pt-sl-hue') + slider('tone', 0, 100, S.tone, 'pt-sl-tone') : '')) ;
       if (t === 'size') h = '<div class="pt-sizes">' + SPECS.map(function (s) {

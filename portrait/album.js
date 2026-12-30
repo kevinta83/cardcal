@@ -80,7 +80,7 @@
     ov = document.createElement('div'); ov.className = 'sc-ov dc-list pa-ov';
     ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b>' + T('Ảnh chân dung', 'ID photos', '証明写真') + '</b><span></span></div>' +
       '<div class="sc-bd"><label class="pa-find" hidden>' + svg('find') + '<input type="search" placeholder="' + T('Tên, cỡ ảnh, ngày', 'Name, size, date', '名前・サイズ・日付') + '"></label><div class="pa-grid"></div></div>' +
-      '<div class="sc-ft pa-ft"><button class="btnp btn3d" data-a="new">' + svg('cam') + T('Ảnh chân dung mới', 'New ID photo', '新しい証明写真') + '</button></div>';
+      '<div class="sc-ft pa-ft"><button class="btnp btn3d" data-a="new">' + svg('cam') + T('Ảnh chân dung mới', 'New ID photo', '新規証明写真') + '</button></div>';
     document.body.appendChild(ov);
     ov.querySelector('.sc-x').onclick = close;
     ov.querySelector('[data-a=new]').onclick = function () { SH.portrait.open({ home: true }); };
@@ -110,7 +110,7 @@
       var e = document.createElement('div'), me = vw = { el: e, url: {}, file: {}, flush: flush }; e.className = 'sc-ov dc-ov pt-ov pt-ed pa-v';
       e.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b></b><span></span></div>' +
         '<div class="pt-stage pa-st">' + a.map(function (r) { return '<div><img alt="" src="' + esc(r.thumb) + '"></div>'; }).join('') + '</div>' +
-        '<div class="pt-bot"><input class="sh-in pa-nm" maxlength="60" placeholder="' + T('Đặt tên ảnh', 'Name this photo', '写真に名前を付ける') + '"><p class="pt-inf"></p>' +
+        '<div class="pt-bot"><input class="sh-in pa-nm" maxlength="60" placeholder="' + T('Đặt tên ảnh', 'Name this photo', '写真名の設定') + '"><p class="pt-inf"></p>' +
         '<div class="pa-bt"><button class="pa-sq" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + svg('del') + '</button><button class="pa-sq pa-ed" data-a="edit">' + svg('edit') + T('Chỉnh lại', 'Edit', '再編集') + '</button>' +
         '<button class="btn3d pt-go" data-a="share">' + svg('share') + T('Chia sẻ', 'Share', '共有') + '</button></div></div>';
       document.body.appendChild(e);
@@ -151,7 +151,7 @@
         }).catch(fail);
       };
       e.querySelector('[data-a=del]').onclick = function () {
-        var r = a[at], s = SH.sheet('<h2>' + T('Xóa ảnh này?', 'Delete this photo?', 'この写真を削除しますか？') + '</h2><div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', '残す') + '</button><button class="btnp btn3d" data-a="ok">' + T('Xóa', 'Delete', '削除') + '</button></div>');
+        var r = a[at], s = SH.sheet('<h2>' + T('Xóa ảnh này?', 'Delete this photo?', 'この写真を削除しますか？') + '</h2><div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">' + T('Xóa', 'Delete', '削除') + '</button></div>');
         s.querySelector('[data-a=ok]').onclick = function () {
           s.close(); nm.value = r.name || '';
           A.remove(r.id).then(function () { var n = a[at + 1] || a[at - 1]; if (n) view(n.id); else shut(); }).catch(fail);

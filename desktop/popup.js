@@ -33,10 +33,10 @@
     today: function () {
       // Hôm nay chỉ có lịch tháng, theo đúng cài đặt lớp và ngày chọn của tab Lịch
       var mn = !!S.get().tmin, mo = month(mn);
-      return '<div class="tdm' + (mn ? ' min' : '') + '">' + mo.grid + '<button class="tdm-tog" data-a="tmin" aria-expanded="' + !mn + '" aria-label="' + (mn ? T('Mở rộng lịch', 'Expand calendar', 'カレンダーを広げる') : T('Thu gọn lịch', 'Collapse calendar', 'カレンダーを縮める')) + '"><svg viewBox="0 0 24 24" width="16" height="16"><path d="' + (mn ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6') + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="hn-s">' + dayDetail() + '<h3>' + T('Cần theo dõi', 'Follow up', 'フォロー') + '</h3>' + D.followHTML(8) + '</div>';
+      return '<div class="tdm' + (mn ? ' min' : '') + '">' + mo.grid + '<button class="tdm-tog" data-a="tmin" aria-expanded="' + !mn + '" aria-label="' + (mn ? T('Mở rộng lịch', 'Expand calendar', 'カレンダーの展開') : T('Thu gọn lịch', 'Collapse calendar', 'カレンダーの折りたたみ')) + '"><svg viewBox="0 0 24 24" width="16" height="16"><path d="' + (mn ? 'M6 9l6 6 6-6' : 'M6 15l6-6 6 6') + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="hn-s">' + dayDetail() + '<h3>' + T('Cần theo dõi', 'Follow up', 'フォロー') + '</h3>' + D.followHTML(8) + '</div>';
     },
     cal: function () {
-      return '<div class="scr">' + month().head + month().ly + month().grid + dayDetail() + '</div>' + quick('event', T('Thêm sự kiện, ví dụ 14:00 Gặp khách', 'Add an event, e.g. 14:00 Meeting', '予定を追加（例：14:00 打合せ）'));
+      return '<div class="scr">' + month().head + month().ly + month().grid + dayDetail() + '</div>' + quick('event', T('Thêm sự kiện, ví dụ 14:00 Gặp khách', 'Add an event, e.g. 14:00 Meeting', '予定の追加（例：14:00 打ち合わせ）'));
     },
     note: function () {
       var n = edit && D.noteOf(st.note);
@@ -45,7 +45,7 @@
     },
     con: function () { var p = T('Tìm tên, công ty, số điện thoại', 'Name, company, phone', '氏名・会社・電話'); return '<div class="in1">' + ic('search') + '<input id="pq" type="search" value="' + esc(q) + '" placeholder="' + p + '" aria-label="' + p + '"></div><div class="scr" id="pcl">' + rows() + '</div>'; },
     chat: function () {
-      var c = C.convs(); if (!c.length) return D.ui.empty('phn', T('Ghép thiết bị với máy tính này', 'Pair a device', '端末をペアリング'), '', b3('qr', T('Hiện mã để ghép', 'Show pairing code', 'コードを表示'), 'pair'));
+      var c = C.convs(); if (!c.length) return D.ui.empty('phn', T('Ghép thiết bị với máy tính này', 'Pair a device', '端末のペアリング'), '', b3('qr', T('Hiện mã để ghép', 'Show pairing code', 'コードの表示'), 'pair'));
       if (c.length === 1) conv = c[0].id; var x = c.filter(function (k) { return k.id === conv; })[0]; if (!x) return '<div class="lk-list">' + C.listHTML() + '</div>';
       return '<div class="cs">' + (c.length > 1 ? nv('l', 'convs', T('Danh sách', 'All chats', '一覧')) : '') + '<i id="ptd"></i>' + esc(x.name) + '<em id="pts"></em></div><div id="pt" style="flex:1;min-height:0;display:flex"></div>';
     }
@@ -56,7 +56,7 @@
     function ln(i, t, act, l) { return '<p data-a="' + esc(act) + '">' + ic(i) + '<span>' + esc(t) + '</span><em>' + l + '</em></p>'; }
     return a.map(function (c) {
       var on = c.id === st.con, ph = (c.phones || [])[0], em = (c.emails || [])[0], ad = (CK.addr(c) || {}).a, cp = T('Sao chép', 'Copy', 'コピー');
-      return '<button class="cr' + (on ? ' on' : '') + '" data-a="pcon:' + esc(c.id) + '"><i style="background:' + D.color(c.id) + '">' + D.ini(SH.contactName(c)) + '</i><div><b>' + esc(SH.contactName(c)) + '</b><p>' + esc(D.comp(c)) + '</p></div></button>' + (on ? '<div class="cd">' + (ph ? ln('phone', ph, 'copy:' + ph, cp) : '') + (em ? ln('mail', em, 'copy:' + em, cp) : '') + (ad ? ln('pin', CK.pick(ad), 'cmap', T('Bản đồ', 'Map', '地図')) : '') + '<div>' + b3('plus', T('Hẹn gặp', 'New meeting', '面談を追加'), 'cmeet') + gh('qr', T('Mã QR', 'QR code', 'QR'), 'cqr') + '</div></div>' : '');
+      return '<button class="cr' + (on ? ' on' : '') + '" data-a="pcon:' + esc(c.id) + '"><i style="background:' + D.color(c.id) + '">' + D.ini(SH.contactName(c)) + '</i><div><b>' + esc(SH.contactName(c)) + '</b><p>' + esc(D.comp(c)) + '</p></div></button>' + (on ? '<div class="cd">' + (ph ? ln('phone', ph, 'copy:' + ph, cp) : '') + (em ? ln('mail', em, 'copy:' + em, cp) : '') + (ad ? ln('pin', CK.pick(ad), 'cmap', T('Bản đồ', 'Map', '地図')) : '') + '<div>' + b3('plus', T('Hẹn gặp', 'New meeting', '面談の追加'), 'cmeet') + gh('qr', T('Mã QR', 'QR code', 'QR'), 'cqr') + '</div></div>' : '');
     }).join('') || none(q ? T('Không tìm thấy', 'No matches', '見つかりません') : T('Chưa có liên hệ', 'No contacts yet', '連絡先はありません'));
   }
   function tick() {
@@ -67,7 +67,7 @@
   var dragT = 0; S.on('dragging', function () { dragT = Date.now(); });
   function tongue() {
     var g = S.get(), un = 0; try { un = SH.link.unread(); } catch (e) { console.warn(e); }
-    $('#dk').innerHTML = '<button class="tong ' + g.side + '" data-a="untuck" aria-label="' + T('Mở Popup', 'Open popup', 'ポップアップを開く') + '"><img alt="" src="icons/icon-192.png"><b id="tck"></b>' + (un ? '<s>' + un + '</s>' : '') + ic(g.side === 'left' ? 'r' : 'l') + '</button>'; tick();
+    $('#dk').innerHTML = '<button class="tong ' + g.side + '" data-a="untuck" aria-label="' + T('Mở Popup', 'Open popup', 'ポップアップの表示') + '"><img alt="" src="icons/icon-192.png"><b id="tck"></b>' + (un ? '<s>' + un + '</s>' : '') + ic(g.side === 'left' ? 'r' : 'l') + '</button>'; tick();
   }
   // Cửa sổ và hình vẽ phải khớp nhau. Windows có lúc đổi cỡ mà không báo cho trang, nên mỗi giây tự xem lại
   function fit() { if (S.native) tuck = real(); if (S.native && !!$('#dk .tong') !== real()) draw(); if (wish && !real()) { var f = wish; wish = null; f(); } }

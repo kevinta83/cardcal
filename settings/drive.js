@@ -149,7 +149,7 @@
         var o = sheet('<h3>' + L('Tìm thấy bản lưu trên Drive', 'Backup found on Drive', 'ドライブにバックアップがあります') + '</h3><p class="sx-note">' + when(file.modifiedTime) + ' · ' + (file.size / 1048576).toFixed(1) + ' MB<br>' +
           L('Khôi phục sẽ thay toàn bộ dữ liệu trên máy này.', 'Restoring replaces all data on this device.', '復元するとこの端末のデータは置き換わります。') + '</p>' +
           '<input class="sx-inp" type="password" autocomplete="off" placeholder="' + L('Mật khẩu của gói', 'File password', 'ファイルのパスワード') + '" hidden>' +
-          '<button class="sx-btn btn3d" data-x="ok">' + L('Khôi phục ngay', 'Restore now', '今すぐ復元') + '</button><button class="sx-btn btn3d ghost" data-close>' + L('Để sau', 'Later', 'あとで') + '</button><div class="sx-msg"></div>');
+          '<button class="sx-btn btn3d" data-x="ok">' + L('Khôi phục ngay', 'Restore now', '今すぐ復元') + '</button><button class="sx-btn btn3d ghost" data-close>' + L('Để sau', 'Later', '後で') + '</button><div class="sx-msg"></div>');
         o.setAttribute('data-restore', '1');
         var ok = o.querySelector('[data-x=ok]'), pw = o.querySelector('input'), msg = o.querySelector('.sx-msg'), text = null;
         ok.onclick = function () {

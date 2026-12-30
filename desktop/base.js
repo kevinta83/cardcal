@@ -83,7 +83,7 @@
   // Bật tắt lịch Google, dùng chung trạng thái với điện thoại; bật mà hết phiên thì bấm để đăng nhập lại
   function googleChip() {
     var on = K.gcal.on(), out = on && !K.gcal.ready();
-    return '<button class="gg ' + (on ? out ? 'warn' : '' : 'off') + '" data-a="gcal" aria-pressed="' + on + '" title="' + T('Hiện lịch Google trong app', 'Show Google Calendar in the app', 'Googleカレンダーをアプリに表示') + '">' + ic('ck') + (out ? T('Đăng nhập Google', 'Sign in to Google', 'Googleにログイン') : 'Google') + '</button>';
+    return '<button class="gg ' + (on ? out ? 'warn' : '' : 'off') + '" data-a="gcal" aria-pressed="' + on + '" title="' + T('Hiện lịch Google trong app', 'Show Google Calendar in the app', 'Googleカレンダーの表示') + '">' + ic('ck') + (out ? T('Đăng nhập Google', 'Sign in to Google', 'Googleにログイン') : 'Google') + '</button>';
   }
   // Màu nền, chữ và nhãn của một ngày, theo đúng lớp lịch đang bật
   // f: bật thêm lớp cho riêng chỗ gọi (Popup luôn hiện âm lịch, lục diệu, ngày nghỉ Nhật), không đổi cài đặt lớp

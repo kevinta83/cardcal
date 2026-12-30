@@ -42,7 +42,7 @@
     var im = r.photos.filter(function (p) { return !K.isFile(p); })[0], fl = r.photos.filter(K.isFile)[0], n = r.photos.length;
     var cov = im ? '<img alt="" draggable="false" src="' + esc(im.thumb) + '">' : fl ? '<div class="wlfi">' + K.badge(fl) + '<span>' + esc(fl.name) + '</span></div>' : '<div class="wlfi"></div>';
     return '<div class="wlc' + (st.wsel === r.id ? ' on' : '') + '" data-w="' + esc(r.id) + '" data-a="wsel:' + esc(r.id) + '" draggable="true"><div class="wlct">' + (r.emo ? '<span>' + esc(r.emo) + '</span>' : '') + '<b>' + esc(r.name) + '</b>' + (n > 1 ? '<em>' + n + '</em>' : '') + '</div>' +
-      '<div class="wlcp">' + cov + '</div><div class="wlcf"><small>' + esc(folderName(r.f)) + '</small>' + chip(r) + '</div>' + (r.fields && r.fields.length ? '<span class="wlbk" role="button" data-a="wbk:' + esc(r.id) + '" aria-label="' + T('Xem nhanh thông tin', 'Quick info', 'すばやく見る') + '">' + SH.wallet.bookIcon + '</span>' : '') + '</div>';
+      '<div class="wlcp">' + cov + '</div><div class="wlcf"><small>' + esc(folderName(r.f)) + '</small>' + chip(r) + '</div>' + (r.fields && r.fields.length ? '<span class="wlbk" role="button" data-a="wbk:' + esc(r.id) + '" aria-label="' + T('Xem nhanh thông tin', 'Quick info', 'クイック表示') + '">' + SH.wallet.bookIcon + '</span>' : '') + '</div>';
   }
   function grid() {
     var a = shownList(), add = '<button class="wlc wlnew" data-a="wnew"><i>' + ic('plus') + '</i><b>' + T('Khung mới', 'New item', '新規') + '</b><small>' + T('hoặc kéo file vào đây', 'or drop files here', 'ファイルをここにドロップ') + '</small></button>';
@@ -74,8 +74,8 @@
     var title = st.wq ? T('Kết quả tìm kiếm', 'Search results', '検索結果') : st.wf === 'exp' ? T('Sắp hết hạn', 'Expiring soon', 'もうすぐ期限') : st.wf ? folderName(st.wf) : T('Tất cả giấy tờ', 'All documents', 'すべての書類');
     if (st.wsel && WL.list && !byId(st.wsel)) st.wsel = '';
     var sd = side();
-    var hd = '<header class="hd"><h1>' + T('Ví giấy tờ', 'Wallet', '書類ウォレット') + '</h1><div class="r"><div class="f" style="margin:0"><div class="in">' + ic('search') + '<input id="wlQ" type="search" value="' + esc(st.wq) + '" placeholder="' + T('Tìm tên hoặc thông tin', 'Search name or info', '名前や情報を検索') + '"></div></div>' +
-      gh('lock', T('Khoá Ví', 'Lock', 'ロック'), 'wlock') + gh('plus', T('Khung mới', 'New item', '新規'), 'wnew') + gh('down', T('Thêm file', 'Add files', 'ファイルを追加'), 'wadd') + '</div></header>';
+    var hd = '<header class="hd"><h1>' + T('Ví giấy tờ', 'Wallet', '書類ウォレット') + '</h1><div class="r"><div class="f" style="margin:0"><div class="in">' + ic('search') + '<input id="wlQ" type="search" value="' + esc(st.wq) + '" placeholder="' + T('Tìm tên hoặc thông tin', 'Search name or info', '名前・情報の検索') + '"></div></div>' +
+      gh('lock', T('Khoá Ví', 'Lock', 'ロック'), 'wlock') + gh('plus', T('Khung mới', 'New item', '新規'), 'wnew') + gh('down', T('Thêm file', 'Add files', 'ファイルの追加'), 'wadd') + '</div></header>';
     return '<div class="main h">' + hd + '<div class="main wlpc' + (sd ? '' : ' one') + '" data-drop="wallet"><section class="p wlf" id="wlF">' + left() + '</section>' +
       '<section class="p wlm"><div class="wlbar"><h3>' + esc(title) + '</h3><span>' + shownList().length + ' ' + T('khung', 'items', '件') + '</span></div><div class="scr wlg" id="wlG">' + grid() + '</div></section>' +
       '<section class="p wls" id="wlS"' + (sd ? '' : ' hidden') + '>' + sd + '</section></div></div>';
@@ -112,8 +112,8 @@
     box.className = 'wlbox'; box.tabIndex = -1;
     function show() {
       var p = r.photos[cur]; if (url) { URL.revokeObjectURL(url); url = ''; }
-      box.innerHTML = '<div class="wlbh"><b>' + (r.emo ? esc(r.emo) + ' ' : '') + esc(r.name) + '</b><span>' + (cur + 1) + ' / ' + r.photos.length + '</span><div><button data-x="share">' + ic('share') + T('Chia sẻ mục này', 'Share this one', 'これだけ共有') + '</button><button data-x="close" aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + ic('x') + '</button></div></div>' +
-        '<div class="wlbb">' + (r.photos.length > 1 ? '<button class="wln l" data-x="prev" aria-label="‹">' + ic('l') + '</button>' : '') + '<div class="wlbi">' + (K.isFile(p) ? '<div class="wlfb big">' + K.badge(p) + '<b>' + esc(p.name) + '</b><small>' + K.mbs(p.size || 0) + '</small><button class="b3" data-x="openfile">' + T('Mở file', 'Open file', 'ファイルを開く') + '</button></div>' : '<img alt="" src="' + esc(p.thumb) + '">') + '</div>' + (r.photos.length > 1 ? '<button class="wln r" data-x="next" aria-label="›">' + ic('r') + '</button>' : '') + '</div>';
+      box.innerHTML = '<div class="wlbh"><b>' + (r.emo ? esc(r.emo) + ' ' : '') + esc(r.name) + '</b><span>' + (cur + 1) + ' / ' + r.photos.length + '</span><div><button data-x="share">' + ic('share') + T('Chia sẻ mục này', 'Share this one', 'この項目のみ共有') + '</button><button data-x="close" aria-label="' + T('Đóng', 'Close', '閉じる') + '">' + ic('x') + '</button></div></div>' +
+        '<div class="wlbb">' + (r.photos.length > 1 ? '<button class="wln l" data-x="prev" aria-label="‹">' + ic('l') + '</button>' : '') + '<div class="wlbi">' + (K.isFile(p) ? '<div class="wlfb big">' + K.badge(p) + '<b>' + esc(p.name) + '</b><small>' + K.mbs(p.size || 0) + '</small><button class="b3" data-x="openfile">' + T('Mở file', 'Open file', 'ファイルの表示') + '</button></div>' : '<img alt="" src="' + esc(p.thumb) + '">') + '</div>' + (r.photos.length > 1 ? '<button class="wln r" data-x="next" aria-label="›">' + ic('r') + '</button>' : '') + '</div>';
       if (!K.isFile(p)) K.blob(p.id).then(function (b) { var im = box.querySelector('.wlbi img'); if (!b || !im) return; url = URL.createObjectURL(b); im.src = url; });
     }
     function close() { if (url) URL.revokeObjectURL(url); document.removeEventListener('keydown', key, true); box.remove(); }
@@ -158,7 +158,7 @@
   function menu(e, id) {
     closeMenu(); e.preventDefault(); var r = byId(id); if (!r) return;
     if (st.wsel !== id) { st.wsel = id; st.wat = 0; D.draw(); }
-    var l = [['open', T('Mở', 'Open', '開く'), 'Enter'], ['share', T('Chia sẻ', 'Share', '共有'), ''], ['edit', T('Sửa', 'Edit', '編集'), 'F2'], ['move', T('Chuyển thư mục', 'Move to folder', 'フォルダを移動'), ''], ['del', T('Xóa', 'Delete', '削除'), 'Del']];
+    var l = [['open', T('Mở', 'Open', '開く'), 'Enter'], ['share', T('Chia sẻ', 'Share', '共有'), ''], ['edit', T('Sửa', 'Edit', '編集'), 'F2'], ['move', T('Chuyển thư mục', 'Move to folder', 'フォルダの移動'), ''], ['del', T('Xóa', 'Delete', '削除'), 'Del']];
     cm = document.createElement('div'); cm.className = 'pcm';
     cm.innerHTML = l.map(function (x) { return '<button data-x="' + x[0] + '"' + (x[0] === 'del' ? ' class="del"' : '') + '><span>' + x[1] + '</span><kbd>' + x[2] + '</kbd></button>'; }).join('');
     ($('#dk') || document.body).appendChild(cm);

@@ -145,7 +145,7 @@
     var all = tools(), by = function (ks) { return ks.map(function (k) { return all.filter(function (t) { return t[0] === k; })[0]; }); };
     return [[T('Chỉnh trang', 'Adjust', '補正'), by(['wand', 'crop', 'rot', 'col', 'corner', 'er', 'cmp'])],
       [T('Ghi chú', 'Annotate', '書き込み'), by(['pen', 'hl', 'txt', 'sg', 'box'])],
-      [T('Tài liệu', 'Document', '書類'), [['grid', T('Sắp trang', 'Pages', 'ページ')], ['add', T('Chèn trang', 'Insert', '挿入')], ['pdf', T('Tạo PDF', 'Create PDF', 'PDF作成')], ['del', T('Xoá trang', 'Delete', '削除')]]]];
+      [T('Tài liệu', 'Document', '書類'), [['grid', T('Sắp trang', 'Pages', 'ページ')], ['add', T('Chèn trang', 'Insert', '挿入')], ['pdf', T('Tạo PDF', 'Create PDF', 'PDFの作成')], ['del', T('Xoá trang', 'Delete', '削除')]]]];
   }
   var EXTRA = { grid: '<rect x="7" y="3" width="12" height="15" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/>', add: '<rect x="4" y="3" width="11" height="15" rx="2"/><path d="M18 12v8M14 16h8"/>', pdf: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 15l2 2 4-4"/>' };
   Object.assign(P, EXTRA);
@@ -192,7 +192,7 @@
       Object.keys(slides).forEach(function (k) { if (Math.abs(+k - n) > 1) { slides[k].e.remove(); delete slides[k]; } });
       var s = slides[n]; if (s && !s.sharp && list[n].outB) { s.sharp = true; swap(n, s, X.MAXPX); }
       [n, n - 1, n + 1].forEach(slide); place(0, soft);
-      Array.prototype.forEach.call(strip.children, function (b, i) { b.classList.toggle('on', i === n); var x = b.querySelector('.dv-x'); if (i === n && !x) b.insertAdjacentHTML('beforeend', '<i class="dv-x" data-a="del" aria-label="' + T('Xóa trang đang đọc', 'Delete this page', 'このページを削除') + '">✕</i>'); else if (i !== n && x) x.remove(); });
+      Array.prototype.forEach.call(strip.children, function (b, i) { b.classList.toggle('on', i === n); var x = b.querySelector('.dv-x'); if (i === n && !x) b.insertAdjacentHTML('beforeend', '<i class="dv-x" data-a="del" aria-label="' + T('Xóa trang đang đọc', 'Delete this page', 'ページの削除') + '">✕</i>'); else if (i !== n && x) x.remove(); });
       var b = strip.children[n]; if (b) strip.scrollTo({ left: b.offsetLeft - strip.clientWidth / 2 + b.offsetWidth / 2, top: b.offsetTop - strip.clientHeight / 2 + b.offsetHeight / 2, behavior: soft ? 'smooth' : 'auto' });
     }
     function go(i) { if (i < 0 || i >= list.length || i === n) return place(0, true); z.reset(); n = i; show(true); }
@@ -229,7 +229,7 @@
       carry = { p: q, v: z.getView() }; TOOL[k](q);
     };
     function askDel() {
-      var q = list[n], s = SH.sheet('<h2>' + T('Xóa trang này?', 'Delete this page?', 'このページを削除しますか？') + '</h2><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', '残す') + '</button><button class="btnp btn3d" data-a="x">' + T('Xóa', 'Delete', '削除') + '</button></div>');
+      var q = list[n], s = SH.sheet('<h2>' + T('Xóa trang này?', 'Delete this page?', 'このページを削除しますか？') + '</h2><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', 'キャンセル') + '</button><button class="btnp btn3d" data-a="x">' + T('Xóa', 'Delete', '削除') + '</button></div>');
       s.querySelector('[data-a=x]').onclick = function () { s.close(); X.drop(q); var next = list[n + 1] || list[n - 1]; if (next) view(next); else X.grid(); };
     }
     var cz = carry && carry.p === p ? carry.v : null; carry = null;
@@ -446,7 +446,7 @@
       function img(it) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = it.data; }); }
       function add(it) { img(it).then(function (im) { var n = t.ed().filter(function (e) { return e.t === 'img'; }).length; t.add({ t: 'img', im: im, x: 0.5 + n % 3 * 0.06, y: 0.6 + n % 3 * 0.05, w: it.w > it.h * 1.4 ? 0.3 : 0.2, q: it.h / it.w, r: 0 }); }); }
       function bar() {
-        var b = t.q('.dv-sg'); if (!b) return; b.innerHTML = lib.map(function (it, i) { return '<button data-i="' + i + '"><img alt="" src="' + esc(it.data) + '"></button>'; }).join('') + '<button class="add" data-i="new" aria-label="' + T('Chữ ký mới', 'New signature', '新しい署名') + '">' + I('plus') + '</button>';
+        var b = t.q('.dv-sg'); if (!b) return; b.innerHTML = lib.map(function (it, i) { return '<button data-i="' + i + '"><img alt="" src="' + esc(it.data) + '"></button>'; }).join('') + '<button class="add" data-i="new" aria-label="' + T('Chữ ký mới', 'New signature', '新規署名') + '">' + I('plus') + '</button>';
         b.onclick = function (e) { var x = e.target.closest('[data-i]'); if (!x) return; if (x.dataset.i === 'new') SH.pdfEditor.newSign(function (it) { lib.unshift(it); bar(); add(it); }); else add(lib[+x.dataset.i]); };
       }
       bar(); S.list().then(function (l) { lib = l || []; bar(); }).catch(function () { });

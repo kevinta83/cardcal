@@ -239,14 +239,14 @@
       var M = MEM[tool], b = '', nm = names(), op = isOpen(MEM.sh.k);
       if (tool === 'pen') b = dots(COL, M.c) + sl('s', M.s, T('Nét', 'Size', 'サイズ'));
       if (tool === 'hl') b = dots(HLC, M.c) + '<div class="phn-2">' + sl('s', M.s, T('Nét', 'Size', 'サイズ')) + sl('a', M.a, T('Đậm', 'Strength', '濃さ')) + '</div>';
-      if (tool === 'txt') b = '<textarea class="phn-in" rows="1" autocomplete="off" placeholder="' + T('Nhập chữ', 'Type text', '文字を入力') + '"></textarea><div class="phn-r"><button class="pe-fnt" data-a="font"><span></span><i>▾</i></button>' + ['b', 'i', 'u'].map(function (k) { return '<button class="pe-fb' + (k === 'i' ? ' pe-fi' : k === 'u' ? ' pe-fu' : '') + (M[k] ? ' on' : '') + '" data-f1="' + k + '">' + k.toUpperCase() + '</button>'; }).join('') + '</div>' + dots(COL, M.c);
+      if (tool === 'txt') b = '<textarea class="phn-in" rows="1" autocomplete="off" placeholder="' + T('Nhập chữ', 'Type text', '文字の入力') + '"></textarea><div class="phn-r"><button class="pe-fnt" data-a="font"><span></span><i>▾</i></button>' + ['b', 'i', 'u'].map(function (k) { return '<button class="pe-fb' + (k === 'i' ? ' pe-fi' : k === 'u' ? ' pe-fu' : '') + (M[k] ? ' on' : '') + '" data-f1="' + k + '">' + k.toUpperCase() + '</button>'; }).join('') + '</div>' + dots(COL, M.c);
       if (tool === 'sh') {
         var ln = part === 'l' || op;
         b = '<div class="phn-k">' + KINDS.map(function (k) { return '<button data-s1="' + k + '"' + (k === M.k ? ' class="on"' : '') + ' aria-label="' + nm[k] + '"><img alt="" src="' + icon(k, k === M.k) + '"></button>'; }).join('') + '</div>' +
           '<div class="phn-r">' + (op ? '' : two('part', [['f', T('Nền', 'Fill', '塗りつぶし')], ['l', T('Viền', 'Outline', '枠線')]], part)) + dots(COL, ln ? M.lc : M.fc, op ? '' : ln ? T('Bỏ viền', 'No outline', '枠線なし') : T('Bỏ nền', 'No fill', '塗りつぶしなし')) + '</div>' +
           (ln ? '<div class="phn-r' + (M.lc || op ? '' : ' off') + '">' + two('ls', [['s', '<i class="phn-ln"></i>', T('Nét liền', 'Solid', '実線')], ['d', '<i class="phn-ln d"></i>', T('Nét đứt', 'Dashed', '破線')]], M.ls) + sl('lw', M.lw, T('Dày', 'Weight', '太さ')) + sl('la', Math.round((1 - M.la) * 100), T('Độ trong suốt', 'Transparency', '透明度')) + '</div>' : '<div class="phn-r' + (M.fc ? '' : ' off') + '">' + sl('fa', Math.round((1 - M.fa) * 100), T('Độ trong suốt', 'Transparency', '透明度')) + '</div>');
       }
-      if (tool === 'blur') b = '<div class="phn-r">' + sl('v', M.v, T('Độ mờ', 'Blur', 'ぼかし')) + '<button class="phn-add" data-a="add" aria-label="' + T('Thêm vùng mờ', 'Add blur area', 'ぼかしの範囲を追加') + '">' + svg('plus') + '</button></div>';
+      if (tool === 'blur') b = '<div class="phn-r">' + sl('v', M.v, T('Độ mờ', 'Blur', 'ぼかし')) + '<button class="phn-add" data-a="add" aria-label="' + T('Thêm vùng mờ', 'Add blur area', 'ぼかし範囲の追加') + '">' + svg('plus') + '</button></div>';
       return '<div class="pt-fx phn-t">' + [['pen', T('Viết tay', 'Draw', '手描き')], ['hl', T('Tô sáng', 'Highlight', 'マーカー')], ['txt', T('Thêm chữ', 'Text', '文字')], ['sh', T('Vẽ khối', 'Shapes', '図形')], ['blur', T('Làm mờ', 'Blur', 'ぼかし')]].map(function (t) { return '<button data-nt="' + t[0] + '"' + (t[0] === tool ? ' class="on"' : '') + '><i>' + svg(t[0]) + '</i>' + t[1] + '</button>'; }).join('') + '</div>' + b;
     }
     function set(ch) { // đổi kiểu: nhớ cho lần sau, và áp vào mục đang chọn

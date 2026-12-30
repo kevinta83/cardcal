@@ -163,7 +163,7 @@
   function askMass(n) {
     massAsk = true; var ok = false;
     var s = SH.sheet('<h2>' + T('Xóa ' + n + ' mục ở cả máy kia?', 'Delete ' + n + ' items on your other devices too?', '他の端末でも' + n + '件を削除しますか？') + '</h2>' +
-      '<div style="display:grid;gap:10px;margin-top:12px"><button class="btnp btn3d" data-a="del">' + T('Xóa ở mọi máy', 'Delete everywhere', 'すべての端末で削除') + '</button><button class="sc-ghost" data-a="back">' + T('Lấy lại từ máy kia', 'Restore from the other device', '他の端末から戻す') + '</button></div>',
+      '<div style="display:grid;gap:10px;margin-top:12px"><button class="btnp btn3d" data-a="del">' + T('Xóa ở mọi máy', 'Delete everywhere', 'すべての端末で削除') + '</button><button class="sc-ghost" data-a="back">' + T('Lấy lại từ máy kia', 'Restore from the other device', '他の端末から復元') + '</button></div>',
       { onClose: function () { if (!ok) setTimeout(function () { massAsk = false; }, 3600000); } });
     s.querySelector('[data-a=del]').onclick = function () { ok = true; massAsk = false; s.close(); push(scan(true, true)); };
     s.querySelector('[data-a=back]').onclick = function () {

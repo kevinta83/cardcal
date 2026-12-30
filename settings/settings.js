@@ -103,7 +103,7 @@
     var email = a.email && a.email.indexOf('@') > 0 ? a.email : '';
     var name = a.name || (email ? email.split('@')[0] : 'Google');
     // Lần đăng nhập cũ không lưu được email: mời chạm để đăng nhập lại, chưa đánh dấu quyền nào
-    return '<button class="sx-acc" data-a="google"><span class="sx-av">' + (a.picture && /^https:/.test(a.picture) ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(a.picture) + '">' : esc(name.charAt(0).toUpperCase())) + '</span><span><b>' + esc(name) + '</b><small>' + esc(email || L('Chạm để hiện email', 'Tap to show your email', 'タップしてメールを表示')) + '</small></span>' + CHEV + '</button>' +
+    return '<button class="sx-acc" data-a="google"><span class="sx-av">' + (a.picture && /^https:/.test(a.picture) ? '<img alt="" referrerpolicy="no-referrer" src="' + esc(a.picture) + '">' : esc(name.charAt(0).toUpperCase())) + '</span><span><b>' + esc(name) + '</b><small>' + esc(email || L('Chạm để hiện email', 'Tap to show your email', 'タップしてメール表示')) + '</small></span>' + CHEV + '</button>' +
       (email ? '<div class="sx-chips"><span>✓ Sheets</span><span>✓ Drive</span><span>✓ Calendar</span></div>' : '') +
       '<div id="sxSync">' + syncHTML() + '</div>';
   }
@@ -143,7 +143,7 @@
     var sec = jget(SEC_KEY);
     return '<div class="sx-g">' + row('sx-green', 'face', 'Face ID', '<span class="sx-tg' + (sec.faceCred ? ' on' : '') + '"></span>', 'data-a="face" role="switch" aria-checked="' + !!sec.faceCred + '"') +
       row('sx-blue', 'lock', L('Mã PIN', 'PIN code', 'PINコード'), (sec.pin ? '••••' : L('Chưa đặt', 'Not set', '未設定')) + CHEV, 'data-a="pin"') +
-      row('sx-red', 'lock', L('Hỏi khi mở app', 'Ask when opening the app', 'アプリを開くとき確認'), '<span class="sx-tg' + (lockApp() ? ' on' : '') + '"></span>', 'data-a="lockapp" role="switch" aria-checked="' + lockApp() + '"') +
+      row('sx-red', 'lock', L('Hỏi khi mở app', 'Ask when opening the app', 'アプリ起動時に確認'), '<span class="sx-tg' + (lockApp() ? ' on' : '') + '"></span>', 'data-a="lockapp" role="switch" aria-checked="' + lockApp() + '"') +
       '<label class="sx-row"><span class="sx-ib sx-orange">' + svg('clock') + '</span><span>' + L('Tự khóa sau', 'Auto-lock', '自動ロック') + '</span><span class="sx-v">' + lockLabel(lockSec()) + CHEV + '</span><select id="sxLockSel">' +
       [0, 60, 300, 900].map(function (s) { return '<option value="' + s + '"' + (s === lockSec() ? ' selected' : '') + '>' + lockLabel(s) + '</option>'; }).join('') + '</select></label></div>';
   }
@@ -162,7 +162,7 @@
   }
   function mainHTML() {
     var f = window.DKS ? '' : features(), line = ' style="border-top:1px solid #F3EFEF"'; // máy tính có menu riêng cho các tính năng này
-    return (!window.DKS ? '<div class="sx-sec">' + L('Tính năng', 'Features', '機能') + '</div><div class="sx-g sx-fts' + (f ? (f.split('class="sx-ft"').length - 1) % 3 ? '' : ' sx-fts3' : ' sx-fts0') + '">' + f + '<button class="sx-gear" data-a="menu" aria-label="' + L('Quản lý menu', 'Edit menu', 'メニューを編集') + '">' + svg('gear2') + '</button></div>' : '') +
+    return (!window.DKS ? '<div class="sx-sec">' + L('Tính năng', 'Features', '機能') + '</div><div class="sx-g sx-fts' + (f ? (f.split('class="sx-ft"').length - 1) % 3 ? '' : ' sx-fts3' : ' sx-fts0') + '">' + f + '<button class="sx-gear" data-a="menu" aria-label="' + L('Quản lý menu', 'Edit menu', 'メニューの編集') + '">' + svg('gear2') + '</button></div>' : '') +
       '<div class="sx-sec">' + L('Tài khoản và dữ liệu', 'Account & data', 'アカウントとデータ') + '</div><div class="sx-g">' +
       row('sx-red', 'up', L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), '<small id="sxBk">' + bkShort() + '</small>' + CHEV, 'data-a="google-page"') +
       (window.DKS ? row('sx-green', 'chat', L('Chat và file', 'Chat and files', 'チャットとファイル'), '<span data-unread></span>' + CHEV, 'data-a="chat"') : '') +
@@ -194,14 +194,14 @@
       : x.blocked ? L('Drive đã có bản lưu · khôi phục trước', 'Drive has a backup · restore first', 'ドライブにバックアップあり · 先に復元')
       : x.err ? L('Chưa lưu được (', 'Backup failed (', 'バックアップできません (') + esc(x.err) + ')'
       : x.dirty && !x.live ? L('Tạm dừng · chạm để lưu', 'Paused · tap to back up', '停止中 · タップしてバックアップ')
-      : x.at ? L('Lần cuối ', 'Last backup ', '最終バックアップ ') + hm(x.at) : L('Tự lưu khi có thay đổi', 'Backs up when data changes', '変更時に自動でバックアップ');
+      : x.at ? L('Lần cuối ', 'Last backup ', '最終バックアップ ') + hm(x.at) : L('Tự lưu khi có thay đổi', 'Backs up when data changes', '変更時に自動バックアップ');
   }
   function tg(on) { return '<span class="sx-tg' + (on ? ' on' : '') + '"></span>'; }
   function googleHTML() {
     var head = '<div class="sx-sec">Google</div><div class="sx-g">' + accountHTML() + '</div>';
     var file = '<div class="sx-sec">' + L('File dữ liệu', 'Data file', 'データファイル') + '</div><div class="sx-g">' +
-      row('sx-red', 'up', L('Xuất gói dữ liệu', 'Export data file', 'データを書き出す'), undefined, 'data-a="export"') +
-      row('sx-blue', 'down', L('Nhập gói dữ liệu', 'Import data file', 'データを読み込む'), undefined, 'data-a="import"') + '</div>' +
+      row('sx-red', 'up', L('Xuất gói dữ liệu', 'Export data file', 'データの書き出し'), undefined, 'data-a="export"') +
+      row('sx-blue', 'down', L('Nhập gói dữ liệu', 'Import data file', 'データの読み込み'), undefined, 'data-a="import"') + '</div>' +
       '<p class="sx-note">' + L('Không gồm file PDF và ảnh thẻ.', 'PDFs and ID photos are not included.', 'PDFと証明写真は含まれません。') + '</p>';
     if (!sh().drive || !signedIn()) return head + file;
     var x = sh().drive.status();
@@ -313,28 +313,28 @@
     // Đang mở cửa sổ khác hoặc đang gõ thì chờ, không che lên việc đang làm
     if (document.querySelector('.sc-ov,.dc-ov,.sx-lock,.sh-ov,.tr-ov,.sx-ov,.pe,.lk-ov') || document.activeElement.matches('input,textarea')) { setTimeout(offerPin, 5000); return; }
     localStorage.setItem('saleshub.pinAsk', '1');
-    var s = sh().sheet('<h2>' + L('Đặt mã PIN cho app?', 'Set a PIN for the app?', 'アプリにPINを設定しますか？') + '</h2><p style="margin:0 0 16px;text-align:center;font-size:15px;color:#5F6675">' + L('Danh bạ đã có thông tin khách hàng.', 'Your contacts now hold customer information.', '連絡先に顧客情報が保存されています。') + '</p><div style="display:flex;gap:10px"><button class="btnp btn3d" style="order:1;flex:1;height:48px;border-radius:14px;font-weight:700;font-size:16px;font-family:inherit" data-y>' + L('Đặt mã PIN', 'Set PIN', 'PINを設定') + '</button><button class="sc-ghost" style="flex:1;height:48px;margin:0;border-radius:14px;font-family:inherit;font-size:16px" data-close>' + L('Để sau', 'Not now', 'あとで') + '</button></div>');
+    var s = sh().sheet('<h2>' + L('Đặt mã PIN cho app?', 'Set a PIN for the app?', 'アプリにPINを設定しますか？') + '</h2><p style="margin:0 0 16px;text-align:center;font-size:15px;color:#5F6675">' + L('Danh bạ đã có thông tin khách hàng.', 'Your contacts now hold customer information.', '連絡先に顧客情報が保存されています。') + '</p><div style="display:flex;gap:10px"><button class="btnp btn3d" style="order:1;flex:1;height:48px;border-radius:14px;font-weight:700;font-size:16px;font-family:inherit" data-y>' + L('Đặt mã PIN', 'Set PIN', 'PINの設定') + '</button><button class="sc-ghost" style="flex:1;height:48px;margin:0;border-radius:14px;font-family:inherit;font-size:16px" data-close>' + L('Để sau', 'Not now', '後で') + '</button></div>');
     s.querySelector('[data-y]').onclick = function () { s.close(); setPin(); };
   }
   window.SalesHub = window.SalesHub || {}; window.SalesHub.offerPin = offerPin;
   function setPin() {
     var first = null;
-    var pad = keypad({ title: L('Đặt mã PIN mới', 'Set a new PIN', '新しいPINを入力'), cancel: true, onPin: function (v, k) {
-      if (first === null) { first = v; k.title(L('Nhập lại mã PIN', 'Repeat the PIN', 'PINを再入力')); return Promise.resolve(null); }
-      if (v !== first) { first = null; k.title(L('Đặt mã PIN mới', 'Set a new PIN', '新しいPINを入力')); return Promise.resolve(L('Hai lần không khớp', 'PINs don’t match', 'PINが一致しません')); }
+    var pad = keypad({ title: L('Đặt mã PIN mới', 'Set a new PIN', '新しいPINの入力'), cancel: true, onPin: function (v, k) {
+      if (first === null) { first = v; k.title(L('Nhập lại mã PIN', 'Repeat the PIN', 'PINの再入力')); return Promise.resolve(null); }
+      if (v !== first) { first = null; k.title(L('Đặt mã PIN mới', 'Set a new PIN', '新しいPINの入力')); return Promise.resolve(L('Hai lần không khớp', 'PINs don’t match', 'PINが一致しません')); }
       var salt = 'salesHub:' + b64(rnd(16));
       return hashPin(v, salt).then(function (hash) { upd(SEC_KEY, function (s) { s.pin = { salt: salt, hash: hash, len: 4 }; }); k.close(); if (document.body.classList.contains('sx-on')) render(host); toast(L('Đã đặt PIN', 'PIN set', 'PINを設定しました')); return null; });
     } });
     return pad;
   }
   function verifyThen(fn) {
-    keypad({ title: L('Nhập mã PIN hiện tại', 'Enter current PIN', '現在のPINを入力'), cancel: true, throttle: true, onPin: function (v, k) {
+    keypad({ title: L('Nhập mã PIN hiện tại', 'Enter current PIN', '現在のPINの入力'), cancel: true, throttle: true, onPin: function (v, k) {
       return checkPin(v).then(function (ok) { if (!ok) return wrong(); k.close(); fn(); return null; });
     } });
   }
   function pinTap() {
     if (!jget(SEC_KEY).pin) return setPin();
-    var o = sheet('<h3>' + L('Mã PIN', 'PIN code', 'PINコード') + '</h3><button class="sx-btn btn3d" data-x="ch">' + L('Đổi PIN', 'Change PIN', 'PIN変更') + '</button><button class="sx-btn btn3d ghost" data-x="off">' + L('Tắt PIN', 'Turn off PIN', 'PIN解除') + '</button>');
+    var o = sheet('<h3>' + L('Mã PIN', 'PIN code', 'PINコード') + '</h3><button class="sx-btn btn3d" data-x="ch">' + L('Đổi PIN', 'Change PIN', 'PINの変更') + '</button><button class="sx-btn btn3d ghost" data-x="off">' + L('Tắt PIN', 'Turn off PIN', 'PINの解除') + '</button>');
     o.querySelector('[data-x=ch]').onclick = function () { o.remove(); verifyThen(setPin); };
     o.querySelector('[data-x=off]').onclick = function () {
       o.remove(); verifyThen(function () { upd(SEC_KEY, function (s) { delete s.pin; delete s.faceCred; }); render(host); });
@@ -372,7 +372,7 @@
     });
   }
   function forgotPin(open) {
-    var o = sheet('<h3>' + L('Quên mã PIN', 'Forgot PIN', 'PINを忘れた') + '</h3><p class="sx-note">' + L('Xác nhận bằng ' + esc(savedEmail()) + ' để đặt PIN mới. Dữ liệu được giữ nguyên.', 'Confirm with ' + esc(savedEmail()) + ' to set a new PIN. Your data is kept.', esc(savedEmail()) + ' で確認して新しいPINを設定します。データはそのまま残ります。') + '</p><button class="sx-btn btn3d" data-x="ok">' + L('Xác nhận bằng Google', 'Confirm with Google', 'Googleで確認') + '</button><button class="sx-btn btn3d ghost" data-close>' + L('Hủy', 'Cancel', 'キャンセル') + '</button><div class="sx-msg"></div>');
+    var o = sheet('<h3>' + L('Quên mã PIN', 'Forgot PIN', 'PINをお忘れですか？') + '</h3><p class="sx-note">' + L('Xác nhận bằng ' + esc(savedEmail()) + ' để đặt PIN mới. Dữ liệu được giữ nguyên.', 'Confirm with ' + esc(savedEmail()) + ' to set a new PIN. Your data is kept.', esc(savedEmail()) + ' で確認して新しいPINを設定します。データはそのまま残ります。') + '</p><button class="sx-btn btn3d" data-x="ok">' + L('Xác nhận bằng Google', 'Confirm with Google', 'Googleで確認') + '</button><button class="sx-btn btn3d ghost" data-close>' + L('Hủy', 'Cancel', 'キャンセル') + '</button><div class="sx-msg"></div>');
     o.style.zIndex = 1100;
     var msg = o.querySelector('.sx-msg');
     o.querySelector('[data-x=ok]').onclick = function () {
@@ -392,13 +392,13 @@
   function lock() {
     var s = jget(SEC_KEY); if (!s.pin || lockEl || !lockApp()) return;
     function open() { if (lockEl) { lockEl.close(); lockEl = null; } }
-    lockEl = keypad({ title: L('Nhập mã PIN', 'Enter PIN', 'PINを入力'), face: !!s.faceCred, throttle: true, onPin: function (v) {
+    lockEl = keypad({ title: L('Nhập mã PIN', 'Enter PIN', 'PINの入力'), face: !!s.faceCred, throttle: true, onPin: function (v) {
       return checkPin(v).then(function (ok) { if (!ok) return wrong(); open(); return null; });
     } });
     lockEl.face = function () { faceCheck().then(open, function () { }); };
     if (savedEmail()) {
       preloadGoogle();
-      var f = document.createElement('button'); f.className = 'sx-forgot'; f.textContent = L('Quên PIN?', 'Forgot PIN?', 'PINを忘れた？');
+      var f = document.createElement('button'); f.className = 'sx-forgot'; f.textContent = L('Quên PIN?', 'Forgot PIN?', 'PINをお忘れですか？');
       f.onclick = function () { forgotPin(open); }; lockEl.el.appendChild(f);
     }
     if (s.faceCred) lockEl.face();
@@ -442,13 +442,13 @@
     },
     // Đặt PIN mới cho Ví (nếu đang có thì phải nhập PIN cũ trước). Resolve khi xong.
     set: function () {
-      var cur = this.has() ? this.ask(L('Nhập PIN Ví hiện tại', 'Enter current Wallet PIN', '現在のウォレットPINを入力')) : Promise.resolve();
+      var cur = this.has() ? this.ask(L('Nhập PIN Ví hiện tại', 'Enter current Wallet PIN', '現在のウォレットPINの入力')) : Promise.resolve();
       return cur.then(function () {
         return new Promise(function (res, rej) {
           var first = null;
-          keypad({ title: L('Đặt PIN cho Ví', 'Set a Wallet PIN', 'ウォレットのPINを設定'), cancel: true, onPin: function (v, k) {
-            if (first === null) { first = v; k.title(L('Nhập lại mã PIN', 'Repeat the PIN', 'PINを再入力')); return Promise.resolve(null); }
-            if (v !== first) { first = null; k.title(L('Đặt PIN cho Ví', 'Set a Wallet PIN', 'ウォレットのPINを設定')); return Promise.resolve(L('Hai lần không khớp', 'PINs don’t match', 'PINが一致しません')); }
+          keypad({ title: L('Đặt PIN cho Ví', 'Set a Wallet PIN', 'ウォレットPINの設定'), cancel: true, onPin: function (v, k) {
+            if (first === null) { first = v; k.title(L('Nhập lại mã PIN', 'Repeat the PIN', 'PINの再入力')); return Promise.resolve(null); }
+            if (v !== first) { first = null; k.title(L('Đặt PIN cho Ví', 'Set a Wallet PIN', 'ウォレットPINの設定')); return Promise.resolve(L('Hai lần không khớp', 'PINs don’t match', 'PINが一致しません')); }
             var salt = 'salesHub:' + b64(rnd(16));
             return hashPin(v, salt).then(function (hash) { upd(SEC_KEY, function (x) { x.wpin = { salt: salt, hash: hash, len: 4 }; }); k.close(); res(); return null; });
           } }).el.addEventListener('click', function (e) { var b = e.target.closest('[data-d=alt]'); if (b) rej(new Error('cancel')); });
@@ -459,7 +459,7 @@
       if (!on) { upd(SEC_KEY, function (x) { delete x.wface; }); return Promise.resolve(); }
       return wEnroll();
     },
-    off: function () { var self = this; return this.ask(L('Nhập PIN Ví để tắt khoá', 'Enter Wallet PIN to turn off', 'ロック解除のPINを入力')).then(function () { upd(SEC_KEY, function (x) { delete x.wpin; delete x.wface; }); }); }
+    off: function () { var self = this; return this.ask(L('Nhập PIN Ví để tắt khoá', 'Enter Wallet PIN to turn off', 'ロック解除用PINの入力')).then(function () { upd(SEC_KEY, function (x) { delete x.wpin; delete x.wface; }); }); }
   };
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') hiddenAt = Date.now();
@@ -590,7 +590,7 @@
       '<div class="sx-g sx-gap">' + row('sx-blue', 'lock', L('Đặt mật khẩu cho gói', 'Protect with password', 'パスワードで保護'), '<span class="sx-tg"></span>', 'data-a="pw" role="switch" aria-checked="false"') + '</div>' +
       '<input class="sx-inp" id="sxPw" type="password" autocomplete="new-password" placeholder="' + L('Mật khẩu', 'Password', 'パスワード') + '" hidden>' +
       '<div class="sx-pk"><span class="sx-pkic">' + svg('box') + '</span><span><b>' + esc(window.CardCalPkg ? CardCalPkg.suggestedFileName() : 'MeishiDesk.cardcal') + '</b><small id="sxSize">…</small></span></div>' +
-      '<button class="sx-btn btn3d" id="sxMake">' + svg('up') + L('Tạo gói & chia sẻ', 'Create & share', '作成して共有') + '</button><div class="sx-msg" id="sxMsg"></div>';
+      '<button class="sx-btn btn3d" id="sxMake">' + svg('up') + L('Tạo gói & chia sẻ', 'Create & share', '作成と共有') + '</button><div class="sx-msg" id="sxMsg"></div>';
   }
   function share(file, msg) {
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -618,7 +618,7 @@
     });
     make.addEventListener('click', function () {
       if (pkgFile) { share(pkgFile, msg).catch(function (e) { if (e.name !== 'AbortError') msg.textContent = e.message; }); return; }
-      if (!pw.hidden && !pw.value) { msg.textContent = L('Hãy nhập mật khẩu', 'Enter a password', 'パスワードを入力'); return; }
+      if (!pw.hidden && !pw.value) { msg.textContent = L('Hãy nhập mật khẩu', 'Enter a password', 'パスワードを入力してください'); return; }
       make.disabled = true; msg.textContent = L('Đang tạo gói…', 'Creating…', '作成中…');
       collect().then(function (g) { return CardCalPkg.pack(g.data, g.files, pw.hidden ? null : pw.value); }).then(function (text) {
         pkgFile = new File([text], CardCalPkg.suggestedFileName(), { type: 'application/json' });
@@ -634,7 +634,7 @@
     });
   }
   function importHTML() {
-    return '<label class="sx-pk" style="margin-top:0;cursor:pointer"><span class="sx-pkic">' + svg('box') + '</span><span><b id="sxName">' + L('Chọn file .cardcal', 'Choose a .cardcal file', '.cardcalファイルを選択') + '</b><small id="sxWhen"></small></span><input type="file" id="sxFile" hidden></label>' +
+    return '<label class="sx-pk" style="margin-top:0;cursor:pointer"><span class="sx-pkic">' + svg('box') + '</span><span><b id="sxName">' + L('Chọn file .cardcal', 'Choose a .cardcal file', '.cardcalファイルの選択') + '</b><small id="sxWhen"></small></span><input type="file" id="sxFile" hidden></label>' +
       '<div id="sxPwBox" hidden><input class="sx-inp" id="sxPw" type="password" autocomplete="off" placeholder="' + L('Mật khẩu của gói', 'File password', 'ファイルのパスワード') + '"><button class="sx-btn btn3d" id="sxOpen">' + L('Mở gói', 'Open', '開く') + '</button></div>' +
       '<div id="sxPrev" style="margin-top:12px"></div><div class="sx-msg" id="sxMsg"></div>';
   }
@@ -650,7 +650,7 @@
         // File chia sẻ vài liên hệ (không phải bản sao lưu): chỉ THÊM vào danh bạ, tuyệt đối không thay dữ liệu đang có
         if (!Object.keys(r.data.settings || {}).length && sh().contacts) {
           var n = r.data.contacts.length;
-          prev.innerHTML = '<button class="sx-btn btn3d" id="sxAdd">' + L('Thêm ' + n + ' liên hệ vào Danh bạ', 'Add ' + n + (n === 1 ? ' contact' : ' contacts'), n + '件を連絡先に追加') + '</button>';
+          prev.innerHTML = '<button class="sx-btn btn3d" id="sxAdd">' + L('Thêm ' + n + ' liên hệ vào Danh bạ', 'Add ' + n + (n === 1 ? ' contact' : ' contacts'), n + '件の連絡先への追加') + '</button>';
           prev.querySelector('#sxAdd').onclick = function () { sh().contacts.importFile(file.files[0]); leave(); sh().show('contacts'); };
           return;
         }
@@ -692,7 +692,7 @@
   function render(view) {
     if (!view) return;
     host = view; document.body.classList.add('sx-on'); document.body.classList.toggle('sx-sub', screen !== 'main');
-    var titles = { lock: L('Khóa app', 'App lock', 'アプリロック'), google: L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), main: L('Cài đặt', 'Settings', '設定'), cal: L('Hiển thị lịch', 'Calendars to show', '表示するカレンダー'), menu: L('Quản lý menu', 'Edit menu', 'メニューを編集'), export: L('Xuất gói dữ liệu', 'Export', 'データ書き出し'), import: L('Nhập gói dữ liệu', 'Import', 'データ読み込み') };
+    var titles = { lock: L('Khóa app', 'App lock', 'アプリロック'), google: L('Sao lưu & Google', 'Backup & Google', 'バックアップとGoogle'), main: L('Cài đặt', 'Settings', '設定'), cal: L('Hiển thị lịch', 'Calendars to show', '表示するカレンダー'), menu: L('Quản lý menu', 'Edit menu', 'メニューの編集'), export: L('Xuất gói dữ liệu', 'Export', 'データの書き出し'), import: L('Nhập gói dữ liệu', 'Import', 'データの読み込み') };
     header(titles[screen], screen !== 'main');
     preloadGoogle();
     view.innerHTML = '<div class="sx">' + (screen === 'cal' ? calHTML() : screen === 'menu' ? menuHTML() : screen === 'export' ? exportHTML() : screen === 'import' ? importHTML() : screen === 'google' ? googleHTML() : screen === 'lock' ? lockHTML() : mainHTML()) + '</div>';

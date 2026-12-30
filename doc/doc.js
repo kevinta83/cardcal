@@ -34,9 +34,9 @@
    * ✕ ở góc trên = thoát, ‹ ở dải nút dưới = về bước trước, nút đỏ = bước tiếp theo. */
   function stepPage(n, body, foot, cls, right) {
     var all = cap ? 2 : 3, t = [
-      [T('Chọn trang', 'Choose pages', 'ページを選ぶ'), T('Chạm vào vòng tròn để chọn, giữ ảnh để xem', 'Tap the circle to pick, hold a photo to read it', '丸をタップで選択、写真を長押しで拡大')],
-      [T('Sửa trang', 'Edit pages', 'ページを編集'), T('Chạm để sửa, giữ và kéo để đổi chỗ', 'Tap to edit, hold and drag to move', 'タップで編集、長押しで並べ替え')],
-      [T('Tạo PDF', 'Create PDF', 'PDFを作成'), T('Chọn độ nét, khổ giấy rồi đặt tên', 'Choose sharpness and paper, then name it', '画質と用紙を選び、名前を付ける')]];
+      [T('Chọn trang', 'Choose pages', 'ページの選択'), T('Chạm vào vòng tròn để chọn, giữ ảnh để xem', 'Tap the circle to pick, hold a photo to read it', '丸をタップして選択、写真を長押しして拡大')],
+      [T('Sửa trang', 'Edit pages', 'ページの編集'), T('Chạm để sửa, giữ và kéo để đổi chỗ', 'Tap to edit, hold and drag to move', 'タップして編集、長押しして並べ替え')],
+      [T('Tạo PDF', 'Create PDF', 'PDFの作成'), T('Chọn độ nét, khổ giấy rồi đặt tên', 'Choose sharpness and paper, then name it', '画質・用紙・ファイル名の設定')]];
     var s = page(T('Quét tài liệu', 'Scan document', '書類スキャン'), body, foot, null, cls + ' dc-st', right), h = '';
     for (var i = 1; i <= all; i++) h += '<button class="' + (i < n ? 'ok' : i === n ? 'cur' : '') + '" data-n="' + i + '"' + (i < n ? '' : ' disabled') + (i === n ? ' aria-current="step"' : '') + '><i>' + (i < n ? '✓' : i) + '</i>' + t[i - 1][0] + '</button>';
     var st = el('<div class="dc-stp"><div class="dc-rt">' + h + '</div><p>' + t[n - 1][1] + '</p></div>');
@@ -443,13 +443,13 @@
     if (cap && cap.fmt) { // Ví giấy tờ: Phóng to và sửa (đỏ), Chèn trang (nút thường), Tiếp
       var ft = root.querySelector('.dc-gft'); ft.classList.add('dc-wal');
       ft.innerHTML = '<div class="dc-wr"><button class="btnp btn3d dc-wz" data-a="ze"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M11 8v6M8 11h6"/></svg><span>' + T('Phóng to và sửa', 'Zoom & edit', '拡大・編集') + '</span></button>' +
-        '<button class="dc-wi" data-a="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>' + T('Chèn trang', 'Add page', 'ページ追加') + '</span></button></div>' +
+        '<button class="dc-wi" data-a="add"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>' + T('Chèn trang', 'Add page', 'ページの追加') + '</span></button></div>' +
         '<button class="dc-wn" data-a="pdf"><span></span><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>';
     }
     var gEl = root.querySelector('.dc-grid'), btn = root.querySelector('[data-a=pdf]');
     function foot() {
       var n = nSel(); btn.disabled = !n;
-      btn.querySelector('span').textContent = cap && cap.fmt ? T('Tiếp', 'Next', '次へ') : cap ? T('Chèn trang', 'Insert', '挿入') : T('Tạo PDF', 'Create PDF', 'PDF作成'); root.querySelector('[data-a=ze]').disabled = !n;
+      btn.querySelector('span').textContent = cap && cap.fmt ? T('Tiếp', 'Next', '次へ') : cap ? T('Chèn trang', 'Insert', '挿入') : T('Tạo PDF', 'Create PDF', 'PDFの作成'); root.querySelector('[data-a=ze]').disabled = !n;
       root.querySelector('[data-a=all]').classList.toggle('on', n === pages.length);
     }
     function cell(p, i) {
@@ -585,7 +585,7 @@
     page(T('Cắt góc', 'Corners', '四隅の調整'),
       '<div class="dc-edit"><div class="sc-stage"><canvas class="sc-src"></canvas><canvas class="sc-ovl"></canvas>' +
       [0, 1, 2, 3].map(function (i) { return '<div class="sc-h dc-h' + (inf[i] ? ' inf' : '') + '" data-i="' + i + '"></div>'; }).join('') + [0, 1, 2, 3].map(function (i) { return '<div class="dc-eh" data-e="' + i + '"><i></i></div>'; }).join('') + '<canvas class="sc-loupe" hidden></canvas></div></div>',
-      '<div class="dc-seg" data-n="fit"><button data-f="A">A4 / A3</button><button data-f="free">' + T('Theo ảnh', 'As photo', '写真のまま') + '</button></div><div class="dc-two"><button class="dc-soft" data-a="no">' + T('Huỷ', 'Cancel', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">' + T('Cắt trang', 'Crop page', '切り抜く') + '</button></div>',
+      '<div class="dc-seg" data-n="fit"><button data-f="A">A4 / A3</button><button data-f="free">' + T('Theo ảnh', 'As photo', '切り抜きなし') + '</button></div><div class="dc-two"><button class="dc-soft" data-a="no">' + T('Huỷ', 'Cancel', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">' + T('Cắt trang', 'Crop page', '切り抜き') + '</button></div>',
       out, 'dc-ed', '<button class="dc-rb" data-a="auto" aria-label="' + T('Tự tìm góc', 'Find corners', '自動検出') + '"><svg viewBox="0 0 24 24"><path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></svg></button>');
     var st = root.querySelector('.sc-stage'), sc = root.querySelector('.sc-src'), ov = root.querySelector('.sc-ovl'), lp = root.querySelector('.sc-loupe');
     var hs = root.querySelectorAll('.dc-h'), B = null;
@@ -690,7 +690,7 @@
     var go = s.querySelector('[data-a=go]');
     function label() {
       var white = o.place === 'white', onpdf = o.place === 'onpdf';
-      go.textContent = onpdf ? T('Chọn file PDF', 'Choose a PDF', 'PDFを選ぶ') : white ? T('Xếp ảnh lên giấy', 'Arrange on paper', '用紙に配置') : T('Tạo và chia sẻ', 'Create and share', '作成して共有');
+      go.textContent = onpdf ? T('Chọn file PDF', 'Choose a PDF', 'PDFの選択') : white ? T('Xếp ảnh lên giấy', 'Arrange on paper', '用紙に配置') : T('Tạo và chia sẻ', 'Create and share', '作成と共有');
       s.querySelector('[data-n=paper]').style.display = onpdf ? 'none' : '';   // khổ giấy theo file PDF đã có
       var b = s.querySelector('[data-n=paper] [data-v=img]'); b.disabled = white; if (white && o.paper === 'img') { o.paper = 'A4'; mark(); }
     }
@@ -847,8 +847,8 @@
   }
   function moveSheet() {
     var C = comp, i = C.sel;
-    if (i == null || !C.pages[C.cur].items[i]) return SH.toast(T('Chạm vào ảnh trước', 'Tap the photo first', '先に画像をタップ'));
-    var sh = SH.sheet('<h2>' + T('Chuyển ảnh sang trang', 'Move photo to page', '画像を移すページ') + '</h2><div class="dc-pnum">' + C.pages.map(function (p, k) { return '<button data-p="' + k + '"' + (k === C.cur ? ' disabled' : '') + '>' + (k + 1) + '</button>'; }).join('') + '</div>');
+    if (i == null || !C.pages[C.cur].items[i]) return SH.toast(T('Chạm vào ảnh trước', 'Tap the photo first', '先に画像をタップしてください'));
+    var sh = SH.sheet('<h2>' + T('Chuyển ảnh sang trang', 'Move photo to page', '画像の移動先ページ') + '</h2><div class="dc-pnum">' + C.pages.map(function (p, k) { return '<button data-p="' + k + '"' + (k === C.cur ? ' disabled' : '') + '>' + (k + 1) + '</button>'; }).join('') + '</div>');
     sh.parentNode.style.zIndex = 60;
     sh.querySelector('.dc-pnum').onclick = function (e) {
       var b = e.target.closest('[data-p]'); if (!b) return; sh.close();
@@ -884,7 +884,7 @@
         '<div class="dc-tools"' + (SH.noCam ? ' style="grid-template-columns:repeat(3,1fr)"' : '') + '><button class="sc-ghost" data-a="cam"' + (SH.noCam ? ' hidden' : '') + '>' + CIC.cam + '<span>' + T('Chụp', 'Scan', '撮影') + '</span></button><button class="sc-ghost" data-a="lib">' + CIC.img + '<span>' + T('Thư viện ảnh', 'Photos', '写真') + '</span></button>' + (C.pdf ? '<button class="sc-ghost" data-a="move">' + CIC.top + '<span>' + T('Sang trang', 'To page', 'ページ移動') + '</span></button>'
           : '<button class="sc-ghost" data-a="top">' + CIC.top + '<span>' + T('Lên trên', 'To front', '前面へ') + '</span></button>') + '<button class="sc-ghost" data-a="del">' + CIC.del + '<span>' + T('Xóa', 'Delete', '削除') + '</span></button></div>') + '</div>',
       panel ? '<div class="dc-two"><button class="sc-ghost" data-a="cancel">' + T('Huỷ', 'Cancel', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">✓ ' + T('Xong', 'Done', '完了') + '</button></div>'
-        : '<button class="btnp btn3d" data-a="make">' + (C.pdf ? T('Tạo PDF và chia sẻ', 'Create and share PDF', 'PDFを作成して共有') : T('Tạo PDF (' + n + ' trang)', 'Create PDF (' + n + (n > 1 ? ' pages)' : ' page)'), 'PDF作成（' + n + 'ページ）')) + '</button>',
+        : '<button class="btnp btn3d" data-a="make">' + (C.pdf ? T('Tạo PDF và chia sẻ', 'Create and share PDF', 'PDFの作成と共有') : T('Tạo PDF (' + n + ' trang)', 'Create PDF (' + n + (n > 1 ? ' pages)' : ' page)'), 'PDFの作成（' + n + 'ページ）')) + '</button>',
       function () { if (panel) return drawComp(); comp = null; pdfSheet(pages.filter(function (p) { return p.sel; })); }, 'dc-v dc-cp');
     var desk = root.querySelector('.dc-desk'), pgEl = root.querySelector('.dc-page'), sheet = root.querySelector('.dc-sheet'), top = root.querySelector('.dc-top'), deg = root.querySelector('.dc-deg'), S = 1;
     function lay() {
@@ -1067,7 +1067,7 @@
     asking = true; list.forEach(function (x) { x.p.asked = true; });
     var sh = SH.sheet('<h2>' + T('Phát hiện góc đen. Xoá đi không?', 'Dark corners found. Remove them?', '角の影があります。消しますか？') + '</h2><div class="dc-folds">' +
       list.map(function (x, i) { return '<button data-i="' + i + '" class="on"><canvas width="240" height="240"></canvas><i>✓</i><span>' + T('Trang', 'Page', 'ページ') + ' ' + (pages.indexOf(x.p) + 1) + '</span></button>'; }).join('') +
-      '</div><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ nguyên', 'Keep', 'そのまま') + '</button><button class="btnp btn3d" data-a="x">' + T('Xoá góc đen', 'Remove', '消す') + '</button></div>', { onClose: function () { asking = false; if (closed) setTimeout(closed, 0); } });
+      '</div><div class="dc-two"><button class="sc-ghost" data-close>' + T('Giữ nguyên', 'Keep', 'そのまま') + '</button><button class="btnp btn3d" data-a="x">' + T('Xoá góc đen', 'Remove', '消去') + '</button></div>', { onClose: function () { asking = false; if (closed) setTimeout(closed, 0); } });
     var go = sh.querySelector('[data-a=x]');
     list.forEach(function (x, i) {
       unpack(x.p.baseB, 1400).then(function (c) {

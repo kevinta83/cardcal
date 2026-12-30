@@ -41,16 +41,16 @@
   function portrait() { SH.portrait.open({ home: true }); }
 
   /* ---------- thư mục ---------- */
-  function newFolder(at, done) { SH.files.prompt(T('Thư mục mới', 'New folder', '新しいフォルダ'), '', T('Tạo', 'Create', '作成'), function (v, s) { FD().create(v, at || ROOT).then(function (id) { s.close(); if (done) done(id); }, SH.files.folderErr); }); }
-  function rename(id) { SH.files.prompt(T('Đổi tên thư mục', 'Rename folder', 'フォルダ名を変更'), FD().name(id), T('Lưu', 'Save', '保存'), function (v, s) { FD().rename(id, v).then(function () { s.close(); }, SH.files.folderErr); }); }
+  function newFolder(at, done) { SH.files.prompt(T('Thư mục mới', 'New folder', '新規フォルダ'), '', T('Tạo', 'Create', '作成'), function (v, s) { FD().create(v, at || ROOT).then(function (id) { s.close(); if (done) done(id); }, SH.files.folderErr); }); }
+  function rename(id) { SH.files.prompt(T('Đổi tên thư mục', 'Rename folder', 'フォルダ名の変更'), FD().name(id), T('Lưu', 'Save', '保存'), function (v, s) { FD().rename(id, v).then(function () { s.close(); }, SH.files.folderErr); }); }
   function askDel(list, from, done) {
-    var g = list[0].t === 'g', n = list.length, s = SH.sheet('<h2>' + (g ? T('Xóa thư mục này?', 'Delete this folder?', 'このフォルダを削除しますか？') : T('Xóa ' + pics(n) + '?', 'Delete ' + pics(n) + '?', pics(n) + 'を削除しますか？')) + '</h2>' + (g ? '<p class="kf-q">' + esc(FD().name(list[0].id)) + '<br>' + T('Ảnh nằm trong thư mục cũng bị xóa.', 'Photos inside are deleted too.', 'フォルダ内の写真も削除されます。') + '</p>' : '') + '<div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', '残す') + '</button><button class="btnp btn3d" data-a="ok">' + T('Xóa', 'Delete', '削除') + '</button></div>');
+    var g = list[0].t === 'g', n = list.length, s = SH.sheet('<h2>' + (g ? T('Xóa thư mục này?', 'Delete this folder?', 'このフォルダを削除しますか？') : T('Xóa ' + pics(n) + '?', 'Delete ' + pics(n) + '?', pics(n) + 'を削除しますか？')) + '</h2>' + (g ? '<p class="kf-q">' + esc(FD().name(list[0].id)) + '<br>' + T('Ảnh nằm trong thư mục cũng bị xóa.', 'Photos inside are deleted too.', 'フォルダ内の写真も削除されます。') + '</p>' : '') + '<div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">' + T('Xóa', 'Delete', '削除') + '</button></div>');
     s.querySelector('[data-a=ok]').onclick = function () { s.close(); FD().delItems(list, from || ROOT).then(function () { if (done) done(); }, warn); };
   }
   function moveTo(list, from, done) {
     function rows(p, lv) { return FD().subs(p).filter(function (s) { return !s.def; }).map(function (s) { return row(s.id, s.name, lv) + rows(s.id, lv + 1); }).join(''); }
     function row(id, name, lv) { var no = id === (from || ROOT); return '<button class="pr' + (no ? ' no' : '') + '" data-w="' + esc(id) + '" style="padding-left:' + (10 + lv * 24) + 'px"' + (no ? ' disabled' : '') + '><span class="kd" style="--w:32px"><i></i></span><span>' + esc(name) + '</span></button>'; }
-    var s = SH.sheet('<h2>' + T('Chuyển vào thư mục', 'Move to folder', 'フォルダへ移動') + '</h2><div class="kf-pick">' + (from && from !== ROOT ? '<button class="pr" data-w="' + ROOT + '"><i class="dot" style="--c:#8E44D6"></i><span>' + T('Để ngoài thư mục', 'Outside folders', 'フォルダの外') + '</span></button>' : '') + rows(ROOT, 0) + '<button class="pr nw" data-w="new"><span class="kd new" style="--w:32px"><i></i><b>+</b></span><span>' + T('Thư mục mới', 'New folder', '新しいフォルダ') + '</span></button></div>');
+    var s = SH.sheet('<h2>' + T('Chuyển vào thư mục', 'Move to folder', 'フォルダへ移動') + '</h2><div class="kf-pick">' + (from && from !== ROOT ? '<button class="pr" data-w="' + ROOT + '"><i class="dot" style="--c:#8E44D6"></i><span>' + T('Để ngoài thư mục', 'Outside folders', 'フォルダの外') + '</span></button>' : '') + rows(ROOT, 0) + '<button class="pr nw" data-w="new"><span class="kd new" style="--w:32px"><i></i><b>+</b></span><span>' + T('Thư mục mới', 'New folder', '新規フォルダ') + '</span></button></div>');
     s.querySelector('.kf-pick').onclick = function (e) {
       var b = e.target.closest('[data-w]'); if (!b || b.disabled) return; s.close();
       var go = function (id) { FD().run(list, 'cut', from || ROOT, id).then(function (r) { SH.toast(T('Đã chuyển ' + pics(r.n), 'Moved ' + pics(r.n), pics(r.n) + 'を移動しました')); if (done) done(); }, warn); };
@@ -59,7 +59,7 @@
   }
   // giữ (hoặc bấm chuột phải) vào thư mục, ảnh
   function menu(t, id, from) {
-    var g = t === 'g', it = [g ? { t: 'g', id: id } : { t: 'f', k: id }], s = SH.sheet('<div class="lk-menu">' + (g ? '<button data-x="ren">' + SH.chat.ic('pen') + '<span>' + T('Đổi tên', 'Rename', '名前を変更') + '</span></button>' : '<button data-x="move">' + svg('move').replace('<svg', '<svg class="lk-i"') + '<span>' + T('Chuyển vào thư mục', 'Move to folder', 'フォルダへ移動') + '</span></button>') + '<button data-x="del" class="del">' + svg('bin').replace('<svg', '<svg class="lk-i"') + '<span>' + T('Xóa', 'Delete', '削除') + '</span></button></div>');
+    var g = t === 'g', it = [g ? { t: 'g', id: id } : { t: 'f', k: id }], s = SH.sheet('<div class="lk-menu">' + (g ? '<button data-x="ren">' + SH.chat.ic('pen') + '<span>' + T('Đổi tên', 'Rename', '名前の変更') + '</span></button>' : '<button data-x="move">' + svg('move').replace('<svg', '<svg class="lk-i"') + '<span>' + T('Chuyển vào thư mục', 'Move to folder', 'フォルダへ移動') + '</span></button>') + '<button data-x="del" class="del">' + svg('bin').replace('<svg', '<svg class="lk-i"') + '<span>' + T('Xóa', 'Delete', '削除') + '</span></button></div>');
     s.querySelector('.lk-menu').onclick = function (e) { var b = e.target.closest('[data-x]'); if (!b) return; s.close(); if (b.dataset.x === 'ren') rename(id); else if (b.dataset.x === 'move') moveTo(it, from); else askDel(it, from); };
   }
 
@@ -68,7 +68,7 @@
   function open() {
     close(); cur = ''; sel = false; pick = {}; ov = document.createElement('div'); ov.className = 'sc-ov dc-list pa-ov pa-home';
     ov.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">' + svg('back') + '</button><b></b><span class="kf-hr"><button class="sel-b" data-a="sel"></button></span></div><div class="sc-bd"><div class="pa-fd"></div><div class="pa-grid"></div></div><div class="kf-dock"></div>' +
-      '<div class="sc-ft pa-ft pa-two"><button class="btnp btn3d" data-a="cam">' + svg('cam') + T('Chụp ảnh', 'Take photo', '写真を撮る') + '</button><button class="btnp btn3d" data-a="por">' + svg('por') + T('Ảnh chân dung', 'ID photo', '証明写真') + '</button></div>';
+      '<div class="sc-ft pa-ft pa-two"><button class="btnp btn3d" data-a="cam">' + svg('cam') + T('Chụp ảnh', 'Take photo', '写真の撮影') + '</button><button class="btnp btn3d" data-a="por">' + svg('por') + T('Ảnh chân dung', 'ID photo', '証明写真') + '</button></div>';
     document.body.appendChild(ov);
     ov.querySelector('.sc-x').onclick = function () { if (sel) { sel = false; pick = {}; paint(); } else if (cur && D) go(D.up); else close(); };
     ov.querySelector('[data-a=cam]').onclick = shoot; ov.querySelector('[data-a=por]').onclick = portrait;
@@ -88,7 +88,7 @@
   function view(k) { return SH.files.list().then(function (a) { var r = a.filter(function (x) { return x.k === k; })[0]; if (r) SH.files.viewImg(r); }); }
   function cells(a) { return a.map(function (r) { return '<button data-k="' + esc(r.k) + '"' + (pick[r.k] ? ' class="on"' : '') + '><i>' + SH.files.pic(r) + '</i>' + (sel ? '<em class="chk' + (pick[r.k] ? ' on' : '') + '"></em>' : '') + '<b>' + esc(SH.files.title(r)) + '</b><small>' + SH.chat.day(r.created) + '</small></button>'; }).join(''); }
   function fold(id, cls, in1, name, sub) { return '<button data-g="' + esc(id) + '"><span class="kd' + cls + '"><i></i>' + in1 + '</span><b>' + esc(name) + '</b><small>' + (sub || '&nbsp;') + '</small></button>'; }
-  function folds(d) { return (d.at ? '' : fold('por', ' d-por', '<b class="kgl">' + svg('glyph') + '</b>', porName(), pics(d.por))) + d.folders.map(function (f) { return fold(f.id, '', '', f.name, pics(f.n)); }).join('') + fold('new', ' new', '<b>+</b>', T('Thư mục mới', 'New folder', '新しいフォルダ')); }
+  function folds(d) { return (d.at ? '' : fold('por', ' d-por', '<b class="kgl">' + svg('glyph') + '</b>', porName(), pics(d.por))) + d.folders.map(function (f) { return fold(f.id, '', '', f.name, pics(f.n)); }).join('') + fold('new', ' new', '<b>+</b>', T('Thư mục mới', 'New folder', '新規フォルダ')); }
   function draw() { var me = ++turn; data(cur).then(function (d) { if (!ov || me !== turn) return; D = d; cur = d.at; paint(); }).catch(warn); }
   function paint() {
     if (!ov || !D) return; var g = ov.querySelector('.pa-grid'), m = {}, n = Object.keys(pick).length, q = ov.querySelector('[data-a=sel]'), dk = ov.querySelector('.kf-dock'); D.photos.forEach(function (r) { m[r.k] = r; });

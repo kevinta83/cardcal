@@ -76,13 +76,13 @@
   }
   function chip(c, x) {
     var n = SH.contactName(c);
-    return '<span class="mt-chip" data-c="' + esc(c.id) + '"><i>' + esc(n.charAt(0)) + '</i><span>' + esc(n) + (x && company(c) && company(c) !== n ? ' · ' + esc(company(c)) : '') + '</span>' + (x ? '<button type="button" data-rmc="' + esc(c.id) + '" aria-label="' + T('Bỏ', 'Remove', '外す') + '">✕</button>' : '') + '</span>';
+    return '<span class="mt-chip" data-c="' + esc(c.id) + '"><i>' + esc(n.charAt(0)) + '</i><span>' + esc(n) + (x && company(c) && company(c) !== n ? ' · ' + esc(company(c)) : '') + '</span>' + (x ? '<button type="button" data-rmc="' + esc(c.id) + '" aria-label="' + T('Bỏ', 'Remove', '解除') + '">✕</button>' : '') + '</span>';
   }
 
   /* ---------- chọn khách ---------- */
   function pickContacts(sel, cb) {
     var on = sel.slice();
-    var s = SH.sheet('<h2>' + T('Chọn khách', 'Choose contacts', '連絡先を選択') + '</h2><input class="mt-in" type="search" autocomplete="off" aria-label="' + SH.t('search') + '"><div class="mt-list"></div><div class="mt-foot"><button type="button" class="btnp" data-ok>' + T('Xong', 'Done', '完了') + '</button></div>', { full: true });
+    var s = SH.sheet('<h2>' + T('Chọn khách', 'Choose contacts', '連絡先の選択') + '</h2><input class="mt-in" type="search" autocomplete="off" aria-label="' + SH.t('search') + '"><div class="mt-list"></div><div class="mt-foot"><button type="button" class="btnp" data-ok>' + T('Xong', 'Done', '完了') + '</button></div>', { full: true });
     var q = s.querySelector('input'), box = s.querySelector('.mt-list');
     function draw() {
       var l = SH.contactStore.all().filter(function (c) { return !q.value.trim() || SH.match(q.value.trim(), [c.name, c.company].reduce(function (a, o) { return a.concat(o ? [o.en, o.ja, o.vi] : []); }, [])); })
@@ -269,7 +269,7 @@
   }
   function edit(e, after) {
     if (e.id && isItem(e)) return SH.trips.editItem(e.id);
-    var s = SH.sheet('<h2>' + (e.id ? T('Sửa sự kiện', 'Edit event', '予定を編集') : T('Thêm sự kiện', 'Add event', '予定を追加')) + '</h2><div class="mt-form"></div><button type="button" class="btnp mt-save" data-ok>' + T('Lưu', 'Save', '保存') + '</button>' + (e.id ? '<button type="button" class="mt-del" data-del>' + T('Xóa sự kiện', 'Delete event', '予定を削除') + '</button>' : ''));
+    var s = SH.sheet('<h2>' + (e.id ? T('Sửa sự kiện', 'Edit event', '予定の編集') : T('Thêm sự kiện', 'Add event', '予定の追加')) + '</h2><div class="mt-form"></div><button type="button" class="btnp mt-save" data-ok>' + T('Lưu', 'Save', '保存') + '</button>' + (e.id ? '<button type="button" class="mt-del" data-del>' + T('Xóa sự kiện', 'Delete event', '予定の削除') + '</button>' : ''));
     var f = form(s.querySelector('.mt-form'), e);
     s.querySelector('[data-ok]').onclick = function () { if (f.save()) { s.close(); if (after) after(e); } };
     var d = s.querySelector('[data-del]');
@@ -317,10 +317,10 @@
         return '<button type="button" class="mt-row" data-ev="' + esc(e.id) + '"><span class="mt-ck' + (on[e.id] ? ' on' : '') + '"></span><span class="mt-tx"><b>' + esc(e.title) + '</b><small>' + esc(join([SH.lang() === 'ja' ? dm(e.date) + '(' + wd(e.date) + ')' : wd(e.date) + ' ' + dm(e.date), e.start, names(e)])) + '</small></span><span class="mt-ic">' + icon(e) + '</span></button>';
       }).join('') + '</div>';
     }
-    var s = SH.sheet('<h2>' + T('Gắn sự kiện', 'Add events', '予定を追加') + '</h2><div class="mt-sub c">' + dm(t.start) + ' – ' + dm(t.end) + '</div>' + (inR.length ? rows(inR) : '') +
+    var s = SH.sheet('<h2>' + T('Gắn sự kiện', 'Add events', '予定の追加') + '</h2><div class="mt-sub c">' + dm(t.start) + ' – ' + dm(t.end) + '</div>' + (inR.length ? rows(inR) : '') +
       (out.length ? '<div class="mt-lb">' + T('Ngoài khoảng ngày', 'Outside trip dates', '期間外') + '</div>' + rows(out) : '') + (l.length ? '<div class="mt-foot"><button type="button" class="btnp" data-ok></button></div>' : '<div class="mt-none">' + T('Chưa có sự kiện nào quanh chuyến này', 'No events around this trip', 'この出張の前後に予定はありません') + '</div>'));
     var ok = s.querySelector('[data-ok]'); if (!ok) return;
-    function label() { var n = l.filter(function (e) { return on[e.id]; }).length; ok.textContent = n ? T('Gắn ' + n + ' sự kiện', 'Add ' + n + (n === 1 ? ' event' : ' events'), n + '件を追加') : T('Lưu', 'Save', '保存'); }
+    function label() { var n = l.filter(function (e) { return on[e.id]; }).length; ok.textContent = n ? T('Gắn ' + n + ' sự kiện', 'Add ' + n + (n === 1 ? ' event' : ' events'), n + '件の追加') : T('Lưu', 'Save', '保存'); }
     s.addEventListener('click', function (ev) {
       var r = ev.target.closest('[data-ev]'); if (!r) return;
       on[r.dataset.ev] = !on[r.dataset.ev]; r.querySelector('.mt-ck').classList.toggle('on', on[r.dataset.ev]); label();

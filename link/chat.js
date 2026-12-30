@@ -39,7 +39,7 @@
     return out;
   }
   function status(c) {
-    return c.wait ? T('Chờ đồng ý', 'Waiting for approval', '承認待ち') : c.on ? T('Đang kết nối', 'Connected', '接続中') : T('Đang tắt app', 'App closed', 'アプリ終了中');
+    return c.wait ? T('Chờ đồng ý', 'Waiting for approval', '承認待ち') : c.on ? T('Đang kết nối', 'Connected', '接続中') : T('Đang tắt app', 'App closed', 'オフライン');
   }
   function avatar(c) { return '<span class="lk-av' + (c.on ? ' on' : '') + (c.id === 'me' ? ' dev' : '') + '">' + (c.id === 'me' ? ic(c.icon === 'pc' ? 'pc' : 'phone') : esc((c.name || '?').trim().split(/\s+/).pop().charAt(0).toUpperCase())) + '</span>'; }
   function listHTML(sel) {
@@ -76,7 +76,7 @@
     function paint() {
       if (pan) pan.marks();
       if (!pend.length) { pf.hidden = true; pf.innerHTML = ''; return; }
-      pf.hidden = false; pf.innerHTML = pend.map(function (f, i) { return '<div class="lk-pc"><span class="lk-pt">' + (/^image\//.test(f.type) ? '<img alt="" data-i="' + i + '">' : ic('doc')) + '</span><span class="lk-pn"><b>' + esc(f.name) + '</b><small>' + mb(f.size) + '</small></span><button type="button" class="lk-rx" data-i="' + i + '" aria-label="' + T('Bỏ file này', 'Remove file', 'ファイルを外す') + '">×</button></div>'; }).join('');
+      pf.hidden = false; pf.innerHTML = pend.map(function (f, i) { return '<div class="lk-pc"><span class="lk-pt">' + (/^image\//.test(f.type) ? '<img alt="" data-i="' + i + '">' : ic('doc')) + '</span><span class="lk-pn"><b>' + esc(f.name) + '</b><small>' + mb(f.size) + '</small></span><button type="button" class="lk-rx" data-i="' + i + '" aria-label="' + T('Bỏ file này', 'Remove file', 'ファイルの取り消し') + '">×</button></div>'; }).join('');
       pf.querySelectorAll('img[data-i]').forEach(function (im) { var f = pend[+im.dataset.i]; im.src = URL.createObjectURL(f); });
     }
     pf.onclick = function (e) { var b = e.target.closest('.lk-rx'); if (b) { pend.splice(+b.dataset.i, 1); paint(); } };
@@ -92,7 +92,7 @@
     }
     function bar() {
       if (!rep) { rp.hidden = true; rp.innerHTML = ''; return; }
-      rp.hidden = false; rp.innerHTML = '<i></i><span><b>' + esc(rep.n) + '</b><small>' + esc(rep.x) + '</small></span><button type="button" class="lk-rx" aria-label="' + T('Hủy trả lời', 'Cancel reply', '返信をやめる') + '">×</button>';
+      rp.hidden = false; rp.innerHTML = '<i></i><span><b>' + esc(rep.n) + '</b><small>' + esc(rep.x) + '</small></span><button type="button" class="lk-rx" aria-label="' + T('Hủy trả lời', 'Cancel reply', '返信のキャンセル') + '">×</button>';
       rp.querySelector('.lk-rx').onclick = function () { rep = null; bar(); };
     }
     function reply(id) { var m = byId[id] || msgById(id); if (!m) return; rep = { id: m.id, n: who(m), x: snip(m) }; bar(); ta.focus(); ms.scrollTop = ms.scrollHeight; }
@@ -155,8 +155,8 @@
   }
   function extras(conv) { // các thứ của app gửi được, nằm trong nút File
     return [
-      ['note', 'note', T('Ghi chú', 'Note', 'メモ'), function () { var l = SH.notes.all().filter(function (n) { return !SH.notes.empty(n); }).slice(0, 60); if (!l.length) return SH.toast(T('Chưa có ghi chú', 'No notes yet', 'メモはありません')); menu(T('Gửi ghi chú', 'Send note', 'メモを送る'), l.map(function (n) { return ['n', 'note', esc(SH.notes.name(n)), function () { SH.notes.pack(n.id).then(function (f) { files(conv, [f]); }); }]; })); }],
-      ['card', 'card', T('Danh bạ', 'Contacts', '連絡先'), function () { SH.contacts.pick({ title: T('Gửi liên hệ', 'Send contacts', '連絡先を送る') }).then(function (ids) { if (!ids || !ids.length) return; SH.contacts.pack(ids.map(SH.contactStore.byId).filter(Boolean)).then(function (f) { files(conv, [f]); }); }); }],
+      ['note', 'note', T('Ghi chú', 'Note', 'メモ'), function () { var l = SH.notes.all().filter(function (n) { return !SH.notes.empty(n); }).slice(0, 60); if (!l.length) return SH.toast(T('Chưa có ghi chú', 'No notes yet', 'メモはありません')); menu(T('Gửi ghi chú', 'Send note', 'メモの送信'), l.map(function (n) { return ['n', 'note', esc(SH.notes.name(n)), function () { SH.notes.pack(n.id).then(function (f) { files(conv, [f]); }); }]; })); }],
+      ['card', 'card', T('Danh bạ', 'Contacts', '連絡先'), function () { SH.contacts.pick({ title: T('Gửi liên hệ', 'Send contacts', '連絡先の送信') }).then(function (ids) { if (!ids || !ids.length) return; SH.contacts.pack(ids.map(SH.contactStore.byId).filter(Boolean)).then(function (f) { files(conv, [f]); }); }); }],
       ['trip', 'plane', T('Lịch trình', 'Itinerary', '行程'), function () { var l = SH.trips.list().sort(function (a, b) { return a.start < b.start ? 1 : -1; }).slice(0, 30); if (!l.length) return SH.toast(T('Chưa có chuyến công tác', 'No trips yet', '出張がありません')); menu(T('Lịch trình công tác', 'Trip itinerary', '出張行程'), l.map(function (t) { return ['t', 'plane', esc(t.name), function () { files(conv, [SH.trips.pack(t.id)]); }]; })); }]
     ].map(function (r) { return [ic(r[1]), r[2], r[3]]; });
   }
@@ -177,9 +177,9 @@
     if (m.x) r.push(['copy', 'doc', T('Sao chép', 'Copy', 'コピー'), function () { navigator.clipboard.writeText(m.x).then(function () { SH.toast(T('Đã sao chép', 'Copied', 'コピーしました')); }, function () { }); }]);
     if (m.f) r.push(['save', 'save', matchMedia('(pointer:coarse)').matches ? T('Lưu hoặc chia sẻ', 'Save or share', '保存・共有') : T('Lưu', 'Save', '保存'), function () { L.file(m.f.id).then(function (b) { if (b) save(b, m.f.name); else SH.toast(T('File chưa tải xong', 'Not downloaded yet', 'まだ受信していません')); }); }]);
     if (mine) r.push(['del', 'bin', T('Thu hồi', 'Unsend', '送信取消'), function () {
-      menu(T('Thu hồi tin nhắn này?', 'Unsend this message?', 'このメッセージの送信を取り消しますか？'), [['del', 'bin', m.p === 'me' ? T('Thu hồi ở mọi máy của tôi', 'Unsend on all my devices', 'すべての自分の端末で取り消す') : T('Thu hồi ở cả hai bên', 'Unsend for both of us', '双方で取り消す'), function () { L.act('recall', id).catch(fail); }]]);
+      menu(T('Thu hồi tin nhắn này?', 'Unsend this message?', 'このメッセージの送信を取り消しますか？'), [['del', 'bin', m.p === 'me' ? T('Thu hồi ở mọi máy của tôi', 'Unsend on all my devices', '自分の全端末で取り消し') : T('Thu hồi ở cả hai bên', 'Unsend for both of us', '双方で取り消し'), function () { L.act('recall', id).catch(fail); }]]);
     }]);
-    else r.push(['del', 'bin', T('Xóa ở máy này', 'Delete on this device', 'この端末で削除'), function () { L.act('removeMsg', id); }]);
+    else r.push(['del', 'bin', T('Xóa ở máy này', 'Delete on this device', 'この端末から削除'), function () { L.act('removeMsg', id); }]);
     menu('', r);
   }
   // Sao chép ảnh vào bộ nhớ tạm: chuyển sang PNG vì Windows và Safari chỉ nhận PNG
@@ -189,7 +189,7 @@
   }
   function save(b, name) {
     var f = new File([b], name, { type: b.type || 'application/octet-stream' });
-    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function (e) { if (e && e.name === 'NotAllowedError') SH.toast(T('Bấm Chia sẻ lần nữa', 'Tap Share again', 'もう一度共有をタップ')); });
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f] }).catch(function (e) { if (e && e.name === 'NotAllowedError') SH.toast(T('Bấm Chia sẻ lần nữa', 'Tap Share again', 'もう一度「共有」をタップしてください')); });
     var a = document.createElement('a'), u = URL.createObjectURL(b); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
   }
   function fileSheet(conv, id) {
@@ -229,7 +229,7 @@
   }
   function nick(id) { // đặt tên hiển thị riêng cho người chat cùng (chỉ thấy trên máy của mình)
     var c = convs().filter(function (x) { return x.id === id; })[0]; if (!c) return;
-    var s = SH.sheet('<h2>' + T('Tên hiển thị của người này', 'Display name for this person', 'この人の表示名') + '</h2><form><input class="sh-in" maxlength="60" aria-label="' + T('Tên hiển thị', 'Display name', '表示名') + '" placeholder="' + esc(c.orig) + '" value="' + esc(c.nick) + '"><button class="btnp btn3d" style="margin-top:12px;width:100%;height:50px">' + T('Lưu', 'Save', '保存') + '</button>' + (c.nick ? '<button type="button" class="sc-ghost" data-a="reset" style="margin-top:10px;width:100%;height:46px">' + T('Dùng tên gốc: ', 'Use original name: ', '元の名前に戻す：') + esc(c.orig) + '</button>' : '') + '</form>'), i = s.querySelector('input');
+    var s = SH.sheet('<h2>' + T('Tên hiển thị của người này', 'Display name for this person', '相手の表示名') + '</h2><form><input class="sh-in" maxlength="60" aria-label="' + T('Tên hiển thị', 'Display name', '表示名') + '" placeholder="' + esc(c.orig) + '" value="' + esc(c.nick) + '"><button class="btnp btn3d" style="margin-top:12px;width:100%;height:50px">' + T('Lưu', 'Save', '保存') + '</button>' + (c.nick ? '<button type="button" class="sc-ghost" data-a="reset" style="margin-top:10px;width:100%;height:46px">' + T('Dùng tên gốc: ', 'Use original name: ', '元の名前に戻す：') + esc(c.orig) + '</button>' : '') + '</form>'), i = s.querySelector('input');
     function save(n) { L.act('nick', id, n).then(function () { s.close(); document.dispatchEvent(new CustomEvent('sh:chat')); }, fail); }
     s.querySelector('form').onsubmit = function (e) { e.preventDefault(); save(i.value.trim() === c.orig ? '' : i.value); };
     var r = s.querySelector('[data-a=reset]'); if (r) r.onclick = function () { save(''); };
@@ -238,7 +238,7 @@
   function askNick(pub) { // sau khi quét QR: hỏi có muốn đặt tên hiển thị khác không, nếu không mới dùng tên app lấy từ tài khoản kia
     var p = L.peers().filter(function (x) { return x.pub === pub; })[0]; if (!p) return;
     var nm = p.name || '';
-    var s = SH.sheet('<h2>' + T('Đổi tên hiển thị cho tài khoản này?', 'Rename this account?', 'このアカウントの表示名を変更しますか？') + '</h2><form><input class="sh-in" maxlength="60" aria-label="' + T('Tên hiển thị', 'Display name', '表示名') + '" value="' + esc(nm) + '"><button class="btnp btn3d" style="margin-top:12px;width:100%;height:50px">' + T('Lưu tên', 'Save name', '名前を保存') + '</button><button type="button" class="sc-ghost" data-close style="width:100%;margin-top:8px">' + T('Dùng tên “' + esc(nm) + '”', 'Keep “' + esc(nm) + '”', '「' + esc(nm) + '」のまま使う') + '</button></form>');
+    var s = SH.sheet('<h2>' + T('Đổi tên hiển thị cho tài khoản này?', 'Rename this account?', 'このアカウントの表示名を変更しますか？') + '</h2><form><input class="sh-in" maxlength="60" aria-label="' + T('Tên hiển thị', 'Display name', '表示名') + '" value="' + esc(nm) + '"><button class="btnp btn3d" style="margin-top:12px;width:100%;height:50px">' + T('Lưu tên', 'Save name', '名前の保存') + '</button><button type="button" class="sc-ghost" data-close style="width:100%;margin-top:8px">' + T('Dùng tên “' + esc(nm) + '”', 'Keep “' + esc(nm) + '”', '「' + esc(nm) + '」のまま使用') + '</button></form>');
     var i = s.querySelector('input');
     s.querySelector('form').onsubmit = function (e) { e.preventDefault(); var v = i.value.trim(); L.act('nick', pub, !v || v === nm ? '' : v).then(function () { s.close(); document.dispatchEvent(new CustomEvent('sh:chat')); }, fail); };
     i.focus(); i.select();
@@ -246,7 +246,7 @@
   function noRelay() { if (L.state().relay) return false; SH.toast(T('Chưa có trạm kết nối', 'The connection relay isn’t set up yet', '中継サーバーが未設定です')); return true; }
   function pair() { // hiện mã dùng một lần để máy khác của mình quét
     if (noRelay()) return;
-    var s = SH.sheet('<h2>' + T('Ghép thiết bị', 'Pair a device', '端末をペアリング') + '</h2><div class="lk-qrb"></div><p class="lk-p">' + T('Trên máy kia mở MeishiDesk, vào Chat rồi chọn Quét mã.', 'On the other device open MeishiDesk, go to Chat and tap Scan.', 'もう一方の端末でMeishiDeskのチャットを開き、「読み取る」を選んでください。') + '</p>', { onClose: function () { document.removeEventListener('sh:paired', done); } });
+    var s = SH.sheet('<h2>' + T('Ghép thiết bị', 'Pair a device', '端末のペアリング') + '</h2><div class="lk-qrb"></div><p class="lk-p">' + T('Trên máy kia mở MeishiDesk, vào Chat rồi chọn Quét mã.', 'On the other device open MeishiDesk, go to Chat and tap Scan.', 'もう一方の端末でMeishiDeskのチャットを開き、「読み取り」を選んでください。') + '</p>', { onClose: function () { document.removeEventListener('sh:paired', done); } });
     function done() { s.close(); SH.toast(T('Đã ghép thiết bị', 'Device paired', 'ペアリングしました')); }
     document.addEventListener('sh:paired', done);
     L.act('invite').then(qrCanvas).then(function (c) { s.querySelector('.lk-qrb').replaceChildren(c); }, fail);
@@ -266,7 +266,7 @@
   function readFrom(src, w, h, jq) { var k = Math.min(1, 900 / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(src, 0, 0, c.width, c.height); var d = g.getImageData(0, 0, c.width, c.height), r = jq(d.data, c.width, c.height); return r && r.data; }
   function scan() {
     var o = document.createElement('div'), stream, live = true; o.className = 'sc-ov lk-scan';
-    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button><b>' + T('Quét mã', 'Scan code', 'コードを読み取る') + '</b><span></span></div><div class="sc-bd"><video playsinline muted></video><i class="lk-fr"></i></div><div class="sc-ft"><button class="sc-ghost">' + T('Chọn ảnh có mã QR', 'Choose a photo of the code', 'QRコードの写真を選ぶ') + '</button></div>';
+    o.innerHTML = '<div class="sc-hd"><button class="sc-x" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹</button><b>' + T('Quét mã', 'Scan code', 'コードの読み取り') + '</b><span></span></div><div class="sc-bd"><video playsinline muted></video><i class="lk-fr"></i></div><div class="sc-ft"><button class="sc-ghost">' + T('Chọn ảnh có mã QR', 'Choose a photo of the code', 'QRコード写真の選択') + '</button></div>';
     function end() { live = false; if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); o.remove(); }
     document.body.appendChild(o); o.querySelector('.sc-x').onclick = end; var v = o.querySelector('video');
     jsqr().then(function (jq) {
@@ -291,8 +291,8 @@
   function list() {
     if (!ov) return;
     if (at) { var c = convs().filter(function (x) { return x.id === at; })[0], h = ov.querySelector('.lk-ht small'); if (c && h) h.textContent = status(c); var hb = ov.querySelector('.lk-ht b'); if (c && hb && hb.firstChild && hb.firstChild.nodeValue !== c.name) hb.firstChild.nodeValue = c.name; return; }
-    ov.innerHTML = head(T('Chat và file', 'Chat and files', 'チャットとファイル'), L.state().name || L.name(), '<button class="sc-x" data-a="name" aria-label="' + T('Đổi tên', 'Change name', '名前を変更') + '">' + ic('pen') + '</button>') + '<div class="sc-bd"><div class="lk-list">' + (listHTML() || '<div class="lk-none">' + ic('qr') + '<b>' + T('Chưa có ai để nhắn', 'No one to message yet', 'まだ相手がいません') + '</b><span>' + T('Quét mã trên máy tính hoặc mã của đồng nghiệp để bắt đầu.', 'Scan the code on your computer or a colleague’s code to start.', 'パソコンや同僚のコードを読み取って始めましょう。') + '</span></div>') + '</div></div>' +
-      '<div class="sc-ft"><div class="lk-ft"><button class="sc-ghost" data-a="my">' + ic('qr') + T('Mã của tôi', 'My code', 'マイコード') + '</button><button class="btnp btn3d" data-a="scan">' + ic('scan') + T('Quét mã', 'Scan code', '読み取る') + '</button></div></div>';
+    ov.innerHTML = head(T('Chat và file', 'Chat and files', 'チャットとファイル'), L.state().name || L.name(), '<button class="sc-x" data-a="name" aria-label="' + T('Đổi tên', 'Change name', '名前の変更') + '">' + ic('pen') + '</button>') + '<div class="sc-bd"><div class="lk-list">' + (listHTML() || '<div class="lk-none">' + ic('qr') + '<b>' + T('Chưa có ai để nhắn', 'No one to message yet', 'まだ接続相手がいません') + '</b><span>' + T('Quét mã trên máy tính hoặc mã của đồng nghiệp để bắt đầu.', 'Scan the code on your computer or a colleague’s code to start.', 'パソコンや同僚のコードを読み取って始めましょう。') + '</span></div>') + '</div></div>' +
+      '<div class="sc-ft"><div class="lk-ft"><button class="sc-ghost" data-a="my">' + ic('qr') + T('Mã của tôi', 'My code', 'マイコード') + '</button><button class="btnp btn3d" data-a="scan">' + ic('scan') + T('Quét mã', 'Scan code', '読み取り') + '</button></div></div>';
     ov.querySelector('.sc-x').onclick = close; ov.querySelector('[data-a=name]').onclick = rename; ov.querySelector('[data-a=my]').onclick = myQr; ov.querySelector('[data-a=scan]').onclick = scan;
     ov.querySelector('.lk-list').onclick = function (e) { var b = e.target.closest('[data-conv]'); if (b) talk(b.dataset.conv); };
   }
@@ -322,19 +322,19 @@
     ov.querySelector('.sc-x').onclick = function () { th.close(); th = null; at = ''; talkOff(); list(); };
     ov.querySelector('[data-a=more]').onclick = function () { convMenu(id); };
   }
-  function convMenu(id) { if (id === 'me') return devices(); menu(convs().filter(function (x) { return x.id === id; })[0].name, [['del', 'bin', T('Gỡ kết nối', 'Disconnect', '接続を解除'), function () { L.act('removePeer', id).then(function () { if (at === id) { if (th) th.close(); th = null; at = ''; talkOff(); } list(); }); }]]); }
+  function convMenu(id) { if (id === 'me') return devices(); menu(convs().filter(function (x) { return x.id === id; })[0].name, [['del', 'bin', T('Gỡ kết nối', 'Disconnect', '接続の解除'), function () { L.act('removePeer', id).then(function () { if (at === id) { if (th) th.close(); th = null; at = ''; talkOff(); } list(); }); }]]); }
   function open(id) {
     if (window.DK) return window.DKP ? window.DKP.open('chat', id) : (id && (window.DK.st.conv = id), window.DK.go('chat')); // bản máy tính có màn chat riêng
     shell(); at = ''; list(); if (id && convs().some(function (c) { return c.id === id; })) talk(id); }
   function devices() {
-    var s = SH.sheet('<h2>' + T('Thiết bị của tôi', 'My devices', '自分の端末') + '</h2><div class="lk-dv"></div><div class="lk-ft"><button class="sc-ghost" data-a="show">' + ic('qr') + T('Hiện mã', 'Show code', 'コードを表示') + '</button><button class="btnp btn3d" data-a="scan">' + ic('scan') + T('Quét mã', 'Scan code', '読み取る') + '</button></div>', { onClose: function () { document.removeEventListener('sh:link', draw); document.removeEventListener('sh:chat', draw); } });
+    var s = SH.sheet('<h2>' + T('Thiết bị của tôi', 'My devices', '自分の端末') + '</h2><div class="lk-dv"></div><div class="lk-ft"><button class="sc-ghost" data-a="show">' + ic('qr') + T('Hiện mã', 'Show code', 'コードの表示') + '</button><button class="btnp btn3d" data-a="scan">' + ic('scan') + T('Quét mã', 'Scan code', '読み取り') + '</button></div>', { onClose: function () { document.removeEventListener('sh:link', draw); document.removeEventListener('sh:chat', draw); } });
     function draw() {
       var st = L.state(), a = L.devices(); if (!a.length) a = [{ did: L.did, name: T('Máy này', 'This device', 'この端末'), k: 'phone' }]; if (s.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
-      s.querySelector('.lk-dv').innerHTML = a.map(function (d) { var me = d.did === L.did, on = st.on && st.on[d.did]; return '<div class="lk-row" data-d="' + esc(d.did) + '"><span class="lk-av dev' + (me || on ? ' on' : '') + '">' + ic(d.k === 'pc' ? 'pc' : 'phone') + '</span><span class="lk-tx"><input value="' + esc(d.name) + '" maxlength="40" aria-label="' + T('Tên thiết bị', 'Device name', '端末名') + '"' + (L.own().length ? '' : ' disabled') + '><small' + (on ? ' class="ok"' : '') + '>' + (me ? T('Máy này', 'This device', 'この端末') : on ? T('Đang kết nối', 'Connected', '接続中') : T('Đang tắt app', 'App closed', 'アプリ終了中')) + '</small></span>' + (me ? '<span></span>' : '<button class="lk-x" aria-label="' + T('Gỡ', 'Remove', '解除') + '">' + ic('bin') + '</button>') + '</div>'; }).join('') +
+      s.querySelector('.lk-dv').innerHTML = a.map(function (d) { var me = d.did === L.did, on = st.on && st.on[d.did]; return '<div class="lk-row" data-d="' + esc(d.did) + '"><span class="lk-av dev' + (me || on ? ' on' : '') + '">' + ic(d.k === 'pc' ? 'pc' : 'phone') + '</span><span class="lk-tx"><input value="' + esc(d.name) + '" maxlength="40" aria-label="' + T('Tên thiết bị', 'Device name', '端末名') + '"' + (L.own().length ? '' : ' disabled') + '><small' + (on ? ' class="ok"' : '') + '>' + (me ? T('Máy này', 'This device', 'この端末') : on ? T('Đang kết nối', 'Connected', '接続中') : T('Đang tắt app', 'App closed', 'オフライン')) + '</small></span>' + (me ? '<span></span>' : '<button class="lk-x" aria-label="' + T('Gỡ', 'Remove', '解除') + '">' + ic('bin') + '</button>') + '</div>'; }).join('') +
         (st.at ? '<p class="lk-p">' + T('Đồng bộ lần cuối ', 'Last synced ', '最終同期 ') + hm(st.at) + (day(st.at) === day(Date.now()) ? '' : ', ' + day(st.at)) + '</p>' : '');
     }
     s.querySelector('.lk-dv').addEventListener('change', function (e) { L.act('renameDev', e.target.closest('[data-d]').dataset.d, e.target.value); });
-    s.querySelector('.lk-dv').addEventListener('click', function (e) { var b = e.target.closest('.lk-x'); if (b) { var id = b.closest('[data-d]').dataset.d; menu('', [['del', 'bin', T('Gỡ thiết bị này', 'Remove this device', 'この端末を解除'), function () { L.act('removeDev', id); }]]); } });
+    s.querySelector('.lk-dv').addEventListener('click', function (e) { var b = e.target.closest('.lk-x'); if (b) { var id = b.closest('[data-d]').dataset.d; menu('', [['del', 'bin', T('Gỡ thiết bị này', 'Remove this device', 'この端末の登録解除'), function () { L.act('removeDev', id); }]]); } });
     s.querySelector('[data-a=show]').onclick = function () { s.close(); pair(); }; s.querySelector('[data-a=scan]').onclick = function () { s.close(); scan(); };
     document.addEventListener('sh:link', draw); document.addEventListener('sh:chat', draw); draw();
   }
@@ -378,7 +378,7 @@
   });
   L.ready.then(function () { badge(); if (window.SH_LINK && /link=[po]\./.test(window.SH_LINK)) {
     // iPhone mở mã bằng Safari thì dữ liệu nằm ngoài app đã cài: chỉ dẫn vào app để quét
-    if (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone) SH.sheet('<h2>' + T('Mở MeishiDesk từ màn hình chính', 'Open MeishiDesk from your Home Screen', 'ホーム画面からMeishiDeskを開いてください') + '</h2><p class="lk-p">' + T('Vào Chat, chọn Quét mã rồi quét lại mã này.', 'Go to Chat, tap Scan code and scan this code again.', 'チャットの「読み取る」でこのコードをもう一度読み取ってください。') + '</p>');
+    if (/iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone) SH.sheet('<h2>' + T('Mở MeishiDesk từ màn hình chính', 'Open MeishiDesk from your Home Screen', 'ホーム画面からMeishiDeskを開いてください') + '</h2><p class="lk-p">' + T('Vào Chat, chọn Quét mã rồi quét lại mã này.', 'Go to Chat, tap Scan code and scan this code again.', 'チャットの「読み取り」で、このコードをもう一度読み取ってください。') + '</p>');
     else setTimeout(function () { accept(window.SH_LINK); }, 800);
   } });
 

@@ -169,7 +169,7 @@
       var ok = false;
       var s = SH.sheet('<h2>' + T('AI đọc giấy tờ?', 'Let AI read the document?', 'AIで読み取りますか？') + '</h2><p class="wl-note" style="text-align:center">' +
         T('Ảnh hoặc PDF trong khung này sẽ được gửi tới Gemini (Google) để đọc ngày và số. Không gửi nếu anh không muốn. Anh vẫn nhập tay được.', 'The photos or PDFs in this item are sent to Gemini (Google) to read dates and numbers. You can always type them in instead.', 'この枠の写真やPDFは、日付や番号を読み取るためGemini（Google）に送信されます。手入力もできます。') + '</p>' +
-        '<div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Không', 'No', 'しない') + '</button><button class="btnp btn3d" data-a="ok">' + T('Đồng ý', 'Allow', '許可') + '</button></div>', { onClose: function () { if (!ok) rej(new Error('cancel')); } });
+        '<div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Không', 'No', '許可しない') + '</button><button class="btnp btn3d" data-a="ok">' + T('Đồng ý', 'Allow', '許可') + '</button></div>', { onClose: function () { if (!ok) rej(new Error('cancel')); } });
       s.querySelector('[data-a=ok]').onclick = function () { ok = true; localStorage.setItem('saleshub.wallet.ai', '1'); s.close(); res(); };
     });
   }
@@ -242,7 +242,7 @@
   function guard() {
     var K = SH.walletLock;
     if (open_ok || !K || !K.has()) return Promise.resolve();
-    return K.ask(T('Mở Ví giấy tờ', 'Open Wallet', 'ウォレットを開く')).then(function () { open_ok = true; });
+    return K.ask(T('Mở Ví giấy tờ', 'Open Wallet', 'ウォレットの表示')).then(function () { open_ok = true; });
   }
 
   /* ---------- màn chính: tìm, thư mục lớn, hay dùng ---------- */
@@ -325,7 +325,7 @@
     var n = r.photos.length, im = r.photos.filter(function (p) { return !isFile(p); })[0], fl = r.photos.filter(isFile)[0];
     var cov = im ? '<img alt="" src="' + esc(im.thumb) + '"' + (im.w && im.h ? ' style="aspect-ratio:' + im.w + '/' + im.h + '"' : '') + '>' : fl ? '<div class="wl-fi">' + badge(fl) + '<span>' + esc(fl.name) + '</span></div>' : '';
     return '<button class="wl-c" data-k="' + esc(r.id) + '"><div class="wl-ct">' + (r.emo ? '<span>' + esc(r.emo) + '</span>' : '') + '<b>' + esc(r.name) + '</b>' + (n > 1 ? '<em>' + n + '</em>' : '') + '</div>' +
-      '<div class="wl-cp">' + cov + '</div>' + expChip(r) + (r.fields && r.fields.length ? '<span class="wl-bk" role="button" data-bk="' + esc(r.id) + '" aria-label="' + T('Xem nhanh thông tin', 'Quick info', 'すばやく見る') + '">' + BOOK + '</span>' : '') + '</button>';
+      '<div class="wl-cp">' + cov + '</div>' + expChip(r) + (r.fields && r.fields.length ? '<span class="wl-bk" role="button" data-bk="' + esc(r.id) + '" aria-label="' + T('Xem nhanh thông tin', 'Quick info', 'クイック表示') + '">' + BOOK + '</span>' : '') + '</button>';
   }
   // Xếp kiểu masonry: hai cột, khung kế tiếp rơi vào cột đang ngắn hơn, nên không để khoảng trống. Chiều cao ước tính từ tỉ lệ ảnh đầu tiên.
   function hOf(r) { var p = r && r.photos.filter(function (x) { return !isFile(x); })[0]; return 38 + (p && p.w && p.h ? p.h / p.w : 0.6) * 160 + (r && r.exp && r.exp.on ? 24 : 0); }
@@ -382,7 +382,7 @@
       var on = K && K.has(), face = K && K.face(), fid = !!window.PublicKeyCredential;
       return '<h2>' + T('Ví giấy tờ', 'Wallet', '書類ウォレット') + '</h2><div class="wl-opt"><span>' + svg('lock') + '</span><b>' + T('Khoá Ví bằng PIN', 'Lock Wallet with a PIN', 'PINでロック') + '</b><button class="sx-sw" data-o="pin" role="switch" aria-checked="' + !!on + '"><span class="sx-tg"></span></button></div>' +
         (on && fid ? '<div class="wl-opt"><span>' + svg('person') + '</span><b>Face ID</b><button class="sx-sw" data-o="face" role="switch" aria-checked="' + !!face + '"><span class="sx-tg"></span></button></div>' : '') +
-        (on ? '<button class="sc-ghost wl-wide" data-o="chg">' + T('Đổi PIN Ví', 'Change Wallet PIN', 'ウォレットPINを変更') + '</button>' : '') +
+        (on ? '<button class="sc-ghost wl-wide" data-o="chg">' + T('Đổi PIN Ví', 'Change Wallet PIN', 'ウォレットPINの変更') + '</button>' : '') +
         '<p class="wl-note">' + T('PIN này riêng cho Ví, không liên quan khoá app. Mở app không hỏi PIN, chỉ khi vào Ví.', 'This PIN is only for the Wallet, separate from the app lock. Opening the app asks nothing; only the Wallet does.', 'このPINはウォレット専用で、アプリのロックとは別です。アプリ起動時は確認せず、ウォレットを開くときだけ確認します。') + '</p>' +
         '<p class="wl-note">' + T('Tự đồng bộ giữa các máy của anh, đi thẳng từ máy sang máy, không qua máy chủ. Không vào file sao lưu.', 'Syncs between your own devices, device to device, never through a server. Not in backups.', 'ご自身の端末間で直接同期され、サーバーは経由しません。バックアップには含まれません。') + '</p>';
     }
@@ -499,7 +499,7 @@
       if (!r) return;
       var s = SH.sheet('<h2>' + esc((r.emo ? r.emo + ' ' : '') + r.name) + '</h2><div class="wl-menu">' +
         '<button data-m="share">' + svg('share') + T('Chia sẻ', 'Share', '共有') + '</button><button data-m="edit">' + svg('edit') + T('Sửa', 'Edit', '編集') + '</button>' +
-        '<button data-m="move">' + svg('move') + T('Chuyển thư mục', 'Move to folder', 'フォルダを移動') + '</button><button data-m="del" class="red">' + svg('del') + T('Xóa', 'Delete', '削除') + '</button></div>');
+        '<button data-m="move">' + svg('move') + T('Chuyển thư mục', 'Move to folder', 'フォルダの移動') + '</button><button data-m="del" class="red">' + svg('del') + T('Xóa', 'Delete', '削除') + '</button></div>');
       s.onclick = function (e) {
         var m = e.target.closest('[data-m]'); if (!m) return; m = m.getAttribute('data-m'); s.close();
         if (m === 'share') files(r).then(shareFiles).catch(fail);
@@ -519,7 +519,7 @@
     };
   }
   function askDel(r, then) {
-    var s = SH.sheet('<h2>' + T('Xóa "' + esc(r.name) + '"?', 'Delete "' + esc(r.name) + '"?', '「' + esc(r.name) + '」を削除しますか？') + '</h2><div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', '残す') + '</button><button class="btnp btn3d" data-a="ok">' + T('Xóa', 'Delete', '削除') + '</button></div>');
+    var s = SH.sheet('<h2>' + T('Xóa "' + esc(r.name) + '"?', 'Delete "' + esc(r.name) + '"?', '「' + esc(r.name) + '」を削除しますか？') + '</h2><div class="dc-two" style="margin-top:12px"><button class="sc-ghost" data-close>' + T('Giữ lại', 'Keep', 'キャンセル') + '</button><button class="btnp btn3d" data-a="ok">' + T('Xóa', 'Delete', '削除') + '</button></div>');
     s.querySelector('[data-a=ok]').onclick = function () { s.close(); removeK(r).then(then).catch(fail); };
   }
 
@@ -534,12 +534,12 @@
       '<input class="sh-in wl-nm" maxlength="40" enterkeyhint="done" placeholder="' + T('Tên, ví dụ CCCD', 'Name, e.g. ID card', '名前（例：運転免許証）') + '"></div>' +
       '<div class="wl-emos">' + EMO.map(function (e) { return '<button data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
       '<div class="wl-ph"></div>' +
-      (xp ? '<div class="wl-sec2"><div class="wl-xr"><span>' + T('Hiện ngày hết hạn', 'Show expiry date', '有効期限を表示') + '</span><button class="sx-sw" role="switch" data-x="on"><span class="sx-tg"></span></button></div>' +
+      (xp ? '<div class="wl-sec2"><div class="wl-xr"><span>' + T('Hiện ngày hết hạn', 'Show expiry date', '有効期限の表示') + '</span><button class="sx-sw" role="switch" data-x="on"><span class="sx-tg"></span></button></div>' +
         '<div class="wl-xb" hidden><div class="wl-xd"><div class="wl-dwrap"><span class="wl-dtxt"></span><input type="date" class="sh-in wl-date"></div><div class="wl-xs"><span>' + T('Nhắc trước hết hạn', 'Remind me', '期限前に通知') + '</span><button class="sx-sw" role="switch" data-x="rm"><span class="sx-tg"></span></button></div></div>' +
         '<div class="wl-xst"></div><div class="wl-chips" hidden>' + BEFORE.map(function (b) { return '<button data-b="' + b[0] + '">' + T(b[1], b[2], b[3]) + '</button>'; }).join('') + '</div>' +
         '<label class="wl-xc" hidden>' + T('Số ngày báo trước', 'Days before', '何日前') + '<input type="number" inputmode="numeric" min="0" max="365" class="sh-in"></label></div></div>' : '') +
       '<div class="wl-sec2"><div class="wl-xr"><span>' + T('Thông tin và số', 'Info and numbers', '情報・番号') + '</span><button class="wl-ai" data-i="ai">' + T('AI điền', 'AI fill', 'AIで入力') + '</button></div>' +
-      '<div class="wl-fl"></div><button class="wl-addrow" data-i="add">' + svg('plus') + T('Thêm dòng', 'Add a line', '行を追加') + '</button></div>' +
+      '<div class="wl-fl"></div><button class="wl-addrow" data-i="add">' + svg('plus') + T('Thêm dòng', 'Add a line', '行の追加') + '</button></div>' +
       '<div class="wl-act">' + (isNew ? '' : '<button class="pa-sq" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + svg('del') + '</button>') + '<button class="btnp btn3d" data-a="save">' + T('Lưu', 'Save', '保存') + '</button></div>', { full: true });
     var emo = s.querySelector('.wl-emo input'), show = s.querySelector('.wl-emo span'), nm = s.querySelector('.wl-nm'), ph = s.querySelector('.wl-ph'), sv = s.querySelector('[data-a=save]');
     var dt = s.querySelector('.wl-date'), xb = s.querySelector('.wl-xb'), xst = s.querySelector('.wl-xst'), chips = s.querySelector('.wl-chips'), xc = s.querySelector('.wl-xc'), fl = s.querySelector('.wl-fl');
@@ -557,7 +557,7 @@
       var x = k.exp; swset(s.querySelector('[data-x=on]'), x.on); swset(s.querySelector('[data-x=rm]'), x.remind);
       xb.hidden = !x.on; chips.hidden = !(x.on && x.remind); xc.hidden = !(x.on && x.remind && x.before === 'c');
       if (dt.value !== (x.date || '')) dt.value = x.date || '';
-    var dtx = s.querySelector('.wl-dtxt'); dtx.textContent = x.date ? SH.dm(new Date(x.date + 'T00:00:00'), true) : T('Chọn ngày', 'Pick a date', '日付を選択');
+    var dtx = s.querySelector('.wl-dtxt'); dtx.textContent = x.date ? SH.dm(new Date(x.date + 'T00:00:00'), true) : T('Chọn ngày', 'Pick a date', '日付の選択');
       [].forEach.call(chips.querySelectorAll('[data-b]'), function (b) { b.classList.toggle('on', b.getAttribute('data-b') === x.before); });
       xc.querySelector('input').value = x.days == null ? '' : x.days;
       xst.textContent = reading ? T('AI đang đọc ngày hết hạn…', 'AI is reading the expiry date…', 'AIが有効期限を読み取り中…') : x.remind && x.date ? T('Nhắc lúc 9:00 ngày ', 'Reminder at 9:00 on ', '通知：') + fmtD(remindDate(x)) + (remindDate(x) < isoOf(new Date()) ? T(' (đã qua)', ' (already past)', '（過去）') : '') : '';
@@ -577,7 +577,7 @@
     function paintFields() {
       fl.innerHTML = k.fields.map(function (f, i) {
         return '<div class="wl-fr" data-r="' + i + '"><input class="sh-in wl-lb" maxlength="40" value="' + esc(f.label) + '" placeholder="' + T('Tên mục', 'Label', '項目') + '"><input class="sh-in wl-vl" maxlength="200" value="' + esc(f.value) + '" placeholder="' + T('Nội dung', 'Value', '内容') + '"' + (f.secret ? ' type="password"' : '') + '>' +
-          '<button data-i="sec" aria-label="' + T('Ẩn nội dung', 'Hide value', '値を隠す') + '" class="' + (f.secret ? 'on' : '') + '">' + svg('lock') + '</button><button data-i="rm" aria-label="' + T('Xóa dòng', 'Remove line', '行を削除') + '">' + svg('x') + '</button></div>';
+          '<button data-i="sec" aria-label="' + T('Ẩn nội dung', 'Hide value', '値の非表示') + '" class="' + (f.secret ? 'on' : '') + '">' + svg('lock') + '</button><button data-i="rm" aria-label="' + T('Xóa dòng', 'Remove line', '行の削除') + '">' + svg('x') + '</button></div>';
       }).join('');
     }
     function readFields() { // đồng bộ ô nhập vào k.fields
@@ -745,8 +745,8 @@
       }).join('') + '</div>' +
         (n > 1 ? '<div class="wl-dots">' + r.photos.map(function () { return '<i></i>'; }).join('') + '</div>' : '') +
         (pills ? '<div class="wl-pills">' + pills + '</div>' : '') +
-        '<div class="sc-ft"><div class="pa-bt">' + (n > 1 ? '<button class="pa-sq wl-one" data-a="one">' + svg('share') + T('Mục này', 'This one', 'これだけ') + '</button>' : '') +
-        '<button class="btn3d pt-go" data-a="all">' + svg('share') + (n > 1 ? T('Chia sẻ cả ' + n, 'Share all ' + n, n + '件とも共有') : T('Chia sẻ', 'Share', '共有')) + '</button></div></div>';
+        '<div class="sc-ft"><div class="pa-bt">' + (n > 1 ? '<button class="pa-sq wl-one" data-a="one">' + svg('share') + T('Mục này', 'This one', 'この項目のみ') + '</button>' : '') +
+        '<button class="btn3d pt-go" data-a="all">' + svg('share') + (n > 1 ? T('Chia sẻ cả ' + n, 'Share all ' + n, n + '件すべて共有') : T('Chia sẻ', 'Share', '共有')) + '</button></div></div>';
       var st = o.querySelector('.wl-st'), dots = o.querySelectorAll('.wl-dots i');
       r.photos.forEach(function (p, i) {
         if (isFile(p)) return;
@@ -787,8 +787,8 @@
     '<path d="M22 32h76a12 12 0 0 1 12 12v4c-30-6-60-6-100 4v-8a12 12 0 0 1 12-12z" fill="#fff" opacity=".35"/>' +
     '<circle cx="60" cy="66" r="24" fill="#5A0A0F"/><circle cx="60" cy="64" r="22" fill="#2A0508"/><circle cx="60" cy="64" r="18" fill="url(#wcam3)"/><circle cx="54" cy="58" r="5" fill="#fff" opacity=".8"/></svg>';
   function camBtn() {
-    var b = document.createElement('button'); b.className = 'wl-cam'; b.setAttribute('aria-label', T('Chụp giấy tờ', 'Scan a document', '書類を撮影'));
-    b.innerHTML = CAM.replace('CHUP', T('Chụp giấy tờ', 'Scan document', '書類を撮影')); b.onclick = shoot; return b;
+    var b = document.createElement('button'); b.className = 'wl-cam'; b.setAttribute('aria-label', T('Chụp giấy tờ', 'Scan a document', '書類の撮影'));
+    b.innerHTML = CAM.replace('CHUP', T('Chụp giấy tờ', 'Scan document', '書類の撮影')); b.onclick = shoot; return b;
   }
   function encode(src, w, h) { // thu gọn, JPEG 0,9, kèm ảnh nhỏ 640 px
     var s = Math.min(1, MAX / Math.max(w, h)), c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);

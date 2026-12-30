@@ -117,7 +117,7 @@
   function $(s) { return box.querySelector(s); }
   function on(sel, fn) { Array.prototype.forEach.call(box.querySelectorAll(sel), function (b) { b.onclick = function () { fn(b); }; }); }
   function go(label, a) { return '<button class="tr-btn vn-go" data-a="' + (a || 'go') + '">' + label + '</button>'; }
-  function web() { return st.shot ? '<button class="vn-web" data-a="web">' + T('Xem ảnh chụp trang web', 'View web screenshot', 'ウェブ画面を見る') + '</button>' : ''; }
+  function web() { return st.shot ? '<button class="vn-web" data-a="web">' + T('Xem ảnh chụp trang web', 'View web screenshot', 'ウェブ画面の表示') + '</button>' : ''; }
   function row(k, v, extra) { return '<div class="vn-r"><small>' + k + '</small><span><b>' + esc(v) + '</b>' + (extra || '') + '</span></div>'; }
   function mark(ok) { return ok ? '<span class="vn-ok">✓ ' + T('Khớp', 'Match', '一致') + '</span>' : '<span class="vn-no">' + T('Không khớp', 'Differs', '不一致') + '</span>'; }
   function showShot(src) {
@@ -146,7 +146,7 @@
       }).join('') + '</div>' : '') + (list.length ? '<div class="vn-lb">' + T('Vé tìm thấy (2 ngày gần nhất)', 'Tickets found (last 2 days)', '見つかった航空券（直近2日）') + '</div><div class="vn-c">' + list.map(function (r, i) {
         return '<button class="vn-r' + (i === sel ? ' on' : '') + '" data-i="' + i + '"><span><b>' + esc(r.name || r.ticket) + '</b><small>' + r.ticket + '</small></span>' + (done[r.ticket] ? '<span class="vn-ok">' + T('Đã đăng ký', 'Registered', '登録済み') + '</span>' : '') + '</button>';
       }).join('') + '</div>' : '') +
-        '<div class="vn-lb">' + T('Chọn file khác', 'Choose another file', '別のファイルを選ぶ') + '</div><div class="vn-c"><button class="vn-r" data-src="trip"><b>🧾 ' + T('Chứng từ công tác', 'Trip receipts', '出張の領収書') + '</b>›</button><button class="vn-r" data-add="file"><b>🗂️ ' + T('File PDF', 'PDF file', 'PDFファイル') + '</b>›</button></div>' +
+        '<div class="vn-lb">' + T('Chọn file khác', 'Choose another file', '別のファイルの選択') + '</div><div class="vn-c"><button class="vn-r" data-src="trip"><b>🧾 ' + T('Chứng từ công tác', 'Trip receipts', '出張の領収書') + '</b>›</button><button class="vn-r" data-add="file"><b>🗂️ ' + T('File PDF', 'PDF file', 'PDFファイル') + '</b>›</button></div>' +
         (list.length ? go(T('Tiếp tục', 'Continue', '次へ')) : ''));
       on('[data-i]', function (b) { sel = +b.dataset.i; draw(); });
       on('[data-w]', function (b) { again(b, wait[+b.dataset.w]); });
@@ -179,7 +179,7 @@
     st = { t: t };
     frame(0, '<div class="vn-c"><div class="vn-t"><small>' + T('Hành khách', 'Passenger', '搭乗者') + '</small><b>' + esc(t.name) + '</b></div>' + row(T('Số vé', 'Ticket number', '航空券番号'), t.ticket) + '</div>' +
       '<div class="vn-lb">' + T('Email mua vé', 'Purchase email', '購入時のメール') + '</div><input class="vn-in" type="email" autocomplete="email" value="' + esc(saved) + '">' +
-      '<div class="vn-c"><label class="vn-r"><b>' + T('Lưu làm email mặc định', 'Save as default email', '既定のメールにする') + '</b><input type="checkbox" class="vn-sw"' + (saved ? '' : ' checked') + '></label></div>' + go(T('Tra cứu', 'Search', '検索')));
+      '<div class="vn-c"><label class="vn-r"><b>' + T('Lưu làm email mặc định', 'Save as default email', '既定のメールに設定') + '</b><input type="checkbox" class="vn-sw"' + (saved ? '' : ' checked') + '></label></div>' + go(T('Tra cứu', 'Search', '検索')));
     on('[data-a=go]', function (b) {
       var email = $('.vn-in').value.trim();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { SH.toast(T('Nhập email mua vé', 'Enter the purchase email', '購入時のメールを入力してください'), 3000, true); return; }
@@ -195,12 +195,12 @@
     frame(0, '<div class="vn-c"><div class="vn-t"><small>' + T('Hành khách', 'Passenger', '搭乗者') + '</small><b>' + esc(passenger()) + '</b></div>' + row(T('Số vé', 'Ticket number', '航空券番号'), st.t.ticket) + row(T('Tên trên vé PDF', 'Name on PDF', 'PDFの氏名'), st.t.name, mark(match)) +
       row(T('Ngày xuất vé', 'Issue date', '発券日'), st.row.date) + row(T('Loại tiền', 'Currency', '通貨'), st.row.cur) + row(T('Email mua vé', 'Purchase email', '購入時のメール'), st.email) + '</div>' +
       (st.row.registered ? '<span class="vn-ok">' + T('Đã đăng ký', 'Registered', '登録済み') + '</span>' : '') + web() +
-      (usable && match ? go(T('Nhập thông tin xuất hóa đơn', 'Enter invoice details', '請求書情報を入力')) : ''));
+      (usable && match ? go(T('Nhập thông tin xuất hóa đơn', 'Enter invoice details', '請求書情報の入力')) : ''));
     on('[data-a=web]', function () { showShot(st.shot); });
     on('[data-a=go]', function (b) { if (cfg().tax) lookup(b); else taxForm(); });
   }
   function taxForm() {
-    frame(1, head() + '<div class="vn-lb">' + T('Mã số thuế', 'Tax code', '税コード') + '</div><input class="vn-in" inputmode="numeric" value="' + esc(cfg().tax || '') + '">' + go(T('Nhập thông tin xuất hóa đơn', 'Enter invoice details', '請求書情報を入力')));
+    frame(1, head() + '<div class="vn-lb">' + T('Mã số thuế', 'Tax code', '税コード') + '</div><input class="vn-in" inputmode="numeric" value="' + esc(cfg().tax || '') + '">' + go(T('Nhập thông tin xuất hóa đơn', 'Enter invoice details', '請求書情報の入力')));
     on('[data-a=go]', function (b) { var v = $('.vn-in').value.trim(); if (!/^\d{10}(-?\d{3})?$/.test(v)) { SH.toast(T('Mã số thuế chưa đúng', 'Check the tax code', '税コードを確認してください'), 3000, true); return; } st.tax = v; lookup(b); });
   }
   function lookup(b) {
@@ -214,7 +214,7 @@
     return '<div class="vn-c"><div class="vn-r col"><small>' + T('Mã số thuế', 'Tax code', '税コード') + '</small><b>' + esc(st.tax) + '</b></div><div class="vn-r col"><small>' + T('Tên công ty', 'Company name', '会社名') + (k ? mark(norm(k.name) === norm(st.co.name)) : '') + '</small><b>' + esc(st.co.name) + '</b></div><div class="vn-r col"><small>' + T('Địa chỉ', 'Address', '住所') + (k ? mark(norm(k.address) === norm(st.co.address)) : '') + '</small><b>' + esc(st.co.address) + '</b></div></div>';
   }
   function companyStep() {
-    frame(1, head() + coCard() + web() + go(T('Xác nhận', 'Confirm', '確認')) + '<button class="vn-web" data-a="tax">' + T('Đổi mã số thuế', 'Change tax code', '税コードを変更') + '</button>');
+    frame(1, head() + coCard() + web() + go(T('Xác nhận', 'Confirm', '確認')) + '<button class="vn-web" data-a="tax">' + T('Đổi mã số thuế', 'Change tax code', '税コードの変更') + '</button>');
     on('[data-a=web]', function () { showShot(st.shot); });
     on('[data-a=tax]', taxForm);
     on('[data-a=go]', function () { keep({ tax: st.tax, name: st.co.name, address: st.co.address }); confirmStep(); });
@@ -226,7 +226,7 @@
   }
   function confirmStep() {
     if (st.remind == null) st.remind = !!SH.gcal;
-    frame(2, head() + coCard() + row2() + remindRow() + web() + go(T('Đăng ký', 'Register', '登録する')));
+    frame(2, head() + coCard() + row2() + remindRow() + web() + go(T('Đăng ký', 'Register', '登録')));
     $('.vn-sw').onchange = function (e) { st.remind = e.target.checked; };
     on('[data-a=web]', function () { showShot(st.shot); });
     on('[data-a=go]', function (b) {
@@ -240,7 +240,7 @@
   function remind() {
     if (!st.remind || !SH.gcal) return;
     var d = remindDate(), start = d.toTimeString().slice(0, 5);
-    SH.gcal.upsertEvent({ title: T('Kiểm tra hóa đơn vé ', 'Check flight invoice ', '航空券の請求書を確認 ') + st.t.ticket, date: d.toLocaleDateString('sv'), start: start, alarm: 0 })
+    SH.gcal.upsertEvent({ title: T('Kiểm tra hóa đơn vé ', 'Check flight invoice ', '航空券請求書の確認 ') + st.t.ticket, date: d.toLocaleDateString('sv'), start: start, alarm: 0 })
       .then(function () { SH.toast(T('Đã thêm nhắc vào Google Calendar', 'Reminder added to Google Calendar', 'Googleカレンダーに追加しました')); }, function (e) { SH.toast((e && e.message) || T('Chưa tạo được nhắc lịch', 'Couldn’t add the reminder', 'リマインダーを追加できません'), 5000, true); });
   }
   function doneStep() {

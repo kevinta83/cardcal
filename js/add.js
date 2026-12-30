@@ -30,7 +30,7 @@
   var W = {
     img: function () { return T('Ảnh', 'Photo', '写真'); }, file: function () { return T('File', 'File', 'ファイル'); },
     device: function () { return T('Từ thiết bị', 'From device', '端末から'); }, album: function () { return T('Từ Album thiết bị', 'Device album', '端末のアルバム'); },
-    take: function () { return T('Chụp ảnh', 'Take photo', '写真を撮る'); }, close: function () { return T('Đóng', 'Close', '閉じる'); }
+    take: function () { return T('Chụp ảnh', 'Take photo', '写真の撮影'); }, close: function () { return T('Đóng', 'Close', '閉じる'); }
   };
   function touch() { return matchMedia('(pointer:coarse)').matches; }
   function kindOk(r, o) { return o.accept === 'pdf' ? r.kind === 'pdf' : o.accept === 'doc' ? r.kind === 'pdf' || r.kind === 'img' : o.accept === 'img' ? r.kind === 'img' : true; }
@@ -145,8 +145,8 @@
 
   function file(o) {
     o = o || {};
-    var w = win('<div class="ad-bot"><div class="ad-gr"></div>' + head(T('Thêm file', 'Add files', 'ファイルを追加')) + '<div class="ad-f4"></div><div class="ad-ch" hidden></div><div class="ad-s"></div><div class="ad-l"></div><div class="ad-ft" hidden><button type="button" class="btnp btn3d"></button></div></div>', o, 'ad-file');
-    var ov = w.el, ft = ov.querySelector('.ad-ft'), v, P = picker(o, w, function () { v.marks(); var n = P.n(); ft.hidden = !n; ft.firstChild.textContent = T('Thêm ' + n + ' file', 'Add ' + n + (n > 1 ? ' files' : ' file'), n + '件を追加'); });
+    var w = win('<div class="ad-bot"><div class="ad-gr"></div>' + head(T('Thêm file', 'Add files', 'ファイルの追加')) + '<div class="ad-f4"></div><div class="ad-ch" hidden></div><div class="ad-s"></div><div class="ad-l"></div><div class="ad-ft" hidden><button type="button" class="btnp btn3d"></button></div></div>', o, 'ad-file');
+    var ov = w.el, ft = ov.querySelector('.ad-ft'), v, P = picker(o, w, function () { v.marks(); var n = P.n(); ft.hidden = !n; ft.firstChild.textContent = T('Thêm ' + n + ' file', 'Add ' + n + (n > 1 ? ' files' : ' file'), n + '件の追加'); });
     v = fileView(ov, o, { on: P.on, tap: P.tap, device: function () { fromDevice(o, function (a) { P.go(a); }); }, extra: function (x) { w.end(); x[2](); } });
     ft.firstChild.onclick = function () { P.go(); };
     ov.onclick = function (e) { if (e.target === ov || e.target.closest('[data-a=close]')) w.end(); };
@@ -157,13 +157,13 @@
     o = o || {};
     var canCam = o.camera !== false && o.camera !== 'tile' && !SH.noCam && touch() && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
     var tile = o.camera === 'tile' && touch() && !SH.noCam, multi = o.multi !== false;
-    var w = win('<div class="ad-cam"><video playsinline muted autoplay></video><button type="button" class="ad-cb l" data-a="close" aria-label="' + W.close() + '">' + I.x + '</button><button type="button" class="ad-cb r" data-x="flip" aria-label="' + T('Đổi camera', 'Switch camera', 'カメラ切替') + '">' + I.flip + '</button><button type="button" class="ad-shot" data-x="shot" aria-label="' + W.take() + '"></button><button type="button" class="ad-last" data-x="half" hidden></button><button type="button" class="btnp btn3d ad-ok" data-x="go" hidden>' + T('Xong', 'Done', '完了') + '</button></div>' +
-      '<div class="ad-bot"><div class="ad-gr"></div>' + head(T('Thêm ảnh', 'Add photos', '写真を追加')) + '<div class="ad-ch" hidden></div><div class="ad-g"></div><div class="ad-ft" hidden><button type="button" class="btnp btn3d" data-x="go"></button></div></div>', o, 'ad-photo');
+    var w = win('<div class="ad-cam"><video playsinline muted autoplay></video><button type="button" class="ad-cb l" data-a="close" aria-label="' + W.close() + '">' + I.x + '</button><button type="button" class="ad-cb r" data-x="flip" aria-label="' + T('Đổi camera', 'Switch camera', 'カメラの切り替え') + '">' + I.flip + '</button><button type="button" class="ad-shot" data-x="shot" aria-label="' + W.take() + '"></button><button type="button" class="ad-last" data-x="half" hidden></button><button type="button" class="btnp btn3d ad-ok" data-x="go" hidden>' + T('Xong', 'Done', '完了') + '</button></div>' +
+      '<div class="ad-bot"><div class="ad-gr"></div>' + head(T('Thêm ảnh', 'Add photos', '写真の追加')) + '<div class="ad-ch" hidden></div><div class="ad-g"></div><div class="ad-ft" hidden><button type="button" class="btnp btn3d" data-x="go"></button></div></div>', o, 'ad-photo');
     var ov = w.el, vid = ov.querySelector('video'), stream = null, face = 'environment', shots = [], urls = [], v, f = 0, seq = 0, tick = 0;
     var ft = ov.querySelector('.ad-bot .ad-ft'), last = ov.querySelector('.ad-last'), ok = ov.querySelector('.ad-ok');
     var P = picker(o, w, function () {
       var n = P.n(), sh = shots.filter(function (x) { return P.on(x.k); });
-      v.marks(); ft.hidden = !n; ft.firstChild.textContent = T('Thêm ' + n + ' ảnh', 'Add ' + n + (n > 1 ? ' photos' : ' photo'), n + '枚を追加');
+      v.marks(); ft.hidden = !n; ft.firstChild.textContent = T('Thêm ' + n + ' ảnh', 'Add ' + n + (n > 1 ? ' photos' : ' photo'), n + '枚の追加');
       ok.hidden = !n; last.hidden = !sh.length; if (sh.length) last.innerHTML = '<img alt="" src="' + sh[sh.length - 1].url + '"><b>' + n + '</b>';
     });
     function set(x, anim) { f = x; ov.classList.toggle('mv', !anim); ov.style.setProperty('--f', x); if (anim) ov.dataset.st = x <= 0 ? 'up' : x >= 1 ? 'cam' : 'half'; }
@@ -269,7 +269,7 @@
   /* ---------- hai nút Ảnh và File ---------- */
   // cls: '' nút vuông chỉ có icon; 'w' nút rộng có chữ
   function btns(cls, only) {
-    return ['img', 'file'].filter(function (k) { return !only || only === k; }).map(function (k) { return '<button type="button" class="ad-b' + (cls ? ' ' + cls : '') + '" data-add="' + k + '" aria-label="' + (k === 'img' ? T('Thêm ảnh', 'Add photos', '写真を追加') : T('Thêm file', 'Add files', 'ファイルを追加')) + '">' + I[k] + (/\bw\b/.test(cls || '') ? '<span>' + W[k]() + '</span>' : '') + '</button>'; }).join('');
+    return ['img', 'file'].filter(function (k) { return !only || only === k; }).map(function (k) { return '<button type="button" class="ad-b' + (cls ? ' ' + cls : '') + '" data-add="' + k + '" aria-label="' + (k === 'img' ? T('Thêm ảnh', 'Add photos', '写真の追加') : T('Thêm file', 'Add files', 'ファイルの追加')) + '">' + I[k] + (/\bw\b/.test(cls || '') ? '<span>' + W[k]() + '</span>' : '') + '</button>'; }).join('');
   }
   // o: tùy chọn, hoặc hàm (loại) trả về tùy chọn
   function bind(root, o) {

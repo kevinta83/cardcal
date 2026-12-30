@@ -17,7 +17,7 @@ a{display:block;padding:16px;border-radius:14px;background:linear-gradient(#FF6B
   function f(k) { var r = v.match(new RegExp('^' + k + ':(.*)$', 'm')); return r ? r[1].trim().replace(/\\([;,\\])/g, '$1') : ''; }
   document.querySelector('h1').textContent = f('FN'); document.querySelector('p').textContent = f('ORG');
   var u = URL.createObjectURL(new Blob([v], { type: 'text/vcard;charset=utf-8' })), a = document.querySelector('a');
-  a.href = u; a.hidden = false; a.textContent = { vi: 'Tạo liên hệ mới', en: 'Create new contact', ja: '新規連絡先を作成' }[m[1]];
+  a.href = u; a.hidden = false; a.textContent = { vi: 'Tạo liên hệ mới', en: 'Create new contact', ja: '新規連絡先の作成' }[m[1]];
   if (/iP(hone|ad|od)/.test(navigator.userAgent) || navigator.maxTouchPoints > 1) setTimeout(function () { location.href = u; }, 150);
 })();
 </script></body></html>
