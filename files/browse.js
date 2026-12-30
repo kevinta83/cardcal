@@ -98,12 +98,16 @@
     b.scrollTop = y; var map = {}; d.all.forEach(function (r) { map[r.k] = r; }); F.fill(b, map);
     foot(); dock();
   }
-  function addLabel() { var s = FD.scope(cur); return s === 'img' ? T('Thêm ảnh', 'Add photos', '写真を追加') : s === 'pdf' ? T('Thêm PDF', 'Add PDFs', 'PDFを追加') : T('Thêm file', 'Add files', 'ファイルを追加'); }
   function foot() {
     var f = ov.querySelector('.sc-ft'); f.style.display = sel ? 'none' : '';
-    if (!cur) f.innerHTML = '<div class="dc-row2"><button class="dc-sq" data-a="add" aria-label="' + T('Thêm file', 'Add files', 'ファイルを追加') + '">' + svg('add') + '</button><button class="dc-sq" data-a="album" aria-label="' + T('Tạo PDF từ ảnh', 'PDF from photos', '写真からPDF作成') + '">' + svg('pics') + '</button><button class="btnp btn3d" data-a="new">' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div>';
+    if (!cur) f.innerHTML = '<div class="dc-row2">' + SH.add.btns('dc-sq') + '<button class="btnp btn3d" data-a="new">' + T('Quét mới', 'New scan', '新規スキャン') + '</button></div>';
     else if (cur === 'dfl:por') f.innerHTML = '<button class="btnp btn3d" data-a="por">' + T('Mở Ảnh chân dung', 'Open ID photos', '証明写真を開く') + '</button>';
-    else f.innerHTML = '<div class="dc-row2">' + (FD.isDef(cur) ? '' : '<button class="dc-sq" data-a="newf" aria-label="' + T('Thư mục mới', 'New folder', '新しいフォルダ') + '">' + svg('newf') + '</button>') + '<button class="btnp btn3d" data-a="add">' + addLabel() + '</button></div>';
+    else f.innerHTML = '<div class="dc-row2">' + (FD.isDef(cur) ? '' : '<button class="dc-sq" data-a="newf" aria-label="' + T('Thư mục mới', 'New folder', '新しいフォルダ') + '">' + svg('newf') + '</button>') + SH.add.btns('w', { pdf: 'file', oth: 'file' }[FD.scope(cur)] || '') + '</div>';
+    SH.add.bind(f, function (k) {
+      var sc = FD.scope(cur), o = { video: sc !== 'img', kho: false, start: 'cam', accept: { pdf: 'pdf', img: 'img' }[sc] || '', done: k === 'img' ? putPics : put };
+      if (k === 'img') { o.accept = ''; return o; }
+      SH.add.device(o); // đang ở trong Kho file nên mở thẳng Tệp của thiết bị
+    });
   }
   // Thanh dưới: chọn nhiều hoặc đang có file chờ dán
   function dock() {
@@ -245,34 +249,6 @@
       createImageBitmap(f).then(function (bm) { SH.portrait.prep(bm); }).catch(function () { });
     };
   }
-  // Chọn ảnh từ Kho file: nhiều ảnh (bấm để tích), cb nhận mảng file
-  SH.files.pickPhoto = function (cb, multi) {
-    F.list().then(function (all) {
-      var l = all.filter(function (r) { return r.kind === 'img'; }).sort(function (a, b) { return b.created - a.created; }), map = {}, on = {};
-      l.forEach(function (r) { map[r.k] = r; });
-      var s = SH.sheet('<h2>' + T('Chọn ảnh trong Kho file', 'Choose photos from Files', 'ファイルから写真を選ぶ') + '</h2><div class="kv-pick">' +
-        (l.length ? l.map(function (r) { return '<button data-k="' + esc(r.k) + '">' + F.pic(r) + '<small>' + esc(F.title(r)) + '</small></button>'; }).join('') : '<p class="kf-q">' + T('Chưa có ảnh trong Kho file', 'No photos in Files yet', 'ファイルに写真がありません') + '</p>') + '</div>' +
-        (l.length ? '<div class="lk-menu"><button data-ok="1" class="kv-ok">' + SH.chat.ic('save') + '<span data-n>' + T('Dùng ảnh đã chọn', 'Use selected', '選んだ写真を使う') + '</span></button></div>' : ''));
-      F.fill(s, map);
-      var n = function () { var c = Object.keys(on).length, el = s.querySelector('[data-n]'); if (el) el.textContent = c ? T('Dùng ' + c + ' ảnh đã chọn', 'Use ' + c + ' selected', c + '枚を使う') : T('Dùng ảnh đã chọn', 'Use selected', '選んだ写真を使う'); };
-      s.querySelector('.kv-pick').onclick = function (e) {
-        var b = e.target.closest('[data-k]'); if (!b) return; var k = b.dataset.k;
-        if (!multi) { s.close(); return F.file(map[k]).then(function (f) { cb([f]); }).catch(F.gone); }
-        if (on[k]) { delete on[k]; b.classList.remove('kfsel'); } else { on[k] = 1; b.classList.add('kfsel'); }
-        n();
-      };
-      var ok = s.querySelector('.kv-ok'); if (ok) ok.onclick = function () { var ks = Object.keys(on); if (!ks.length) return; s.close(); Promise.all(ks.map(function (k) { return F.file(map[k]); })).then(cb).catch(F.gone); };
-    });
-  };
-  // Thay cho i.click() ở nút Thư viện ảnh: hỏi lấy từ máy hay từ Kho file
-  SH.files.source = function (input) {
-    var s = SH.sheet('<div class="lk-menu"><button data-x="m">' + SH.chat.ic('save') + '<span>' + T('Tải file từ thiết bị', 'Upload from device', '端末からアップロード') + '</span></button><button data-x="k">' + SH.chat.ic('doc') + '<span>' + T('Từ Kho file của ứng dụng', 'From the app’s Files', 'アプリのファイルから') + '</span></button></div>');
-    s.querySelector('.lk-menu').onclick = function (e) {
-      var b = e.target.closest('[data-x]'); if (!b) return; s.close();
-      if (b.dataset.x === 'm') return input.click();
-      SH.files.pickPhoto(function (fs) { var dt = new DataTransfer(); fs.forEach(function (f) { dt.items.add(f); }); input.files = dt.files; input.dispatchEvent(new Event('change')); }, !!input.multiple);
-    };
-  };
   function sheet(r) {
     if (r.kind === 'img') return viewImg(r);
     F.file(r).then(function (f) {
@@ -281,15 +257,19 @@
       s.querySelector('.lk-menu').onclick = function (e) { var b = e.target.closest('button'); if (b) { s.close(); l[+b.dataset.i][3](); } };
     }).catch(F.gone);
   }
-  function choose(accept, cb) { var i = document.createElement('input'); i.type = 'file'; i.multiple = true; if (accept) i.accept = accept; i.style.display = 'none'; document.body.appendChild(i); i.onchange = function () { var a = [].slice.call(i.files); i.remove(); if (a.length) cb(a); }; i.click(); }
-  function take(accept) {
+  function put(a) { // cất vào thư mục đang mở
     var at = cur;
-    choose(accept, function (a) {
-      F.add(a).then(function () {
-        var keys = F.lastAdded || [];
-        if (at && keys.length && FD.exists(at)) return FD.run(keys.map(function (k) { return { t: 'f', k: k }; }), 'cut', '', at).then(function () { });
-      }).then(function () { SH.toast(T('Đã thêm vào Kho file', 'Added to Files', 'ファイルに追加しました')); }, function () { SH.toast(T('Máy hết chỗ, chưa thêm được file', 'Not enough storage to add the file', '空き容量が不足しています')); });
-    });
+    F.add(a).then(function () {
+      var keys = F.lastAdded || [];
+      if (at && keys.length && FD.exists(at)) return FD.run(keys.map(function (k) { return { t: 'f', k: k }; }), 'cut', '', at).then(function () { });
+    }).then(function () { SH.toast(T('Đã thêm vào Kho file', 'Added to Files', 'ファイルに追加しました')); }, function () { SH.toast(T('Máy hết chỗ, chưa thêm được file', 'Not enough storage to add the file', '空き容量が不足しています')); });
+  }
+  // Ảnh: từ hai tấm trở lên thì hỏi có ghép thành một file PDF không
+  function putPics(a) {
+    var imgs = a.filter(function (f) { return /^image\//.test(f.type); });
+    if (imgs.length < 2 || FD.scope(cur) === 'img') return put(a);
+    var s = SH.sheet('<h2>' + T('Lưu ' + a.length + ' ảnh', 'Save ' + a.length + ' photos', a.length + '枚を保存') + '</h2><div class="lk-menu"><button data-x="img">' + SH.chat.ic('img') + '<span>' + T('Lưu từng ảnh', 'Save as photos', '写真のまま保存') + '</span></button><button data-x="pdf">' + SH.chat.ic('doc') + '<span>' + T('Ghép thành một PDF', 'Combine into one PDF', '1つのPDFにまとめる') + '</span></button></div>');
+    s.querySelector('.lk-menu').onclick = function (e) { var b = e.target.closest('[data-x]'); if (!b) return; s.close(); if (b.dataset.x === 'pdf') SH.docscan.fromFiles(imgs); else put(a); };
   }
 
   /* ---------- bấm ---------- */
@@ -305,8 +285,6 @@
     if (a === 'por') return SH.portraits.open();
     if (a === 'rc') return SH.receipts.open();
     if (a === 'inbox') return SH.inbox.open();
-    if (a === 'add') return take({ img: 'image/*' }[FD.scope(cur)] || '');
-    if (a === 'album') return SH.docscan.fromAlbum(function () { });
     if (a === 'new') { close(); return SH.docscan.open(); }
     if (a === 'paste') return FD.paste(cur).then(function (r) { say(r, r.mode); draw(); });
     if (a === 'clr') { FD.setClip(null); return draw(); }

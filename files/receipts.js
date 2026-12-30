@@ -156,15 +156,10 @@
       commit();
     };
   }
-  function add(expNode) {
-    var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.accept = 'image/*,application/pdf'; i.style.display = 'none'; document.body.appendChild(i);
-    i.onchange = function () {
-      var fs = [].slice.call(i.files); i.remove(); if (!fs.length) return;
+  function add(expNode, fs) {
       Promise.all(fs.map(function (f) { var id = uid(); return idb('readwrite', function (s) { s.put(f, id); }).then(function () { return { id: id, name: f.name, type: f.type }; }); })).then(function (a) {
         var e = expNode.obj; e.att = (e.att || []).concat(a); commit();
       }).catch(function () { SH.toast(T('Máy hết chỗ, chưa thêm được file', 'Not enough storage to add the file', '空き容量が不足しています')); });
-    };
-    i.click();
   }
   function view(n) {
     fileOf(n.obj).then(function (f) {
@@ -215,9 +210,9 @@
         return '<div class="rc-row" data-i="' + i + '"><button data-a="open">' + icon(k) + '<span><b>' + esc(k.name) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span></button><button class="rc-more" data-a="more" aria-label="' + T('Thêm lựa chọn', 'More options', 'その他の操作') + '">' + svg('more') + '</button></div>';
       }).join('') || '<div class="empty"><b>' + (node.kind === 'exp' ? T('Chưa có file', 'No files yet', 'ファイルはありません') : T('Chưa có khoản chi nào', 'No expenses yet', '経費はまだありません')) + '</b></div>');
     var pasteBt = node.kind === 'exp' && clip ? '<button class="sc-ghost" data-a="paste">' + T('Dán', 'Paste', '貼り付け') + ' (' + clip.length + ')</button>' : '';
-    ft.innerHTML = node.kind === 'exp' ? '<div class="rc-ft">' + pasteBt + '<button class="btnp btn3d" data-a="add">' + T('Thêm file', 'Add files', 'ファイルを追加') + '</button></div>' :
+    ft.innerHTML = node.kind === 'exp' ? '<div class="rc-ft">' + pasteBt + SH.add.btns('w') + '</div>' :
       node.kind !== 'root' && filesIn(node).length ? '<button class="btnp btn3d" data-a="zip">' + T('Chia sẻ cả thư mục (zip)', 'Share whole folder (zip)', 'フォルダを共有（zip）') + '</button>' : '';
-    ft.hidden = !ft.innerHTML;
+    ft.hidden = !ft.innerHTML; SH.add.bind(ft, { accept: 'doc', done: function (fs) { add(node, fs); } });
     node.kids.forEach(function (k) {
       if (k.kind !== 'file' || !/^image\//.test(k.obj.type || '')) return;
       blob(k.obj).then(function (b) { var el = b && bd.querySelector('[data-img="' + CSS.escape(k.key) + '"]'); if (!el) return; var u = URL.createObjectURL(b); urls.push(u); el.innerHTML = '<img alt="" src="' + u + '">'; });
@@ -242,7 +237,6 @@
       if (held) { held = false; return; }
       var b = e.target.closest('[data-a]'); if (!b) return; var a = b.dataset.a;
       if (a === 'back') { if (!path.length) return close(); path.pop(); return draw(); }
-      if (a === 'add') return add(ov.now);
       if (a === 'paste') return paste(ov.now);
       if (a === 'zip') return shareZip(ov.now);
       var n = row(e); if (!n) return; if (a === 'more') return menu(n); go(n);

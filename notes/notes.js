@@ -165,7 +165,7 @@
       if (a[0] === 'pen') return penOn(true); if (a[0] === 'penoff') return penOn(false); if (a[0] === 'pc') { PEN.c = a[1]; PEN.t = 'pen'; return paint(); } if (a[0] === 'pw') { PEN.w = +a[1]; PEN.t = 'pen'; return paint(); } if (a[0] === 'pt') { PEN.t = a[1]; return paint(); } if (a[0] === 'pu') return undoInk(n, 0); if (a[0] === 'pr') return undoInk(n, 1);
       if (a[0] === 'todo') return todo(); if (a[0] === 'col') { n.c = a[1]; keep(n); return paint(); } if (a[0] === 'pin') { n.pin = !n.pin; keep(n); return paint(); }
       if (a[0] === 'tick') { var k = n.k[+a[1]]; k.d = k.d ? 0 : 1; keep(n); return paint(); } if (a[0] === 'kdel') { n.k.splice(+a[1], 1); keep(n); return paint(); }
-      if (a[0] === 'file') return choose(function (l) { keep(now()); add(cur, l).then(paint, paint); }); if (a[0] === 'send') { if (!of(cur)) return SH.toast(T('Ghi chú đang trống', 'This note is empty', 'メモが空です')); return send(cur); }
+       if (a[0] === 'send') { if (!of(cur)) return SH.toast(T('Ghi chú đang trống', 'This note is empty', 'メモが空です')); return send(cur); }
       if (a[0] === 'del') { if (!askDel(n)) return; del(n.id); ed.remove(); ed = null; cur = ''; list(); }
     };
     if (fresh0) ed.querySelector('.ne-t').focus();
@@ -173,7 +173,6 @@
   function now() { return of(cur) || draft || make({ id: cur }); }
   function keep(n) { put(n); draft = null; ed.dataset.had = '1'; ed.dataset.sig = sig(n); }
   function todo() { var n = now(); n.k = (n.k || []).concat({ x: '', d: 0 }); keep(n); paint(); var l = ed.querySelectorAll('[data-k]'); l[l.length - 1].focus(); }
-  function choose(cb) { var i = document.createElement('input'); i.type = 'file'; i.multiple = true; i.style.display = 'none'; document.body.appendChild(i); i.onchange = function () { var a = [].slice.call(i.files); i.remove(); if (a.length) cb(a); }; i.click(); }
   function grow(t) { var s = ed.querySelector('.sc-bd'), y = s.scrollTop; t.style.height = 'auto'; t.style.height = Math.max(96, t.scrollHeight) + 'px'; s.scrollTop = y; }
   function paint() {
     if (!ed) return; var n = now(), o = ed.querySelector('.sc-bd'), y = o ? o.scrollTop : 0, ev = n.ev && SH.meet.find(n.ev), ct = n.ct && SH.contactStore.byId(n.ct); ed.dataset.sig = sig(n);
@@ -182,7 +181,8 @@
       (n.k || []).map(function (k, i) { return '<div class="nk' + (k.d ? ' on' : '') + '"><i role="checkbox" tabindex="0" aria-checked="' + !!k.d + '" data-a="tick:' + i + '">' + (k.d ? ic('check') : '') + '</i><input data-k="' + i + '" value="' + esc(k.x) + '" aria-label="' + T('Việc cần làm', 'To-do', 'ToDo') + '"><button data-a="kdel:' + i + '" aria-label="' + T('Bỏ', 'Remove', '削除') + '">' + ic('x') + '</button></div>'; }).join('') + '<button class="ne-a" data-a="todo">' + ic('plus') + T('Thêm việc cần làm', 'Add a to-do', 'ToDoを追加') + '</button>' +
       '<textarea data-f="b" placeholder="' + T('Nội dung', 'Write here', '内容') + '" aria-label="' + T('Nội dung', 'Content', '内容') + '">' + esc(n.b) + '</textarea>' + strip(n, { edit: true }) +
       (n.day || ev || ct || n.at ? '<u>' + (n.day || ev ? ic('cal') + esc(ev ? SH.dm(new Date(ev.date + 'T00:00')) + ' ' + ev.title : SH.dm(new Date(n.day + 'T00:00'))) : '') + (ct ? ic('card') + esc(SH.contactName(ct)) : '') + (n.at ? ic('bell') + esc(SH.dm(new Date(n.at)) + ' ' + n.at.slice(11, 16)) : '') + '</u>' : '') + '</div></div>' +
-      '<div class="sc-ft">' + (ed.dataset.pen === '1' ? penBar() : '<div class="ne-c">' + COLS.map(function (c) { return '<button class="' + c[0] + (n.c === c[0] ? ' on' : '') + '" data-a="col:' + c[0] + '" aria-label="' + T(c[1], c[2], c[3]) + '" aria-pressed="' + (n.c === c[0]) + '"></button>'; }).join('') + '</div><div class="ne-b"><button class="nb-pen" data-a="pen">' + ic('pen') + '<span>' + T('Viết tay', 'Handwrite', '手書き') + '</span></button><button data-a="file">' + ic('clip') + '<span>' + T('Thêm file', 'Add files', 'ファイル') + '</span></button><button data-a="send">' + ic('send') + '<span>' + T('Gửi', 'Send', '送る') + '</span></button><button data-a="del" class="del">' + ic('bin') + '<span>' + T('Xóa', 'Delete', '削除') + '</span></button></div>') + '</div>';
+      '<div class="sc-ft">' + (ed.dataset.pen === '1' ? penBar() : '<div class="ne-c">' + COLS.map(function (c) { return '<button class="' + c[0] + (n.c === c[0] ? ' on' : '') + '" data-a="col:' + c[0] + '" aria-label="' + T(c[1], c[2], c[3]) + '" aria-pressed="' + (n.c === c[0]) + '"></button>'; }).join('') + '</div><div class="ne-b"><button class="nb-pen" data-a="pen">' + ic('pen') + '<span>' + T('Viết tay', 'Handwrite', '手書き') + '</span></button>' + SH.add.btns('w') + '<button data-a="send">' + ic('send') + '<span>' + T('Gửi', 'Send', '送る') + '</span></button><button data-a="del" class="del">' + ic('bin') + '<span>' + T('Xóa', 'Delete', '削除') + '</span></button></div>') + '</div>';
+    SH.add.bind(ed, { video: true, done: function (l) { keep(now()); add(cur, l).then(paint, paint); } });
     ed.querySelector('.sc-bd').scrollTop = y; grow(ed.querySelector('textarea')); fill(ed);
   }
 

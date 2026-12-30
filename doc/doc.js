@@ -301,20 +301,13 @@
     });
   }
   function pickLib(denied, onCancel, onPick) {
-    var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = true; i.style.display = 'none'; document.body.appendChild(i);
     if (denied) SH.toast(T('Chưa mở được camera trong app, chọn ảnh có sẵn', 'Camera unavailable, choose photos', 'カメラが使えません。写真を選んでください'));
     function none() {
-      i.remove(); if (onCancel) onCancel();
+      if (onCancel) onCancel();
       // không còn camera để quay lại (máy không cho mở camera): về màn trước
       if (denied) { if (pages.length && (!(cap && (cap.direct || cap.oneShot)) || cap.mode)) grid(); else if (cap) back(); else close(); }
     }
-    i.addEventListener('cancel', none);
-    i.onchange = function () {
-      var fs = Array.prototype.slice.call(i.files || []); if (!fs.length) return none();
-      i.remove(); if (onPick) onPick();
-      take(fs);
-    };
-    SH.files.source(i);
+    SH.add.photo({ camera: denied ? 'tile' : false, cancel: none, done: function (fs) { if (onPick) onPick(); take(fs); } });
   }
   // Tạo PDF từ ảnh trong Album, không cần mở camera
   function fromAlbum(onPick) { pages = []; if (SH.vision) SH.vision.preload(); pickLib(false, null, onPick); }
@@ -820,23 +813,7 @@
   }
   /* ---------- chèn ảnh lên một phần của file PDF có sẵn ---------- */
   function pickPdf(done) {
-    SH.docs.list().then(function (list) {
-      var sh = SH.sheet('<h2>' + T('Chèn ảnh lên file nào?', 'Put the photo on which file?', 'どのファイルに配置しますか？') + '</h2><div class="dc-pick">' + list.map(function (r) {
-        var t = r.thumbs && r.thumbs[0];
-        return '<button data-id="' + r.id + '">' + (t ? '<img src="' + t + '" alt="">' : '<i></i>') + '<span><b>' + esc(r.name) + '</b><small>' + r.pages + T(' trang', r.pages > 1 ? ' pages' : ' page', 'ページ') + '</small></span></button>';
-      }).join('') + '</div><button class="dc-other" data-a="file">' + T('Mở file PDF khác trên máy', 'Open another PDF from this device', '端末の別のPDFを開く') + '</button><input type="file" accept="application/pdf,.pdf" hidden>');
-      sh.parentNode.style.zIndex = 60;
-      var inp = sh.querySelector('input');
-      sh.querySelector('[data-a=file]').onclick = function () { inp.click(); };
-      inp.onchange = function () {
-        var f = inp.files[0]; if (!f) return; sh.close();
-        f.arrayBuffer().then(function (a) { done({ name: f.name.replace(/\.pdf$/i, ''), bytes: new Uint8Array(a) }); });
-      };
-      sh.querySelector('.dc-pick').onclick = function (e) {
-        var b = e.target.closest('[data-id]'); if (!b) return; sh.close();
-        SH.docs.get(b.dataset.id).then(function (r) { done({ name: r.name, bytes: new Uint8Array(r.bytes) }); });
-      };
-    });
+    SH.add.file({ multi: false, accept: 'pdf', done: function (fs) { fs[0].arrayBuffer().then(function (a) { done({ name: fs[0].name.replace(/\.pdf$/i, ''), bytes: new Uint8Array(a) }); }); } });
   }
   function onPdf(sel, file, o) {
     var view;

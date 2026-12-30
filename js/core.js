@@ -62,6 +62,7 @@
   SH.backPage = function (fn) { backPages.push(fn); };
   // [lớp phủ, phần được kéo, nút quay lại (thử lần lượt)]
   var LAYERS = [
+    ['.ad-ov', null, ['[data-a=close]']],
     ['.sh-ov', '.sh-sheet', null], ['.tr-ov', '.tr-sh', null], ['.sx-ov', '.sx-sheet', null], ['.ct-qrov', '.ct-qrsheet', null],
     ['.sc-ov', null, ['.dc-ft-back', '.dc-back', '[data-a="back"]', '.sc-x']],
     ['.pe-new', null, ['[data-x="back"]']], ['.pe', null, ['.pe-split [data-q="no"]', '[data-a="close"]']],

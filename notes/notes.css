@@ -36,7 +36,7 @@
 .ne .ink path{fill:none}
 .ne{position:relative}
 .ne.pen{cursor:crosshair}
-.nt-ed .sc-ft .ne-b{grid-template-columns:repeat(4,1fr);gap:8px}
+.nt-ed .sc-ft .ne-b{grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
 .nt-ed .ne-b button{flex-direction:column;height:auto;padding:10px 0 9px;gap:6px;font-size:12px;font-weight:600}
 .nt-ed .ne-b button svg{width:22px;height:22px}
 .nt-ed .ne-b .nb-pen{color:#fff;background:linear-gradient(160deg,#FF5A4E,#C9190F);box-shadow:0 4px 9px rgba(201,25,15,.3)}

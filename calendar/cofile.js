@@ -176,5 +176,19 @@
     });
   }
 
-  SH.coFile = { read: read, parse: parse, canon: canon, group: group };
+  // PDF -> một ảnh JPEG (tối đa 3 trang đầu, xếp dọc) cho các nơi chỉ đọc được ảnh
+  function image(file) {
+    if (!(/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name || ''))) return Promise.resolve(file);
+    return openPdf(file).then(function (doc) {
+      var cs = [], p = Promise.resolve();
+      for (var i = 1; i <= Math.min(doc.numPages, 3); i++) (function (n) { p = p.then(function () { return doc.getPage(n); }).then(pageCanvas).then(function (c) { cs.push(c); }); })(i);
+      return p.then(function () {
+        var k = Math.min(1, 1700 / cs[0].width), w = Math.round(cs[0].width * k), hs = cs.map(function (c) { return Math.round(c.height * w / c.width); }), o = canvas(w, hs.reduce(function (a, b) { return a + b; }, 0)), x = o.getContext('2d'), y = 0;
+        cs.forEach(function (c, i) { x.drawImage(c, 0, y, w, hs[i]); y += hs[i]; });
+        return new Promise(function (res) { o.toBlob(function (b) { res(new File([b], (file.name || 'file').replace(/\.pdf$/i, '') + '.jpg', { type: 'image/jpeg' })); }, 'image/jpeg', 0.9); });
+      });
+    });
+  }
+
+  SH.coFile = { image: image, read: read, parse: parse, canon: canon, group: group };
 })();

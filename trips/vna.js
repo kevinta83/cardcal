@@ -146,13 +146,13 @@
       }).join('') + '</div>' : '') + (list.length ? '<div class="vn-lb">' + T('Vé tìm thấy (2 ngày gần nhất)', 'Tickets found (last 2 days)', '見つかった航空券（直近2日）') + '</div><div class="vn-c">' + list.map(function (r, i) {
         return '<button class="vn-r' + (i === sel ? ' on' : '') + '" data-i="' + i + '"><span><b>' + esc(r.name || r.ticket) + '</b><small>' + r.ticket + '</small></span>' + (done[r.ticket] ? '<span class="vn-ok">' + T('Đã đăng ký', 'Registered', '登録済み') + '</span>' : '') + '</button>';
       }).join('') + '</div>' : '') +
-        '<div class="vn-lb">' + T('Chọn file khác', 'Choose another file', '別のファイルを選ぶ') + '</div><div class="vn-c"><button class="vn-r" data-src="trip"><b>🧾 ' + T('Chứng từ công tác', 'Trip receipts', '出張の領収書') + '</b>›</button><button class="vn-r" data-src="file"><b>🗂️ ' + T('Kho file', 'Files', 'ファイル') + '</b>›</button><label class="vn-r"><b>💻 ' + T('File trên thiết bị', 'File on this device', '端末のファイル') + '</b>›<input type="file" accept="application/pdf" hidden></label></div>' +
+        '<div class="vn-lb">' + T('Chọn file khác', 'Choose another file', '別のファイルを選ぶ') + '</div><div class="vn-c"><button class="vn-r" data-src="trip"><b>🧾 ' + T('Chứng từ công tác', 'Trip receipts', '出張の領収書') + '</b>›</button><button class="vn-r" data-add="file"><b>🗂️ ' + T('File PDF', 'PDF file', 'PDFファイル') + '</b>›</button></div>' +
         (list.length ? go(T('Tiếp tục', 'Continue', '次へ')) : ''));
       on('[data-i]', function (b) { sel = +b.dataset.i; draw(); });
       on('[data-w]', function (b) { again(b, wait[+b.dataset.w]); });
       on('[data-src]', function (b) { pickFrom(b.dataset.src); });
       on('[data-a=go]', function () { ask(list[sel]); });
-      $('input[type=file]').onchange = function (e) { var f = e.target.files[0]; if (f) use(read(f)); };
+      on('[data-add]', function () { SH.add.file({ multi: false, accept: 'pdf', done: function (fs) { use(read(fs[0])); } }); });
     }
     draw();
   }

@@ -56,10 +56,25 @@
   function thread(el, conv, opts) {
     opts = opts || {}; var has = {}, dead = false, n0 = -1;
     el.classList.add('lk-th');
-    el.innerHTML = '<div class="lk-ms" role="log"></div><div class="lk-rp" hidden></div><div class="lk-pf" hidden></div><form class="lk-in"><button type="button" class="lk-c" data-a="clip" aria-label="' + T('Gửi file', 'Send a file', 'ファイルを送る') + '">' + ic('clip') + '</button><textarea rows="1" placeholder="' + T('Nhắn tin', 'Message', 'メッセージ') + '" aria-label="' + T('Nhắn tin', 'Message', 'メッセージ') + '"></textarea><button class="lk-c red" aria-label="' + T('Gửi', 'Send', '送信') + '">' + ic('send') + '</button></form>';
-    var ms = el.querySelector('.lk-ms'), ta = el.querySelector('textarea'), rp = el.querySelector('.lk-rp'), rep = null, byId = {}, pf = el.querySelector('.lk-pf'), pend = [];
+    el.innerHTML = '<div class="lk-ms" role="log"></div><div class="lk-rp" hidden></div><div class="lk-pf" hidden></div><form class="lk-in">' + SH.add.btns('lk-c') + '<textarea rows="1" placeholder="' + T('Nhắn tin', 'Message', 'メッセージ') + '" aria-label="' + T('Nhắn tin', 'Message', 'メッセージ') + '"></textarea><button class="lk-c red" aria-label="' + T('Gửi', 'Send', '送信') + '">' + ic('send') + '</button></form><div class="ad-half" hidden></div>';
+    var ms = el.querySelector('.lk-ms'), ta = el.querySelector('textarea'), rp = el.querySelector('.lk-rp'), rep = null, byId = {}, pf = el.querySelector('.lk-pf'), pend = [], half = el.querySelector('.ad-half'), pan = null, wait = {};
     function stage(a) { a.forEach(function (f) { pend.push(f); }); paint(); }
+    // Bấm một ảnh hoặc file trong kho: đưa vào ô nhập, bấm lần nữa thì bỏ ra
+    function toggle(r) {
+      var i = pend.map(function (f) { return f._k; }).indexOf(r.k); if (i >= 0) { pend.splice(i, 1); return paint(); }
+      if (wait[r.k]) return; wait[r.k] = 1;
+      SH.files.file(r).then(function (f) { delete wait[r.k]; f = new File([f], f.name, { type: f.type }); f._k = r.k; pend.push(f); paint(); }, function () { delete wait[r.k]; SH.files.gone(); });
+    }
+    function add(k) {
+      var o = { video: true, extra: extras(conv), stage: stage, done: stage, toggle: toggle, has: function (q) { for (var i = 0; i < pend.length; i++) if (pend[i]._k === q) return i + 1; return 0; }, closed: function () { pan = null; btn(); } }, was = pan && pan.kind;
+      if (pan) pan.close(); if (was === k) return;
+      if (window.DK || !el.closest('.lk-talk') || matchMedia('(orientation:landscape) and (max-height:520px)').matches) return SH.add[k === 'img' ? 'photo' : 'file'](o);
+      ta.blur(); var low = ms.scrollHeight - ms.scrollTop - ms.clientHeight < 80; pan = SH.add.panel(half, k, o); btn(); if (low) ms.scrollTop = ms.scrollHeight;
+    }
+    function btn() { el.querySelectorAll('.lk-in [data-add]').forEach(function (b) { b.classList.toggle('on', !!pan && pan.kind === b.dataset.add); }); }
+    ta.addEventListener('focus', function () { if (pan) pan.close(); });
     function paint() {
+      if (pan) pan.marks();
       if (!pend.length) { pf.hidden = true; pf.innerHTML = ''; return; }
       pf.hidden = false; pf.innerHTML = pend.map(function (f, i) { return '<div class="lk-pc"><span class="lk-pt">' + (/^image\//.test(f.type) ? '<img alt="" data-i="' + i + '">' : ic('doc')) + '</span><span class="lk-pn"><b>' + esc(f.name) + '</b><small>' + mb(f.size) + '</small></span><button type="button" class="lk-rx" data-i="' + i + '" aria-label="' + T('Bỏ file này', 'Remove file', 'ファイルを外す') + '">×</button></div>'; }).join('');
       pf.querySelectorAll('img[data-i]').forEach(function (im) { var f = pend[+im.dataset.i]; im.src = URL.createObjectURL(f); });
@@ -117,7 +132,7 @@
     el.querySelector('form').onsubmit = function (e) { e.preventDefault(); go(); ta.focus(); };
     ta.oninput = grow; ta.onkeydown = function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); go(); } };
     ta.onpaste = function (e) { var f = [].slice.call(e.clipboardData.files); if (f.length) { e.preventDefault(); stage(f); } };
-    el.querySelector('[data-a=clip]').onclick = function () { attach(conv); };
+    el.querySelectorAll('.lk-in [data-add]').forEach(function (b) { b.onclick = function () { add(b.dataset.add); }; });
     ms.onclick = function (e) {
       var h = e.target.closest('[data-lk]'); if (h) { var o = byId[h.dataset.lk]; if (o) L.act('like', o.id, !(o.lk & 1)).catch(fail); return; }
       var q = e.target.closest('[data-q]'); if (q) { var t = ms.querySelector('[data-m="' + q.dataset.q + '"]'); if (t) { t.scrollIntoView({ block: 'center', behavior: 'smooth' }); t.classList.add('flash'); setTimeout(function () { t.classList.remove('flash'); }, 1500); } return; }
@@ -134,20 +149,16 @@
   }
   function fail(e) { SH.toast(e && e.message || T('Không gửi được', 'Couldn’t send', '送信できません')); }
   function files(conv, a) { return a.reduce(function (p, f) { return p.then(function () { return L.act('send', conv, { file: f, n: f.items }); }); }, Promise.resolve()).catch(fail); }
-  function choose(accept, multi, cb) { var i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = multi; i.style.display = 'none'; document.body.appendChild(i); i.onchange = function () { var a = [].slice.call(i.files); i.remove(); if (a.length) cb(a); }; i.click(); }
   function menu(title, rows) { // rows: [id, icon, chữ, việc]
     var s = SH.sheet((title ? '<h2>' + esc(title) + '</h2>' : '') + '<div class="lk-menu">' + rows.map(function (r, i) { return '<button data-i="' + i + '"' + (r[0] === 'del' ? ' class="del"' : '') + '>' + ic(r[1]) + '<span>' + r[2] + '</span></button>'; }).join('') + '</div>');
     s.querySelector('.lk-menu').onclick = function (e) { var b = e.target.closest('button'); if (b) { s.close(); rows[+b.dataset.i][3](); } }; return s;
   }
-  function attach(conv) {
-    menu(T('Gửi', 'Send', '送信'), [
-      ['img', 'img', T('Ảnh, video', 'Photos, videos', '写真・動画'), function () { choose('image/*,video/*', true, function (a) { files(conv, a); }); }],
-      ['file', 'clip', T('File', 'File', 'ファイル'), function () { choose('', true, function (a) { files(conv, a); }); }],
-      ['pdf', 'fold', T('Từ Kho file của ứng dụng', 'From the app’s Files', 'アプリのファイルから'), function () { SH.files.list().then(function (l) { l = l.filter(function (r) { return r.k[0] !== 'm'; }).slice(0, 60); if (!l.length) return SH.toast(T('Kho file đang trống', 'Files is empty', 'ファイルがありません')); menu(T('Kho file', 'Files', 'ファイル'), l.map(function (r) { return ['d', { pdf: 'doc', img: 'img', vid: 'img' }[r.kind] || 'clip', esc(SH.files.title(r)), function () { SH.files.file(r).then(function (f) { files(conv, [f]); }, fail); }]; })); }); }],
+  function extras(conv) { // các thứ của app gửi được, nằm trong nút File
+    return [
       ['note', 'note', T('Ghi chú', 'Note', 'メモ'), function () { var l = SH.notes.all().filter(function (n) { return !SH.notes.empty(n); }).slice(0, 60); if (!l.length) return SH.toast(T('Chưa có ghi chú', 'No notes yet', 'メモはありません')); menu(T('Gửi ghi chú', 'Send note', 'メモを送る'), l.map(function (n) { return ['n', 'note', esc(SH.notes.name(n)), function () { SH.notes.pack(n.id).then(function (f) { files(conv, [f]); }); }]; })); }],
       ['card', 'card', T('Danh bạ', 'Contacts', '連絡先'), function () { SH.contacts.pick({ title: T('Gửi liên hệ', 'Send contacts', '連絡先を送る') }).then(function (ids) { if (!ids || !ids.length) return; SH.contacts.pack(ids.map(SH.contactStore.byId).filter(Boolean)).then(function (f) { files(conv, [f]); }); }); }],
-      ['trip', 'plane', T('Lịch trình công tác', 'Trip itinerary', '出張行程'), function () { var l = SH.trips.list().sort(function (a, b) { return a.start < b.start ? 1 : -1; }).slice(0, 30); if (!l.length) return SH.toast(T('Chưa có chuyến công tác', 'No trips yet', '出張がありません')); menu(T('Lịch trình công tác', 'Trip itinerary', '出張行程'), l.map(function (t) { return ['t', 'plane', esc(t.name), function () { files(conv, [SH.trips.pack(t.id)]); }]; })); }]
-    ]);
+      ['trip', 'plane', T('Lịch trình', 'Itinerary', '行程'), function () { var l = SH.trips.list().sort(function (a, b) { return a.start < b.start ? 1 : -1; }).slice(0, 30); if (!l.length) return SH.toast(T('Chưa có chuyến công tác', 'No trips yet', '出張がありません')); menu(T('Lịch trình công tác', 'Trip itinerary', '出張行程'), l.map(function (t) { return ['t', 'plane', esc(t.name), function () { files(conv, [SH.trips.pack(t.id)]); }]; })); }]
+    ].map(function (r) { return [ic(r[1]), r[2], r[3]]; });
   }
   // Gửi file từ màn khác: chọn người nhận rồi mở hội thoại đó
   function sendText(x) { if (window.DK) return window.DK.sendTo(x); sendTo(x); }
@@ -260,7 +271,7 @@
     document.body.appendChild(o); o.querySelector('.sc-x').onclick = end; var v = o.querySelector('video');
     jsqr().then(function (jq) {
       function hit(x) { if (!live || !/link=[po]\./.test(x || '')) return false; end(); accept(x); return true; }
-      o.querySelector('.sc-ghost').onclick = function () { choose('image/*', false, function (a) { createImageBitmap(a[0]).then(function (b) { if (!hit(readFrom(b, b.width, b.height, jq))) SH.toast(T('Không thấy mã MeishiDesk trong ảnh', 'No MeishiDesk code found in this photo', '写真にMeishiDeskのコードがありません')); }); }); };
+      o.querySelector('.sc-ghost').onclick = function () { SH.add.photo({ camera: false, multi: false, done: function (a) { createImageBitmap(a[0]).then(function (b) { if (!hit(readFrom(b, b.width, b.height, jq))) SH.toast(T('Không thấy mã MeishiDesk trong ảnh', 'No MeishiDesk code found in this photo', '写真にMeishiDeskのコードがありません')); }); } }); };
       if (!navigator.mediaDevices) return;
       return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } }).then(function (s) {
         stream = s; if (!live) return end(); v.srcObject = s; v.play();
@@ -371,5 +382,5 @@
     else setTimeout(function () { accept(window.SH_LINK); }, 800);
   } });
 
-  SH.chat = { nick: nick, askNick: askNick, fab: fabGet, setFab: function (v) { fabSet({ on: !!v }); }, sendText: sendText, open: open, rename: rename, sendTo: sendTo, what: what, close: close, devices: devices, thread: thread, convs: convs, status: status, listHTML: listHTML, avatar: avatar, convMenu: convMenu, files: files, attach: attach, fileSheet: fileSheet, save: save, kind: kind, fname: fname, mb: mb, day: day, hm: hm, ic: ic, myQr: myQr, pair: pair, scan: scan, accept: accept, badge: badge };
+  SH.chat = { nick: nick, askNick: askNick, fab: fabGet, setFab: function (v) { fabSet({ on: !!v }); }, sendText: sendText, open: open, rename: rename, sendTo: sendTo, what: what, close: close, devices: devices, thread: thread, convs: convs, status: status, listHTML: listHTML, avatar: avatar, convMenu: convMenu, files: files, fileSheet: fileSheet, save: save, kind: kind, fname: fname, mb: mb, day: day, hm: hm, ic: ic, myQr: myQr, pair: pair, scan: scan, accept: accept, badge: badge };
 })();

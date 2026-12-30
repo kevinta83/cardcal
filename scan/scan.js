@@ -53,11 +53,8 @@
 
   /* ---------- 1a. chọn ảnh có sẵn (chọn được nhiều ảnh) hoặc camera hệ thống ---------- */
   function pick(camera, done) {
-    var i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
-    if (camera) i.setAttribute('capture', 'environment'); else i.multiple = true;
-    i.style.display = 'none'; document.body.appendChild(i);
-    i.onchange = function () {
-      var fs = Array.prototype.slice.call(i.files || []).slice(0, MAXSHOTS); i.remove(); if (!fs.length) return;
+    function got(fs) {
+      fs = fs.slice(0, MAXSHOTS);
       var out = [], n = 0;
       fs.forEach(function (f, idx) {
         var u = URL.createObjectURL(f), img = new Image();
@@ -66,8 +63,8 @@
         img.src = u;
       });
       function fin() { if (++n === fs.length) done(out.filter(Boolean)); }
-    };
-    if (camera) i.click(); else SH.files.source(i);
+    }
+    if (camera) SH.add.native('image/*', false, true, got); else SH.add.photo({ camera: false, done: got });
   }
   function fromLibrary() { pick(false, function (cs) { cs.forEach(addShot); review(); }); }
   function fromSystemCamera() { pick(true, function (cs) { cs.forEach(addShot); review(); }); }

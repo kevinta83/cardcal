@@ -808,17 +808,12 @@
     var ed = mkEd();
     ed.innerHTML = '<div class="grab"></div><h2>' + T('Lịch làm việc công ty', 'Company calendar', '会社カレンダー') + '</h2>' +
       '<button class="gear-row" id="coDays"><span>⭐</span><div>' + T('Chỉnh sửa ngày đặc biệt', 'Edit special days', '記念日を編集') + '</div><em>›</em></button>' +
-      '<button class="gear-row" id="coFile"><span>📄</span><div>' + T('Tạo lịch từ file', 'Create calendar from a file', 'ファイルから作成') + '</div><em>›</em></button>';
+      '<div class="gear-row co-add"><span>📄</span><div>' + T('Tạo lịch từ ảnh, file', 'Create from photo or file', '写真・ファイルから作成') + '</div>' + SalesHub.add.btns() + '</div>';
     ed.querySelector('#coDays').onclick = function () { openList('cd'); };
-    ed.querySelector('#coFile').onclick = pickCoFile;
+    SalesHub.add.bind(ed, { multi: false, accept: 'doc', done: function (fs) { readCoFile(fs[0]); } });
   }
 
   /* ---------- tạo / cập nhật lịch công ty từ file ---------- */
-  function pickCoFile() {
-    var i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf,image/*'; i.style.display = 'none';
-    i.onchange = function () { var f = i.files[0]; i.remove(); if (f) readCoFile(f); };
-    document.body.appendChild(i); i.click();
-  }
   function fileLine(f) { return '<div class="hf-f"><svg viewBox="0 0 24 24"><path d="M14 3H6v18h12V7zM14 3v4h4M9 12h6M9 16h6"/></svg><span>' + esc(f.name || '') + '</span></div>'; }
   function readCoFile(f, ai) {
     closeEd(); var ed = mkEd(), gone = false;

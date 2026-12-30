@@ -311,15 +311,14 @@
   }
   function shot(c, i) { return new Promise(function (res, rej) { c.toBlob(function (b) { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; if (b) res(new File([b], T('anh', 'photo', '写真') + '-' + d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()) + z(d.getSeconds()) + (i ? '-' + (i + 1) : '') + '.jpg', { type: 'image/jpeg' })); else rej(new Error('jpeg')); }, 'image/jpeg', 0.95); }); }
   function album() {
-    var i = document.createElement('input'), C = camO; i.type = 'file'; i.accept = 'image/*'; i.multiple = !!C.photo; i.style.display = 'none'; document.body.appendChild(i);
-    i.onchange = function () {
-      var fs = [].slice.call(i.files || []), f = fs[0]; i.remove(); if (!f) return; if (C.photo) { close(); return C.take(fs); }
+    var C = camO;
+    SH.add.photo({ camera: false, multi: !!C.photo, done: function (fs) {
+      var f = fs[0]; if (C.photo) { close(); return C.take(fs); }
       var u = URL.createObjectURL(f), img = new Image();
       img.onload = function () { URL.revokeObjectURL(u); stopCam(); prep(img); };
       img.onerror = function () { URL.revokeObjectURL(u); SH.toast(T('Không mở được ảnh này', 'Can’t open this image', '画像を開けません')); };
       img.src = u;
-    };
-    SH.files.source(i);
+    } });
   }
 
   /* 1b. Vừa có ảnh: tự dựng đứng và nắn thẳng theo hai mắt, người dùng xoay thêm nếu muốn.

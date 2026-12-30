@@ -533,7 +533,7 @@
       '<div class="wl-ed"><label class="wl-emo" aria-label="Emoji"><span></span><input inputmode="text" enterkeyhint="done" autocomplete="off" autocorrect="off"></label>' +
       '<input class="sh-in wl-nm" maxlength="40" enterkeyhint="done" placeholder="' + T('Tên, ví dụ CCCD', 'Name, e.g. ID card', '名前（例：運転免許証）') + '"></div>' +
       '<div class="wl-emos">' + EMO.map(function (e) { return '<button data-e="' + e + '">' + e + '</button>'; }).join('') + '</div>' +
-      '<div class="wl-ph"></div><input type="file" accept="image/*" multiple hidden><input type="file" multiple hidden data-any>' +
+      '<div class="wl-ph"></div>' +
       (xp ? '<div class="wl-sec2"><div class="wl-xr"><span>' + T('Hiện ngày hết hạn', 'Show expiry date', '有効期限を表示') + '</span><button class="sx-sw" role="switch" data-x="on"><span class="sx-tg"></span></button></div>' +
         '<div class="wl-xb" hidden><div class="wl-xd"><div class="wl-dwrap"><span class="wl-dtxt"></span><input type="date" class="sh-in wl-date"></div><div class="wl-xs"><span>' + T('Nhắc trước hết hạn', 'Remind me', '期限前に通知') + '</span><button class="sx-sw" role="switch" data-x="rm"><span class="sx-tg"></span></button></div></div>' +
         '<div class="wl-xst"></div><div class="wl-chips" hidden>' + BEFORE.map(function (b) { return '<button data-b="' + b[0] + '">' + T(b[1], b[2], b[3]) + '</button>'; }).join('') + '</div>' +
@@ -541,14 +541,15 @@
       '<div class="wl-sec2"><div class="wl-xr"><span>' + T('Thông tin và số', 'Info and numbers', '情報・番号') + '</span><button class="wl-ai" data-i="ai">' + T('AI điền', 'AI fill', 'AIで入力') + '</button></div>' +
       '<div class="wl-fl"></div><button class="wl-addrow" data-i="add">' + svg('plus') + T('Thêm dòng', 'Add a line', '行を追加') + '</button></div>' +
       '<div class="wl-act">' + (isNew ? '' : '<button class="pa-sq" data-a="del" aria-label="' + T('Xóa', 'Delete', '削除') + '">' + svg('del') + '</button>') + '<button class="btnp btn3d" data-a="save">' + T('Lưu', 'Save', '保存') + '</button></div>', { full: true });
-    var emo = s.querySelector('.wl-emo input'), show = s.querySelector('.wl-emo span'), nm = s.querySelector('.wl-nm'), fi = s.querySelector('input[type=file]:not([data-any])'), fa = s.querySelector('[data-any]'), ph = s.querySelector('.wl-ph'), sv = s.querySelector('[data-a=save]');
+    var emo = s.querySelector('.wl-emo input'), show = s.querySelector('.wl-emo span'), nm = s.querySelector('.wl-nm'), ph = s.querySelector('.wl-ph'), sv = s.querySelector('[data-a=save]');
     var dt = s.querySelector('.wl-date'), xb = s.querySelector('.wl-xb'), xst = s.querySelector('.wl-xst'), chips = s.querySelector('.wl-chips'), xc = s.querySelector('.wl-xc'), fl = s.querySelector('.wl-fl');
     function swset(b, on) { if (b) b.setAttribute('aria-checked', on ? 'true' : 'false'); }
     function paintEmo() { show.textContent = k.emo || '＋'; show.classList.toggle('off', !k.emo); [].forEach.call(s.querySelectorAll('[data-e]'), function (b) { b.classList.toggle('on', b.getAttribute('data-e') === k.emo); }); }
     function paintPh() {
       ph.innerHTML = k.photos.map(function (p, i) {
         return '<div class="wl-p' + (isFile(p) ? ' wl-pf' : '') + '" data-n="' + i + '">' + (k.photos.length > 1 ? '<i class="wl-no">' + (i + 1) + '</i>' : '') + (isFile(p) ? badge(p) + '<small>' + esc(p.name) + '</small>' : '<img alt="" src="' + esc(p.thumb) + '">') + '<button data-rm="' + i + '" aria-label="' + T('Bỏ', 'Remove', '削除') + '">' + svg('x') + '</button></div>';
-      }).join('') + (busy ? '<div class="wl-p wl-busy"><i></i></div>' : '') + '<button class="wl-p wl-addp" data-a="pick">' + svg('img') + '<b>' + T('Thêm ảnh, file', 'Add photos, files', '写真・ファイルを追加') + '</b></button>';
+      }).join('') + (busy ? '<div class="wl-p wl-busy"><i></i></div>' : '') + SH.add.btns('wl-p wl-addp w');
+      SH.add.bind(ph, { done: got });
       sv.disabled = !!busy;
     }
     function paintExp() {
@@ -593,10 +594,7 @@
       var zoom = e.target.closest('img');
       if (zoom && !rm) { var zp = k.photos.filter(function (x) { return x.thumb === zoom.getAttribute('src'); })[0]; if (zp) zoomPhoto(zp, add); return; }
       if (rm) { var p = k.photos.splice(+rm.getAttribute('data-rm'), 1)[0]; var j = add.map(function (x) { return x.id; }).indexOf(p.id); if (j >= 0) add.splice(j, 1); else drop.push(p.id); paintPh(); return; }
-      if (e.target.closest('[data-a=pick]')) pickFrom(fi, fa, got);
     };
-    fi.onchange = function () { var fs = [].slice.call(fi.files); fi.value = ''; got(fs); };
-    fa.onchange = function () { var fs = [].slice.call(fa.files); fa.value = ''; got(fs); };
     function got(fs) {
       if (!fs.length) return;
       busy += fs.length; paintPh();
@@ -717,36 +715,6 @@
     box.addEventListener('click', function (e) { if (skip) { skip = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   }
 
-  /* Thêm ảnh, file: Album/Camera, Tệp của máy (PDF, Word, Excel, video...), hoặc chọn từ Kho file của app */
-  function pickFrom(fi, fa, got) {
-    var s = SH.sheet('<h2>' + T('Thêm vào khung', 'Add to this item', '枠に追加') + '</h2><div class="wl-menu"><button data-p="any">' + svg('img') + T('Tải file từ thiết bị', 'Upload from device', '端末からアップロード') + '</button>' +
-      (SH.files ? '<button data-p="store">' + svg('move') + T('Từ Kho file của ứng dụng', 'From the app’s Files', 'アプリのファイルから') + '</button>' : '') + '</div>');
-    s.onclick = function (e) {
-      var b = e.target.closest('[data-p]'); if (!b) return; s.close(); var w = b.getAttribute('data-p');
-      if (w === 'any') fa.click(); else store(got);
-    };
-  }
-  function store(got) {
-    SH.files.list().then(function (a) {
-      a = a.filter(function (r) { return !(SH.files.own && SH.files.own(r)); });
-      var map = {}, sel = [];
-      a.forEach(function (r) { map[r.k] = r; });
-      var s = SH.sheet('<h2>' + T('Chọn từ Kho file', 'Pick from Files', 'ファイルから選択') + '</h2>' +
-        (a.length ? '<div class="wl-pick">' + a.map(function (r) { return '<button data-pk="' + esc(r.k) + '">' + (r.kind === 'img' && r.thumb ? '<span class="kf-p img"><img alt="" src="' + esc(r.thumb) + '"></span>' : SH.files.pic(r)) + '<i></i></button>'; }).join('') + '</div>' +
-          '<button class="btnp btn3d wl-wide" data-a="ok" disabled>' + T('Thêm', 'Add', '追加') + '</button>' : '<div class="empty"><b>' + T('Kho file chưa có gì', 'Nothing in Files yet', 'ファイルはありません') + '</b></div>'), { full: true });
-      SH.files.fill(s, map);
-      var ok = s.querySelector('[data-a=ok]');
-      s.onclick = function (e) {
-        var b = e.target.closest('[data-pk]');
-        if (b) {
-          var k = b.getAttribute('data-pk'), i = sel.indexOf(k);
-          if (i >= 0) sel.splice(i, 1); else sel.push(k);
-          [].forEach.call(s.querySelectorAll('[data-pk]'), function (x) { var j = sel.indexOf(x.getAttribute('data-pk')); x.classList.toggle('on', j >= 0); x.querySelector('i').textContent = j >= 0 ? j + 1 : ''; });
-          ok.disabled = !sel.length; ok.textContent = sel.length ? T('Thêm ' + sel.length, 'Add ' + sel.length, sel.length + '件追加') : T('Thêm', 'Add', '追加');
-        } else if (e.target === ok) { s.close(); Promise.all(sel.map(function (k) { return SH.files.file(map[k]); })).then(got).catch(fail); }
-      };
-    }).catch(fail);
-  }
 
   /* ---------- xem khung: vuốt ảnh và file, chia sẻ mục này / tất cả, thông tin có nút sao chép ---------- */
   var vv = null;
@@ -870,9 +838,7 @@
   }
   function pickImages() { // dự phòng khi không có camera tài liệu: chọn ảnh từ máy
     return new Promise(function (res) {
-      var fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true; fi.setAttribute('capture', 'environment');
-      fi.onchange = function () { var fs = [].slice.call(fi.files); Promise.all(fs.map(function (f) { return createImageBitmap ? createImageBitmap(f) : null; })).then(res); };
-      fi.click();
+      SH.add.photo({ done: function (fs) { Promise.all(fs.map(function (f) { return createImageBitmap ? createImageBitmap(f) : null; })).then(res); } });
     });
   }
   function choose(shots) {

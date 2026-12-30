@@ -420,7 +420,7 @@
     out += tlHTML(t, its, live);
     var le = looseEv(t);
     if (le.length) out += '<div class="tr-link"><button data-a="linkev"><span>' + T('Có ' + le.length + ' sự kiện trong Lịch trùng ngày', le.length + (le.length === 1 ? ' calendar event falls' : ' calendar events fall') + ' on these dates', '同じ日の予定が' + le.length + '件あります') + '</span><b>' + T('Gắn vào', 'Add', '取り込む') + '</b></button><button class="x" data-a="skipev" aria-label="' + T('Bỏ qua', 'Dismiss', '閉じる') + '">✕</button></div>';
-    if (!its.length) out += '<div class="tr-new"><button data-a="addphoto"><i>📷</i><b>' + T('Từ ảnh', 'From photo', '写真から') + '</b></button><button data-a="addit"><i>✍️</i><b>' + T('Nhập tay', 'Manual', '手入力') + '</b></button></div>';
+    if (!its.length) out += '<div class="tr-new"><button data-a="addphoto"><i>📷</i><b>' + T('Từ ảnh', 'From photo', '写真から') + '</b></button><button data-a="addfile"><i>📄</i><b>' + T('Từ file', 'From file', 'ファイルから') + '</b></button><button data-a="addit"><i>✍️</i><b>' + T('Nhập tay', 'Manual', '手入力') + '</b></button></div>';
     var nx = live ? nextItem(its, now) : null;
     if (nx) out += '<div class="nxt"><div class="h">' + T('SẮP TỚI', 'NEXT', '次の予定') + '<em>' + dm(nx.date) + ' · ' + esc(nx.start || '') + '</em></div><b>' + esc(nx.title) + '</b><span>' + esc(kindOf(nx.kind).e + ' ' + (nx.loc || nmK(kindOf(nx.kind)))) + '</span></div>';
     return out + '<div id="trList">' + schList(t, its, rt, now) + '</div>';
@@ -564,7 +564,8 @@
     else if (a === 'tshare') window.SalesHub.share.open(t.id);
     else if (a === 'thist') window.SalesHub.share.history(t.id);
     else if (a === 'addit') itemSheet(t, null, 'man', null, el.dataset.d);
-    else if (a === 'addphoto') { if (t.aiPending) itemSheet(t, null, 'ai'); else pickPhotoFor(t); }
+    else if (a === 'addphoto') { if (t.aiPending) itemSheet(t, null, 'ai'); else pickFor(t, 'img'); }
+    else if (a === 'addfile') { if (t.aiPending) itemSheet(t, null, 'ai'); else pickFor(t, 'file'); }
     else if (a === 'skipev') { t.skipEv = (t.skipEv || []).concat(looseEv(t).map(function (x) { return x.id; })); save(); render(); }
     else if (a === 'it') { var its = S.items.filter(function (i) { return i.id === el.dataset.id; })[0]; if (its) itemSheet(t, its); else window.SalesHub.meet.open(el.dataset.id); }
     else if (a === 'linkev') window.SalesHub.meet.linkSheet(t);
@@ -588,18 +589,19 @@
   // Tạo công tác: hỏi cách nhập trước (đọc từ ảnh, nhập tay, nhập từ file), chọn nhập tay mới hiện ô nhập
   function newTrip() {
     var held = S.draft && S.draft.aiPending, it = function (id, ic, tx) { return '<button class="tr-btn ghost tr-way" id="' + id + '"><i>' + ic + '</i><span>' + tx + '</span><em>›</em></button>'; };
-    var s = sheet('<h2>' + T('Tạo công tác', 'New trip', '出張を作成') + '</h2><div class="tr-ways">' + it('tai', '📷', T('Đọc từ ảnh', 'From a photo', '写真から読み取り')) +
+    var s = sheet('<h2>' + T('Tạo công tác', 'New trip', '出張を作成') + '</h2><div class="tr-ways">' + it('tai', '📷', T('Đọc từ ảnh', 'From a photo', '写真から読み取り')) + it('tpdf', '📄', T('Đọc từ file PDF', 'From a PDF', 'PDFから読み取り')) +
       (held ? it('thl', '↻', T('Thử lại với ảnh đã giữ', 'Retry with saved photo', '保存した写真で再試行')) : '') +
       it('tman', '✏️', T('Nhập tay', 'Enter manually', '手入力')) + it('trc', '📥', T('Nhập từ file', 'Import from file', 'ファイルから取り込み')) + '</div>');
-    $('#tai', s).onclick = function () { closeSheet(); tripFromPhoto(); };
+    $('#tai', s).onclick = function () { closeSheet(); tripFrom('img'); };
+    $('#tpdf', s).onclick = function () { closeSheet(); tripFrom('file'); };
     $('#tman', s).onclick = function () { tripSheet(); };
     $('#trc', s).onclick = function () { closeSheet(); recvTrip(); };
     if (held) $('#thl', s).onclick = function () { itemSheet(S.draft, null, 'ai'); };
   }
   // Chưa tạo chuyến, chờ xác nhận các mục đọc được
-  function tripFromPhoto() {
+  function tripFrom(kind) {
     var d = today(); R.mode = 'sch';
-    pickPhotoFor({ id: uid(), name: T('Chuyến công tác mới', 'New trip', '新しい出張'), start: d, end: addD(d, 2), autoName: true, autoDate: true });
+    pickFor({ id: uid(), name: T('Chuyến công tác mới', 'New trip', '新しい出張'), start: d, end: addD(d, 2), autoName: true, autoDate: true }, kind);
   }
   function tripSheet(t) {
     var d0 = today(), d1 = addD(d0, 2);
@@ -656,13 +658,9 @@
     if (S.draft && S.draft.id === t.id) S.draft = null;
     R.trip = t.id; made(t.id);
   }
-  // Chọn ảnh ngay trong cử chỉ chạm (iOS chỉ mở được bộ chọn file khi có chạm), rồi đọc luôn
-  function pickPhotoFor(t) {
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.hidden = true;
-    document.body.appendChild(inp);
-    inp.onchange = function () { var f = inp.files[0]; inp.remove(); if (f) itemSheet(t, null, 'ai', f); };
-    inp.oncancel = function () { inp.remove(); };
-    inp.click();
+  // Chọn xong là đọc luôn. kind: 'img' hoặc 'file' (PDF, ảnh)
+  function pickFor(t, kind) {
+    SalesHub.add[kind === 'file' ? 'file' : 'photo']({ multi: false, accept: kind === 'file' ? 'doc' : '', done: function (fs) { itemSheet(t, null, 'ai', fs[0]); } });
   }
   function itemSheet(t, it, startTab, startFile, day) {
     var tab = startTab || 'man', pendingFile = startFile || null, ed = !!it, X = null;
@@ -672,7 +670,7 @@
     function draw() {
       var s = sheet('<h2>' + (ed ? T('Sửa sự kiện', 'Edit event', '予定を編集') : T('Thêm sự kiện', 'Add event', '予定を追加')) + '</h2>' +
         (ed ? '' : '<div class="tr-seg"><button data-tab="ai" class="' + (tab === 'ai' ? 'on' : '') + '">' + T('Từ ảnh (AI)', 'From photo (AI)', '写真から（AI）') + '</button><button data-tab="man" class="' + (tab === 'man' ? 'on' : '') + '">' + T('Thủ công', 'Manual', '手入力') + '</button></div>') +
-        (tab === 'ai' ? '<div class="tr-note">' + T('Chọn ảnh vé máy bay, lịch họp hoặc email lịch trình. App tự đọc trên máy, chỉ dùng AI khi máy không đọc được.', 'Pick a photo of a flight ticket, meeting schedule or itinerary email. The app reads it on your device and uses AI only if that fails.', '航空券・会議予定・行程メールの写真を選んでください。端末で読み取り、読めない場合のみAIを使います。') + '</div>' + (t.aiPending ? '<div class="tr-note" style="color:#B3261E">' + T('AI đang bận nên ảnh vừa chọn đang được giữ lại.', 'AI is busy, so your photo has been kept.', 'AIが混み合っているため、写真を保存しました。') + '</div><button class="tr-btn block" id="air">' + T('↻ Thử lại với ảnh đã giữ', '↻ Retry with saved photo', '↻ 保存した写真で再試行') + '</button>' : '') + '<button class="tr-btn ' + (t.aiPending ? 'ghost ' : '') + 'block" id="aip" style="margin-top:8px">' + (t.aiPending ? T('📷 Chọn ảnh lịch trình khác', '📷 Choose another photo', '📷 別の写真を選ぶ') : T('📷 Chọn ảnh lịch trình', '📷 Choose itinerary photo', '📷 行程の写真を選ぶ')) + '</button><input type="file" id="aif" accept="image/*" hidden>' :
+        (tab === 'ai' ? '<div class="tr-note">' + T('Chọn ảnh hoặc PDF vé máy bay, lịch họp, email lịch trình. App tự đọc trên máy, chỉ dùng AI khi máy không đọc được.', 'Pick a photo or PDF of a flight ticket, meeting schedule or itinerary email. The app reads it on your device and uses AI only if that fails.', '航空券・会議予定・行程メールの写真かPDFを選んでください。端末で読み取り、読めない場合のみAIを使います。') + '</div>' + (t.aiPending ? '<div class="tr-note" style="color:#B3261E">' + T('AI đang bận nên ảnh vừa chọn đang được giữ lại.', 'AI is busy, so your photo has been kept.', 'AIが混み合っているため、写真を保存しました。') + '</div><button class="tr-btn block" id="air">' + T('↻ Thử lại với ảnh đã giữ', '↻ Retry with saved photo', '↻ 保存した写真で再試行') + '</button>' : '') + '<div class="ad-two">' + SalesHub.add.btns('w') + '</div><button class="tr-btn block" id="aip" disabled hidden></button>' :
           '<div class="tr-f"><label>' + T('Loại', 'Type', '種類') + '</label><div class="tr-ty">' + kinds().map(function (k) { return '<button data-k="' + k.k + '" class="' + (e.kind === k.k ? 'on' : '') + '"><i>' + esc(k.e) + '</i>' + esc(nmK(k)) + '</button>'; }).join('') + '</div></div>' +
           '<div class="tr-f"><label>' + T('Nội dung', 'Title', '内容') + '</label><input class="tr-in" id="it_t" value="' + esc(e.title) + '" placeholder="' + T('VD: Họp với Packaging Co.', 'e.g. Meeting with Packaging Co.', '例：Packaging社と打ち合わせ') + '"></div>' +
           '<div class="tr-f tr-3"><div><label>' + T('Ngày', 'Date', '日付') + '</label><input class="tr-in" type="date" id="it_d" min="' + t.start + '" max="' + t.end + '" value="' + e.date + '"></div><div><label>' + T('Bắt đầu', 'Start', '開始') + '</label><input class="tr-in" type="time" id="it_s" value="' + esc(e.start) + '"></div><div><label>' + T('Kết thúc', 'End', '終了') + '</label><input class="tr-in" type="time" id="it_e" value="' + esc(e.end) + '"></div></div>' +
@@ -686,14 +684,16 @@
         else if (b.dataset.k) { sync(s); e.kind = b.dataset.k; draw(); }
       });
       if (tab === 'ai') {
-        $('#aip', s).onclick = function () {
-          $('#aif', s).click();
-        };
+        SalesHub.add.bind(s, { multi: false, accept: 'doc', done: function (fs) { readIt(fs[0]); } });
         var H = window.SalesHub; if (H.itin) H.itin.warm();
         if (pendingFile) { var pf = pendingFile; pendingFile = null; setTimeout(function () { readIt(pf); }, 0); }
-        function readIt(f) { // máy tự đọc trước, chỉ hỏi AI khi máy không dựng được lịch trình
+        function readIt(f0) {
+          var w = $('.ad-two', s), b = $('#aip', s); if (w) w.hidden = true; b.hidden = false; b.textContent = T('Đang đọc trên thiết bị...', 'Reading on device…', '端末で読み取り中…');
+          H.coFile.image(f0).then(function (f) { if (s.isConnected) readImg(f); }, function () { if (!s.isConnected) return; toast(T('Không đọc được file', 'Couldn’t read the file', 'ファイルを読み込めません'), 4000); draw(); });
+        }
+        function readImg(f) { // máy tự đọc trước, chỉ hỏi AI khi máy không dựng được lịch trình
           if (!H.itin) return askAI(f);
-          var b = $('#aip', s); b.disabled = true; b.textContent = T('Đang đọc ảnh trên máy...', 'Reading photo on device…', '端末で読み取り中…');
+          var b = $('#aip', s);
           H.itin.read(f, function (i, n) { b.textContent = T('Đang đọc ô ' + i + '/' + n, 'Reading ' + i + '/' + n + '…', '読み取り中 ' + i + '/' + n); }).then(function (r) {
             if (!s.isConnected) return; // đã đóng cửa sổ
             if (r.ok) aiPick(t, r.items, function () { askAI(f); });
@@ -718,7 +718,6 @@
             t.aiPending = false; save(); fdel('aipend:' + t.id); toast(T('Không đọc được ảnh: ', 'Couldn’t read the photo: ', '写真を読み取れません：') + ((err && err.message) || T('lỗi', 'error', 'エラー'))); draw();
           });
         }
-        $('#aif', s).onchange = function (ev) { var f = ev.target.files[0]; if (f) readIt(f); };
         var rb = $('#air', s); if (rb) rb.onclick = function () { fget('aipend:' + t.id).then(function (f) { if (!f) { t.aiPending = false; save(); toast(T('Không còn ảnh đã giữ, hãy chọn lại ảnh', 'The saved photo is gone. Please choose it again.', '保存した写真がありません。もう一度選んでください。')); draw(); return; } askAI(f); }); };
         return;
       }
@@ -849,7 +848,7 @@
         '<div class="tr-f"><input class="tr-in" id="ex_n" placeholder="' + T('Ghi chú', 'Note', 'メモ') + '" value="' + esc(e.note) + '"></div>' +
         padHTML(e.cur === 'USD') +
         '<div class="tr-att" id="ex_at"></div>' +
-        '<div class="tr-save"><label class="tr-clip" aria-label="' + T('Đính kèm', 'Attach', '添付') + '">' + SVG.clip + (e.att.length + files.length ? '<b>' + (e.att.length + files.length) + '</b>' : '') + '<input type="file" id="ex_f" multiple accept="image/*,application/pdf" hidden></label><button class="tr-btn' + (e.cat ? '' : ' dim') + '" id="ex_sv">' + T('Lưu', 'Save', '保存') + '</button></div>' +
+        '<div class="tr-save">' + SalesHub.add.btns() + '<button class="tr-btn' + (e.cat ? '' : ' dim') + '" id="ex_sv">' + T('Lưu', 'Save', '保存') + '</button></div>' +
         (ed ? '<button class="tr-del" id="ex_dl">' + T('Xóa khoản chi này', 'Delete expense', 'この経費を削除') + '</button>' : ''), true);
       var at = $('#ex_at', s);
       e.att.forEach(function (f) { var d = document.createElement('div'); d.innerHTML = (f.type || '').indexOf('image') === 0 ? '' : 'PDF'; fget(f.id).then(function (b) { if (b && (f.type || '').indexOf('image') === 0) d.innerHTML = '<img src="' + URL.createObjectURL(b) + '">'; }); d.insertAdjacentHTML('beforeend', '<i data-rm="' + f.id + '">✕</i>'); d.addEventListener('click', function (ev) { if (ev.target.tagName === 'I') return; fget(f.id).then(function (b) { if (!b) return; var url = URL.createObjectURL(b); if ((f.type || '').indexOf('image') !== 0) { window.open(url, '_blank'); return; } var o = document.createElement('div'); o.className = 'xv-full'; o.innerHTML = '<img alt="" src="' + url + '"><button aria-label="' + T('Đóng', 'Close', '閉じる') + '">✕</button>'; o.onclick = function () { o.remove(); }; document.body.appendChild(o); }); }); at.appendChild(d); });
@@ -861,7 +860,7 @@
       fitAmt();
       $('#ex_d', s).onchange = function () { sync(s); draw(); };
       $('#ex_d', s).onclick = function () { try { this.showPicker(); } catch (er) { } };
-      $('#ex_f', s).onchange = function (ev) { sync(s); Array.prototype.forEach.call(ev.target.files, function (f) { files.push({ id: uid(), file: f }); }); draw(); };
+      SalesHub.add.bind(s, { accept: 'doc', done: function (fs) { sync(s); fs.forEach(function (f) { files.push({ id: uid(), file: f }); }); draw(); } });
       s.addEventListener('click', function (ev) {
         var b = ev.target.closest('[data-pay],button,i'); if (!b) return;
         var ds = b.dataset;
@@ -1154,7 +1153,7 @@
       reload: function () { load(); if (active && !sheetEl) render(); },
       importFile: importTrip,
       // Dùng cho bản máy tính: các cửa sổ nhập liệu có sẵn, mở thẳng không qua màn chuyến đi
-      kit: { blob: function (id) { return fget(id); }, expView: function (tid, eid) { var ex = S.exps.filter(function (e) { return e.id === eid; })[0]; if (ex) expView(trip(tid), ex); }, addReceipts: function (tid, eid, files) { var ex = S.exps.filter(function (e) { return e.id === eid; })[0]; if (!ex || !files || !files.length) return Promise.resolve(); ex.att = ex.att || []; var puts = Array.prototype.map.call(files, function (f) { var id = uid(); ex.att.push({ id: id, name: f.name, type: f.type }); return fput(id, f); }); return Promise.all(puts).then(function () { save(); }); }, note: function (id) { tripNote(trip(id)); }, trip: function (id) { return tripSheet(id && trip(id)); }, item: function (id, it, day) { itemSheet(trip(id), it || null, null, null, day); }, exp: function (id, ex, day) { expSheet(trip(id), day || (ex && ex.date) || trip(id).start, ex); }, create: newTrip, photo: tripFromPhoto, manual: function () { tripSheet(); }, share: function (id) { shareSheet(trip(id)); }, remove: function (id) { delTrip(trip(id)); }, icons: iconSheet, receive: recvTrip, excel: function (id) { exportExcel(trip(id)); }, receipts: function (id) { exportReceipts(trip(id)); },
+      kit: { blob: function (id) { return fget(id); }, expView: function (tid, eid) { var ex = S.exps.filter(function (e) { return e.id === eid; })[0]; if (ex) expView(trip(tid), ex); }, addReceipts: function (tid, eid, files) { var ex = S.exps.filter(function (e) { return e.id === eid; })[0]; if (!ex || !files || !files.length) return Promise.resolve(); ex.att = ex.att || []; var puts = Array.prototype.map.call(files, function (f) { var id = uid(); ex.att.push({ id: id, name: f.name, type: f.type }); return fput(id, f); }); return Promise.all(puts).then(function () { save(); }); }, note: function (id) { tripNote(trip(id)); }, trip: function (id) { return tripSheet(id && trip(id)); }, item: function (id, it, day) { itemSheet(trip(id), it || null, null, null, day); }, exp: function (id, ex, day) { expSheet(trip(id), day || (ex && ex.date) || trip(id).start, ex); }, create: newTrip, photo: function () { tripFrom('img'); }, file: function () { tripFrom('file'); }, manual: function () { tripSheet(); }, share: function (id) { shareSheet(trip(id)); }, remove: function (id) { delTrip(trip(id)); }, icons: iconSheet, receive: recvTrip, excel: function (id) { exportExcel(trip(id)); }, receipts: function (id) { exportReceipts(trip(id)); },
         all: allOf, exps: expsOf, gToggle: function (id) { gToggle(trip(id)); }, gRetry: function (id) { gRetry(trip(id)); }, gAlarm: function (id, v) { gAlarm(trip(id), v); }, gInfo: function (id) { var t = trip(id), a = gAll(t); return { on: !!t.gsync, n: a.length, left: a.filter(function (x) { return !x.gcalId; }).length, busy: gBusy, alarm: typeof t.alarm === 'number' ? t.alarm : 30 }; }, legs: function (id) { return legs(allOf(id)); }, city: cityNm, kind: kindOf, cat: catOf, kindName: nmK, catName: nmC, colors: KC, fmt: fmt, day: dl, file: fget },
       pack: function (id, o) { return packTrip(trip(id), o); },
       touch: function () { save(); if (active && !sheetEl) render(); },

@@ -80,16 +80,14 @@
     return navigator.share({ files: [f] }).then(function () { return true; }, function (e) { if (e && e.name === 'NotAllowedError') throw e; return false; });
   }
   function importFile() {
-    var i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf'; i.style.display = 'none'; document.body.appendChild(i);
-    i.onchange = function () {
-      var f = i.files && i.files[0]; i.remove(); if (!f) return;
+    SH.add.device({ multi: false, accept: 'pdf', done: function (fs) {
+      var f = fs[0];
       f.arrayBuffer().then(function (b) {
         var u = new Uint8Array(b);
         if (String.fromCharCode(u[0], u[1], u[2], u[3]) !== '%PDF') return SH.toast(T('File này không phải PDF', 'This is not a PDF file', 'PDFファイルではありません'));
         return D.save({ name: f.name, bytes: u }).then(function () { SH.toast(T('Đã thêm vào Tài liệu PDF', 'Added to PDF documents', 'PDF書類に追加しました')); });
       }).catch(function () { SH.toast(T('Không lưu được', 'Couldn’t save', '保存できません')); });
-    };
-    i.click();
+    } });
   }
 
   /* ---------- màn "Tài liệu PDF" ---------- */

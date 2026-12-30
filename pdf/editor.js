@@ -531,22 +531,13 @@
 
   /* ---------- chèn trang từ file khác ---------- */
   function insertSheet() {
-    var st = { src: 'docs' };
     var hasDocs = !!(SH.docs && SH.docs.list), hasCam = !SH.noCam && !!(SH.docscan && SH.docscan.capture);
-    if (!hasDocs) st.src = 'device';
     var sh = SH.sheet('<h2>' + T('Chèn trang', 'Insert pages', 'ページを挿入') + '</h2>' +
-      '<div class="pe-seg pe-src">' + (hasDocs ? '<button data-s="docs">' + IC.file + T('Tài liệu PDF', 'PDF documents', 'PDF書類') + '</button>' : '') +
-      '<button data-s="device">' + IC.img + T('Tải file từ thiết bị', 'Upload from device', '端末からアップロード') + '</button>' +
-      (hasCam ? '<button data-s="cam">' + IC.cam + T('Chụp', 'Scan', '撮影') + '</button>' : '') + '</div>' +
-      '<div class="pe-srcb"></div><input type="file" accept="application/pdf,.pdf,image/*" hidden class="pe-fi">', { full: false });
+      '<div class="ad-two">' + SH.add.btns('w') + (hasCam ? '<button class="ad-b w pe-cam">' + SH.add.ic.scan + '<span>' + T('Quét', 'Scan', 'スキャン') + '</span></button>' : '') + '</div><div class="pe-srcb"></div>', { full: false });
     sh.classList.add('pe-sheet');
-    var fi = sh.querySelector('.pe-fi');
-    function seg() {
-      sh.querySelectorAll('.pe-src button').forEach(function (b) { b.classList.toggle('on', b.dataset.s === st.src); });
-    }
-    function srcBody() {
-      var b = sh.querySelector('.pe-srcb'); b.innerHTML = '';
-      if (st.src === 'docs') {
+    (function () {
+      var b = sh.querySelector('.pe-srcb');
+      if (hasDocs) {
         b.innerHTML = '<div class="pe-lb">' + T('Chọn file', 'Choose a file', 'ファイルを選択') + '</div><div class="pe-files"></div>';
         SH.docs.list().then(function (l) {
           var box = b.querySelector('.pe-files'); if (!box) return;
@@ -560,29 +551,21 @@
             });
           });
         });
-      } else if (st.src === 'device') {
-        b.innerHTML = '<button class="pe-btn ghost pe-dev">' + IC.file + T('Chọn file PDF hoặc ảnh', 'Choose a PDF or image', 'PDFまたは画像を選択') + '</button>';
-        b.querySelector('.pe-dev').addEventListener('click', function () { fi.click(); });
-      } else if (st.src === 'cam') {
-        b.innerHTML = '<button class="pe-btn ghost pe-cam">' + IC.cam + T('Mở máy ảnh', 'Open camera', 'カメラを開く') + '</button>';
-        b.querySelector('.pe-cam').addEventListener('click', function () {
-          SH.docscan.capture().then(function (cvs) { if (cvs && cvs.length) return imagesToPdf(cvs).then(function (b) { loadSrc(b); }); });
-        });
       }
-    }
+      if (hasCam) sh.querySelector('.pe-cam').onclick = function () { SH.docscan.capture().then(function (cvs) { if (cvs && cvs.length) return imagesToPdf(cvs).then(function (b) { loadSrc(b); }); }); };
+    })();
     function loadSrc(bytes, name, id) {
       bytes = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
       return pdfjsOpen(bytes).then(function (doc) { sh.close(); splitView({ bytes: bytes, doc: doc, name: name || T('Trang mới', 'New pages', '新しいページ'), id: id || null }); })
         .catch(function (e) { console.error(e); toast(T('Không đọc được file này', 'Couldn’t read this file', 'このファイルを読めません')); });
     }
-    fi.addEventListener('change', function () {
-      var f = fi.files && fi.files[0]; fi.value = ''; if (!f) return;
-      if (/^image\//.test(f.type)) {
-        loadImg(f).then(function (im) { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); return imagesToPdf([c]); }).then(function (b) { loadSrc(b); });
-      } else f.arrayBuffer().then(function (b) { loadSrc(b, f.name.replace(/\.pdf$/i, '')); });
+    function page(f) { return loadImg(f).then(function (im) { var c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0); return c; }); }
+    SH.add.bind(sh, function (k) {
+      return { multi: k === 'img', accept: k === 'img' ? '' : 'doc', done: function (fs) {
+        if (k === 'img' || /^image\//.test(fs[0].type)) Promise.all(fs.map(page)).then(imagesToPdf).then(function (b) { loadSrc(b); }).catch(function () { toast(T('Không mở được ảnh', 'Couldn’t open the image', '画像を開けません')); });
+        else fs[0].arrayBuffer().then(function (b) { loadSrc(b, fs[0].name.replace(/\.pdf$/i, '')); });
+      } };
     });
-    sh.querySelector('.pe-src').addEventListener('click', function (e) { var b = e.target.closest('[data-s]'); if (!b) return; st.src = b.dataset.s; seg(); srcBody(); if (st.src === 'device') fi.click(); });
-    seg(); srcBody();
   }
   /* Chèn trang trên màn chia đôi: nửa trên là file đang sửa, nửa dưới là file lấy trang.
    * Giữ một trang ở dưới rồi kéo lên trên; tích nhiều trang thì kéo một lần đi cả nhóm. Copy: file dưới giữ nguyên. Move: trang rời khỏi file dưới (p.mv = file nguồn). */
@@ -1207,8 +1190,8 @@
   function newSign(cb) { // cb: nơi khác (công cụ Chữ ký của phần quét tài liệu) nhận chữ ký vừa tạo
     var st = { mode: 'draw', color: COLORS[1], thick: 4, img: null, crop: null, tint: 'keep' };
     var o = el('<div class="pe-new"><div class="pe-hd"><button class="pe-rb" data-x="back" aria-label="' + T('Quay lại', 'Back', '戻る') + '">‹' + '</button><div class="pe-t">' + T('Chữ ký mới', 'New signature', '新しい署名') + '</div><button class="pe-rb" data-x="undo">' + IC.undo + '</button></div>' +
-      '<div class="pe-nb"><div class="pe-seg pe-ms"><button data-m="draw">' + IC.pen + T('Vẽ', 'Draw', '手書き') + '</button><button data-m="cam"' + (SH.noCam ? ' hidden' : '') + '>' + IC.cam + T('Chụp ảnh', 'Photo', '撮影') + '</button><button data-m="pic">' + IC.img + T('Ảnh có sẵn', 'Image', '画像') + '</button></div><div class="pe-mb"></div></div>' +
-      '<div class="pe-nbot"></div><input type="file" accept="image/*" hidden class="pe-cfi" capture="environment"><input type="file" accept="image/*" hidden class="pe-pfi"></div>');
+      '<div class="pe-nb"><div class="pe-seg pe-ms"><button data-m="draw">' + IC.pen + T('Vẽ', 'Draw', '手書き') + '</button><button data-m="pic">' + IC.img + T('Ảnh, file', 'Photo, file', '写真・ファイル') + '</button></div><div class="pe-mb"></div></div>' +
+      '<div class="pe-nbot"></div></div>');
     document.body.appendChild(o);
     var strokes = [], pad = null;
     function bottom() {
@@ -1264,8 +1247,8 @@
     }
     function photo(mb) {
       if (!st.img) {
-        mb.innerHTML = '<button class="pe-pick">' + (st.mode === 'cam' ? IC.cam + T('Chụp chữ ký hoặc con dấu', 'Take a photo of the signature or stamp', '署名や印鑑を撮影') : IC.img + T('Chọn ảnh chữ ký hoặc con dấu', 'Choose an image', '画像を選択')) + '</button>';
-        mb.querySelector('.pe-pick').addEventListener('click', function () { o.querySelector(st.mode === 'cam' ? '.pe-cfi' : '.pe-pfi').click(); });
+        mb.innerHTML = '<div class="ad-two">' + SH.add.btns('w') + '</div>';
+        SH.add.bind(mb, function (k) { return { multi: false, accept: 'img', done: function (fs) { fileIn(fs[0]); } }; });
         return;
       }
       mb.innerHTML = '<div class="pe-photo"><canvas></canvas><div class="pe-crop"><i class="a"></i><i class="b"></i></div></div>' +
@@ -1359,9 +1342,7 @@
       for (var i = 3; i < d.length; i += 4) if (d[i] < 128) t++;
       return t > d.length / 4 * 0.02;
     }
-    function fileIn(inp) {
-      inp.addEventListener('change', function () {
-        var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
+    function fileIn(f) {
         var u = URL.createObjectURL(f);
         loadImg(u).then(function (im) {
           // thu nhỏ ảnh quá lớn để xử lý nhanh trên iPhone
@@ -1373,12 +1354,10 @@
           }
           st.img = c; mode();
         }).catch(function () { toast(T('Không mở được ảnh', 'Couldn’t open the image', '画像を開けません')); });
-      });
     }
-    fileIn(o.querySelector('.pe-cfi')); fileIn(o.querySelector('.pe-pfi'));
     o.addEventListener('click', function (e) {
       var b = e.target.closest('[data-m],[data-x]'); if (!b) return;
-      if (b.dataset.m) { if (st.mode !== b.dataset.m) { st.mode = b.dataset.m; st.img = null; st.crop = null; mode(); if (st.mode !== 'draw') o.querySelector(st.mode === 'cam' ? '.pe-cfi' : '.pe-pfi').click(); } return; }
+      if (b.dataset.m) { if (st.mode !== b.dataset.m) { st.mode = b.dataset.m; st.img = null; st.crop = null; mode(); } return; }
       var x = b.dataset.x;
       if (x === 'back') o.remove();
       else if (x === 'undo') { strokes.pop(); if (pad) pad.redraw(); }

@@ -200,7 +200,7 @@ body.view-trips .hero .sub,body.view-trips .hero .g2{display:none}
 .tr-link button{border:0;background:none;font:500 12.5px Inter,system-ui,sans-serif;color:var(--ink);cursor:pointer;padding:12px 0 12px 12px;min-width:0}
 .tr-link button:first-child{flex:1;display:flex;justify-content:space-between;gap:8px;text-align:left}
 .tr-link span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tr-link b{color:var(--brand);white-space:nowrap}.tr-link .x{padding:12px 12px;color:var(--ink3)}
-.tr-new{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.tr-new{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
 .tr-new button{border:0;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:20px 8px;font:inherit;color:var(--ink);cursor:pointer;display:grid;gap:8px;justify-items:center}
 .tr-new i{font-style:normal;font-size:26px;line-height:1}.tr-new b{font-size:15px}
 .tr-btn.two{padding:0 6px;line-height:1.25}.tr-btn.two b{display:block;font-size:14px}.tr-btn.two small{font-size:11px;font-weight:500;color:var(--ink3)}
@@ -304,7 +304,7 @@ body .tr-sh.mid{height:min(540px,calc(100dvh - 24px));max-height:none;margin:0 a
 .tr-pad svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .tr-pad.dec button:nth-child(n+10){grid-column:span 3}
 body .tr-sh.mid{height:min(652px,calc(100dvh - 24px))}
-@media (max-height:680px) and (orientation:portrait){.tr-sh.mid{padding-bottom:10px}.tr-sh.mid h2{margin:4px 0 5px}.tr-pad{gap:5px;margin-top:7px}.tr-pad button{height:32px}.tr-sh.mid .tr-save{margin-top:9px}.tr-sh.mid .tr-save .tr-btn,.tr-sh.mid .tr-clip{height:46px}.tr-sh.mid .tr-f{margin-top:6px}.tr-sh.mid #ex_n{height:42px}}
+@media (max-height:680px) and (orientation:portrait){.tr-sh.mid{padding-bottom:10px}.tr-sh.mid h2{margin:4px 0 5px}.tr-pad{gap:5px;margin-top:7px}.tr-pad button{height:32px}.tr-sh.mid .tr-save{margin-top:9px}.tr-sh.mid .tr-save .tr-btn,.tr-sh.mid .ad-b{height:46px}.tr-sh.mid .tr-f{margin-top:6px}.tr-sh.mid #ex_n{height:42px}}
 
 /* màn Chi phí: thẻ tổng */
 .xh{margin-top:12px;border-radius:20px;background:linear-gradient(140deg,#232a44,#3a2a52 60%,#7a1f2b);color:#fff;padding:14px;box-shadow:0 10px 22px rgba(120,20,14,.16)}
