@@ -26,7 +26,9 @@
       });
     });
   }
-  function meta(r) { return { id: r.id, name: r.name, created: r.created, pages: r.pages, size: r.size, thumbs: r.thumbs, counted: r.counted, pin: !!r.pin }; }
+  // cloud: PDF chỉ có ở máy khác của mình (chỉ có tên và ảnh nhỏ th), chạm mở mới tải (link/link.js nhóm 'd' và 'q')
+  function isCloud(r) { return !r.blob && !r.bytes; }
+  function meta(r) { var c = isCloud(r); return { id: r.id, name: r.name, created: r.created, pages: r.pages, size: r.size, thumbs: r.thumbs || (c && r.th ? [r.th] : null), counted: r.counted || c, pin: !!r.pin, cloud: c, h: r.h || '' }; }
   function all() { return tx('readonly', function (s) { return s.getAll(); }).then(function (a) { return (a || []).sort(function (x, y) { return y.created - x.created; }); }); }
   function changed() { document.dispatchEvent(new CustomEvent('sh:docs')); }
   function raw(id) { return tx('readonly', function (s) { return s.get(id); }); }
@@ -50,7 +52,9 @@
   var D = SH.docs = {
     defName: defName, cleanName: clean,
     list: function () { return all().then(function (a) { shrink(a); return a.map(meta); }); },
-    get: function (id) { return raw(id).then(function (r) { if (!r || !r.blob) return r; return r.blob.arrayBuffer().then(function (b) { r.bytes = new Uint8Array(b); return r; }); }); },
+    get: function (id) { return raw(id).then(function (r) {
+      if (r && isCloud(r) && SH.files && SH.files.pull) return SH.files.pull('doc:' + id, { id: id, name: r.name + '.pdf', type: 'application/pdf', size: r.size || 0, created: r.created, h: r.h, th: r.th }).then(function () { return raw(id); });
+      return r; }).then(function (r) { if (!r || !r.blob) return r; return r.blob.arrayBuffer().then(function (b) { r.bytes = new Uint8Array(b); return r; }); }); },
     save: function (o) {
       var r = { id: o.id || 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: clean(o.name), created: o.created || Date.now(), pages: o.pages || countPages(o.bytes), size: o.bytes.length, blob: pack(o.bytes), thumbs: o.thumbs || null };
       return put(r).then(function () { changed(); return r.id; });
@@ -64,6 +68,15 @@
     },
     rename: function (id, name) { return raw(id).then(function (r) { if (!r) return; r.name = clean(name || r.name); return put(r); }).then(changed); },
     pin: setPinned,
+    // Cho link/link.js. stub: tạo mục chỉ có tên khi máy khác của mình có PDF mới; extra: ảnh nhỏ, cỡ, máy giữ file
+    sync: {
+      stub: function (m, q) { return raw(m.id).then(function (r) { if (r) return; r = { id: m.id, name: m.name, created: m.created, pages: m.pages, pin: !!m.pin, thumbs: null }; if (q) ['th', 'h', 'size'].forEach(function (k) { if (q[k] !== undefined) r[k] = q[k]; }); return put(r); }).then(changed); },
+      extra: function (id, q) { return raw(id).then(function (r) { if (!r) return; var ch = false; ['th', 'h', 'size'].forEach(function (k) { if (q[k] !== undefined && r[k] !== q[k] && !(k === 'size' && !isCloud(r))) { r[k] = q[k]; ch = true; } }); if (ch) return put(r).then(function () { return true; }); }).then(function (ch) { if (ch) changed(); }); },
+      blob: function (id, b) { return raw(id).then(function (r) { if (!r) return false; r.blob = b; r.size = b.size; r.thumbs = null; r.counted = false; delete r.bytes; return put(r).then(function () { changed(); return true; }); }); },
+      // máy giữ file và ảnh nhỏ: ghi một lần vào bản ghi để hai máy có cùng giá trị
+      mark: function (id, h, th) { return raw(id).then(function (r) { if (!r || isCloud(r)) return; var ch = false; if (!r.h) { r.h = h; ch = true; } if (th && !r.th) { r.th = th; ch = true; } if (ch) return put(r); }); },
+      raw: function () { return all(); }
+    },
     remove: function (id) { return tx('readwrite', function (s) { s.delete(id); }).then(changed); },
     share: share, openList: openList, importFile: importFile
   };
@@ -106,7 +119,7 @@
     var day = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
     return day === 0 ? T('Hôm nay', 'Today', '今日') + ' ' + hm : day === 1 ? T('Hôm qua', 'Yesterday', '昨日') + ' ' + hm : SH.dm(d);
   }
-  function mb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', SH.lang() === 'vi' ? ',' : '.') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function mb(n) { n = n || 0; return n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', SH.lang() === 'vi' ? ',' : '.') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
   function closeList() { if (ov) { ov.remove(); ov = null; document.removeEventListener('sh:docs', draw); } }
   function openList() {
     closeList();
@@ -130,9 +143,9 @@
       var np = a.filter(function (r) { return r.pin; }).length, pinB = function (r, c) { return '<button class="' + c + ' dc-pin' + (r.pin ? ' on' : '') + '" data-a="pin" aria-pressed="' + r.pin + '" aria-label="' + T('Ghim', 'Pin', 'ピン留め') + '">' + IC.pin + '</button>'; };
       var one = a[0], sub = function (r) { return when(r.created) + ', ' + r.pages + ' ' + T('trang', r.pages > 1 ? 'pages' : 'page', 'ページ') + ', ' + mb(r.size); };
       var hero = one ? '<div class="dl-hero dc-it2" data-id="' + esc(one.id) + '"><button class="dl-tx" data-a="open"><b>' + esc(one.name) + '</b><small>' + sub(one) + '</small></button>' +
-        '<button class="dl-fan" data-a="open" aria-label="PDF">' + fan(one) + '</button><div class="dl-bt">' + pinB(one, 'dc-rb') + '<button class="dc-rb" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-rb" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button><button class="dc-rb" data-a="del" aria-label="' + T('Xoá', 'Delete', '削除') + '">' + IC.del + '</button></div></div>' : '';
+        '<button class="dl-fan" data-a="open" aria-label="PDF">' + fan(one) + (one.cloud && SH.files && SH.files.mark ? SH.files.mark({ k: 'd:' + one.id, cloud: true, h: one.h }) : '') + '</button><div class="dl-bt">' + pinB(one, 'dc-rb') + '<button class="dc-rb" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-rb" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button><button class="dc-rb" data-a="del" aria-label="' + T('Xoá', 'Delete', '削除') + '">' + IC.del + '</button></div></div>' : '';
       ov.querySelector('.dc-rows').innerHTML = one ? hero + '<div class="dc-cnt">' + a.length + T(' file', a.length > 1 ? ' files' : ' file', '件') + (np ? ', ' + np + T(' đã ghim', ' pinned', '件ピン留め') : '') + '</div>' + a.slice(1).map(function (r) {
-        return '<div class="dc-sw"><button class="dc-swdel" data-a="del" aria-label="' + T('Xoá', 'Delete', '削除') + '">' + IC.del + '<span>' + T('Xoá', 'Delete', '削除') + '</span></button><div class="dc-row dc-it2" data-id="' + esc(r.id) + '"><button class="dc-open" data-a="open"><span class="dc-pdf">' + (r.thumbs && r.thumbs[0] ? '<img alt="" src="' + esc(r.thumbs[0]) + '">' : '') + '</span><span class="dc-tx"><b>' + esc(r.name) + '</b><small>' + sub(r) + '</small></span></button>' +
+        return '<div class="dc-sw"><button class="dc-swdel" data-a="del" aria-label="' + T('Xoá', 'Delete', '削除') + '">' + IC.del + '<span>' + T('Xoá', 'Delete', '削除') + '</span></button><div class="dc-row dc-it2" data-id="' + esc(r.id) + '"><button class="dc-open" data-a="open"><span class="dc-pdf' + (r.cloud ? ' cloud' : '') + '">' + (r.thumbs && r.thumbs[0] ? '<img alt="" src="' + esc(r.thumbs[0]) + '">' : '') + (SH.files && SH.files.mark ? SH.files.mark({ k: 'd:' + r.id, cloud: r.cloud, h: r.h }) : '') + '</span><span class="dc-tx"><b>' + esc(r.name) + '</b><small>' + sub(r) + '</small></span></button>' +
           pinB(r, 'dc-mini') + '<button class="dc-mini" data-a="edit" aria-label="' + T('Sửa', 'Edit', '編集') + '">' + IC.pen + '</button><button class="dc-mini" data-a="share" aria-label="' + T('Chia sẻ', 'Share', '共有') + '">' + IC.share + '</button></div></div>';
       }).join('') : '<div class="empty"><b>' + T('Chưa có tài liệu', 'No documents yet', '書類はまだありません') + '</b></div>';
       shots(a);
@@ -142,7 +155,7 @@
   // File chưa có ảnh nhỏ (nhập vào, sửa xong, hoặc lưu từ bản cũ): vẽ dần từng file rồi nhớ lại
   var shooting = false;
   function shots(a) {
-    var m = a.filter(function (r) { return !r.thumbs || !r.counted; })[0]; if (!m || shooting || !SH.pdfEditor || !SH.pdfEditor.thumbs) return;
+    var m = a.filter(function (r) { return !r.cloud && (!r.thumbs || !r.counted); })[0]; if (!m || shooting || !SH.pdfEditor || !SH.pdfEditor.thumbs) return;
     shooting = true; var got = [];
     D.get(m.id).then(function (r) { return r ? SH.pdfEditor.thumbs(r.bytes, 3) : []; }).then(function (t) { got = t; }, function () { }).then(function () { return raw(m.id); })
       .then(function (r) { if (!r) return; r.thumbs = got; r.counted = true; if (got && got.total) r.pages = got.total; /* đếm bằng pdf.js: đếm chữ /Type /Page trong file có thể thừa trang cũ đã xoá */ return put(r); }).then(function () { shooting = false; draw(); }, function () { shooting = false; });

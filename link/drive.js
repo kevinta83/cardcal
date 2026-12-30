@@ -25,7 +25,7 @@
       if (l) last = ver(l); var mine = ver(X.pack()); if (file && mine === last) { seen = file.id + file.version; return; }
       var all = X.pack(); // chữ ký để riêng ở g: máy còn bản cũ chỉ đọc l nên không hiểu nhầm là đã xoá
       // Kho file (k:, o:) để riêng ở f, cùng lý do
-      function grp(x) { var g = x.k.slice(0, 2); return g === 'g:' ? 'g' : g === 'k:' || g === 'o:' ? 'f' : 'l'; }
+      function grp(x) { var g = x.k.slice(0, 2); return g === 'g:' ? 'g' : /^[koqr]:/.test(g) ? 'f' : 'l'; }
       return X.key().then(function (k) { return X.seal(k, { v: 1, l: all.filter(function (x) { return grp(x) === 'l'; }), g: all.filter(function (x) { return grp(x) === 'g'; }), f: all.filter(function (x) { return grp(x) === 'f'; }) }); })
         .then(function (c) { return put(t, file && file.id, NAME, new Blob([c])); }).then(function (j) { last = ver(all); seen = j.id + j.version; X.saved(all); });
     });
@@ -48,8 +48,11 @@
    * - Ghi chú: file đính kèm.  - Ví giấy tờ: ảnh và file của từng khung (Kevin 30/12: Ví phải tự tải đủ 100%, cả khi máy kia đang tắt). */
   var KEPT = [
     { pre: 'SalesHub-note-', sent: 'saleshub.notes.sent', id: 'note:', used: function () { return localStorage.getItem('saleshub.notes') === null ? null : SH.notes.used(); }, keys: function () { return SH.notes.keys(); }, blob: function (i) { return SH.notes.blob(i); } },
+    // Chứng từ trong Công tác (Kevin 30/12): vẫn tải đủ, thêm đường qua Drive khi máy kia đang tắt
+    { pre: 'SalesHub-trip-', sent: 'saleshub.trips.sent', id: 'trip:', used: function () { if (!SH.trips || !SH.trips.data || localStorage.getItem('sh.trips.v1') === null) return null; var u = {}; (SH.trips.data().exps || []).forEach(function (e) { (e.att || []).forEach(function (f) { if (f && f.id) u[f.id] = { type: f.type || '' }; }); }); return u; }, keys: function () { return idbKeys('sh-trips', 'f'); }, blob: function (i) { return X.blobGet('trip:' + i); } },
     { pre: 'SalesHub-wal-', sent: 'saleshub.wallet.sent', id: 'wal:', used: function () { return SH.wallet && SH.wallet.sync ? X.walUsed() : null; }, keys: function () { return SH.wallet.sync.keys(); }, blob: function (i) { return SH.wallet.sync.blob(i); } }
   ];
+  function idbKeys(name, st) { return new Promise(function (res) { var q = indexedDB.open(name); q.onerror = function () { res([]); }; q.onsuccess = function () { var d = q.result; if (!d.objectStoreNames.contains(st)) { d.close(); return res([]); } var r = d.transaction(st).objectStore(st).getAllKeys(); r.onsuccess = function () { d.close(); res(r.result || []); }; r.onerror = function () { d.close(); res([]); }; }; }); }
   // first = chạy trước khi ghi danh sách: chỉ gửi file lên, để máy kia thấy mục mới là lấy được file ngay
   function kept(t, first) { return KEPT.reduce(function (p, c) { return p.then(function () { return keptOne(t, first, c); }).catch(function (e) { console.warn('link: Drive', c.pre, e.message); }); }, Promise.resolve()); }
   function keptOne(t, first, c) {
@@ -69,21 +72,37 @@
   }
   /* Kho file: file mới (dưới 7 ngày) của máy này để một bản tạm trên Drive, máy kia chạm mở là lấy được dù máy này đang tắt.
    * Quá 7 ngày thì bản tạm bị xoá; lúc đó phải mở MeishiDesk ở máy giữ file (mẫu đã duyệt 27/12). */
-  var KPRE = 'SalesHub-kf-', KSENT = 'saleshub.files.sent';
+  // Ba nơi theo kiểu ảnh nhỏ (Kevin 30/12): Kho file (kf:), Tài liệu PDF (doc:), Ảnh chân dung (por:)
+  var KPRE = 'SalesHub-kf-', TMP = { kf: KPRE, doc: 'SalesHub-doc-', por: 'SalesHub-por-' }, KSENT = 'saleshub.files.sent';
+  function idbAll(name, st) { return new Promise(function (res) { var q = indexedDB.open(name); q.onerror = function () { res([]); }; q.onsuccess = function () { var d = q.result; if (!d.objectStoreNames.contains(st)) { d.close(); return res([]); } var r = d.transaction(st).objectStore(st).getAll(); r.onsuccess = function () { d.close(); res(r.result || []); }; r.onerror = function () { d.close(); res([]); }; }; }); }
+  // [{key, created, holder}] của máy này, kèm cách lấy file
+  function fresh() {
+    var me = SH.link.did, now = Date.now(), out = [];
+    return Promise.all([idbAll('sh-files', 'f'), idbAll('sh-docs', 'f'), idbAll('sh-portraits', 'p')]).then(function (a) {
+      a[0].forEach(function (f) { if (f.blob instanceof Blob && f.h === me && now - f.created < KEEP) out.push({ key: 'kf:' + f.id, c: f.created }); });
+      a[1].forEach(function (d) { if ((d.blob || d.bytes) && d.h === me && now - d.created < KEEP) out.push({ key: 'doc:' + d.id, c: d.created }); });
+      a[2].forEach(function (p) { if (p.hd === me && now - p.created < KEEP) out.push({ key: 'por:' + p.id, c: p.created }); });
+      return out;
+    });
+  }
   function kfUp(t) {
-    var F = SH.files; if (!F || !F.sync) return; var sent = SH.jget(KSENT, {}), now = Date.now();
+    var sent = SH.jget(KSENT, {}), now = Date.now();
     Object.keys(sent).forEach(function (id) { if (now - sent[id] > KEEP) delete sent[id]; });
-    return F.tx('f', 'readonly', function (s) { return s.getAll(); }).then(function (a) {
-      return (a || []).filter(function (f) { return f.blob instanceof Blob && f.h === SH.link.did && now - f.created < KEEP && f.blob.size <= MAX && !sent[f.id]; }).reduce(function (p, f) {
-        return p.then(function () { return query(t, "name='" + KPRE + f.id + "'", 1); }).then(function (r) { return r[0] || f.blob.arrayBuffer().then(lock).then(function (x) { return put(t, '', KPRE + f.id, new Blob([x])); }); })
-          .then(function () { sent[f.id] = f.created; localStorage.setItem(KSENT, JSON.stringify(sent)); });
+    return fresh().then(function (l) {
+      return l.filter(function (x) { return !sent[x.key]; }).reduce(function (p, x) {
+        var g = x.key.slice(0, x.key.indexOf(':')), name = TMP[g] + x.key.slice(g.length + 1);
+        return p.then(function () { return X.blobGet(x.key); }).then(function (b) {
+          if (!(b instanceof Blob) || !b.size || b.size > MAX) return;
+          return query(t, "name='" + name + "'", 1).then(function (r) { return r[0] || b.arrayBuffer().then(lock).then(function (c) { return put(t, '', name, new Blob([c])); }); })
+            .then(function () { sent[x.key] = x.c; localStorage.setItem(KSENT, JSON.stringify(sent)); });
+        });
       }, Promise.resolve());
     });
   }
   // Máy này chạm mở file chỉ có ở máy kia: lấy bản tạm trên Drive. Trả về Blob, hoặc null nếu không có
   function driveGet(key, type) {
-    var t = tok(); if (!t || !navigator.onLine || !/^kf:/.test(key)) return Promise.resolve(null);
-    return query(t, "name='" + KPRE + key.slice(3) + "'", 1).then(function (r) {
+    var g = key.slice(0, key.indexOf(':')), t = tok(); if (!t || !navigator.onLine || !TMP[g]) return Promise.resolve(null);
+    return query(t, "name='" + TMP[g] + key.slice(g.length + 1) + "'", 1).then(function (r) {
       if (!r[0]) return null;
       return req(t, API + '/' + encodeURIComponent(r[0].id) + '?alt=media').then(function (x) { return x.arrayBuffer(); }).then(unlock).then(function (a) { var b = new Blob([a], { type: type || '' }); return X.blobPut(key, b).then(function () { return b; }); });
     });
@@ -93,7 +112,8 @@
   function unlock(a) { return X.key().then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(a, 0, 12) }, k, new Uint8Array(a, 12)); }); }
   function clean(t) {
     if (Date.now() - cleaned < 6 * 3600000) return; cleaned = Date.now();
-    return query(t, "(name contains '" + PRE + "' or name contains '" + KPRE + "') and modifiedTime < '" + new Date(Date.now() - KEEP).toISOString() + "'", 50).then(function (l) { return Promise.all(l.filter(function (f) { return f.name.indexOf(PRE) === 0 || f.name.indexOf(KPRE) === 0; }).map(function (f) { return req(t, API + '/' + encodeURIComponent(f.id), { method: 'DELETE' }).catch(function () { }); })); });
+    var pres = [PRE].concat(Object.keys(TMP).map(function (g) { return TMP[g]; }));
+    return query(t, '(' + pres.map(function (p) { return "name contains '" + p + "'"; }).join(' or ') + ") and modifiedTime < '" + new Date(Date.now() - KEEP).toISOString() + "'", 50).then(function (l) { return Promise.all(l.filter(function (f) { return pres.some(function (p) { return f.name.indexOf(p) === 0; }); }).map(function (f) { return req(t, API + '/' + encodeURIComponent(f.id), { method: 'DELETE' }).catch(function () { }); })); });
   }
   var cur = null;
   function run() {

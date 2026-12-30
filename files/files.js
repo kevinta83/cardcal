@@ -54,8 +54,8 @@
   }
   function list() {
     return Promise.all([SH.docs.list(), SH.portraits.list(), tx('f', 'readonly', function (s) { return s.getAll(); }), got()]).then(function (r) {
-      var out = r[0].map(function (d) { return { k: 'd:' + d.id, name: d.name + '.pdf', type: 'application/pdf', size: d.size, created: d.created, pages: d.pages, pin: d.pin, kind: 'pdf', thumb: d.thumbs && d.thumbs[0] || '' }; });
-      r[1].forEach(function (p) { out.push({ k: 'p:' + p.id, name: (p.name || T('Ảnh chân dung', 'ID photo', '証明写真')) + '.jpg', type: 'image/jpeg', size: p.size, created: p.created, kind: 'img', por: true, thumb: p.thumb }); });
+      var out = r[0].map(function (d) { return { k: 'd:' + d.id, name: d.name + '.pdf', type: 'application/pdf', size: d.size, created: d.created, pages: d.pages, pin: d.pin, kind: 'pdf', thumb: d.thumbs && d.thumbs[0] || '', cloud: !!d.cloud, h: d.h || '' }; });
+      r[1].forEach(function (p) { out.push({ k: 'p:' + p.id, name: (p.name || T('Ảnh chân dung', 'ID photo', '証明写真')) + '.jpg', type: 'image/jpeg', size: p.size, created: p.created, kind: 'img', por: true, thumb: p.thumb, cloud: !!p.cloud, h: p.hd || '' }); });
       (r[2] || []).forEach(function (f) { var o = { k: 'f:' + f.id, name: f.name, type: f.type, size: f.size, created: f.created, kind: kindOf(f.name, f.type), edited: !!f.edited, h: f.h || '' }; if (!(f.blob instanceof Blob)) { o.cloud = true; o.thumb = f.th || ''; } out.push(o); });
       return out.concat(r[3]).sort(function (a, b) { return b.created - a.created; });
     });
@@ -111,12 +111,14 @@
   function holder(f) { return SH.link && SH.link.devices().filter(function (x) { return x.did === f.h; })[0] || null; }
   function holderName(f) { var d = holder(f); return d ? d.name : T('máy kia', 'your other device', '他の端末'); }
   function quiet() { document.querySelectorAll('.sh-toast').forEach(function (n) { n.remove(); }); }
-  function fetch(f) {
-    if (getting[f.id]) return getting[f.id];
-    var key = 'kf:' + f.id, done = false, t0 = Date.now(), tm, tick, nm = esc(holderName(f));
+  function fetch(f) { return pull('kf:' + f.id, f); }
+  // key: 'kf:<id>' (Kho file), 'doc:<id>' (Tài liệu PDF), 'por:<id>' (Ảnh chân dung). f: {name, type, size, created, h, th}
+  function pull(key, f) {
+    if (getting[key]) return getting[key];
+    var X = SH.link && SH.link._, done = false, t0 = Date.now(), tm, tick;
     var p = new Promise(function (res, rej) {
-      function have() { return tx('f', 'readonly', function (s) { return s.get(f.id); }).then(function (x) { return x && x.blob instanceof Blob ? x.blob : null; }); }
-      function finish(b) { if (done) return; done = true; clearTimeout(tm); clearInterval(tick); document.removeEventListener('sh:blob', on); delete getting[f.id]; quiet(); if (b) { changed(); res(b); } else rej(new Error('off')); }
+      function have() { return X ? X.blobGet(key).then(function (b) { return b instanceof Blob && b.size ? b : null; }) : Promise.resolve(null); }
+      function finish(b) { if (done) return; done = true; clearTimeout(tm); clearInterval(tick); document.removeEventListener('sh:blob', on); delete getting[key]; quiet(); if (b) res(b); else rej(new Error('off')); }
       function on(e) { if (e.detail === key) have().then(function (b) { if (b) finish(b); }); }
       document.addEventListener('sh:blob', on);
       SH.toast(T('Đang tải về từ ' + holderName(f) + '…', 'Downloading from ' + holderName(f) + '…', holderName(f) + 'からダウンロード中…'), 60000);
@@ -128,13 +130,13 @@
         tick = setInterval(function () { var pr = ((SH.link.state() || {}).prog || {})[key]; if (pr) t0 = Date.now(); else if (Date.now() - t0 > 25000) { clearInterval(tick); viaDrive().then(function (ok) { if (!ok) finish(null); }); } }, 1000);
         tm = setTimeout(function () { finish(null); }, 10 * 60000);
       });
-    }).catch(function (e) { offSheet(f); throw e; });
-    return getting[f.id] = p;
+    }).then(function (b) { changed(); return b; }, function (e) { offSheet(f); throw e; });
+    return getting[key] = p;
   }
   // Mẫu đã duyệt (27/12): ảnh nhỏ, tên, giờ và cỡ, máy đang giữ file, lý do chưa tải được
   function offSheet(f) {
     quiet();
-    var old = Date.now() - f.created > 7 * 864e5, d = holder(f), nm = esc(holderName(f)), r = { k: 'f:' + f.id, name: f.name, type: f.type, size: f.size, created: f.created, kind: kindOf(f.name, f.type), thumb: f.th || '', cloud: true, h: f.h }, map = {};
+    var old = Date.now() - f.created > 7 * 864e5, d = holder(f), nm = esc(holderName(f)), r = { k: 'x:' + f.id, name: f.name, type: f.type, size: f.size, created: f.created, kind: kindOf(f.name, f.type), thumb: f.th || '', cloud: true, h: f.h }, map = {};
     map[r.k] = r;
     var s = SH.sheet('<div class="kf-off"><span class="kf-offp">' + pic(r, true) + '</span><h2>' + esc(r.name) + '</h2><p class="kf-q">' + sub(r) + '<br>' + devIc(d) + T('Chỉ có trên ' + nm, 'Only on ' + nm, nm + 'にのみあります') + '</p>' +
       '<div class="kf-why"><i>i</i><span><b>' + (old ? T('File đã quá 7 ngày nên không tải tự động được', 'This file is over 7 days old, so it can’t download by itself', '7日を過ぎたため自動でダウンロードできません') : T('Chưa tải được file này', 'This file couldn’t be downloaded yet', 'まだダウンロードできません')) + '</b>' +
@@ -146,7 +148,7 @@
   function devIc(d) { return '<span class="kf-dv">' + (d && d.k === 'phone' ? PHI : PCI) + '</span>'; }
   // Dấu nhỏ góc ảnh: tích xanh = đã có ở máy này, hình máy = chỉ có ở máy kia (chạm để tải). Chỉ hiện khi đã ghép máy khác.
   function mark(r, no) {
-    if (no || !SH.link || !SH.link.own().length || r.k.slice(0, 2) !== 'f:') return '';
+    if (no || !SH.link || !SH.link.own().length || !/^[fdp]:/.test(r.k)) return '';
     return r.cloud ? '<i class="kf-st off">' + devIc(holder(r)) + '</i>' : '<i class="kf-st ok"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9"/></svg></i>';
   }
 
@@ -260,5 +262,5 @@
       blobs.forEach(function (x) { var r = recs.filter(function (q) { return q.id === x.id; })[0]; s.put(Object.assign({ id: x.id, name: x.id, type: x.blob.type, created: Date.now(), size: x.blob.size }, r || {}, { blob: x.blob })); });
     }).then(function () { changed(); });
   }
-  SH.files = { sync: SYNC, fetch: fetch, restoreAll: restoreAll, tx: tx, gone: gone, changed: changed, remove: remove, list: list, file: file, add: add, ask: ask, acts: acts, kindOf: kindOf, kname: kname, KINDS: KINDS, count: count, folders: folders, pic: pic, fill: fill, title: title, sub: sub, own: own, intake: intake, close: function () { }, open: function () { }, extOf: extOf, mb: mb, lastAdded: [] };
+  SH.files = { sync: SYNC, fetch: fetch, pull: pull, mark: mark, restoreAll: restoreAll, tx: tx, gone: gone, changed: changed, remove: remove, list: list, file: file, add: add, ask: ask, acts: acts, kindOf: kindOf, kname: kname, KINDS: KINDS, count: count, folders: folders, pic: pic, fill: fill, title: title, sub: sub, own: own, intake: intake, close: function () { }, open: function () { }, extOf: extOf, mb: mb, lastAdded: [] };
 })();

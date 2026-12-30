@@ -142,6 +142,8 @@
     Object.keys(walMeta).forEach(function (i) { o['w:' + i] = walMeta[i]; });
     Object.keys(kfMeta).forEach(function (i) { o['k:' + i] = kfMeta[i]; });
     Object.keys(foMeta).forEach(function (i) { o['o:' + i] = foMeta[i]; });
+    Object.keys(qMeta).forEach(function (i) { o['q:' + i] = qMeta[i]; });
+    Object.keys(poMeta).forEach(function (i) { o['r:' + i] = poMeta[i]; });
     return o;
   }
   // Dò thay đổi: so chuỗi thô trước cho nhẹ máy, khác mới so từng mục
@@ -151,7 +153,7 @@
     if (!me || !leader || !paired()) return [];
     var raw = rawNow(); if (!force && raw === rawSeen) return []; rawSeen = raw;
     var first = !led; led = led || {};
-    var gone = { m: 1, d: 1 }; if (!sigReady) gone.g = 1; if (!walReady) gone.w = 1; if (!kfReady) { gone.k = 1; gone.o = 1; } Object.keys(LISTS).forEach(function (g) { if (localStorage.getItem(LISTS[g].raw) === null) gone[g] = 1; });
+    var gone = { m: 1, d: 1 }; if (!sigReady) gone.g = 1; if (!walReady) gone.w = 1; if (!kfReady) { gone.k = 1; gone.o = 1; } if (!docsReady) gone.q = 1; if (!poReady) gone.r = 1; Object.keys(LISTS).forEach(function (g) { if (localStorage.getItem(LISTS[g].raw) === null) gone[g] = 1; });
     Object.keys(led).forEach(function (k) { if (k.slice(0, 2) === 's:' && !led[k].d && k !== 's:tripIcons' && localStorage.getItem(SINGLES[k.slice(2)]) === null) gone.s = 1; });
     var cur = current();
     // Tài liệu PDF xoá ở máy này không xoá ở máy kia, chỉ không tải lại nữa
@@ -179,9 +181,11 @@
     function edit(k, v) {
       var g = grp(k), id = k.slice(g.length + 1);
       if (g === 'm') { dm = true; if (v) { msgs[id] = v; run('m', 'readwrite', function (s) { s.put(v); }); if (!v.o && v.p !== 'me' || v.p === 'me' && v.did !== did) emit('sh:msg', v); } else { delete msgs[id]; run('m', 'readwrite', function (s) { s.delete(id); }); } return; }
-      if (g === 'd') { if (!v) return; if (docMeta[id]) docs('readonly', function (s) { return s.get(id); }).then(function (d) { if (!d) return; d.name = v.name; d.pin = !!v.pin; return docs('readwrite', function (s) { s.put(d); }); }).then(function () { emit('sh:docs'); }); else { pend[id] = v; savePend(); } return; }
-      if (g === 'k') { if (!kfSync()) return; kfSaid = true; if (v) { kfMeta[id] = v; kfSync().put(v); } else { delete kfMeta[id]; kfSync().drop(id); } return; }
-      if (g === 'o') { if (!foSync()) return; kfSaid = true; if (v) { foMeta[id] = v; foSync().put(v); } else { delete foMeta[id]; foSync().drop(id); } return; }
+      if (g === 'd') { if (!v) return; if (docMeta[id]) docs('readonly', function (s) { return s.get(id); }).then(function (d) { if (!d) return; d.name = v.name; d.pin = !!v.pin; return docs('readwrite', function (s) { s.put(d); }); }).then(function () { emit('sh:docs'); }); else if (SH.docs && SH.docs.sync) { docMeta[id] = v; stubP[id] = SH.docs.sync.stub(v, qMeta[id]); var tk = heldD[id] = { v: v }; stubP[id].catch(function () { }).then(function () { setTimeout(function () { if (heldD[id] === tk) delete heldD[id]; }, 4000); }); } else { pend[id] = v; savePend(); } return; }
+      if (g === 'q') { if (!v) { delete qMeta[id]; return; } qMeta[id] = v; if (SH.docs && SH.docs.sync) (stubP[id] || Promise.resolve()).then(function () { return SH.docs.sync.extra(id, qMeta[id]); }); return; }
+      if (g === 'r') { if (!poSync()) return; kfSaid = true; hold('r', id, v, v ? poSync().put(v) : poSync().drop(id)); return; }
+      if (g === 'k') { if (!kfSync()) return; kfSaid = true; hold('k', id, v, v ? kfSync().put(v) : kfSync().drop(id)); return; }
+      if (g === 'o') { if (!foSync()) return; kfSaid = true; hold('o', id, v, v ? foSync().put(v) : foSync().drop(id)); return; }
       if (g === 'w') { if (!walSync()) return; if (v) { walMeta[id] = v; walSync().put(v); } else { delete walMeta[id]; walSync().drop(id); } return; }
       if (g === 'g') { if (v) { sigs[id] = v; SH.signatures.put(v).then(sigSaid); } else { delete sigs[id]; SH.signatures.drop(id).then(sigSaid); } return; }
       if (g === 's') { if (v === null || v === undefined || v === '' && !RAW[id]) return; if (id === 'read') { var rd = get(READ, {}); Object.keys(v).forEach(function (c) { rd[c] = Math.max(rd[c] || 0, v[c]); }); set(READ, rd); dm = true; return; } if (id === 'tripIcons') { trp().icons = v; touched.t = 1; } else if (RAW[id]) { localStorage.setItem(SINGLES[id], v); if (id === 'myName') setTimeout(hello, 0); if (id === 'geminiKey') localStorage.removeItem('saleshub.geminiModel'); } else if (SINGLES[id]) set(SINGLES[id], v); touched.s = 1; return; }
@@ -222,17 +226,19 @@
     var g = id.slice(0, id.indexOf(':')), k = id.slice(g.length + 1);
     if (g === 'wal') return walSync() ? walSync().blob(k) : Promise.resolve(null);
     if (g === 'kf') return kfSync() ? kfSync().blob(k) : Promise.resolve(null);
+    if (g === 'por') return poSync() ? poSync().blob(k) : Promise.resolve(null);
     if (g === 'note') return SH.notes.blob(k); if (g === 'card') return SH.cardFiles.get(k); if (g === 'trip') return trips('readonly', function (s) { return s.get(k); });
-    if (g === 'doc') return docs('readonly', function (s) { return s.get(k); }).then(function (d) { return d && (d.blob || new Blob([d.bytes], { type: 'application/pdf' })); });
+    if (g === 'doc') return docs('readonly', function (s) { return s.get(k); }).then(function (d) { return d && (d.blob || (d.bytes ? new Blob([d.bytes], { type: 'application/pdf' }) : null)); });
     return run('f', 'readonly', function (s) { return s.get(k); });
   }
   function blobPut(id, b) {
     var g = id.slice(0, id.indexOf(':')), k = id.slice(g.length + 1), m = {};
     if (g === 'wal') return walSync() ? walSync().putBlob(k, b) : Promise.resolve();
     if (g === 'kf') return kfSync() ? kfSync().putBlob(k, b) : Promise.resolve();
+    if (g === 'por') return poSync() ? poSync().putBlob(k, b) : Promise.resolve();
     if (g === 'note') return SH.notes.putBlob(k, b); if (g === 'card') { m[k] = b; return SH.cardFiles.put(m); } if (g === 'trip') return trips('readwrite', function (s) { s.put(b, k); });
     if (g === 'doc') return Promise.resolve().then(function () {
-      var p = pend[k]; if (!p) return; var d = { id: k, name: p.name, created: p.created, pages: p.pages, size: b.size, blob: b, thumbs: null, pin: !!p.pin };
+      var p = pend[k]; if (!p) return SH.docs && SH.docs.sync ? SH.docs.sync.blob(k, b) : null; var d = { id: k, name: p.name, created: p.created, pages: p.pages, size: b.size, blob: b, thumbs: null, pin: !!p.pin };
       return docs('readwrite', function (s) { s.put(d); }).then(function () { docMeta[k] = p; delete pend[k]; savePend(); emit('sh:docs'); });
     });
     return run('f', 'readwrite', function (s) { s.put(b, k); });
@@ -245,15 +251,36 @@
   // Kho file kiểu OneDrive: danh sách, ảnh nhỏ và thư mục đi theo nhóm 'k' và 'o'; file gốc ('kf:') chỉ tải khi chạm mở
   var kfMeta = {}, foMeta = {}, kfReady = false, kfT;
   function kfSync() { return SH.files && SH.files.sync; }
+  function poSync() { return SH.portraits && SH.portraits.sync; }
+  var poMeta = {}, poReady = false, held = {};
+  function metaOf(g) { return g === 'k' ? kfMeta : g === 'o' ? foMeta : poMeta; }
+  // Mục vừa nhận từ máy kia đang được ghi vào kho: lần nạp lại từ kho lúc này có thể chưa thấy nó, mà tưởng là đã xoá rồi báo xoá ngược về máy kia.
+  // Nên giữ giá trị vừa nhận đè lên kết quả nạp, tới vài giây sau khi ghi xong.
+  function hold(g, id, v, p) {
+    var k = g + ':' + id, m = metaOf(g), tok = {}; held[k] = { v: v, t: tok }; if (v) m[id] = v; else delete m[id];
+    Promise.resolve(p).catch(function () { }).then(function () { setTimeout(function () { if (held[k] && held[k].t === tok) delete held[k]; }, 4000); });
+  }
+  function overlay() { Object.keys(held).forEach(function (k) { var g = k[0], id = k.slice(2), m = metaOf(g), v = held[k].v; if (v) m[id] = v; else delete m[id]; }); }
   function foSync() { return SH.folders && SH.folders.sync; }
   function loadKf() {
     if (!kfSync() || !foSync()) return Promise.resolve();
-    return Promise.all([kfSync().recs(did), foSync().recs()]).then(function (a) { kfMeta = {}; foMeta = {}; a[0].forEach(function (f) { kfMeta[f.id] = f; }); a[1].forEach(function (r) { foMeta[r.id] = r; }); kfReady = true; }).catch(function () { });
+    return Promise.all([kfSync().recs(did), foSync().recs(), poSync() ? poSync().recs(did) : null]).then(function (a) { kfMeta = {}; foMeta = {}; a[0].forEach(function (f) { kfMeta[f.id] = f; }); a[1].forEach(function (r) { foMeta[r.id] = r; }); kfReady = true; if (a[2]) { poMeta = {}; a[2].forEach(function (r) { poMeta[r.id] = r; }); poReady = true; } overlay(); }).catch(function () { });
   }
-  document.addEventListener('sh:files', function (e) { if (e.detail === 'sync' || !me || !leader) return; clearTimeout(kfT); kfT = setTimeout(function () { loadKf().then(function () { push(scan(true)); }); }, 300); });
+  ['sh:files', 'sh:portraits'].forEach(function (n) { document.addEventListener(n, function (e) { if (e.detail === 'sync' || !me || !leader) return; clearTimeout(kfT); kfT = setTimeout(function () { loadKf().then(function () { push(scan(true)); }); }, 300); }); });
   var docsReady = false;
+  // q: phần thêm của PDF (ảnh nhỏ th, cỡ, máy giữ file h). Để riêng khỏi d: vì máy bản cũ không biết các trường này
+  var qMeta = {}, stubP = {}, heldD = {};
+  function small(u) { return new Promise(function (res) { var i = new Image(); i.onload = function () { var k = Math.min(1, 160 / Math.max(i.naturalWidth, i.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(i.naturalWidth * k) || 1; c.height = Math.round(i.naturalHeight * k) || 1; c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .6)); }; i.onerror = function () { res(''); }; i.src = u; }); }
   function loadDocs() {
-    return docs('readonly', function (s) { return s.getAll(); }).then(function (a) { docMeta = {}; (a || []).forEach(function (d) { docMeta[d.id] = { id: d.id, name: d.name, created: d.created, pages: d.pages, pin: !!d.pin }; delete pend[d.id]; }); docsReady = true; }).catch(function () { });
+    return docs('readonly', function (s) { return s.getAll(); }).then(function (a) {
+      a = a || []; var fix = a.filter(function (d) { return (d.blob || d.bytes) && (!d.h || !d.th && d.thumbs && d.thumbs[0]); });
+      return fix.reduce(function (p, d) { return p.then(function () { return !d.th && d.thumbs && d.thumbs[0] ? small(d.thumbs[0]) : ''; }).then(function (th) { if (!d.h) d.h = did; if (th) d.th = th; return SH.docs && SH.docs.sync ? SH.docs.sync.mark(d.id, d.h, th) : null; }).catch(function () { }); }, Promise.resolve()).then(function () { return a; });
+    }).then(function (a) {
+      docMeta = {}; var q = {};
+      a.forEach(function (d) { docMeta[d.id] = { id: d.id, name: d.name, created: d.created, pages: d.pages, pin: !!d.pin }; delete pend[d.id]; var x = {}; if (d.th) x.th = d.th; if (d.h) x.h = d.h; if (d.size) x.size = d.size; if (Object.keys(x).length) q[d.id] = x; });
+      Object.keys(heldD).forEach(function (i) { if (!docMeta[i]) docMeta[i] = heldD[i].v; }); // PDF vừa nhận, đang ghi vào kho
+      Object.keys(qMeta).forEach(function (i) { if (!q[i] && !docMeta[i]) q[i] = qMeta[i]; }); qMeta = q; docsReady = true;
+    }).catch(function () { });
   }
   document.addEventListener('sh:docs', function () { if (me && leader) loadDocs().then(function () { push(scan(true)); }); });
   // Chữ ký đã lưu: dùng chung giữa các máy của mình
@@ -388,14 +415,14 @@
   function clean(d) { var o = {}; if (d && typeof d === 'object') Object.keys(d).forEach(function (k) { if (Array.isArray(d[k])) o[k] = d[k]; }); return o; }
   // Máy còn chạy bản cũ không biết mục chữ ký (g:) và sẽ hiểu nhầm là đã xoá: chỉ gửi cho máy báo v >= 2
   // Tương tự, nhóm Kho file (k:, o:) chỉ gửi cho máy báo v >= 4
-  function okFor(s) { return function (k) { var g = k.slice(0, 2); return g === 'g:' ? !!s.sigs : g === 'k:' || g === 'o:' ? !!s.kf : true; }; }
+  function okFor(s) { return function (k) { var g = k.slice(0, 2); return g === 'g:' ? !!s.sigs : /^[koqr]:/.test(g) ? !!s.kf : true; }; }
   function sendDig(s, re) { if (!led) return; var d = M.digest(led), ok = okFor(s); Object.keys(d).forEach(function (k) { if (!ok(k)) delete d[k]; }); tx(s, { t: 'dig', d: d, re: re ? 1 : 0 }); }
   function sendRecs(s, ks) { ks = ks.filter(okFor(s)); var cur = current(); for (var i = 0; i < ks.length; i += 200) tx(s, { t: 'recs', l: M.pack(led, cur, ks.slice(i, i + 200)) }); }
   function push(ks) { if (ks && ks.length) each(function (s) { if (s.own) sendRecs(s, ks); }); return ks; }
 
   /* ---------- gửi file theo khối nhỏ ---------- */
   function mayRead(s, id) { // người khác chỉ lấy được file mình đã gửi cho đúng người đó
-    if (s.own) return /^(card|trip|doc|msg|note|wal|kf):/.test(id);
+    if (s.own) return /^(card|trip|doc|msg|note|wal|kf|por):/.test(id);
     return id.slice(0, 4) === 'msg:' && Object.keys(msgs).some(function (i) { var m = msgs[i]; return m.o && m.p === s.pub && m.f && 'msg:' + m.f.id === id; });
   }
   function sendBlob(s, id) {
@@ -652,7 +679,7 @@
     recall: function (i) { var m = msgs[i]; if (!m) return; if (m.p !== 'me' && m.o) ctl(m.p, 'recall', i, 1); return ACT.removeMsg(i); },
     shareSend: shareSend,
     // Kho file: máy này muốn file gốc ngay. true = đang nối thẳng với máy khác của mình nên đã xin
-    want: function (id) { if (!/^kf:[\w-]{3,40}$/.test(id) || !Object.keys(ses).some(function (d) { return ses[d].up && ses[d].own; })) return false; delete tried[id]; queue = queue.filter(function (x) { return x[0] !== id; }); if (!busyX[id]) queue.unshift([id, '']); pump(); return true; },
+    want: function (id) { if (!/^(kf|doc|por):[\w-]{3,40}$/.test(id) || !Object.keys(ses).some(function (d) { return ses[d].up && ses[d].own; })) return false; delete tried[id]; queue = queue.filter(function (x) { return x[0] !== id; }); if (!busyX[id]) queue.unshift([id, '']); pump(); return true; },
     sync: function () { wake(); push(scan(true)); each(function (s) { if (s.own) sendDig(s); }); missing(); }
   };
   function act(n) {

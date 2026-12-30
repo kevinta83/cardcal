@@ -26,11 +26,31 @@
       });
     });
   }
-  function changed() { document.dispatchEvent(new CustomEvent('sh:portraits')); }
+  function changed(why) { document.dispatchEvent(new CustomEvent('sh:portraits', { detail: why === 'sync' ? 'sync' : '' })); }
   function get(id) { return tx('readonly', function (p) { return p.get(id); }); }
-  function bytes(id) { return tx('readonly', function (p, b) { return b.get(id); }).then(function (r) { return r ? r.bytes : null; }); }
+  function bytes(id) { return tx('readonly', function (p, b) { return b.get(id); }).then(function (r) { return r ? r.bytes : get(id).then(pullIt); }); }
+  // Ảnh chỉ có ở máy khác của mình (đồng bộ kiểu ảnh nhỏ): tải khi mở. hd = máy giữ ảnh (h là chiều cao ảnh)
+  function pullIt(r) {
+    if (!r || !SH.files || !SH.files.pull) return null;
+    return SH.files.pull('por:' + r.id, { id: r.id, name: (r.name || 'ID photo') + '.jpg', type: 'image/jpeg', size: r.size, created: r.created, h: r.hd, th: r.thumb })
+      .then(function () { return tx('readonly', function (p, b) { return b.get(r.id); }); }).then(function (x) { return x ? x.bytes : null; });
+  }
+  function ab(x) { return x instanceof Blob ? x.arrayBuffer() : Promise.resolve(x); }
   var A = SH.portraits = {
-    list: function () { return tx('readonly', function (p) { return p.getAll(); }).then(function (a) { return (a || []).sort(function (x, y) { return y.created - x.created; }); }); },
+    list: function () { var ks; return tx('readonly', function (p, b) { var q = b.getAllKeys(); q.onsuccess = function () { ks = q.result; }; return p.getAll(); }).then(function (a) { var have = {}; (ks || []).forEach(function (k) { have[k] = 1; }); return (a || []).map(function (r) { if (!have[r.id]) r.cloud = true; return r; }).sort(function (x, y) { return y.created - x.created; }); }); },
+    // Cho link/link.js (nhóm 'r'): thông tin + ảnh nhỏ đi giữa các máy của mình, ảnh thật ('por:') chỉ tải khi mở. Ảnh gốc để Chỉnh lại không đi theo.
+    sync: {
+      recs: function (me) {
+        var ks; return tx('readonly', function (p, b) { var q = b.getAllKeys(); q.onsuccess = function () { ks = q.result; }; return p.getAll(); }).then(function (a) {
+          a = a || []; var fix = a.filter(function (r) { return !r.hd && (ks || []).indexOf(r.id) >= 0; }); fix.forEach(function (r) { r.hd = me; });
+          return (fix.length ? tx('readwrite', function (p) { fix.forEach(function (r) { p.put(r); }); }) : Promise.resolve()).then(function () { return a.map(function (r) { var o = JSON.parse(JSON.stringify(r)); delete o.cloud; return o; }); });
+        });
+      },
+      put: function (r) { return tx('readwrite', function (p) { p.put(r); }).then(function () { changed('sync'); }); },
+      drop: function (id) { return tx('readwrite', function (p, b) { p.delete(id); b.delete(id); }).then(function () { changed('sync'); }); },
+      blob: function (id) { return tx('readonly', function (p, b) { return b.get(id); }).then(function (x) { return x && x.bytes ? new Blob([x.bytes], { type: 'image/jpeg' }) : null; }); },
+      putBlob: function (id, bl) { return ab(bl).then(function (u) { return tx('readwrite', function (p, b) { b.put({ id: id, bytes: u }); }); }).then(function () { changed('sync'); }); }
+    },
     count: function () { return tx('readonly', function (p) { return p.count(); }); },
     get: get, bytes: bytes,
     original: function (oid) { return tx('readonly', function (p, b, o) { return o.get(oid); }).then(function (r) { return r ? r.bytes : null; }); },
@@ -117,12 +137,12 @@
       var st = e.querySelector('.pa-st'), nm = e.querySelector('.pa-nm');
       function flush() { var r = a[at], v = nm.value.trim(); if (r && v !== (r.name || '')) { r.name = v; A.rename(r.id, v).catch(fail); } }
       function load(i) {
-        var r = a[i]; if (!r || me.url[r.id]) return; me.url[r.id] = '';
+        var r = a[i]; if (!r || me.url[r.id] !== undefined || r.cloud && i !== at) return; me.url[r.id] = ''; // ảnh còn ở máy kia: chỉ tải ảnh đang xem
         bytes(r.id).then(function (b) {
-          if (vw !== me || !b) return;
+          if (vw !== me || !b) { if (vw === me) delete me.url[r.id]; return; } r.cloud = false;
           me.file[r.id] = new File([b], (r.name || T('anh-chan-dung', 'id-photo', '証明写真')).replace(/[\\/:*?"<>|]+/g, ' ') + '-' + day(r.created).replace(/\//g, '-') + '.jpg', { type: 'image/jpeg' });
           st.children[i].firstChild.src = me.url[r.id] = URL.createObjectURL(me.file[r.id]);
-        }).catch(fail);
+        }).catch(function (x) { delete me.url[r.id]; if (!x || x.message !== 'off') fail(x); });
       }
       function drop(i) { var r = a[i]; if (r && me.url[r.id]) { st.children[i].firstChild.src = r.thumb; URL.revokeObjectURL(me.url[r.id]); delete me.url[r.id]; delete me.file[r.id]; } }
       function show() {
